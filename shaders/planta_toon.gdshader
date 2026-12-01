@@ -19,6 +19,7 @@ uniform float suavidade : hint_range(0.001, 0.5) = 0.05;
 group_uniforms maduro;
 uniform vec3 cor_brilho : source_color = vec3(1.0, 0.84, 0.36);
 uniform float brilho_maduro : hint_range(0.0, 1.0) = 0.0;
+uniform float intensidade_brilho : hint_range(0.0, 2.0) = 0.35;
 
 group_uniforms vento;
 uniform vec2 vento_direcao = vec2(0.8, 0.6);
@@ -54,8 +55,8 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 
-	float borda = pow(1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 2.5);
-	EMISSION = cor_brilho * (borda * 0.85 + 0.06) * brilho_maduro;
+	float borda = pow(1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 3.0);
+	EMISSION = cor_brilho * borda * intensidade_brilho * brilho_maduro;
 }
 
 void light() {

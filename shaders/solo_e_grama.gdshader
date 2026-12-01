@@ -11,9 +11,9 @@ uniform vec2 origem_grade = vec2(0.0);
 uniform vec2 tamanho_grade = vec2(16.0);
 
 group_uniforms grama;
-uniform vec3 grama_escura : source_color = vec3(0.30, 0.56, 0.24);
-uniform vec3 grama_base : source_color = vec3(0.42, 0.70, 0.28);
-uniform vec3 grama_clara : source_color = vec3(0.60, 0.82, 0.34);
+uniform vec3 grama_escura : source_color = vec3(0.35, 0.60, 0.25);
+uniform vec3 grama_base : source_color = vec3(0.41, 0.67, 0.27);
+uniform vec3 grama_clara : source_color = vec3(0.49, 0.73, 0.30);
 
 group_uniforms terra;
 uniform vec3 terra_funda : source_color = vec3(0.36, 0.22, 0.15);
@@ -58,11 +58,11 @@ void fragment() {
 
 	// Grama em três tons, em manchas largas.
 	float tom = ruido(p * 0.55 + 3.7) * 0.7 + ruido(p * 2.3) * 0.3;
-	vec3 grama = mix(grama_escura, grama_base, smoothstep(0.32, 0.38, tom));
-	grama = mix(grama, grama_clara, smoothstep(0.60, 0.66, tom));
+	vec3 grama = mix(grama_escura, grama_base, smoothstep(0.30, 0.40, tom));
+	grama = mix(grama, grama_clara, smoothstep(0.56, 0.68, tom));
 	// Riscos curtos de lâminas, alongados na direção do vento.
 	float laminas = ruido(vec2(p.x * 9.0 + p.y * 3.0, p.y * 2.2));
-	grama = mix(grama, grama * 1.12, smoothstep(0.62, 0.70, laminas) * 0.6);
+	grama = mix(grama, grama * 1.08, smoothstep(0.62, 0.70, laminas) * 0.6);
 
 	// Terra arada: linhas de plantio contínuas de um tile para o outro.
 	float linha = sin((p.y - deslocamento_sulco) / passo_sulco * TAU + PI * 0.5);

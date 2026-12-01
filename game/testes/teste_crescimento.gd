@@ -92,7 +92,7 @@ func _montar_ambiente() -> void:
 	var sol := DirectionalLight3D.new()
 	sol.name = "Sol"
 	sol.light_color = Color(1.0, 0.92, 0.78)
-	sol.light_energy = 1.25
+	sol.light_energy = 1.15
 	sol.shadow_enabled = true
 	sol.shadow_bias = 0.06
 	sol.shadow_normal_bias = 1.2
@@ -195,7 +195,7 @@ func _montar_camera() -> void:
 
 	var inclinacao := deg_to_rad(50.0)
 	var giro := deg_to_rad(45.0)
-	var distancia := 15.5
+	var distancia := 12.5
 	var direcao := Vector3(
 		cos(inclinacao) * sin(giro),
 		sin(inclinacao),
