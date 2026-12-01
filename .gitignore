@@ -1,0 +1,14 @@
+# Godot 4
+.godot/
+*.translation
+export_credentials.cfg
+
+# Saídas locais
+/build/
+/gravacoes/
+*.avi
+*.tmp
+
+# Sistema
+.DS_Store
+Thumbs.db
