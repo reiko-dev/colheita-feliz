@@ -1,0 +1,20 @@
+{
+	"area_jogavel": {
+		"colunas": 6,
+		"linhas": 6,
+		"tamanho_da_casa": 2.0
+	},
+	"economia": {
+		"moedas_iniciais": 40,
+		"preco_primeiro_tile": 0,
+		"preco_tile": 10
+	},
+	"acoes": {
+		"colocar_terra": { "nome": "Colocando terra", "duracao_s": 1.5 },
+		"plantar": { "nome": "Plantando", "duracao_s": 1.0 },
+		"colher": { "nome": "Colhendo", "duracao_s": 0.8 }
+	},
+	"personagem": {
+		"velocidade_m_s": 3.0
+	}
+}
