@@ -35,3 +35,8 @@ vento_intensidade={
 "type": "float",
 "value": 1.0
 }
+
+vento_so_folhas={
+"type": "float",
+"value": 1.0
+}

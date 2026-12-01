@@ -85,6 +85,7 @@ func _ready() -> void:
 	_montar_controles()
 	_recalcular_plantio()
 	_definir_vento(1.0)
+	_ao_mudar_modo_do_vento(true)
 
 
 func _process(delta: float) -> void:
@@ -472,17 +473,18 @@ func _montar_controles() -> void:
 	coluna.add_child(linha_ajustes)
 	_criar_rotulo(linha_ajustes, "Velocidade")
 	var velocidade := _criar_slider(linha_ajustes, 0.1, 4.0, 0.1, _velocidade, _ao_mudar_velocidade)
-	velocidade.custom_minimum_size.x = 170.0
+	velocidade.custom_minimum_size.x = 120.0
 	_rotulo_velocidade = _criar_rotulo(linha_ajustes, _numero(_velocidade) + "×")
 	_rotulo_velocidade.custom_minimum_size.x = 44.0
 	_criar_rotulo(linha_ajustes, "Vento")
 	var vento := _criar_slider(linha_ajustes, 0.0, 3.0, 0.1, 1.0, _definir_vento)
-	vento.custom_minimum_size.x = 170.0
+	vento.custom_minimum_size.x = 120.0
 	_rotulo_vento = _criar_rotulo(linha_ajustes, "1,0×")
 	_rotulo_vento.custom_minimum_size.x = 44.0
 	var espaco := Control.new()
 	espaco.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	linha_ajustes.add_child(espaco)
+	_criar_chave(linha_ajustes, "Vento só nas folhas", true, _ao_mudar_modo_do_vento)
 	_criar_chave(linha_ajustes, "Ciclo automático", _ciclo_automatico, _ao_mudar_ciclo)
 	_criar_chave(linha_ajustes, "Canteiros defasados", _defasar, _ao_mudar_defasagem)
 
@@ -537,6 +539,11 @@ func _ao_arrastar_linha(valor: float) -> void:
 func _ao_mudar_velocidade(valor: float) -> void:
 	_velocidade = valor
 	_rotulo_velocidade.text = _numero(valor) + "×"
+
+
+func _ao_mudar_modo_do_vento(ligado: bool) -> void:
+	# Desligado, volta o balanço antigo do pé inteiro, para comparar.
+	RenderingServer.global_shader_parameter_set("vento_so_folhas", 1.0 if ligado else 0.0)
 
 
 func _ao_mudar_ciclo(ligado: bool) -> void:

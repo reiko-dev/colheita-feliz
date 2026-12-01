@@ -1,6 +1,6 @@
 shader_type spatial;
 // Planta estilizada: duas faixas de luz (toon), reforço de saturação,
-// vento no vértice e brilho de borda quando está madura.
+// vento no vértice (só as folhas batem) e brilho de borda quando está madura.
 // Feito para o renderer Compatibility (WebGL 2): sem uniforms por instância.
 render_mode cull_disabled, world_vertex_coords, specular_disabled, ambient_light_disabled;
 
@@ -21,33 +21,55 @@ uniform vec3 cor_brilho : source_color = vec3(1.0, 0.84, 0.36);
 uniform float brilho_maduro : hint_range(0.0, 1.0) = 0.0;
 uniform float intensidade_brilho : hint_range(0.0, 2.0) = 0.35;
 
-// Multiplicador global do vento (Projeto > Configurações > Globais de shader).
+// Globais de shader (Projeto > Configurações > Globais de shader).
+// vento_intensidade multiplica todo o vento. vento_so_folhas em 1 deixa caule
+// e espigas quase parados; em 0 volta ao balanço antigo do pé inteiro.
 global uniform float vento_intensidade;
+global uniform float vento_so_folhas;
 
 group_uniforms vento;
 uniform vec2 vento_direcao = vec2(0.8, 0.6);
 uniform float vento_forca : hint_range(0.0, 0.3) = 0.07;
 uniform float vento_velocidade : hint_range(0.0, 5.0) = 1.5;
+// Quanto do balanço do pé inteiro sobra no caule.
+uniform float balanco_do_caule : hint_range(0.0, 1.0) = 0.14;
+// Curso da ponta da folha, como fração da altura da planta.
+uniform float folha_lateral : hint_range(0.0, 0.2) = 0.04;
+uniform float folha_vertical : hint_range(0.0, 0.2) = 0.05;
 
 void vertex() {
 	// Com world_vertex_coords, VERTEX já está em coordenadas de mundo.
+	// A cor do vértice é a máscara gravada por tools/gerar_mascara_vento.py:
+	// R = flexibilidade (0 caule e espiga, 1 ponta de folha), G = fase da folha.
 	float altura = max(VERTEX.y - base_mundo.y, 0.0);
 	float fase = base_mundo.x * 0.9 + base_mundo.z * 1.3;
 	float t = TIME * vento_velocidade;
-
-	// Balanço lento do pé inteiro, mais forte no topo.
-	float onda = sin(t + fase) * 0.65 + sin(t * 2.7 + fase * 1.9 + altura * 3.0) * 0.35;
-	float rajada = 0.6 + 0.4 * sin(t * 0.31 + fase * 0.25);
+	vec2 direcao = normalize(vento_direcao);
+	vec2 de_lado = vec2(-direcao.y, direcao.x);
 	float forca = vento_forca * vento_intensidade;
-	vec2 desvio = normalize(vento_direcao) * onda * rajada * forca * pow(altura, 1.5);
+	float rajada = 0.6 + 0.4 * sin(t * 0.31 + fase * 0.25);
+	float curva = pow(altura, 1.5);
 
-	// Tremor curto das folhas.
-	float tremor = sin(t * 4.3 + VERTEX.x * 6.0 + VERTEX.z * 5.0 + fase) * 0.012 * altura * vento_intensidade;
-	desvio += vec2(-vento_direcao.y, vento_direcao.x) * tremor;
+	// Modo antigo: o pé inteiro balança, mais forte no topo.
+	float onda = sin(t + fase) * 0.65 + sin(t * 2.7 + fase * 1.9 + altura * 3.0) * 0.35;
+	float tremor = sin(t * 4.3 + VERTEX.x * 6.0 + VERTEX.z * 5.0 + fase) * 0.012 * altura;
+	vec2 pe_inteiro = direcao * onda * rajada * forca * curva + de_lado * tremor * vento_intensidade;
 
+	// Modo novo: o caule cede devagar e pouco, e só as folhas batem.
+	float flex = COLOR.r;
+	float fase_folha = COLOR.g * TAU + fase;
+	float tamanho = length(MODEL_MATRIX[1].xyz);
+	float alcance = flex * tamanho * vento_intensidade * (0.45 + 0.55 * rajada);
+	float bate = sin(t * 2.3 + fase_folha) * 0.6 + sin(t * 5.1 + fase_folha * 1.7) * 0.4;
+	float sobe = sin(t * 1.9 + fase_folha + 1.3) * 0.7 + sin(t * 4.3 + fase_folha * 2.1) * 0.3;
+	vec2 caule = direcao * sin(t * 0.6 + fase) * rajada * forca * balanco_do_caule * curva;
+	vec2 folhas = caule + (direcao * bate + de_lado * sobe * 0.35) * folha_lateral * alcance;
+
+	vec2 desvio = mix(pe_inteiro, folhas, vento_so_folhas);
 	VERTEX.xz += desvio;
 	// Compensa a altura para a planta dobrar em vez de esticar.
 	VERTEX.y -= dot(desvio, desvio) * 0.5 / max(altura, 0.05);
+	VERTEX.y += sobe * folha_vertical * alcance * vento_so_folhas;
 }
 
 void fragment() {

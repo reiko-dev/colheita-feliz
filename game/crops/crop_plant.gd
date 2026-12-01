@@ -4,7 +4,7 @@ extends Node3D
 ##
 ## As regras de tempo ficam em CropGrowth. Aqui fica só a apresentação:
 ## um modelo por fase, escala contínua dentro da fase, amassa e estica na troca
-## de malha, respiração e brilho quando madura, e a saída na colheita.
+## de malha, brilho quando madura, e a saída na colheita.
 ## O vento não mexe em nós: é feito no shader.
 
 signal amadureceu(planta: CropPlant)
@@ -113,7 +113,7 @@ func limpar() -> void:
 
 
 ## Mostra a planta no instante `agora` do relógio do jogo. O relógio pode andar
-## para a frente ou para trás; `delta` só alimenta a respiração.
+## para a frente ou para trás; `delta` só alimenta o pulso do brilho.
 func atualizar(agora: float, delta: float) -> void:
 	_tempo += delta
 	if estado == Estado.CRESCENDO or estado == Estado.MADURA:
@@ -222,13 +222,11 @@ func _altura_atual() -> float:
 
 func _aplicar_forma() -> void:
 	var altura := maxf(_altura_atual(), 0.001)
-	var respiro := Vector3.ONE
+	# Madura, a planta não muda de tamanho: só o brilho de borda pulsa.
 	var pulso := 1.0
 	if estado == Estado.MADURA and _fase_visual == _fase_logica:
-		var onda := sin(_tempo * 2.6 + _semente)
-		respiro = Vector3(1.0 - onda * 0.02, 1.0 + onda * 0.03, 1.0 - onda * 0.02)
 		pulso = 0.75 + 0.25 * sin(_tempo * 2.6 + _semente + 0.8)
-	_pivo.scale = Vector3.ONE * altura * _deformacao * respiro
+	_pivo.scale = Vector3.ONE * altura * _deformacao
 	_pivo.position.y = _erguer
 	_material.set_shader_parameter("brilho_maduro", _brilho * pulso)
 
