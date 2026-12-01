@@ -18,8 +18,8 @@ const COR_FEITO := Color(0.56, 0.86, 0.38)
 const COR_ATUAL := Color(1.0, 0.82, 0.30)
 const COR_PENDENTE := Color(1.0, 1.0, 1.0, 0.28)
 const PASSOS: Array[String] = [
-	"Escolha um lugar e coloque um tile de terra",
-	"Compre semente de milho na loja",
+	"Coloque um tile de terra",
+	"Compre semente na loja",
 	"Plante o milho",
 	"Espere crescer",
 	"Colha",
@@ -81,8 +81,8 @@ func configurar_loja(cultura: String, nome: String, preco: int) -> void:
 func atualizar_recursos(moedas: int, sementes: int, colhido: int) -> void:
 	_moedas = moedas
 	_rotulo_moedas.text = "Moedas: %d" % moedas
-	_rotulo_sementes.text = "Sementes de milho: %d" % sementes
-	_rotulo_colhido.text = "Milho colhido: %d" % colhido
+	_rotulo_sementes.text = "Sementes: %d" % sementes
+	_rotulo_colhido.text = "Milho: %d" % colhido
 	_atualizar_loja()
 
 
@@ -107,7 +107,7 @@ func definir_modo_colocacao(ativo: bool, preco: int = 0) -> void:
 	_barra_de_acoes.visible = not ativo
 	if ativo:
 		var texto_do_preco := "grátis" if preco <= 0 else _moedas_por_extenso(preco)
-		_rotulo_de_colocacao.text = "Toque numa casa livre para colocar a terra. Próximo tile: %s." % texto_do_preco
+		_rotulo_de_colocacao.text = "Toque numa casa livre. Próximo tile: %s." % texto_do_preco
 
 
 func definir_cancelar_visivel(visivel: bool) -> void:

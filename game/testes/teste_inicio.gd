@@ -799,11 +799,12 @@ func _montar_grade_e_marcadores() -> void:
 ## Câmera fixa, com a área jogável inteira no quadro.
 func _montar_camera() -> void:
 	var lado := _lado_da_area()
-	var alvo := Vector3(lado.x * 0.5 + 0.4, 0.0, lado.y * 0.5 + 0.4)
+	# O alvo fica um pouco à frente do centro, para a barra de baixo não cobrir casa nenhuma.
+	var alvo := Vector3(lado.x * 0.5 + 0.85, 0.0, lado.y * 0.5 + 0.85)
 
 	var inclinacao := deg_to_rad(50.0)
 	var giro := deg_to_rad(45.0)
-	var distancia := 2.35 * maxf(lado.x, lado.y)
+	var distancia := 2.7 * maxf(lado.x, lado.y)
 	var direcao := Vector3(
 		cos(inclinacao) * sin(giro),
 		sin(inclinacao),
