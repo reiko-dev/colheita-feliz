@@ -6,6 +6,7 @@ extends SceneTree
 ## Sai com código 1 se alguma verificação falhar.
 
 const CAMINHO_CULTURAS := "res://data/culturas.json"
+const CAMINHO_JOGO := "res://data/jogo.json"
 
 var _total := 0
 var _falhas := 0
@@ -15,6 +16,7 @@ func _init() -> void:
 	_testar_progresso()
 	_testar_fases()
 	_testar_dados()
+	_testar_fazenda()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -76,3 +78,80 @@ func _testar_dados() -> void:
 			_conferir(float(fase.get("altura_final", 0.0)) > 0.0, "%s/%s tem altura final" % [id, fase.get("id", "?")])
 		if fases.size() >= 1:
 			_conferir(_perto(float((fases[0] as Dictionary).get("inicio", -1.0)), 0.0), "%s começa na fase 0.0" % id)
+
+
+func _fazenda_de_teste(moedas: int = 40) -> Farm:
+	var config := {
+		"area_jogavel": {"colunas": 4, "linhas": 3},
+		"economia": {"moedas_iniciais": moedas, "preco_primeiro_tile": 0, "preco_tile": 10},
+	}
+	var culturas := {
+		"milho": {"tempo_crescimento_s": 15.0, "preco_semente": 5, "colheita_por_tile": 9},
+	}
+	return Farm.new(config, culturas)
+
+
+func _testar_fazenda() -> void:
+	# Colocar terra: o jogador escolhe a casa.
+	var fazenda := _fazenda_de_teste()
+	_conferir(fazenda.casas_com_terra().is_empty(), "a área jogável começa sem nenhum tile")
+	_conferir(fazenda.colocar_terra(Vector2i(3, 2))["ok"], "dá para colocar tile no canto da área")
+	_conferir(fazenda.estado_da_casa(Vector2i(3, 2)) == Farm.Estado.TERRA, "a casa escolhida vira terra")
+	_conferir(fazenda.estado_da_casa(Vector2i(0, 0)) == Farm.Estado.LIVRE, "as outras casas continuam livres")
+	_conferir(fazenda.moedas == 40, "o primeiro tile é grátis")
+	_conferir(fazenda.colocar_terra(Vector2i(0, 1))["ok"], "o segundo tile pode ficar longe do primeiro")
+	_conferir(fazenda.moedas == 30, "o segundo tile é cobrado")
+	_conferir(fazenda.tiles_colocados == 2, "conta os tiles colocados")
+	_conferir(fazenda.colocar_terra(Vector2i(0, 1))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "recusa casa ocupada")
+	_conferir(fazenda.colocar_terra(Vector2i(4, 0))["motivo"] == Farm.RECUSA_FORA_DA_AREA, "recusa coluna fora da área")
+	_conferir(fazenda.colocar_terra(Vector2i(0, -1))["motivo"] == Farm.RECUSA_FORA_DA_AREA, "recusa linha fora da área")
+	_conferir(fazenda.moedas == 30, "recusa não cobra")
+
+	var pobre := _fazenda_de_teste(4)
+	_conferir(pobre.colocar_terra(Vector2i(0, 0))["ok"], "sem moedas ainda coloca o primeiro tile")
+	var recusa := pobre.colocar_terra(Vector2i(1, 0))
+	_conferir(recusa["motivo"] == Farm.RECUSA_SEM_MOEDAS, "recusa o segundo tile sem moedas")
+	_conferir(int(recusa.get("falta", 0)) == 6, "diz quantas moedas faltam")
+	_conferir(pobre.estado_da_casa(Vector2i(1, 0)) == Farm.Estado.LIVRE, "tile recusado não aparece")
+
+	# Comprar semente.
+	_conferir(pobre.comprar_semente("milho", 1)["motivo"] == Farm.RECUSA_SEM_MOEDAS, "recusa compra sem moedas")
+	_conferir(pobre.quantidade_de_sementes("milho") == 0, "compra recusada não entrega semente")
+	_conferir(fazenda.comprar_semente("milho", 0)["motivo"] == Farm.RECUSA_QUANTIDADE_INVALIDA, "recusa quantidade zero")
+	_conferir(fazenda.comprar_semente("jaca", 1)["motivo"] == Farm.RECUSA_CULTURA_DESCONHECIDA, "recusa cultura que não existe")
+	_conferir(fazenda.comprar_semente("milho", 2)["ok"], "compra duas sementes")
+	_conferir(fazenda.moedas == 20, "a compra desconta as moedas")
+	_conferir(fazenda.quantidade_de_sementes("milho") == 2, "a compra soma as sementes")
+
+	# Plantar.
+	_conferir(fazenda.plantar(Vector2i(1, 1), "milho", 100.0)["motivo"] == Farm.RECUSA_SEM_TERRA, "recusa plantar em casa livre")
+	_conferir(pobre.plantar(Vector2i(0, 0), "milho", 100.0)["motivo"] == Farm.RECUSA_SEM_SEMENTE, "recusa plantar sem semente")
+	_conferir(fazenda.plantar(Vector2i(3, 2), "milho", 100.0)["ok"], "planta no tile de terra")
+	_conferir(fazenda.quantidade_de_sementes("milho") == 1, "plantar gasta uma semente")
+	_conferir(fazenda.estado_da_casa(Vector2i(3, 2)) == Farm.Estado.PLANTADO, "a casa fica plantada")
+	_conferir(_perto(fazenda.plantado_em(Vector2i(3, 2)), 100.0), "guarda o instante do plantio")
+	_conferir(fazenda.plantar(Vector2i(3, 2), "milho", 101.0)["motivo"] == Farm.RECUSA_JA_PLANTADO, "recusa plantar em tile já plantado")
+	_conferir(fazenda.quantidade_de_sementes("milho") == 1, "plantio recusado não gasta semente")
+
+	# Colher.
+	_conferir(fazenda.colher(Vector2i(0, 1), 200.0)["motivo"] == Farm.RECUSA_NADA_PLANTADO, "recusa colher terra vazia")
+	_conferir(fazenda.colher(Vector2i(3, 2), 110.0)["motivo"] == Farm.RECUSA_AINDA_CRESCENDO, "recusa colher antes de amadurecer")
+	_conferir(not fazenda.esta_madura(Vector2i(3, 2), 114.9), "ainda não está madura um instante antes")
+	_conferir(fazenda.esta_madura(Vector2i(3, 2), 115.0), "está madura no fim do tempo")
+	var colhida := fazenda.colher(Vector2i(3, 2), 115.0)
+	_conferir(colhida["ok"], "colhe quando está madura")
+	_conferir(fazenda.quantidade_colhida("milho") == 9, "a colheita vai para o inventário")
+	_conferir(fazenda.estado_da_casa(Vector2i(3, 2)) == Farm.Estado.TERRA, "o tile volta a ser terra vazia")
+	_conferir(fazenda.plantar(Vector2i(3, 2), "milho", 120.0)["ok"], "dá para plantar de novo no mesmo tile")
+
+	# Dados do jogo.
+	var dados: Variant = JSON.parse_string(FileAccess.get_file_as_string(CAMINHO_JOGO))
+	_conferir(typeof(dados) == TYPE_DICTIONARY, "jogo.json é um objeto")
+	if typeof(dados) != TYPE_DICTIONARY:
+		return
+	var area: Dictionary = dados.get("area_jogavel", {})
+	_conferir(int(area.get("colunas", 0)) > 0 and int(area.get("linhas", 0)) > 0, "a área jogável tem tamanho")
+	for acao: String in ["colocar_terra", "plantar", "colher"]:
+		var definicao: Dictionary = dados.get("acoes", {}).get(acao, {})
+		_conferir(float(definicao.get("duracao_s", 0.0)) > 0.0, "a ação %s tem duração" % acao)
+		_conferir(String(definicao.get("nome", "")) != "", "a ação %s tem nome" % acao)
