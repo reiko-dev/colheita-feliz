@@ -12,6 +12,8 @@ Cada asset do jogo entra aqui com origem, parâmetros e pendências. Sem linha n
 
 Parâmetros do Tripo em todos: modelo P2, `face_limit=3000`, textura sim, PBR não.
 
+Ao importar, o Godot extrai a textura de cada GLB para um JPG ao lado dele (`*_Color_*.jpg`). Esses arquivos e os `.import` ficam no repositório.
+
 Como os modelos chegam: malha única, um material, textura JPEG embutida, altura normalizada em 1,0 e origem no centro. O jogo não depende disso: `CropPlant` mede cada modelo ao carregar, leva a base do caule para a origem e aplica a altura definida em `data/culturas.json`.
 
 ## Pendências
