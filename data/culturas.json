@@ -1,0 +1,32 @@
+{
+	"milho": {
+		"nome": "Milho",
+		"tempo_crescimento_s": 15.0,
+		"fases": [
+			{
+				"id": "broto",
+				"nome": "Broto",
+				"modelo": "res://assets/models/milho/milho_broto.glb",
+				"inicio": 0.0,
+				"altura_inicial": 0.14,
+				"altura_final": 0.36
+			},
+			{
+				"id": "jovem",
+				"nome": "Jovem",
+				"modelo": "res://assets/models/milho/milho_jovem.glb",
+				"inicio": 0.35,
+				"altura_inicial": 0.5,
+				"altura_final": 0.95
+			},
+			{
+				"id": "maduro",
+				"nome": "Maduro",
+				"modelo": "res://assets/models/milho/milho_maduro.glb",
+				"inicio": 1.0,
+				"altura_inicial": 1.45,
+				"altura_final": 1.45
+			}
+		]
+	}
+}
