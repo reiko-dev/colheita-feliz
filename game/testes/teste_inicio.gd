@@ -133,6 +133,8 @@ func _ready() -> void:
 		# Demonstração para gravar: roda sozinha e ignora mouse e teclado.
 		_demonstracao = true
 		get_viewport().gui_disable_input = true
+		# A gravação fica sempre em 16:9, mesmo que a janela mude de tamanho.
+		get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
 
 	_config = _carregar_json(CAMINHO_JOGO)
 	var culturas := _carregar_json(CAMINHO_CULTURAS)
