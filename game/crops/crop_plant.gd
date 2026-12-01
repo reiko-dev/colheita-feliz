@@ -82,12 +82,13 @@ func configurar(cultura: Dictionary) -> void:
 		_carregar_modelo(String(fase.get("modelo", "")))
 
 
-## Começa um ciclo novo a partir do instante `agora` (segundos).
-func plantar(agora: float) -> void:
+## Começa um ciclo novo. `plantado_em` é o instante do plantio, em segundos.
+## Pode estar no passado: a planta já aparece na fase correspondente.
+func plantar(plantado_em: float) -> void:
 	if _fases.is_empty():
 		return
 	_parar_tween()
-	_plantado_em = agora
+	_plantado_em = plantado_em
 	_progresso = 0.0
 	_fase_logica = -1
 	_fase_visual = -1
@@ -97,11 +98,30 @@ func plantar(agora: float) -> void:
 	estado = Estado.CRESCENDO
 
 
-## Avança a apresentação. `agora` é o relógio do jogo; `delta` só alimenta a respiração.
+## Esvazia o canteiro na hora, sem animação e sem avisar ninguém.
+## Serve para quando o relógio volta para antes do plantio.
+func limpar() -> void:
+	_parar_tween()
+	_definir_brilho(0.0, 0.0)
+	estado = Estado.VAZIA
+	_pivo.visible = false
+	_fase_logica = -1
+	_fase_visual = -1
+	_progresso = 0.0
+	_erguer = 0.0
+	_deformacao = Vector3.ONE
+
+
+## Mostra a planta no instante `agora` do relógio do jogo. O relógio pode andar
+## para a frente ou para trás; `delta` só alimenta a respiração.
 func atualizar(agora: float, delta: float) -> void:
 	_tempo += delta
 	if estado == Estado.CRESCENDO or estado == Estado.MADURA:
 		_progresso = CropGrowth.progresso(_plantado_em, agora, _duracao)
+		if estado == Estado.MADURA and _progresso < 1.0:
+			# O relógio voltou: a planta deixa de estar madura.
+			estado = Estado.CRESCENDO
+			_definir_brilho(0.0, 0.2)
 		var indice := CropGrowth.indice_da_fase(_progresso, _inicios)
 		if indice != _fase_logica:
 			_fase_logica = indice
@@ -147,13 +167,7 @@ func nome_da_fase() -> String:
 
 
 func _finalizar_colheita() -> void:
-	estado = Estado.VAZIA
-	_pivo.visible = false
-	_fase_logica = -1
-	_fase_visual = -1
-	_progresso = 0.0
-	_erguer = 0.0
-	_deformacao = Vector3.ONE
+	limpar()
 	colhida.emit(self)
 
 

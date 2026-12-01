@@ -21,6 +21,9 @@ uniform vec3 cor_brilho : source_color = vec3(1.0, 0.84, 0.36);
 uniform float brilho_maduro : hint_range(0.0, 1.0) = 0.0;
 uniform float intensidade_brilho : hint_range(0.0, 2.0) = 0.35;
 
+// Multiplicador global do vento (Projeto > Configurações > Globais de shader).
+global uniform float vento_intensidade;
+
 group_uniforms vento;
 uniform vec2 vento_direcao = vec2(0.8, 0.6);
 uniform float vento_forca : hint_range(0.0, 0.3) = 0.07;
@@ -35,10 +38,11 @@ void vertex() {
 	// Balanço lento do pé inteiro, mais forte no topo.
 	float onda = sin(t + fase) * 0.65 + sin(t * 2.7 + fase * 1.9 + altura * 3.0) * 0.35;
 	float rajada = 0.6 + 0.4 * sin(t * 0.31 + fase * 0.25);
-	vec2 desvio = normalize(vento_direcao) * onda * rajada * vento_forca * pow(altura, 1.5);
+	float forca = vento_forca * vento_intensidade;
+	vec2 desvio = normalize(vento_direcao) * onda * rajada * forca * pow(altura, 1.5);
 
 	// Tremor curto das folhas.
-	float tremor = sin(t * 4.3 + VERTEX.x * 6.0 + VERTEX.z * 5.0 + fase) * 0.012 * altura;
+	float tremor = sin(t * 4.3 + VERTEX.x * 6.0 + VERTEX.z * 5.0 + fase) * 0.012 * altura * vento_intensidade;
 	desvio += vec2(-vento_direcao.y, vento_direcao.x) * tremor;
 
 	VERTEX.xz += desvio;
