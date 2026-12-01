@@ -14,11 +14,12 @@ Pela linha de comando:
 godot --headless --path . --import          # importa os assets uma vez
 godot --path .                              # roda a cena de teste
 godot --headless --path . -s tests/run_tests.gd   # testes das regras
+godot --path . -- --demo                    # ciclo automático, sem mouse nem teclado (para gravar)
 ```
 
 ## O que já existe
 
-- `game/testes/teste_crescimento.tscn`: cinco tiles conectados com milho que cresce em 15 segundos, passa por três fases, amadurece, é colhido e replantado em ciclo.
+- `game/testes/teste_crescimento.tscn`: cinco tiles conectados com milho que cresce em 15 segundos e passa por três fases. Um painel controla a animação: tocar, pausar, arrastar a linha do tempo, pular de fase, colher, velocidade e vento. Atalhos: Espaço, setas, C e R.
 - `game/crops/crop_plant.gd`: a planta. Um modelo por fase, crescimento contínuo dentro da fase, amassa e estica na troca, brilho quando madura.
 - `core/crop_growth.gd`: regras puras de crescimento, sem nós nem cena. Recebe o instante do plantio e o instante atual.
 - `shaders/planta_toon.gdshader`: luz em duas faixas, saturação e vento no vértice.
