@@ -32,8 +32,8 @@ const MARGEM_DA_MASCARA := 2
 const FOLGA_DA_CERCA := 0.45
 ## O personagem para a esta distância da borda do tile, do lado de fora.
 const FOLGA_DE_TRABALHO := 0.35
-## Até onde o personagem chega perto da cerca.
-const FOLGA_DO_PASSEIO := 0.25
+## Distância mínima entre o personagem e a cerca no passeio livre.
+const FOLGA_DO_PASSEIO := 0.45
 
 const COR_VALIDO := Color(0.45, 0.92, 0.35)
 const COR_INVALIDO := Color(0.96, 0.30, 0.24)
@@ -1320,7 +1320,7 @@ func _montar_fazendeiro() -> void:
 	_fazendeiro.position = Vector3(lado.x * 0.5 + _tamanho * 0.5, 0.0, lado.y * 0.5 + _tamanho * 0.5)
 	_fazendeiro.rotation.y = deg_to_rad(45.0)
 	# Ele anda livre até perto da cerca, e não passa dela.
-	var folga := FOLGA_DA_CERCA - FOLGA_DO_PASSEIO
+	var folga := maxf(0.0, FOLGA_DA_CERCA - FOLGA_DO_PASSEIO)
 	_fazendeiro.limite_minimo = Vector2(-folga, -folga)
 	_fazendeiro.limite_maximo = lado + Vector2(folga, folga)
 	_fazendeiro.chegou.connect(_ao_chegar)

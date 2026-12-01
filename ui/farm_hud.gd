@@ -16,6 +16,8 @@ signal respondeu_confirmacao(aceitou: bool)
 const COR_FEITO := Color("3f8a24")
 const COR_ATUAL := Color("f2b544")
 const COR_PENDENTE := Color("e6d5b0")
+## Distância do aviso até o alto da tela.
+const ALTURA_DO_AVISO := 78.0
 const PASSOS: Array[String] = [
 	"Coloque um tile de terra",
 	"Compre semente na loja",
@@ -131,8 +133,11 @@ func definir_ferramenta(nome: String, dica: String = "") -> void:
 	_dica.visible = dica != ""
 
 
+## O botão some sem sair do lugar, para a barra não andar debaixo do dedo.
 func definir_cancelar_visivel(visivel: bool) -> void:
-	_botao_cancelar.visible = visivel
+	_botao_cancelar.modulate.a = 1.0 if visivel else 0.0
+	_botao_cancelar.disabled = not visivel
+	_botao_cancelar.mouse_filter = Control.MOUSE_FILTER_STOP if visivel else Control.MOUSE_FILTER_IGNORE
 
 
 ## Aviso curto no alto da tela, que some sozinho.
@@ -140,7 +145,9 @@ func mostrar_aviso(texto: String) -> void:
 	if _tween_do_aviso != null and _tween_do_aviso.is_valid():
 		_tween_do_aviso.kill()
 	_rotulo_do_aviso.text = texto
-	_aviso.reset_size()
+	# O painel encolhe para o texto novo e volta para o meio da tela.
+	_aviso.size = _aviso.get_combined_minimum_size()
+	_aviso.position = Vector2((_raiz.size.x - _aviso.size.x) * 0.5, ALTURA_DO_AVISO)
 	_aviso.modulate.a = 1.0
 	_aviso.visible = true
 	_tween_do_aviso = create_tween()
@@ -313,8 +320,8 @@ func _montar_ferramentas() -> void:
 	_botao_cancelar = BotaoDeIcone.new("fechar", "Cancelar", 76.0, 34.0)
 	_botao_cancelar.tooltip_text = "Cancela a ação em andamento e esvazia a fila"
 	_botao_cancelar.pressed.connect(func() -> void: pediu_cancelar.emit())
-	_botao_cancelar.visible = false
 	barra.add_child(_botao_cancelar)
+	definir_cancelar_visivel(false)
 
 
 func _montar_aviso() -> void:
@@ -323,8 +330,7 @@ func _montar_aviso() -> void:
 	_aviso.visible = false
 	_aviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_raiz.add_child(_aviso)
-	_aviso.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_aviso.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 78)
+	_aviso.position = Vector2(0.0, ALTURA_DO_AVISO)
 	_rotulo_do_aviso = Estilo.rotulo("", 20, Estilo.MARROM_ESCURO, true)
 	_rotulo_do_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_aviso.add_child(_rotulo_do_aviso)

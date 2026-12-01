@@ -529,6 +529,7 @@ func _montar_detalhe() -> void:
 	linha_da_quantidade.add_theme_constant_override("separation", 6)
 	_detalhe.add_child(linha_da_quantidade)
 	var menos := BotaoDeIcone.new("menos", "", 40.0, 22.0)
+	menos.tooltip_text = "Uma a menos"
 	menos.pressed.connect(func() -> void: definir_quantidade(_quantidade - 1))
 	linha_da_quantidade.add_child(menos)
 	var numero := Estilo.rotulo(str(_quantidade), 22, Estilo.MARROM_ESCURO, true)
@@ -536,6 +537,7 @@ func _montar_detalhe() -> void:
 	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	linha_da_quantidade.add_child(numero)
 	var mais := BotaoDeIcone.new("mais", "", 40.0, 22.0)
+	mais.tooltip_text = "Uma a mais"
 	mais.pressed.connect(func() -> void: definir_quantidade(_quantidade + 1))
 	linha_da_quantidade.add_child(mais)
 	var meio := Control.new()
