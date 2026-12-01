@@ -1,0 +1,12 @@
+{
+	"abas": ["Destaques", "Sementes", "Animais", "Árvores", "Construções", "Decoração", "Veículos", "Melhorias"],
+	"aba_inicial": "Sementes",
+	"filtros": ["Todas", "Frutas", "Hortaliças", "Grãos", "Flores"],
+	"sementes": [
+		{ "id": "milho", "nome": "Milho", "categoria": "Grãos" },
+		{ "id": "cenoura", "nome": "Cenoura", "categoria": "Hortaliças" },
+		{ "id": "morango", "nome": "Morango", "categoria": "Frutas" },
+		{ "id": "tomate", "nome": "Tomate", "categoria": "Hortaliças" },
+		{ "id": "abobora", "nome": "Abóbora", "categoria": "Hortaliças" }
+	]
+}

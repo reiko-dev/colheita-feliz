@@ -18,13 +18,30 @@ godot --path . -- --demo                    # demonstração sozinha, sem mouse 
 godot --path . game/testes/teste_crescimento.tscn   # roda o teste de crescimento do milho
 ```
 
+## Controles do teste do início do jogo
+
+| O que | Mouse ou toque | Teclado |
+| --- | --- | --- |
+| Andar com o personagem | Toque na grama, sem ferramenta | W A S D ou setas |
+| Girar e inclinar a câmera | Arrastar (ou arrastar com o botão direito) | Q e E giram, R e F inclinam |
+| Aproximar e afastar | Roda do mouse, pinça ou dois dedos no trackpad | Z e X |
+| Voltar a câmera | Botão de centralizar | Home |
+| Tela cheia | Botão de tela cheia | F11 |
+| Largar a ferramenta, fechar a loja | Tocar de novo na ferramenta | Esc |
+
+Cada ferramenta troca o cursor do mouse: pá em Terra, a planta madura em Plantar, setas em Mover e lixeira em Excluir.
+
 ## O que já existe
 
-- `game/testes/teste_inicio.tscn`: o primeiro plantio. A área jogável é uma grade de 6 x 6 casas vazias, cercada. Não existe lote pronto: em Colocar terra o jogador escolhe a casa de cada tile (o tile fantasma fica verde onde cabe e vermelho onde não cabe). Depois compra semente na loja, toca na terra para plantar, espera crescer e toca no milho para colher. Cada toque vira uma ordem na fila: o personagem anda até a casa e trabalha com um anel de carregamento acima da cabeça, e o efeito e o custo só valem quando o anel fecha. O painel Primeiros passos acompanha as cinco etapas.
-- `core/farm.gd`: regras puras da fazenda: grade, colocação livre dos tiles, moedas, sementes, plantio e colheita. Cada ação tem uma consulta (`pode_...`) e uma aplicação, e a recusa vem com o motivo.
-- `game/player/farmer.gd`: personagem provisório feito de formas simples, que anda em linha reta até o ponto de trabalho.
-- `ui/action_indicator.gd` e `ui/farm_hud.gd`: o anel de carregamento da ação e a interface do teste (recursos, passos, botões, loja e avisos).
+- `game/testes/teste_inicio.tscn`: o primeiro plantio. A área jogável é uma grade de 6 x 6 casas vazias, cercada. Não existe lote pronto: com a ferramenta Terra o jogador escolhe a casa de cada tile (o tile fantasma fica verde onde cabe e vermelho onde não cabe). Depois compra semente na loja, planta, espera crescer e colhe. Mover leva um tile para outra casa com o que estiver plantado nele, e Excluir apaga o tile de vez, depois de uma confirmação e sem devolver nada. Cada toque vira uma ordem na fila: o personagem anda até a casa e trabalha com um anel de carregamento acima da cabeça, e o efeito e o custo só valem quando o anel fecha. O painel Primeiros passos acompanha as cinco etapas.
+- `core/farm.gd`: regras puras da fazenda: grade, colocação livre, mudança e exclusão dos tiles, moedas, sementes, plantio e colheita. Cada ação tem uma consulta (`pode_...`) e uma aplicação, e a recusa vem com o motivo.
+- `game/player/farmer.gd`: personagem provisório feito de formas simples. Anda em linha reta até um ponto, ou na direção que o teclado manda, sem passar da cerca.
+- `game/world/camera_rig.gd`: câmera em órbita, com giro, inclinação e aproximação suaves. Longe, olha para o centro da área; perto, acompanha o personagem.
+- `ui/farm_hud.gd`, `ui/loja_feirinha.gd` e `ui/action_indicator.gd`: a interface do teste (recursos, passos, barra de ferramentas, botões da câmera, confirmação e avisos), a loja Feirinha e o anel de carregamento da ação. `ui/estilo.gd` e `ui/botao_de_icone.gd` guardam as cores e as peças que as três usam.
+- `game/crops/crop_snapshot.gd`: fotografa a cultura a partir do modelo 3D. As fotos viram as miniaturas da loja e o cursor de plantio.
+- `assets/ui/icones/`: os ícones da interface, em PNG, com a fonte em SVG ao lado.
 - `data/jogo.json`: tamanho da área jogável, moedas iniciais, preço dos tiles, duração de cada ação e velocidade do personagem.
+- `data/loja.json`: abas, filtros e sementes da vitrine da loja. Preço, tempo e colheita vêm de `data/culturas.json`; a semente que ainda não tem cultura aparece como "Em breve".
 - `game/testes/teste_crescimento.tscn`: cinco tiles conectados com milho que cresce em 15 segundos e passa por três fases. Um painel controla a animação: tocar, pausar, arrastar a linha do tempo, pular de fase, colher, velocidade, vento e a comparação entre o vento só nas folhas e o balanço antigo do pé inteiro. Atalhos: Espaço, setas, C e R.
 - `game/crops/crop_plant.gd`: a planta. Um modelo por fase, crescimento contínuo dentro da fase, amassa e estica na troca, brilho quando madura.
 - `core/crop_growth.gd`: regras puras de crescimento, sem nós nem cena. Recebe o instante do plantio e o instante atual.

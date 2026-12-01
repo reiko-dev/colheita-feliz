@@ -31,7 +31,16 @@ python3 tools/gerar_mascara_vento.py assets/models/milho/milho_maduro.glb --part
 
 Sem `--partes` vale só a automática. Um modelo sem máscara balança inteiro como se fosse folha.
 
+## Ícones da interface
+
+`assets/ui/icones/*.png`: 22 ícones de 128 x 128 px com fundo transparente (ponteiro, pá, plantar, mover, excluir, loja, moeda, semente, milho, estrela, relógio, cadeado, gema, mais, menos, fechar, girar para os dois lados, inclinar para cima e para baixo, tela cheia e centralizar). Desenho próprio, em vetor, na paleta da loja Feirinha: contorno marrom escuro `#4a2e1a` e traço marrom `#7a4a2a` nos ícones de um traço só.
+
+- Arquivo de desenho: [Ícones e botões do jogo de fazenda](https://www.figma.com/design/NmlxujVq2xa6IXinZ6Jcs5), no Figma, com um componente `icone/<nome>` por ícone.
+- Fonte no repositório: `assets/ui/icones/fonte/*.svg` (a pasta tem `.gdignore`, o Godot não importa). Os PNGs são esses SVGs renderizados a 2x.
+- Os botões não são imagem: o fundo creme com lábio e o verde da ferramenta em uso são feitos no Godot, em `ui/estilo.gd` e `ui/botao_de_icone.gd`.
+
 ## Pendências
 
 - Reduzir os três modelos para até 1.500 triângulos antes do export para Android.
 - Trocar a textura embutida por um atlas compartilhado quando houver mais culturas.
+- A interface usa a fonte padrão do Godot engrossada. O mockup da loja usa Fredoka e Nunito (licença OFL); para ficar igual, falta colocar os arquivos das fontes no repositório.

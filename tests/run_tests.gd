@@ -7,6 +7,7 @@ extends SceneTree
 
 const CAMINHO_CULTURAS := "res://data/culturas.json"
 const CAMINHO_JOGO := "res://data/jogo.json"
+const CAMINHO_LOJA := "res://data/loja.json"
 
 var _total := 0
 var _falhas := 0
@@ -16,7 +17,9 @@ func _init() -> void:
 	_testar_progresso()
 	_testar_fases()
 	_testar_dados()
+	_testar_dados_da_interface()
 	_testar_fazenda()
+	_testar_mover_e_excluir()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -78,6 +81,45 @@ func _testar_dados() -> void:
 			_conferir(float(fase.get("altura_final", 0.0)) > 0.0, "%s/%s tem altura final" % [id, fase.get("id", "?")])
 		if fases.size() >= 1:
 			_conferir(_perto(float((fases[0] as Dictionary).get("inicio", -1.0)), 0.0), "%s começa na fase 0.0" % id)
+
+
+func _testar_dados_da_interface() -> void:
+	# Toda ação que a cena usa tem nome, duração e ícone no anel de carregamento.
+	var jogo: Variant = JSON.parse_string(FileAccess.get_file_as_string(CAMINHO_JOGO))
+	_conferir(typeof(jogo) == TYPE_DICTIONARY, "jogo.json é um objeto")
+	if typeof(jogo) == TYPE_DICTIONARY:
+		var acoes: Dictionary = (jogo as Dictionary).get("acoes", {})
+		for tipo: String in ["colocar_terra", "plantar", "colher", "mover", "excluir"]:
+			var acao: Dictionary = acoes.get(tipo, {})
+			_conferir(String(acao.get("nome", "")) != "", "a ação %s tem nome" % tipo)
+			_conferir(float(acao.get("duracao_s", 0.0)) > 0.0, "a ação %s tem duração" % tipo)
+			_conferir(ActionIndicator.ICONES.has(tipo), "a ação %s tem ícone" % tipo)
+	for tipo: String in ActionIndicator.ICONES:
+		var caminho := Estilo.CAMINHO_DOS_ICONES % String(ActionIndicator.ICONES[tipo])
+		_conferir(ResourceLoader.exists(caminho), "o ícone de %s existe" % tipo)
+
+	# A vitrine da loja: abas, filtros e sementes com categoria que existe.
+	var loja: Variant = JSON.parse_string(FileAccess.get_file_as_string(CAMINHO_LOJA))
+	_conferir(typeof(loja) == TYPE_DICTIONARY, "loja.json é um objeto")
+	if typeof(loja) != TYPE_DICTIONARY:
+		return
+	var dados: Dictionary = loja
+	var abas: Array = dados.get("abas", [])
+	var filtros: Array = dados.get("filtros", [])
+	_conferir(abas.has(dados.get("aba_inicial", "")), "a aba inicial da loja é uma das abas")
+	_conferir(filtros.size() >= 1, "a loja tem pelo menos um filtro")
+	var sementes: Array = dados.get("sementes", [])
+	var ids := {}
+	for semente: Dictionary in sementes:
+		var id := String(semente.get("id", ""))
+		_conferir(id != "" and not ids.has(id), "a semente %s da loja tem id único" % id)
+		ids[id] = true
+		_conferir(String(semente.get("nome", "")) != "", "a semente %s da loja tem nome" % id)
+		_conferir(filtros.has(semente.get("categoria", "")), "a categoria de %s é um dos filtros" % id)
+	var culturas: Variant = JSON.parse_string(FileAccess.get_file_as_string(CAMINHO_CULTURAS))
+	if typeof(culturas) == TYPE_DICTIONARY:
+		for id: String in culturas:
+			_conferir(ids.has(id), "a cultura %s aparece na loja" % id)
 
 
 func _fazenda_de_teste(moedas: int = 40) -> Farm:
@@ -155,3 +197,46 @@ func _testar_fazenda() -> void:
 		var definicao: Dictionary = dados.get("acoes", {}).get(acao, {})
 		_conferir(float(definicao.get("duracao_s", 0.0)) > 0.0, "a ação %s tem duração" % acao)
 		_conferir(String(definicao.get("nome", "")) != "", "a ação %s tem nome" % acao)
+
+
+func _testar_mover_e_excluir() -> void:
+	var fazenda := _fazenda_de_teste()
+	fazenda.colocar_terra(Vector2i(0, 0))
+	fazenda.colocar_terra(Vector2i(1, 0))
+	fazenda.comprar_semente("milho", 1)
+	fazenda.plantar(Vector2i(0, 0), "milho", 50.0)
+	var moedas := fazenda.moedas
+
+	# Mover: o tile inteiro vai para outra casa, com o que tem plantado.
+	_conferir(fazenda.mover_tile(Vector2i(2, 2), Vector2i(3, 2))["motivo"] == Farm.RECUSA_SEM_TERRA, "recusa mover casa sem tile")
+	_conferir(fazenda.mover_tile(Vector2i(0, 0), Vector2i(1, 0))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "recusa mover para casa ocupada")
+	_conferir(fazenda.mover_tile(Vector2i(0, 0), Vector2i(0, 0))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "recusa mover para a mesma casa")
+	_conferir(fazenda.mover_tile(Vector2i(0, 0), Vector2i(9, 9))["motivo"] == Farm.RECUSA_FORA_DA_AREA, "recusa mover para fora da área")
+	_conferir(fazenda.estado_da_casa(Vector2i(0, 0)) == Farm.Estado.PLANTADO, "movimento recusado deixa o tile onde estava")
+	_conferir(fazenda.mover_tile(Vector2i(0, 0), Vector2i(3, 2))["ok"], "move o tile plantado para uma casa livre")
+	_conferir(fazenda.estado_da_casa(Vector2i(0, 0)) == Farm.Estado.LIVRE, "a casa de origem fica livre")
+	_conferir(fazenda.estado_da_casa(Vector2i(3, 2)) == Farm.Estado.PLANTADO, "o destino recebe o tile plantado")
+	_conferir(_perto(fazenda.plantado_em(Vector2i(3, 2)), 50.0), "o plantio continua contando do mesmo instante")
+	_conferir(fazenda.moedas == moedas, "mover não custa nada")
+	_conferir(fazenda.colocar_terra(Vector2i(0, 0))["ok"], "a casa liberada aceita um tile novo")
+	moedas = fazenda.moedas
+
+	# Excluir: perda total, sem devolução.
+	var colhido := fazenda.quantidade_colhida("milho")
+	var sementes := fazenda.quantidade_de_sementes("milho")
+	_conferir(fazenda.remover_tile(Vector2i(2, 2))["motivo"] == Farm.RECUSA_SEM_TERRA, "recusa excluir casa sem tile")
+	var exclusao := fazenda.remover_tile(Vector2i(3, 2))
+	_conferir(exclusao["ok"], "exclui o tile plantado")
+	_conferir(String(exclusao.get("cultura", "")) == "milho", "diz o que estava plantado no tile excluído")
+	_conferir(fazenda.estado_da_casa(Vector2i(3, 2)) == Farm.Estado.LIVRE, "a casa excluída fica livre")
+	_conferir(fazenda.moedas == moedas, "excluir não devolve moedas")
+	_conferir(fazenda.quantidade_de_sementes("milho") == sementes, "excluir não devolve semente")
+	_conferir(fazenda.quantidade_colhida("milho") == colhido, "excluir não rende colheita")
+	_conferir(not fazenda.esta_madura(Vector2i(3, 2), 9999.0), "o que estava plantado some junto")
+
+	# Excluir não barateia o próximo tile.
+	var sozinha := _fazenda_de_teste()
+	sozinha.colocar_terra(Vector2i(0, 0))
+	sozinha.remover_tile(Vector2i(0, 0))
+	_conferir(sozinha.preco_do_proximo_tile() == 10, "excluir o primeiro tile não devolve o tile grátis")
+	_conferir(sozinha.colocar_terra(Vector2i(0, 0))["ok"] and sozinha.moedas == 30, "a casa excluída aceita tile novo, cobrado")

@@ -27,6 +27,8 @@ var moedas := 0
 ## Sementes e colheita guardadas, por id de cultura.
 var sementes: Dictionary = {}
 var colheita: Dictionary = {}
+## Quantos tiles já foram colocados na vida da fazenda. Só sobe: excluir um tile
+## não devolve o tile grátis nem barateia o próximo.
 var tiles_colocados := 0
 
 var _preco_primeiro_tile := 0
@@ -129,6 +131,44 @@ func colocar_terra(casa: Vector2i) -> Dictionary:
 	moedas -= int(resultado["preco"])
 	tiles_colocados += 1
 	_casas[casa] = {"estado": Estado.TERRA, "cultura": "", "plantado_em": 0.0}
+	return resultado
+
+
+# --- Mover e excluir tile ---
+
+## O tile inteiro muda de casa, com o que estiver plantado nele. Não custa nada.
+func pode_mover_tile(de: Vector2i, para: Vector2i) -> Dictionary:
+	if estado_da_casa(de) == Estado.LIVRE:
+		return _recusa(RECUSA_SEM_TERRA)
+	if not dentro_da_area(para):
+		return _recusa(RECUSA_FORA_DA_AREA)
+	if estado_da_casa(para) != Estado.LIVRE:
+		return _recusa(RECUSA_CASA_OCUPADA)
+	return _aceita({"cultura": cultura_da_casa(de)})
+
+
+func mover_tile(de: Vector2i, para: Vector2i) -> Dictionary:
+	var resultado := pode_mover_tile(de, para)
+	if not resultado["ok"]:
+		return resultado
+	_casas[para] = _casas[de]
+	_casas.erase(de)
+	return resultado
+
+
+func pode_remover_tile(casa: Vector2i) -> Dictionary:
+	if estado_da_casa(casa) == Estado.LIVRE:
+		return _recusa(RECUSA_SEM_TERRA)
+	return _aceita({"cultura": cultura_da_casa(casa)})
+
+
+## Exclui o tile e o que estiver plantado nele. A perda é total: não devolve
+## moedas, semente nem colheita. A casa volta a ficar livre.
+func remover_tile(casa: Vector2i) -> Dictionary:
+	var resultado := pode_remover_tile(casa)
+	if not resultado["ok"]:
+		return resultado
+	_casas.erase(casa)
 	return resultado
 
 

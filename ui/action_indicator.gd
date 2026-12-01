@@ -6,9 +6,18 @@ extends Control
 
 const RAIO := 30.0
 const ESPESSURA := 7.0
-const COR_FUNDO := Color(0.17, 0.11, 0.08, 0.88)
-const COR_TRILHO := Color(1.0, 1.0, 1.0, 0.20)
-const COR_ANEL := Color(1.0, 0.82, 0.30)
+const LADO_DO_ICONE := 38.0
+const COR_FUNDO := Color("fbf6ea")
+const COR_TRILHO := Color("e6d5b0")
+const COR_ANEL := Color("3f8a24")
+## Ícone de cada ação (chave de data/jogo.json), em assets/ui/icones.
+const ICONES := {
+	"colocar_terra": "pa",
+	"plantar": "plantar",
+	"colher": "milho",
+	"mover": "mover",
+	"excluir": "excluir",
+}
 
 var _progresso := 0.0
 var _tipo := ""
@@ -87,35 +96,7 @@ func _draw() -> void:
 	if _progresso > 0.0:
 		var inicio := -PI * 0.5
 		draw_arc(Vector2.ZERO, RAIO, inicio, inicio + TAU * _progresso, 64, COR_ANEL, ESPESSURA, true)
-	match _tipo:
-		"colocar_terra":
-			_desenhar_terra()
-		"plantar":
-			_desenhar_broto()
-		"colher":
-			_desenhar_espiga()
-
-
-func _desenhar_terra() -> void:
-	draw_rect(Rect2(-14.0, -9.0, 28.0, 18.0), Color(0.55, 0.36, 0.23))
-	for y: float in [-4.0, 1.0, 6.0]:
-		draw_line(Vector2(-14.0, y), Vector2(14.0, y), Color(0.36, 0.22, 0.15), 2.0)
-
-
-func _desenhar_broto() -> void:
-	var verde := Color(0.50, 0.82, 0.32)
-	draw_line(Vector2(0.0, 13.0), Vector2(0.0, -2.0), verde, 3.0, true)
-	draw_circle(Vector2(-7.0, -6.0), 6.5, verde)
-	draw_circle(Vector2(7.0, -8.0), 6.5, verde)
-
-
-func _desenhar_espiga() -> void:
-	var palha := Color(0.50, 0.82, 0.32)
-	draw_colored_polygon(
-		PackedVector2Array([Vector2(-11.0, 2.0), Vector2(0.0, 14.0), Vector2(11.0, 2.0), Vector2(0.0, 8.0)]),
-		palha
-	)
-	var grao := Color(1.0, 0.80, 0.26)
-	draw_circle(Vector2(0.0, 4.0), 7.0, grao)
-	draw_circle(Vector2(0.0, -3.0), 6.5, grao)
-	draw_circle(Vector2(0.0, -9.0), 5.0, grao)
+	if ICONES.has(_tipo):
+		var figura := Estilo.icone(String(ICONES[_tipo]))
+		if figura != null:
+			draw_texture_rect(figura, Rect2(-LADO_DO_ICONE * 0.5, -LADO_DO_ICONE * 0.5, LADO_DO_ICONE, LADO_DO_ICONE), false)
