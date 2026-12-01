@@ -54,6 +54,7 @@ var _defasar := false
 var _auto_colher_em := -1.0
 var _auto_reiniciar_em := -1.0
 var _maduras := 0
+var _demonstracao := false
 
 var _botao_tocar: Button
 var _botao_colher: Button
@@ -65,8 +66,11 @@ var _rotulo_vento: Label
 
 func _ready() -> void:
 	if "--demo" in OS.get_cmdline_user_args():
+		# Demonstração para gravar: roda sozinha e ignora mouse e teclado.
 		_ciclo_automatico = true
 		_defasar = true
+		_demonstracao = true
+		get_viewport().gui_disable_input = true
 
 	var culturas := _carregar_culturas()
 	_cultura = culturas.get("milho", {})
@@ -118,7 +122,7 @@ func _process(delta: float) -> void:
 
 func _unhandled_key_input(evento: InputEvent) -> void:
 	var tecla := evento as InputEventKey
-	if tecla == null or not tecla.pressed or tecla.echo:
+	if _demonstracao or tecla == null or not tecla.pressed or tecla.echo:
 		return
 	match tecla.keycode:
 		KEY_SPACE:
