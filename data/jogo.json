@@ -6,8 +6,7 @@
 	},
 	"economia": {
 		"moedas_iniciais": 40,
-		"preco_primeiro_tile": 0,
-		"preco_tile": 10
+		"sementes_iniciais": { "milho": 4 }
 	},
 	"acoes": {
 		"colocar_terra": { "nome": "Colocando terra", "duracao_s": 1.5 },

@@ -122,10 +122,11 @@ var _tempo_da_acao := 0.0
 var _duracao_da_acao := 1.0
 
 # Passos do painel "Primeiros passos" que não saem direto do estado da fazenda.
-var _comprou := false
 var _plantou := false
 var _cresceu := false
 var _colheu := false
+var _vendeu := false
+var _comprou := false
 
 
 func _ready() -> void:
@@ -449,7 +450,7 @@ func _pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA) -> bool:
 
 
 ## Texto do motivo para não aceitar a ordem agora, ou vazio se pode. Leva em
-## conta as moedas e as sementes já comprometidas com ordens que estão na fila.
+## conta as sementes já comprometidas com ordens que estão na fila.
 func _recusa_ao_pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA) -> String:
 	if _tem_ordem_na_casa(casa):
 		return "Essa casa já está na fila."
@@ -459,9 +460,6 @@ func _recusa_ao_pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA
 				return _texto_da_recusa({"motivo": Farm.RECUSA_FORA_DA_AREA})
 			if _fazenda.estado_da_casa(casa) != Farm.Estado.LIVRE:
 				return _texto_da_recusa({"motivo": Farm.RECUSA_CASA_OCUPADA})
-			var falta := _preco_do_proximo_tile() - _moedas_livres()
-			if falta > 0:
-				return _texto_da_recusa({"motivo": Farm.RECUSA_SEM_MOEDAS, "falta": falta})
 		ACAO_PLANTAR:
 			var plantio := _fazenda.pode_plantar(casa, CULTURA)
 			if not plantio["ok"] and plantio["motivo"] != Farm.RECUSA_SEM_SEMENTE:
@@ -507,7 +505,7 @@ func _ao_chegar() -> void:
 		return
 	var tipo := String(_ordem["tipo"])
 	var casa: Vector2i = _ordem["casa"]
-	# Confere de novo: moedas e estado podem ter mudado durante a caminhada.
+	# Confere de novo: o estado pode ter mudado durante a caminhada.
 	var conferencia := _consultar(_ordem)
 	if not conferencia.get("ok", false):
 		_hud.mostrar_aviso(_texto_da_recusa(conferencia, tipo))
@@ -646,19 +644,6 @@ func _ordem_usa_a_casa(ordem: Dictionary, casa: Vector2i) -> bool:
 	return ordem["casa"] == casa or ordem.get("destino", SEM_CASA) == casa
 
 
-## Preço do tile que seria pedido agora, depois dos que já estão na fila.
-func _preco_do_proximo_tile() -> int:
-	return _fazenda.preco_do_tile(_fazenda.tiles_colocados + _pendentes(ACAO_TERRA))
-
-
-## Moedas que sobram depois de pagar os tiles que já estão na fila.
-func _moedas_livres() -> int:
-	var total := _fazenda.moedas
-	for i in _pendentes(ACAO_TERRA):
-		total -= _fazenda.preco_do_tile(_fazenda.tiles_colocados + i)
-	return total
-
-
 func _alguma_casa_madura() -> bool:
 	for casa in _fazenda.casas_com_terra():
 		if _fazenda.esta_madura(casa, _relogio):
@@ -676,7 +661,11 @@ func _texto_da_recusa(resultado: Dictionary, tipo: String = "") -> String:
 		Farm.RECUSA_SEM_MOEDAS:
 			return "Faltam %s." % _moedas_por_extenso(int(resultado.get("falta", 0)))
 		Farm.RECUSA_SEM_SEMENTE:
+			if _fazenda.moedas < _fazenda.preco_da_semente(CULTURA) and _fazenda.quantidade_colhida(CULTURA) > 0:
+				return "Você não tem semente de milho. Venda o milho colhido e compre na loja."
 			return "Você não tem semente de milho. Compre na loja."
+		Farm.RECUSA_SEM_COLHEITA:
+			return "Você não tem milho colhido para vender."
 		Farm.RECUSA_SEM_TERRA:
 			if tipo == ACAO_MOVER:
 				return "Aqui não tem tile para mover."
@@ -719,9 +708,7 @@ func _escolher_ferramenta(ferramenta: Ferramenta) -> void:
 func _dica_da_ferramenta() -> String:
 	match _ferramenta:
 		Ferramenta.TERRA:
-			var preco := _preco_do_proximo_tile()
-			var texto_do_preco := "grátis" if preco <= 0 else _moedas_por_extenso(preco)
-			return "Toque numa casa livre. Próximo tile: %s." % texto_do_preco
+			return "Toque numa casa livre para colocar um tile de terra."
 		Ferramenta.PLANTAR:
 			var sementes := _fazenda.quantidade_de_sementes(CULTURA) - _pendentes(ACAO_PLANTAR)
 			return "Toque na terra para plantar. Sementes de milho: %d." % maxi(0, sementes)
@@ -828,14 +815,28 @@ func _ao_pedir_compra(cultura: String, quantidade: int) -> void:
 	_atualizar_interface()
 
 
+## Vende de uma vez todo o milho colhido.
+func _ao_pedir_venda() -> void:
+	var quantidade := _fazenda.quantidade_colhida(CULTURA)
+	var resultado := _fazenda.vender(CULTURA, quantidade)
+	if not resultado["ok"]:
+		_hud.mostrar_aviso(_texto_da_recusa({"motivo": Farm.RECUSA_SEM_COLHEITA}))
+		return
+	_vendeu = true
+	_hud.mostrar_aviso("Vendeu %d de milho por %s." % [quantidade, _moedas_por_extenso(int(resultado["valor"]))])
+	_atualizar_interface()
+
+
 func _atualizar_interface() -> void:
+	var colhido := _fazenda.quantidade_colhida(CULTURA)
 	_hud.atualizar_recursos(
 		_fazenda.moedas,
 		_fazenda.quantidade_de_sementes(CULTURA),
-		_fazenda.quantidade_colhida(CULTURA)
+		colhido,
+		colhido * _fazenda.preco_de_venda(CULTURA)
 	)
 	_hud.loja.atualizar_saldo(_fazenda.moedas)
-	_hud.atualizar_passos([_fazenda.tiles_colocados > 0, _comprou, _plantou, _cresceu, _colheu])
+	_hud.atualizar_passos([_fazenda.tiles_colocados > 0, _plantou, _cresceu, _colheu, _vendeu, _comprou])
 	_hud.definir_ferramenta(NOMES_DAS_FERRAMENTAS[_ferramenta], _dica_da_ferramenta())
 	_hud.definir_cancelar_visivel(_ocupado())
 
@@ -1341,6 +1342,7 @@ func _montar_interface(culturas: Dictionary) -> void:
 	add_child(_hud)
 	_hud.pediu_ferramenta.connect(_ao_pedir_ferramenta)
 	_hud.pediu_loja.connect(_abrir_loja)
+	_hud.pediu_venda.connect(_ao_pedir_venda)
 	_hud.pediu_cancelar.connect(_cancelar_tudo)
 	_hud.pediu_camera.connect(_ao_pedir_camera)
 	_hud.respondeu_confirmacao.connect(_ao_responder_confirmacao)
@@ -1451,6 +1453,11 @@ func _rodar_demonstracao() -> void:
 		_pedir(ACAO_COLHER, casa)
 	_tem_foco = false
 	await _esperar_ficar_livre()
+
+	# Vender: o milho colhido vira moedas.
+	await _esperar(1.2)
+	_ao_pedir_venda()
+	await _esperar(1.6)
 
 	# Excluir: o tile que sobrou, ainda com milho, some de vez.
 	await _esperar(0.5)

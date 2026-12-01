@@ -9,6 +9,7 @@ extends CanvasLayer
 
 signal pediu_ferramenta(nome: String)
 signal pediu_loja
+signal pediu_venda
 signal pediu_cancelar
 signal pediu_camera(acao: String)
 signal respondeu_confirmacao(aceitou: bool)
@@ -20,10 +21,11 @@ const COR_PENDENTE := Color("e6d5b0")
 const ALTURA_DO_AVISO := 78.0
 const PASSOS: Array[String] = [
 	"Coloque um tile de terra",
-	"Compre semente na loja",
 	"Plante o milho",
 	"Espere crescer",
 	"Colha",
+	"Venda o milho",
+	"Compre mais semente na loja",
 ]
 ## Ferramentas da barra: nome que vai no sinal, ícone e rótulo.
 const FERRAMENTAS: Array[Array] = [
@@ -51,6 +53,7 @@ var _raiz: Control
 var _rotulo_moedas: Label
 var _rotulo_sementes: Label
 var _rotulo_colhido: Label
+var _botao_vender: Button
 var _marcas_dos_passos: Array[Panel] = []
 var _rotulos_dos_passos: Array[Label] = []
 var _botoes_de_ferramenta: Dictionary = {}
@@ -102,10 +105,15 @@ func _init() -> void:
 
 # --- O que a cena manda mostrar ---
 
-func atualizar_recursos(moedas: int, sementes: int, colhido: int) -> void:
+## `valor_da_venda` é quanto rende vender tudo o que está colhido. O botão de
+## vender só aparece quando há o que vender.
+func atualizar_recursos(moedas: int, sementes: int, colhido: int, valor_da_venda: int = 0) -> void:
 	_rotulo_moedas.text = str(moedas)
 	_rotulo_sementes.text = str(sementes)
 	_rotulo_colhido.text = str(colhido)
+	_botao_vender.visible = colhido > 0
+	_botao_vender.text = "Vender por %d" % valor_da_venda
+	_botao_vender.tooltip_text = "Vende todo o milho colhido"
 
 
 ## `feitos` tem um booleano por passo, na ordem de PASSOS.
@@ -203,6 +211,14 @@ func _montar_recursos() -> void:
 	_rotulo_moedas = _criar_recurso(linha, "moeda", "Moedas")
 	_rotulo_sementes = _criar_recurso(linha, "semente", "Sementes de milho")
 	_rotulo_colhido = _criar_recurso(linha, "milho", "Milho colhido")
+	_botao_vender = Estilo.botao_de_texto("Vender", Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE)
+	_botao_vender.name = "Vender"
+	_botao_vender.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_botao_vender.icon = Estilo.icone("moeda")
+	_botao_vender.add_theme_constant_override("icon_max_width", 24)
+	_botao_vender.visible = false
+	_botao_vender.pressed.connect(func() -> void: pediu_venda.emit())
+	linha.add_child(_botao_vender)
 
 
 func _criar_recurso(pai: Control, nome_do_icone: String, dica: String) -> Label:

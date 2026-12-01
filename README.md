@@ -33,14 +33,14 @@ Cada ferramenta troca o cursor do mouse: pá em Terra, a planta madura em Planta
 
 ## O que já existe
 
-- `game/testes/teste_inicio.tscn`: o primeiro plantio. A área jogável é uma grade de 6 x 6 casas vazias, cercada. Não existe lote pronto: com a ferramenta Terra o jogador escolhe a casa de cada tile (o tile fantasma fica verde onde cabe e vermelho onde não cabe). Depois compra semente na loja, planta, espera crescer e colhe. Mover leva um tile para outra casa com o que estiver plantado nele, e Excluir apaga o tile de vez, depois de uma confirmação e sem devolver nada. Cada toque vira uma ordem na fila: o personagem anda até a casa e trabalha com um anel de carregamento acima da cabeça, e o efeito e o custo só valem quando o anel fecha. O painel Primeiros passos acompanha as cinco etapas.
-- `core/farm.gd`: regras puras da fazenda: grade, colocação livre, mudança e exclusão dos tiles, moedas, sementes, plantio e colheita. Cada ação tem uma consulta (`pode_...`) e uma aplicação, e a recusa vem com o motivo.
+- `game/testes/teste_inicio.tscn`: o primeiro plantio. A área jogável é uma grade de 6 x 6 casas vazias, cercada. Não existe lote pronto: com a ferramenta Terra o jogador escolhe a casa de cada tile (o tile fantasma fica verde onde cabe e vermelho onde não cabe). A partida começa com 4 sementes de milho e colocar tile não custa moedas: o jogador planta, espera crescer, colhe, vende o milho no botão ao lado dos recursos e compra mais semente na loja. Mover leva um tile para outra casa com o que estiver plantado nele, e Excluir apaga o tile de vez, depois de uma confirmação e sem devolver nada. Cada toque vira uma ordem na fila: o personagem anda até a casa e trabalha com um anel de carregamento acima da cabeça, e o efeito e o custo só valem quando o anel fecha. O painel Primeiros passos acompanha as seis etapas.
+- `core/farm.gd`: regras puras da fazenda: grade, colocação livre, mudança e exclusão dos tiles, moedas, sementes, plantio, colheita e venda. Colocar tile não custa moedas; elas saem na compra de semente e entram na venda da colheita. Cada ação tem uma consulta (`pode_...`) e uma aplicação, e a recusa vem com o motivo.
 - `game/player/farmer.gd`: personagem provisório feito de formas simples. Anda em linha reta até um ponto, ou na direção que o teclado manda, sem passar da cerca.
 - `game/world/camera_rig.gd`: câmera em órbita, com giro, inclinação e aproximação suaves. Longe, olha para o centro da área; perto, acompanha o personagem.
 - `ui/farm_hud.gd`, `ui/loja_feirinha.gd` e `ui/action_indicator.gd`: a interface do teste (recursos, passos, barra de ferramentas, botões da câmera, confirmação e avisos), a loja Feirinha e o anel de carregamento da ação. `ui/estilo.gd` e `ui/botao_de_icone.gd` guardam as cores e as peças que as três usam.
 - `game/crops/crop_snapshot.gd`: fotografa a cultura a partir do modelo 3D. As fotos viram as miniaturas da loja e o cursor de plantio.
 - `assets/ui/icones/`: os ícones da interface, em PNG, com a fonte em SVG ao lado.
-- `data/jogo.json`: tamanho da área jogável, moedas iniciais, preço dos tiles, duração de cada ação e velocidade do personagem.
+- `data/jogo.json`: tamanho da área jogável, moedas e sementes iniciais, duração de cada ação e velocidade do personagem.
 - `data/loja.json`: abas, filtros e sementes da vitrine da loja. Preço, tempo e colheita vêm de `data/culturas.json`; a semente que ainda não tem cultura aparece como "Em breve".
 - `game/testes/teste_crescimento.tscn`: cinco tiles conectados com milho que cresce em 15 segundos e passa por três fases. Um painel controla a animação: tocar, pausar, arrastar a linha do tempo, pular de fase, colher, velocidade, vento e a comparação entre o vento só nas folhas e o balanço antigo do pé inteiro. Atalhos: Espaço, setas, C e R.
 - `game/crops/crop_plant.gd`: a planta. Um modelo por fase, crescimento contínuo dentro da fase, amassa e estica na troca, brilho quando madura.
@@ -48,7 +48,7 @@ Cada ferramenta troca o cursor do mouse: pá em Terra, a planta madura em Planta
 - `shaders/planta_toon.gdshader`: luz em duas faixas, saturação e vento no vértice. O caule e as espigas ficam quase parados e só as folhas batem, guiadas por uma máscara gravada em cada modelo.
 - `tools/gerar_mascara_vento.py`: grava essa máscara no GLB (precisa de Python com numpy e Pillow).
 - `shaders/solo_e_grama.gdshader`: chão único com grama e terra. Os tiles ficam no nível do chão e se unem aos vizinhos, sem borda entre eles.
-- `data/culturas.json`: tempo, fases, modelos, alturas, preço da semente e colheita por tile de cada cultura.
+- `data/culturas.json`: tempo, fases, modelos, alturas, preço da semente, colheita por tile e preço de venda de cada cultura.
 
 ## Estrutura
 
