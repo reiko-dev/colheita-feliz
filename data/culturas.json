@@ -40,7 +40,7 @@
 		"artigo": "a",
 		"categoria": "Hortaliças",
 		"tempo_crescimento_s": 25.0,
-		"preco_semente": 8,
+		"preco_semente": 10,
 		"colheita_por_tile": 9,
 		"preco_venda": 2,
 		"plantas_por_lado": 3,
@@ -71,6 +71,161 @@
 				"altura_inicial": 0.9,
 				"altura_final": 0.9,
 				"enterrar": 0.62
+			}
+		]
+	},
+	"alface": {
+		"nome": "Alface",
+		"artigo": "a",
+		"categoria": "Hortaliças",
+		"tempo_crescimento_s": 20.0,
+		"preco_semente": 4,
+		"colheita_por_tile": 9,
+		"preco_venda": 1,
+		"plantas_por_lado": 3,
+		"fases": [
+			{
+				"id": "broto",
+				"nome": "Broto",
+				"modelo": "res://assets/models/alface/alface.glb",
+				"inicio": 0.0,
+				"altura_inicial": 0.06,
+				"altura_final": 0.1,
+				"enterrar": 0.3
+			},
+			{
+				"id": "jovem",
+				"nome": "Jovem",
+				"modelo": "res://assets/models/alface/alface.glb",
+				"inicio": 0.35,
+				"altura_inicial": 0.1,
+				"altura_final": 0.14
+			},
+			{
+				"id": "maduro",
+				"nome": "Madura",
+				"modelo": "res://assets/models/alface/alface.glb",
+				"inicio": 1.0,
+				"altura_inicial": 0.17,
+				"altura_final": 0.17
+			}
+		]
+	},
+	"tomate": {
+		"nome": "Tomate",
+		"artigo": "o",
+		"categoria": "Hortaliças",
+		"tempo_crescimento_s": 40.0,
+		"preco_semente": 14,
+		"colheita_por_tile": 9,
+		"preco_venda": 3,
+		"plantas_por_lado": 3,
+		"fases": [
+			{
+				"id": "broto",
+				"nome": "Broto",
+				"modelo": "res://assets/models/tomate/tomate.glb",
+				"inicio": 0.0,
+				"altura_inicial": 0.3,
+				"altura_final": 0.45,
+				"enterrar": 0.35,
+				"fruto_verde": 1.0
+			},
+			{
+				"id": "jovem",
+				"nome": "Jovem",
+				"modelo": "res://assets/models/tomate/tomate.glb",
+				"inicio": 0.35,
+				"altura_inicial": 0.6,
+				"altura_final": 0.85,
+				"fruto_verde": 0.8
+			},
+			{
+				"id": "maduro",
+				"nome": "Maduro",
+				"modelo": "res://assets/models/tomate/tomate.glb",
+				"inicio": 1.0,
+				"altura_inicial": 1.0,
+				"altura_final": 1.0
+			}
+		]
+	},
+	"morango": {
+		"nome": "Morango",
+		"artigo": "o",
+		"categoria": "Frutas",
+		"tempo_crescimento_s": 60.0,
+		"preco_semente": 24,
+		"colheita_por_tile": 9,
+		"preco_venda": 5,
+		"plantas_por_lado": 3,
+		"fases": [
+			{
+				"id": "broto",
+				"nome": "Broto",
+				"modelo": "res://assets/models/morango/morango.glb",
+				"inicio": 0.0,
+				"altura_inicial": 0.2,
+				"altura_final": 0.3,
+				"enterrar": 0.3,
+				"fruto_verde": 1.0
+			},
+			{
+				"id": "jovem",
+				"nome": "Jovem",
+				"modelo": "res://assets/models/morango/morango.glb",
+				"inicio": 0.35,
+				"altura_inicial": 0.35,
+				"altura_final": 0.5,
+				"fruto_verde": 0.8
+			},
+			{
+				"id": "maduro",
+				"nome": "Maduro",
+				"modelo": "res://assets/models/morango/morango.glb",
+				"inicio": 1.0,
+				"altura_inicial": 0.6,
+				"altura_final": 0.6
+			}
+		]
+	},
+	"abobora": {
+		"nome": "Abóbora",
+		"artigo": "a",
+		"categoria": "Hortaliças",
+		"tempo_crescimento_s": 90.0,
+		"preco_semente": 30,
+		"colheita_por_tile": 4,
+		"preco_venda": 15,
+		"plantas_por_lado": 2,
+		"fases": [
+			{
+				"id": "broto",
+				"nome": "Broto",
+				"modelo": "res://assets/models/abobora/abobora.glb",
+				"inicio": 0.0,
+				"altura_inicial": 0.2,
+				"altura_final": 0.3,
+				"enterrar": 0.45,
+				"fruto_verde": 1.0
+			},
+			{
+				"id": "jovem",
+				"nome": "Jovem",
+				"modelo": "res://assets/models/abobora/abobora.glb",
+				"inicio": 0.35,
+				"altura_inicial": 0.4,
+				"altura_final": 0.65,
+				"enterrar": 0.1,
+				"fruto_verde": 0.85
+			},
+			{
+				"id": "maduro",
+				"nome": "Madura",
+				"modelo": "res://assets/models/abobora/abobora.glb",
+				"inicio": 1.0,
+				"altura_inicial": 0.8,
+				"altura_final": 0.8
 			}
 		]
 	}

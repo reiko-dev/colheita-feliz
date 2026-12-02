@@ -16,6 +16,10 @@ uniform vec3 cor_sombra : source_color = vec3(0.47, 0.55, 0.80);
 uniform float limiar_luz : hint_range(-1.0, 1.0) = 0.0;
 uniform float suavidade : hint_range(0.001, 0.5) = 0.05;
 
+// Fruto ainda verde: 1 pinta de verde tudo o que a máscara marca como fruto
+// (canal B), 0 mostra a cor madura. As fases novas das culturas usam isso.
+uniform float fruto_verde : hint_range(0.0, 1.0) = 0.0;
+
 group_uniforms maduro;
 uniform vec3 cor_brilho : source_color = vec3(1.0, 0.84, 0.36);
 uniform float brilho_maduro : hint_range(0.0, 1.0) = 0.0;
@@ -39,6 +43,7 @@ uniform float folha_vertical : hint_range(0.0, 0.2) = 0.05;
 
 // Altura do ponto no mundo, para cortar o que fica abaixo do chão.
 varying float altura_no_mundo;
+varying float peso_fruto;
 
 void vertex() {
 	// Com world_vertex_coords, VERTEX já está em coordenadas de mundo.
@@ -74,6 +79,7 @@ void vertex() {
 	VERTEX.y -= dot(desvio, desvio) * 0.5 / max(altura, 0.05);
 	VERTEX.y += sobe * folha_vertical * alcance * vento_so_folhas;
 	altura_no_mundo = VERTEX.y;
+	peso_fruto = COLOR.b;
 }
 
 void fragment() {
@@ -85,6 +91,8 @@ void fragment() {
 	vec3 cor = texture(textura_albedo, UV).rgb;
 	float luminancia = dot(cor, vec3(0.299, 0.587, 0.114));
 	cor = clamp(mix(vec3(luminancia), cor, saturacao) * ganho, 0.0, 1.0);
+	vec3 verde = vec3(0.47, 0.72, 0.27) * (0.55 + 0.7 * luminancia);
+	cor = mix(cor, verde, clamp(peso_fruto * fruto_verde, 0.0, 1.0));
 
 	ALBEDO = cor;
 	ROUGHNESS = 1.0;

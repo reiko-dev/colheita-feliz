@@ -203,6 +203,7 @@ func _mostrar_fase(indice: int) -> void:
 	_malha.mesh = dados["malha"]
 	_malha.transform = dados["transformacao"]
 	_material.set_shader_parameter("textura_albedo", dados["textura"])
+	_material.set_shader_parameter("fruto_verde", clampf(float(fase.get("fruto_verde", 0.0)), 0.0, 1.0))
 	_fase_visual = indice
 	_pivo.visible = true
 
