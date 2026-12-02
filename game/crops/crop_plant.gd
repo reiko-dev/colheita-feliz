@@ -308,7 +308,7 @@ static func _carregar_modelo(caminho: String) -> Dictionary:
 	if _cache_modelos.has(caminho):
 		return _cache_modelos[caminho]
 
-	var dados := {"malha": null, "textura": null, "transformacao": Transform3D.IDENTITY}
+	var dados := {"malha": null, "textura": null, "transformacao": Transform3D.IDENTITY, "largura": 1.0}
 	_cache_modelos[caminho] = dados
 
 	var cena := load(caminho) as PackedScene
@@ -356,6 +356,11 @@ static func _carregar_modelo(caminho: String) -> Dictionary:
 	var centro := soma / float(maxi(quantidade, 1))
 
 	var escala := 1.0 / altura
+	# Maior distância do caule até a borda, dos dois lados: alface e abóbora
+	# são bem mais largas que altas, e a foto da loja precisa caber.
+	var raio := 0.0
+	for ponto in pontos:
+		raio = maxf(raio, Vector2(ponto.x - centro.x, ponto.z - centro.y).length())
 	var ajuste := Transform3D(
 		Basis.from_scale(Vector3(escala, escala, escala)),
 		Vector3(-centro.x, -minimo_y, -centro.y) * escala
@@ -369,8 +374,14 @@ static func _carregar_modelo(caminho: String) -> Dictionary:
 	dados["malha"] = malha
 	dados["textura"] = textura
 	dados["transformacao"] = ajuste * para_raiz
+	dados["largura"] = raio * 2.0 * escala
 	raiz.free()
 	return dados
+
+
+## Largura do modelo (diâmetro em volta do caule) para cada 1 de altura.
+static func largura_por_altura(caminho: String) -> float:
+	return float(_carregar_modelo(caminho).get("largura", 1.0))
 
 
 static func _achar_malha(no: Node) -> MeshInstance3D:

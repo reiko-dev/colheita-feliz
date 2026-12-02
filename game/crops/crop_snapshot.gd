@@ -49,7 +49,9 @@ func fotografar(cultura: Dictionary, progressos: Array, lado_px: int = 256) -> A
 		# Só a parte acima do chão entra na foto.
 		var altura := _altura(cultura, progresso) * (1.0 - _enterrar(cultura, progresso))
 		var alvo := Vector3(0.0, altura * 0.5, 0.0)
-		camera.size = maxf(0.3, altura * 1.3)
+		# A foto cabe a planta inteira, pela altura ou pela largura, o que for maior.
+		var largura := _altura(cultura, progresso) * _largura(cultura, progresso)
+		camera.size = maxf(0.3, maxf(altura, largura * 0.8) * 1.3)
 		camera.look_at_from_position(alvo + DIRECAO_DA_CAMERA.normalized() * 10.0, alvo, Vector3.UP)
 
 		planta.limpar()
@@ -65,6 +67,17 @@ func fotografar(cultura: Dictionary, progressos: Array, lado_px: int = 256) -> A
 
 	palco.queue_free()
 	return fotos
+
+
+func _largura(cultura: Dictionary, progresso: float) -> float:
+	var fases: Array = cultura.get("fases", [])
+	if fases.is_empty():
+		return 1.0
+	var inicios: Array = []
+	for fase: Dictionary in fases:
+		inicios.append(float(fase.get("inicio", 0.0)))
+	var atual: Dictionary = fases[CropGrowth.indice_da_fase(progresso, inicios)]
+	return CropPlant.largura_por_altura(String(atual.get("modelo", "")))
 
 
 func _enterrar(cultura: Dictionary, progresso: float) -> float:
