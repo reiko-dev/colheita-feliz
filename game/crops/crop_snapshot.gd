@@ -46,7 +46,8 @@ func fotografar(cultura: Dictionary, progressos: Array, lado_px: int = 256) -> A
 	palco.add_child(planta)
 
 	for progresso: float in progressos:
-		var altura := _altura(cultura, progresso)
+		# Só a parte acima do chão entra na foto.
+		var altura := _altura(cultura, progresso) * (1.0 - _enterrar(cultura, progresso))
 		var alvo := Vector3(0.0, altura * 0.5, 0.0)
 		camera.size = maxf(0.3, altura * 1.3)
 		camera.look_at_from_position(alvo + DIRECAO_DA_CAMERA.normalized() * 10.0, alvo, Vector3.UP)
@@ -64,6 +65,17 @@ func fotografar(cultura: Dictionary, progressos: Array, lado_px: int = 256) -> A
 
 	palco.queue_free()
 	return fotos
+
+
+func _enterrar(cultura: Dictionary, progresso: float) -> float:
+	var fases: Array = cultura.get("fases", [])
+	if fases.is_empty():
+		return 0.0
+	var inicios: Array = []
+	for fase: Dictionary in fases:
+		inicios.append(float(fase.get("inicio", 0.0)))
+	var atual: Dictionary = fases[CropGrowth.indice_da_fase(progresso, inicios)]
+	return clampf(float(atual.get("enterrar", 0.0)), 0.0, 0.95)
 
 
 ## Altura da planta no progresso pedido, pelas fases de data/culturas.json.

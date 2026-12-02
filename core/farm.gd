@@ -224,7 +224,7 @@ func pode_colher(casa: Vector2i, agora: float) -> Dictionary:
 	var cultura := cultura_da_casa(casa)
 	var falta := CropGrowth.tempo_restante(plantado_em(casa), agora, _duracao(cultura))
 	if falta > 0.0:
-		return _recusa(RECUSA_AINDA_CRESCENDO, {"falta": falta})
+		return _recusa(RECUSA_AINDA_CRESCENDO, {"falta": falta, "cultura": cultura})
 	var dados: Dictionary = _culturas.get(cultura, {})
 	return _aceita({"cultura": cultura, "quantidade": int(dados.get("colheita_por_tile", 1))})
 

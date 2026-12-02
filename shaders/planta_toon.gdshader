@@ -37,6 +37,9 @@ uniform float balanco_do_caule : hint_range(0.0, 1.0) = 0.14;
 uniform float folha_lateral : hint_range(0.0, 0.2) = 0.04;
 uniform float folha_vertical : hint_range(0.0, 0.2) = 0.05;
 
+// Altura do ponto no mundo, para cortar o que fica abaixo do chão.
+varying float altura_no_mundo;
+
 void vertex() {
 	// Com world_vertex_coords, VERTEX já está em coordenadas de mundo.
 	// A cor do vértice é a máscara gravada por tools/gerar_mascara_vento.py:
@@ -70,9 +73,15 @@ void vertex() {
 	// Compensa a altura para a planta dobrar em vez de esticar.
 	VERTEX.y -= dot(desvio, desvio) * 0.5 / max(altura, 0.05);
 	VERTEX.y += sobe * folha_vertical * alcance * vento_so_folhas;
+	altura_no_mundo = VERTEX.y;
 }
 
 void fragment() {
+	// Parte enterrada (broto que só mostra as folhas, raiz da cenoura) não aparece,
+	// nem na foto da loja, que não tem chão.
+	if (altura_no_mundo < base_mundo.y - 0.002) {
+		discard;
+	}
 	vec3 cor = texture(textura_albedo, UV).rgb;
 	float luminancia = dot(cor, vec3(0.299, 0.587, 0.114));
 	cor = clamp(mix(vec3(luminancia), cor, saturacao) * ganho, 0.0, 1.0);

@@ -8,6 +8,7 @@ extends CanvasLayer
 ## pediu, por sinais. Tudo é montado por código e funciona com clique e toque.
 
 signal pediu_ferramenta(nome: String)
+signal pediu_semente(cultura: String)
 signal pediu_loja
 signal pediu_venda
 signal pediu_cancelar
@@ -21,10 +22,10 @@ const COR_PENDENTE := Color("e6d5b0")
 const ALTURA_DO_AVISO := 78.0
 const PASSOS: Array[String] = [
 	"Coloque um tile de terra",
-	"Plante o milho",
+	"Plante uma semente",
 	"Espere crescer",
 	"Colha",
-	"Venda o milho",
+	"Venda a colheita",
 	"Compre mais semente na loja",
 ]
 ## Ferramentas da barra: nome que vai no sinal, ícone e rótulo.
@@ -53,6 +54,16 @@ var _raiz: Control
 var _rotulo_moedas: Label
 var _rotulo_sementes: Label
 var _rotulo_colhido: Label
+var _pilula_sementes: Control
+var _pilula_colhido: Control
+var _icone_sementes: TextureRect
+var _icone_colhido: TextureRect
+## Seletor de sementes, acima da barra, enquanto a ferramenta Plantar está em uso.
+var _seletor: HBoxContainer
+var _botoes_de_semente: Dictionary = {}
+var _ferramenta_atual := ""
+var _culturas: Array = []
+var _semente_escolhida := ""
 var _botao_vender: Button
 var _marcas_dos_passos: Array[Panel] = []
 var _rotulos_dos_passos: Array[Label] = []
@@ -113,7 +124,32 @@ func atualizar_recursos(moedas: int, sementes: int, colhido: int, valor_da_venda
 	_rotulo_colhido.text = str(colhido)
 	_botao_vender.visible = colhido > 0
 	_botao_vender.text = "Vender por %d" % valor_da_venda
-	_botao_vender.tooltip_text = "Vende todo o milho colhido"
+	_botao_vender.tooltip_text = "Vende toda a colheita guardada"
+
+
+## Uma entrada por cultura: {id, nome, sementes, colhido, foto (Texture2D ou nulo)}.
+## `escolhida` é a semente da ferramenta Plantar.
+func atualizar_culturas(culturas: Array, escolhida: String) -> void:
+	_culturas = culturas
+	_semente_escolhida = escolhida
+	var colheita: Array[String] = []
+	var maior := 0
+	var foto_da_maior: Texture2D = null
+	for cultura: Dictionary in culturas:
+		var id := String(cultura["id"])
+		var foto: Texture2D = cultura.get("foto")
+		if id == escolhida:
+			_pilula_sementes.tooltip_text = "Sementes de %s" % String(cultura["nome"]).to_lower()
+			_icone_sementes.texture = foto if foto != null else Estilo.icone("semente")
+		var colhido := int(cultura.get("colhido", 0))
+		if colhido > 0:
+			colheita.append("%d de %s" % [colhido, String(cultura["nome"]).to_lower()])
+			if colhido > maior and foto != null:
+				maior = colhido
+				foto_da_maior = foto
+	_pilula_colhido.tooltip_text = "Colheita guardada: " + (", ".join(colheita) if not colheita.is_empty() else "nada")
+	_icone_colhido.texture = foto_da_maior if foto_da_maior != null else Estilo.icone("milho")
+	_reconstruir_seletor()
 
 
 ## `feitos` tem um booleano por passo, na ordem de PASSOS.
@@ -139,6 +175,8 @@ func definir_ferramenta(nome: String, dica: String = "") -> void:
 		botao.ativo = chave == nome
 	_rotulo_da_dica.text = dica
 	_dica.visible = dica != ""
+	_ferramenta_atual = nome
+	_seletor.visible = nome == "plantar" and _culturas.size() > 1
 
 
 ## O botão some sem sair do lugar, para a barra não andar debaixo do dedo.
@@ -209,8 +247,12 @@ func _montar_recursos() -> void:
 	_raiz.add_child(linha)
 	linha.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 16)
 	_rotulo_moedas = _criar_recurso(linha, "moeda", "Moedas")
-	_rotulo_sementes = _criar_recurso(linha, "semente", "Sementes de milho")
-	_rotulo_colhido = _criar_recurso(linha, "milho", "Milho colhido")
+	_rotulo_sementes = _criar_recurso(linha, "semente", "Sementes")
+	_pilula_sementes = _rotulo_sementes.get_parent().get_parent()
+	_icone_sementes = _rotulo_sementes.get_parent().get_child(0)
+	_rotulo_colhido = _criar_recurso(linha, "milho", "Colheita guardada")
+	_pilula_colhido = _rotulo_colhido.get_parent().get_parent()
+	_icone_colhido = _rotulo_colhido.get_parent().get_child(0)
 	_botao_vender = Estilo.botao_de_texto("Vender", Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE)
 	_botao_vender.name = "Vender"
 	_botao_vender.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -311,6 +353,14 @@ func _montar_ferramentas() -> void:
 	_rotulo_da_dica = Estilo.rotulo("", 17, Estilo.TOLDO_CLARO)
 	_dica.add_child(_rotulo_da_dica)
 
+	_seletor = HBoxContainer.new()
+	_seletor.name = "SeletorDeSementes"
+	_seletor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_seletor.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_seletor.add_theme_constant_override("separation", 8)
+	_seletor.visible = false
+	coluna.add_child(_seletor)
+
 	var barra := HBoxContainer.new()
 	barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	barra.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -338,6 +388,36 @@ func _montar_ferramentas() -> void:
 	_botao_cancelar.pressed.connect(func() -> void: pediu_cancelar.emit())
 	barra.add_child(_botao_cancelar)
 	definir_cancelar_visivel(false)
+
+
+## Um botão por cultura com a foto da planta madura, o nome e quantas
+## sementes sobram. A semente escolhida fica verde. Sem semente, o botão
+## continua tocável: a recusa explica que falta comprar.
+func _reconstruir_seletor() -> void:
+	var ids: Array[String] = []
+	for cultura: Dictionary in _culturas:
+		ids.append(String(cultura["id"]))
+	if ",".join(ids) != ",".join(_botoes_de_semente.keys()):
+		for filho in _seletor.get_children():
+			filho.queue_free()
+		_botoes_de_semente.clear()
+		for id in ids:
+			var botao := BotaoDeIcone.new("semente", id, 86.0, 40.0)
+			botao.name = "Semente_" + id
+			botao.pressed.connect(func() -> void: pediu_semente.emit(id))
+			_seletor.add_child(botao)
+			_botoes_de_semente[id] = botao
+	for cultura: Dictionary in _culturas:
+		var id := String(cultura["id"])
+		var botao: BotaoDeIcone = _botoes_de_semente[id]
+		var foto: Texture2D = cultura.get("foto")
+		var sementes := int(cultura["sementes"])
+		botao.definir_figura(foto if foto != null else Estilo.icone("semente"), 40.0)
+		botao.definir_texto("%s · %d" % [String(cultura["nome"]), sementes])
+		botao.tooltip_text = "%s: %d sementes" % [String(cultura["nome"]), sementes]
+		botao.ativo = id == _semente_escolhida
+		botao.modulate.a = 1.0 if sementes > 0 or botao.ativo else 0.6
+	_seletor.visible = _ferramenta_atual == "plantar" and _culturas.size() > 1
 
 
 func _montar_aviso() -> void:

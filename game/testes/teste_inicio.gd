@@ -24,7 +24,9 @@ const SHADER_GRADE: Shader = preload("res://shaders/grade_de_casas.gdshader")
 const SHADER_MARCADOR: Shader = preload("res://shaders/marcador_de_casa.gdshader")
 const SHADER_COR: Shader = preload("res://shaders/toon_cor.gdshader")
 
-const CULTURA := "milho"
+## Semente que a ferramenta Plantar usa no começo, se o jogador tiver.
+const CULTURA_INICIAL := "milho"
+## Pés por lado do tile, quando a cultura não diz (data/culturas.json).
 const PLANTAS_POR_LADO := 3
 const TEXELS_POR_CASA := 2
 const MARGEM_DA_MASCARA := 2
@@ -66,7 +68,13 @@ const NOMES_DAS_FERRAMENTAS := {
 }
 
 var _config: Dictionary = {}
-var _cultura: Dictionary = {}
+## Todas as culturas de data/culturas.json, por id.
+var _culturas: Dictionary = {}
+## Semente que a ferramenta Plantar usa agora.
+var _cultura_escolhida := CULTURA_INICIAL
+## Fotos das fases de cada cultura (id -> Array de Texture2D), para a loja,
+## o seletor de sementes e o cursor de plantio.
+var _fotos: Dictionary = {}
 var _fazenda: Farm
 var _tamanho := 2.0
 ## Relógio do jogo, em segundos. É ele que as regras e as plantas recebem.
@@ -91,8 +99,10 @@ var _marcador_do_destino: MeshInstance3D
 var _raiz_dos_marcadores: Node3D
 var _raiz_das_plantas: Node3D
 # Vector2i -> Array de CropPlant. As plantas de uma casa são criadas no
-# primeiro plantio e reaproveitadas nos seguintes.
+# primeiro plantio e reaproveitadas nos seguintes da mesma cultura.
 var _plantas: Dictionary = {}
+# Vector2i -> id da cultura das plantas criadas na casa.
+var _cultura_das_plantas: Dictionary = {}
 
 var _ferramenta := Ferramenta.NENHUMA
 ## Tile escolhido na ferramenta Mover, à espera do destino.
@@ -139,7 +149,9 @@ func _ready() -> void:
 
 	_config = _carregar_json(CAMINHO_JOGO)
 	var culturas := _carregar_json(CAMINHO_CULTURAS)
-	_cultura = culturas.get(CULTURA, {})
+	_culturas = culturas
+	if not _culturas.has(_cultura_escolhida) and not _culturas.is_empty():
+		_cultura_escolhida = String(_culturas.keys()[0])
 	_fazenda = Farm.new(_config, culturas)
 	var area: Dictionary = _config.get("area_jogavel", {})
 	_tamanho = float(area.get("tamanho_da_casa", 2.0))
@@ -178,7 +190,7 @@ func _process(delta: float) -> void:
 	if not _cresceu and _alguma_casa_madura():
 		_cresceu = true
 		_atualizar_interface()
-		_hud.mostrar_aviso("O milho amadureceu. Toque nele para colher.")
+		_hud.mostrar_aviso("A plantação amadureceu. Toque nela para colher.")
 
 	_atualizar_fantasma()
 	_posicionar_indicador()
@@ -439,6 +451,10 @@ func _pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA) -> bool:
 		_hud.mostrar_aviso(recusa)
 		return false
 	var ordem := {"tipo": tipo, "casa": casa, "marcador": _criar_marcador(casa)}
+	if tipo == ACAO_PLANTAR:
+		# A semente sai da escolha feita na hora do toque, mesmo que o jogador
+		# troque de semente antes de o personagem chegar.
+		ordem["cultura"] = _cultura_escolhida
 	if tipo == ACAO_MOVER:
 		ordem["destino"] = destino
 		ordem["marcador_do_destino"] = _criar_marcador(destino)
@@ -461,10 +477,10 @@ func _recusa_ao_pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA
 			if _fazenda.estado_da_casa(casa) != Farm.Estado.LIVRE:
 				return _texto_da_recusa({"motivo": Farm.RECUSA_CASA_OCUPADA})
 		ACAO_PLANTAR:
-			var plantio := _fazenda.pode_plantar(casa, CULTURA)
+			var plantio := _fazenda.pode_plantar(casa, _cultura_escolhida)
 			if not plantio["ok"] and plantio["motivo"] != Farm.RECUSA_SEM_SEMENTE:
 				return _texto_da_recusa(plantio)
-			if _fazenda.quantidade_de_sementes(CULTURA) - _pendentes(ACAO_PLANTAR) <= 0:
+			if _sementes_livres(_cultura_escolhida) <= 0:
 				return _texto_da_recusa({"motivo": Farm.RECUSA_SEM_SEMENTE})
 		ACAO_COLHER:
 			var colheita := _fazenda.pode_colher(casa, _relogio)
@@ -535,7 +551,7 @@ func _concluir_ordem() -> void:
 				_animar_terra(casa, true)
 				_soltar_poeira(_centro_da_casa(casa))
 		ACAO_PLANTAR:
-			resultado = _fazenda.plantar(casa, CULTURA, _relogio)
+			resultado = _fazenda.plantar(casa, _cultura_da_ordem(_ordem), _relogio)
 			if resultado["ok"]:
 				_plantou = true
 				_mostrar_plantio(casa, _relogio)
@@ -544,7 +560,7 @@ func _concluir_ordem() -> void:
 			if resultado["ok"]:
 				_colheu = true
 				_mostrar_colheita(casa)
-				_hud.mostrar_aviso("Colheu %d de milho." % int(resultado["quantidade"]))
+				_hud.mostrar_aviso("Colheu %d de %s." % [int(resultado["quantidade"]), _nome_minusculo(String(resultado["cultura"]))])
 		ACAO_MOVER:
 			var destino: Vector2i = _ordem["destino"]
 			var plantado := _fazenda.estado_da_casa(casa) == Farm.Estado.PLANTADO
@@ -603,7 +619,7 @@ func _consultar(ordem: Dictionary) -> Dictionary:
 		ACAO_TERRA:
 			return _fazenda.pode_colocar_terra(casa)
 		ACAO_PLANTAR:
-			return _fazenda.pode_plantar(casa, CULTURA)
+			return _fazenda.pode_plantar(casa, _cultura_da_ordem(ordem))
 		ACAO_COLHER:
 			return _fazenda.pode_colher(casa, _relogio)
 		ACAO_MOVER:
@@ -626,6 +642,41 @@ func _pendentes(tipo: String) -> int:
 	if not _ordem.is_empty() and _ordem["tipo"] == tipo:
 		total += 1
 	return total
+
+
+## Sementes de uma cultura que ainda não estão prometidas a ordens de plantio na fila.
+func _sementes_livres(cultura: String) -> int:
+	var total := _fazenda.quantidade_de_sementes(cultura)
+	var ordens: Array = _fila.duplicate()
+	if not _ordem.is_empty():
+		ordens.append(_ordem)
+	for ordem: Dictionary in ordens:
+		if ordem["tipo"] == ACAO_PLANTAR and _cultura_da_ordem(ordem) == cultura:
+			total -= 1
+	return total
+
+
+func _cultura_da_ordem(ordem: Dictionary) -> String:
+	return String(ordem.get("cultura", _cultura_escolhida))
+
+
+func _dados_da_cultura(id: String) -> Dictionary:
+	return _culturas.get(id, {})
+
+
+func _nome_da_cultura(id: String) -> String:
+	return String(_dados_da_cultura(id).get("nome", id))
+
+
+## Nome em minúscula, para o meio da frase: "semente de cenoura".
+func _nome_minusculo(id: String) -> String:
+	return _nome_da_cultura(id).to_lower()
+
+
+## "O milho", "A cenoura": artigo de data/culturas.json, no começo da frase.
+func _nome_com_artigo(id: String) -> String:
+	var artigo := String(_dados_da_cultura(id).get("artigo", "o"))
+	return "%s %s" % [artigo.capitalize(), _nome_minusculo(id)]
 
 
 ## Verdadeiro se a casa é a origem ou o destino de alguma ordem pendente.
@@ -661,11 +712,12 @@ func _texto_da_recusa(resultado: Dictionary, tipo: String = "") -> String:
 		Farm.RECUSA_SEM_MOEDAS:
 			return "Faltam %s." % _moedas_por_extenso(int(resultado.get("falta", 0)))
 		Farm.RECUSA_SEM_SEMENTE:
-			if _fazenda.moedas < _fazenda.preco_da_semente(CULTURA) and _fazenda.quantidade_colhida(CULTURA) > 0:
-				return "Você não tem semente de milho. Venda o milho colhido e compre na loja."
-			return "Você não tem semente de milho. Compre na loja."
+			var nome := _nome_minusculo(_cultura_escolhida)
+			if _fazenda.moedas < _fazenda.preco_da_semente(_cultura_escolhida) and _total_colhido() > 0:
+				return "Você não tem semente de %s. Venda a colheita e compre na loja." % nome
+			return "Você não tem semente de %s. Compre na loja." % nome
 		Farm.RECUSA_SEM_COLHEITA:
-			return "Você não tem milho colhido para vender."
+			return "Você não tem colheita para vender."
 		Farm.RECUSA_SEM_TERRA:
 			if tipo == ACAO_MOVER:
 				return "Aqui não tem tile para mover."
@@ -677,7 +729,9 @@ func _texto_da_recusa(resultado: Dictionary, tipo: String = "") -> String:
 		Farm.RECUSA_NADA_PLANTADO:
 			return "Não tem nada plantado aqui."
 		Farm.RECUSA_AINDA_CRESCENDO:
-			return "O milho ainda está crescendo. Faltam %d s." % ceili(float(resultado.get("falta", 0.0)))
+			var cultura := String(resultado.get("cultura", ""))
+			var quem := _nome_com_artigo(cultura) if cultura != "" else "A planta"
+			return "%s ainda está crescendo. Faltam %d s." % [quem, ceili(float(resultado.get("falta", 0.0)))]
 	return "Não deu para fazer isso agora."
 
 
@@ -698,6 +752,12 @@ func _ao_pedir_ferramenta(nome: String) -> void:
 
 func _escolher_ferramenta(ferramenta: Ferramenta) -> void:
 	_ferramenta = ferramenta
+	if ferramenta == Ferramenta.PLANTAR and _sementes_livres(_cultura_escolhida) <= 0:
+		# Sem semente da escolhida: pula para a primeira cultura que tem.
+		for id: String in _culturas:
+			if _sementes_livres(id) > 0:
+				_escolher_semente(id)
+				break
 	_origem_do_movimento = SEM_CASA
 	# A grade aparece quando a escolha é de casa: colocar e mover.
 	_animar_grade(1.0 if ferramenta == Ferramenta.TERRA or ferramenta == Ferramenta.MOVER else 0.0)
@@ -710,8 +770,8 @@ func _dica_da_ferramenta() -> String:
 		Ferramenta.TERRA:
 			return "Toque numa casa livre para colocar um tile de terra."
 		Ferramenta.PLANTAR:
-			var sementes := _fazenda.quantidade_de_sementes(CULTURA) - _pendentes(ACAO_PLANTAR)
-			return "Toque na terra para plantar. Sementes de milho: %d." % maxi(0, sementes)
+			var sementes := _sementes_livres(_cultura_escolhida)
+			return "Toque na terra para plantar %s. Sementes: %d." % [_nome_minusculo(_cultura_escolhida), maxi(0, sementes)]
 		Ferramenta.MOVER:
 			if _origem_do_movimento == SEM_CASA:
 				return "Toque no tile que você quer mover."
@@ -788,14 +848,38 @@ func _fotografar_culturas(culturas: Dictionary) -> void:
 				proxima = float(seguinte.get("inicio", 1.0)) - 0.02
 			progressos.append(proxima)
 		var fotos := await fotografo.fotografar(cultura, progressos)
+		_fotos[id] = fotos
 		_hud.loja.definir_miniaturas(id, fotos)
-		if id == CULTURA and not fotos.is_empty():
-			var madura: Texture2D = fotos[fotos.size() - 1]
-			var cursor := _cursor_da_textura(madura, Vector2(0.5, 0.92))
-			if not cursor.is_empty():
-				_cursores["plantar"] = cursor
-				_aplicar_cursor()
+		if id == _cultura_escolhida:
+			_atualizar_cursor_de_plantio()
+		_atualizar_interface()
 	fotografo.queue_free()
+
+
+## O cursor de plantio é a foto da planta madura da semente escolhida.
+func _atualizar_cursor_de_plantio() -> void:
+	var madura := _foto_madura(_cultura_escolhida)
+	var cursor := _cursor_da_textura(madura, Vector2(0.5, 0.92)) if madura != null else {}
+	if cursor.is_empty():
+		cursor = _cursor_da_textura(Estilo.icone("plantar"), Vector2(0.5, 0.84))
+	_cursores["plantar"] = cursor
+	_aplicar_cursor()
+
+
+func _foto_madura(id: String) -> Texture2D:
+	var fotos: Array = _fotos.get(id, [])
+	if fotos.is_empty():
+		return null
+	return fotos[fotos.size() - 1]
+
+
+## Troca a semente da ferramenta Plantar.
+func _escolher_semente(id: String) -> void:
+	if not _culturas.has(id) or id == _cultura_escolhida:
+		return
+	_cultura_escolhida = id
+	_atualizar_cursor_de_plantio()
+	_atualizar_interface()
 
 
 func _abrir_loja() -> void:
@@ -810,31 +894,69 @@ func _ao_pedir_compra(cultura: String, quantidade: int) -> void:
 		return
 	_comprou = true
 	_hud.loja.fechar()
+	# A semente comprada já fica escolhida para plantar.
+	_escolher_semente(cultura)
 	var nome := "1 semente" if quantidade == 1 else "%d sementes" % quantidade
-	_hud.mostrar_aviso("Comprou %s de milho." % nome)
+	_hud.mostrar_aviso("Comprou %s de %s." % [nome, _nome_minusculo(cultura)])
 	_atualizar_interface()
 
 
-## Vende de uma vez todo o milho colhido.
+## Vende de uma vez toda a colheita guardada, de todas as culturas.
 func _ao_pedir_venda() -> void:
-	var quantidade := _fazenda.quantidade_colhida(CULTURA)
-	var resultado := _fazenda.vender(CULTURA, quantidade)
-	if not resultado["ok"]:
+	var quantidade := 0
+	var valor := 0
+	for id: String in _culturas:
+		var guardado := _fazenda.quantidade_colhida(id)
+		if guardado <= 0:
+			continue
+		var resultado := _fazenda.vender(id, guardado)
+		if resultado["ok"]:
+			quantidade += guardado
+			valor += int(resultado["valor"])
+	if quantidade == 0:
 		_hud.mostrar_aviso(_texto_da_recusa({"motivo": Farm.RECUSA_SEM_COLHEITA}))
 		return
 	_vendeu = true
-	_hud.mostrar_aviso("Vendeu %d de milho por %s." % [quantidade, _moedas_por_extenso(int(resultado["valor"]))])
+	_hud.mostrar_aviso("Vendeu %d da colheita por %s." % [quantidade, _moedas_por_extenso(valor)])
 	_atualizar_interface()
 
 
+func _total_colhido() -> int:
+	var total := 0
+	for id: String in _culturas:
+		total += _fazenda.quantidade_colhida(id)
+	return total
+
+
+func _valor_da_colheita() -> int:
+	var total := 0
+	for id: String in _culturas:
+		total += _fazenda.quantidade_colhida(id) * _fazenda.preco_de_venda(id)
+	return total
+
+
+## Uma linha por cultura para o seletor de sementes e a colheita guardada.
+func _resumo_das_culturas() -> Array:
+	var lista: Array = []
+	for id: String in _culturas:
+		lista.append({
+			"id": id,
+			"nome": _nome_da_cultura(id),
+			"sementes": maxi(0, _sementes_livres(id)),
+			"colhido": _fazenda.quantidade_colhida(id),
+			"foto": _foto_madura(id),
+		})
+	return lista
+
+
 func _atualizar_interface() -> void:
-	var colhido := _fazenda.quantidade_colhida(CULTURA)
 	_hud.atualizar_recursos(
 		_fazenda.moedas,
-		_fazenda.quantidade_de_sementes(CULTURA),
-		colhido,
-		colhido * _fazenda.preco_de_venda(CULTURA)
+		_fazenda.quantidade_de_sementes(_cultura_escolhida),
+		_total_colhido(),
+		_valor_da_colheita()
 	)
+	_hud.atualizar_culturas(_resumo_das_culturas(), _cultura_escolhida)
 	_hud.loja.atualizar_saldo(_fazenda.moedas)
 	_hud.atualizar_passos([_fazenda.tiles_colocados > 0, _plantou, _cresceu, _colheu, _vendeu, _comprou])
 	_hud.definir_ferramenta(NOMES_DAS_FERRAMENTAS[_ferramenta], _dica_da_ferramenta())
@@ -867,10 +989,21 @@ func _casa_sob(ponto_da_tela: Vector2) -> Vector2i:
 	# crescido, o toque é nele, e não no chão que aparece atrás.
 	var no_alto := _casa_no_plano(origem, direcao, 0.6)
 	if _fazenda.estado_da_casa(no_alto) == Farm.Estado.PLANTADO:
-		var duracao := float(_cultura.get("tempo_crescimento_s", 15.0))
-		if CropGrowth.progresso(_fazenda.plantado_em(no_alto), _relogio, duracao) >= 0.6:
+		var cultura := _dados_da_cultura(_fazenda.cultura_da_casa(no_alto))
+		var duracao := float(cultura.get("tempo_crescimento_s", 15.0))
+		# Só vale para planta alta: cenoura e alface não escondem a casa de trás.
+		if _altura_madura(cultura) >= 0.9 \
+				and CropGrowth.progresso(_fazenda.plantado_em(no_alto), _relogio, duracao) >= 0.6:
 			return no_alto
 	return _casa_no_plano(origem, direcao, 0.0)
+
+
+func _altura_madura(cultura: Dictionary) -> float:
+	var fases: Array = cultura.get("fases", [])
+	if fases.is_empty():
+		return 0.0
+	var ultima: Dictionary = fases[fases.size() - 1]
+	return float(ultima.get("altura_final", 1.0)) * (1.0 - float(ultima.get("enterrar", 0.0)))
 
 
 func _casa_no_plano(origem: Vector3, direcao: Vector3, altura: float) -> Vector2i:
@@ -1017,34 +1150,48 @@ func _ponto_de_trabalho(casa: Vector2i) -> Vector3:
 	return melhor
 
 
-func _plantas_da_casa(casa: Vector2i) -> Array:
-	if _plantas.has(casa):
+## Plantas da casa para a cultura pedida. Se a casa tinha outra cultura, as
+## plantas antigas saem e entram as novas, no arranjo da cultura nova.
+## Sem cultura, devolve as que existem.
+func _plantas_da_casa(casa: Vector2i, id: String = "") -> Array:
+	if _plantas.has(casa) and (id == "" or _cultura_das_plantas.get(casa, "") == id):
 		return _plantas[casa]
+	if _plantas.has(casa):
+		for antiga: CropPlant in _plantas[casa]:
+			antiga.queue_free()
+		_plantas.erase(casa)
+		_cultura_das_plantas.erase(casa)
+	if id == "":
+		return []
+	var cultura := _dados_da_cultura(id)
+	var por_lado := maxi(1, int(cultura.get("plantas_por_lado", PLANTAS_POR_LADO)))
+	var tremor := 0.05 * 3.0 / float(por_lado)
 	var lista: Array = []
 	var gerador := RandomNumberGenerator.new()
 	gerador.seed = hash(casa)
-	for linha in PLANTAS_POR_LADO:
-		for coluna in PLANTAS_POR_LADO:
+	for linha in por_lado:
+		for coluna in por_lado:
 			var planta := CropPlant.new()
-			planta.name = "Milho_%d_%d_%d_%d" % [casa.x, casa.y, linha, coluna]
+			planta.name = "%s_%d_%d_%d_%d" % [id.capitalize(), casa.x, casa.y, linha, coluna]
 			planta.position = Vector3(
-				(casa.x + (coluna + 0.5) / float(PLANTAS_POR_LADO)) * _tamanho
-						+ gerador.randf_range(-0.05, 0.05),
+				(casa.x + (coluna + 0.5) / float(por_lado)) * _tamanho
+						+ gerador.randf_range(-tremor, tremor),
 				0.0,
-				(casa.y + (linha + 0.5) / float(PLANTAS_POR_LADO)) * _tamanho
+				(casa.y + (linha + 0.5) / float(por_lado)) * _tamanho
 			)
 			planta.rotation.y = gerador.randf_range(0.0, TAU)
-			planta.configurar(_cultura)
+			planta.configurar(cultura)
 			_raiz_das_plantas.add_child(planta)
 			lista.append(planta)
 	_plantas[casa] = lista
+	_cultura_das_plantas[casa] = id
 	return lista
 
 
-## As nove mudas aparecem em onda, todas com o mesmo instante de plantio da
+## As mudas aparecem em onda, todas com o mesmo instante de plantio da
 ## regra. O instante pode estar no passado: é o caso do tile que foi movido.
 func _mostrar_plantio(casa: Vector2i, plantado_em: float) -> void:
-	var lista := _plantas_da_casa(casa)
+	var lista := _plantas_da_casa(casa, _fazenda.cultura_da_casa(casa))
 	for i in lista.size():
 		var planta: CropPlant = lista[i]
 		planta.limpar()
@@ -1341,6 +1488,7 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.name = "Hud"
 	add_child(_hud)
 	_hud.pediu_ferramenta.connect(_ao_pedir_ferramenta)
+	_hud.pediu_semente.connect(_escolher_semente)
 	_hud.pediu_loja.connect(_abrir_loja)
 	_hud.pediu_venda.connect(_ao_pedir_venda)
 	_hud.pediu_cancelar.connect(_cancelar_tudo)

@@ -20,6 +20,7 @@ func _init() -> void:
 	_testar_dados_da_interface()
 	_testar_fazenda()
 	_testar_mover_e_excluir()
+	_testar_varias_culturas()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -79,6 +80,14 @@ func _testar_dados() -> void:
 			var modelo := String(fase.get("modelo", ""))
 			_conferir(ResourceLoader.exists(modelo), "%s/%s aponta para um modelo que existe" % [id, fase.get("id", "?")])
 			_conferir(float(fase.get("altura_final", 0.0)) > 0.0, "%s/%s tem altura final" % [id, fase.get("id", "?")])
+			var enterrar := float(fase.get("enterrar", 0.0))
+			_conferir(enterrar >= 0.0 and enterrar < 0.95, "%s/%s enterra menos que o modelo inteiro" % [id, fase.get("id", "?")])
+		_conferir(String(cultura.get("nome", "")) != "", "%s tem nome" % id)
+		_conferir(["o", "a"].has(String(cultura.get("artigo", ""))), "%s tem artigo (o ou a)" % id)
+		_conferir(int(cultura.get("plantas_por_lado", 3)) >= 1, "%s tem pelo menos uma planta por lado" % id)
+		# Plantar e vender tem que dar lucro, senão o jogador trava.
+		var receita := int(cultura.get("colheita_por_tile", 0)) * int(cultura.get("preco_venda", 0))
+		_conferir(receita > int(cultura.get("preco_semente", 0)), "%s dá lucro por tile" % id)
 		if fases.size() >= 1:
 			_conferir(_perto(float((fases[0] as Dictionary).get("inicio", -1.0)), 0.0), "%s começa na fase 0.0" % id)
 
@@ -262,3 +271,32 @@ func _testar_mover_e_excluir() -> void:
 	_conferir(not fazenda.esta_madura(Vector2i(3, 2), 9999.0), "o que estava plantado some junto")
 
 	_conferir(fazenda.colocar_terra(Vector2i(3, 2))["ok"], "a casa excluída aceita um tile novo")
+
+
+func _testar_varias_culturas() -> void:
+	var fazenda := Farm.new(
+		{"area_jogavel": {"colunas": 4, "linhas": 4}, "economia": {"moedas_iniciais": 50, "sementes_iniciais": {"milho": 1}}},
+		{
+			"milho": {"tempo_crescimento_s": 15.0, "preco_semente": 5, "colheita_por_tile": 9, "preco_venda": 1},
+			"cenoura": {"tempo_crescimento_s": 25.0, "preco_semente": 8, "colheita_por_tile": 9, "preco_venda": 2},
+		}
+	)
+	fazenda.colocar_terra(Vector2i(0, 0))
+	fazenda.colocar_terra(Vector2i(1, 0))
+	_conferir(fazenda.quantidade_de_sementes("cenoura") == 0, "começa sem semente de cenoura")
+	_conferir(fazenda.plantar(Vector2i(1, 0), "cenoura", 0.0)["motivo"] == Farm.RECUSA_SEM_SEMENTE, "sem semente de cenoura não planta cenoura")
+	_conferir(fazenda.comprar_semente("cenoura", 2)["ok"] and fazenda.moedas == 34, "compra cenoura pelo preço dela")
+	_conferir(fazenda.plantar(Vector2i(0, 0), "milho", 0.0)["ok"], "planta milho num tile")
+	_conferir(fazenda.plantar(Vector2i(1, 0), "cenoura", 0.0)["ok"], "planta cenoura no vizinho")
+	_conferir(fazenda.quantidade_de_sementes("milho") == 0 and fazenda.quantidade_de_sementes("cenoura") == 1, "cada plantio gasta a semente da sua cultura")
+	_conferir(fazenda.cultura_da_casa(Vector2i(1, 0)) == "cenoura", "a casa lembra a cultura plantada")
+	var cedo := fazenda.colher(Vector2i(1, 0), 20.0)
+	_conferir(cedo["motivo"] == Farm.RECUSA_AINDA_CRESCENDO and String(cedo.get("cultura", "")) == "cenoura", "a recusa diz qual cultura ainda cresce")
+	_conferir(fazenda.colher(Vector2i(0, 0), 20.0)["ok"], "o milho, mais rápido, já colhe")
+	_conferir(fazenda.colher(Vector2i(1, 0), 25.0)["ok"], "a cenoura colhe no tempo dela")
+	_conferir(fazenda.quantidade_colhida("milho") == 9 and fazenda.quantidade_colhida("cenoura") == 9, "cada colheita vai para a sua cultura")
+	var antes := fazenda.moedas
+	fazenda.vender("cenoura", 9)
+	_conferir(fazenda.moedas == antes + 18, "a cenoura vende pelo preço dela")
+	_conferir(fazenda.quantidade_colhida("milho") == 9, "vender cenoura não mexe no milho")
+	_conferir(fazenda.plantar(Vector2i(0, 0), "cenoura", 30.0)["ok"], "o tile que tinha milho aceita cenoura")

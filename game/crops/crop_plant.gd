@@ -220,6 +220,16 @@ func _altura_atual() -> float:
 	return lerpf(inicial, altura_fim, 1.0 - pow(1.0 - local, 2.0))
 
 
+## Fração do modelo que fica abaixo do chão na fase visível. Serve para as
+## culturas que só têm o modelo maduro: na fase de broto, a planta aparece
+## menor e meio enterrada, e só as folhas de cima saem da terra.
+func _enterrar_atual() -> float:
+	if _fase_visual < 0:
+		return 0.0
+	var fase: Dictionary = _fases[_fase_visual]
+	return clampf(float(fase.get("enterrar", 0.0)), 0.0, 0.95)
+
+
 func _aplicar_forma() -> void:
 	var altura := maxf(_altura_atual(), 0.001)
 	# Madura, a planta não muda de tamanho: só o brilho de borda pulsa.
@@ -227,7 +237,7 @@ func _aplicar_forma() -> void:
 	if estado == Estado.MADURA and _fase_visual == _fase_logica:
 		pulso = 0.75 + 0.25 * sin(_tempo * 2.6 + _semente + 0.8)
 	_pivo.scale = Vector3.ONE * altura * _deformacao
-	_pivo.position.y = _erguer
+	_pivo.position.y = _erguer - altura * _deformacao.y * _enterrar_atual()
 	_material.set_shader_parameter("brilho_maduro", _brilho * pulso)
 
 

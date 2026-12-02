@@ -1,6 +1,9 @@
 {
 	"milho": {
 		"nome": "Milho",
+		"artigo": "o",
+		"categoria": "Grãos",
+		"plantas_por_lado": 3,
 		"tempo_crescimento_s": 15.0,
 		"preco_semente": 5,
 		"colheita_por_tile": 9,
