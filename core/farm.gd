@@ -7,6 +7,10 @@ extends RefCounted
 ## função que só consulta (`pode_...`) e outra que aplica. As duas devolvem um
 ## dicionário com "ok" e, na recusa, "motivo" (uma das constantes RECUSA_*).
 ## Todos os números de balanceamento vêm de data/.
+##
+## Moedas: saem na compra de semente e entram na venda da colheita. Colocar,
+## mover e excluir tile não mexem em moedas (o preparo do solo vai gastar Vigor,
+## que ainda não existe aqui).
 
 enum Estado { LIVRE, TERRA, PLANTADO }
 
@@ -18,6 +22,7 @@ const RECUSA_SEM_TERRA := "sem_terra"
 const RECUSA_JA_PLANTADO := "ja_plantado"
 const RECUSA_NADA_PLANTADO := "nada_plantado"
 const RECUSA_AINDA_CRESCENDO := "ainda_crescendo"
+const RECUSA_SEM_COLHEITA := "sem_colheita"
 const RECUSA_QUANTIDADE_INVALIDA := "quantidade_invalida"
 const RECUSA_CULTURA_DESCONHECIDA := "cultura_desconhecida"
 
@@ -27,10 +32,9 @@ var moedas := 0
 ## Sementes e colheita guardadas, por id de cultura.
 var sementes: Dictionary = {}
 var colheita: Dictionary = {}
+## Quantos tiles já foram colocados na vida da fazenda. Só sobe.
 var tiles_colocados := 0
 
-var _preco_primeiro_tile := 0
-var _preco_tile := 0
 var _culturas: Dictionary = {}
 # Vector2i -> {"estado": Estado, "cultura": String, "plantado_em": float}
 var _casas: Dictionary = {}
@@ -43,9 +47,11 @@ func _init(config: Dictionary = {}, culturas: Dictionary = {}) -> void:
 	linhas = int(area.get("linhas", 6))
 	var economia: Dictionary = config.get("economia", {})
 	moedas = int(economia.get("moedas_iniciais", 0))
-	_preco_primeiro_tile = int(economia.get("preco_primeiro_tile", 0))
-	_preco_tile = int(economia.get("preco_tile", 0))
 	_culturas = culturas
+	var sementes_iniciais: Dictionary = economia.get("sementes_iniciais", {})
+	for cultura: String in sementes_iniciais:
+		if _culturas.has(cultura):
+			sementes[cultura] = maxi(0, int(sementes_iniciais[cultura]))
 
 
 # --- Consultas ---
@@ -80,19 +86,15 @@ func casas_com_terra() -> Array[Vector2i]:
 	return lista
 
 
-func preco_do_proximo_tile() -> int:
-	return preco_do_tile(tiles_colocados)
-
-
-## Preço do tile de número `ordem`, contando do zero. Serve para somar o custo
-## de vários tiles pedidos em fila.
-func preco_do_tile(ordem: int) -> int:
-	return _preco_primeiro_tile if ordem <= 0 else _preco_tile
-
-
 func preco_da_semente(cultura: String) -> int:
 	var dados: Dictionary = _culturas.get(cultura, {})
 	return int(dados.get("preco_semente", 0))
+
+
+## Moedas que cada unidade colhida rende na venda.
+func preco_de_venda(cultura: String) -> int:
+	var dados: Dictionary = _culturas.get(cultura, {})
+	return int(dados.get("preco_venda", 0))
 
 
 func quantidade_de_sementes(cultura: String) -> int:
@@ -111,24 +113,59 @@ func esta_madura(casa: Vector2i, agora: float) -> bool:
 
 # --- Colocar tile de terra ---
 
+## Colocar terra não custa moedas.
 func pode_colocar_terra(casa: Vector2i) -> Dictionary:
 	if not dentro_da_area(casa):
 		return _recusa(RECUSA_FORA_DA_AREA)
 	if estado_da_casa(casa) != Estado.LIVRE:
 		return _recusa(RECUSA_CASA_OCUPADA)
-	var preco := preco_do_proximo_tile()
-	if moedas < preco:
-		return _recusa(RECUSA_SEM_MOEDAS, {"falta": preco - moedas})
-	return _aceita({"preco": preco})
+	return _aceita()
 
 
 func colocar_terra(casa: Vector2i) -> Dictionary:
 	var resultado := pode_colocar_terra(casa)
 	if not resultado["ok"]:
 		return resultado
-	moedas -= int(resultado["preco"])
 	tiles_colocados += 1
 	_casas[casa] = {"estado": Estado.TERRA, "cultura": "", "plantado_em": 0.0}
+	return resultado
+
+
+# --- Mover e excluir tile ---
+
+## O tile inteiro muda de casa, com o que estiver plantado nele. Não custa nada.
+func pode_mover_tile(de: Vector2i, para: Vector2i) -> Dictionary:
+	if estado_da_casa(de) == Estado.LIVRE:
+		return _recusa(RECUSA_SEM_TERRA)
+	if not dentro_da_area(para):
+		return _recusa(RECUSA_FORA_DA_AREA)
+	if estado_da_casa(para) != Estado.LIVRE:
+		return _recusa(RECUSA_CASA_OCUPADA)
+	return _aceita({"cultura": cultura_da_casa(de)})
+
+
+func mover_tile(de: Vector2i, para: Vector2i) -> Dictionary:
+	var resultado := pode_mover_tile(de, para)
+	if not resultado["ok"]:
+		return resultado
+	_casas[para] = _casas[de]
+	_casas.erase(de)
+	return resultado
+
+
+func pode_remover_tile(casa: Vector2i) -> Dictionary:
+	if estado_da_casa(casa) == Estado.LIVRE:
+		return _recusa(RECUSA_SEM_TERRA)
+	return _aceita({"cultura": cultura_da_casa(casa)})
+
+
+## Exclui o tile e o que estiver plantado nele. A perda é total: não devolve
+## moedas, semente nem colheita. A casa volta a ficar livre.
+func remover_tile(casa: Vector2i) -> Dictionary:
+	var resultado := pode_remover_tile(casa)
+	if not resultado["ok"]:
+		return resultado
+	_casas.erase(casa)
 	return resultado
 
 
@@ -200,6 +237,29 @@ func colher(casa: Vector2i, agora: float) -> Dictionary:
 	var cultura := String(resultado["cultura"])
 	colheita[cultura] = quantidade_colhida(cultura) + int(resultado["quantidade"])
 	_casas[casa] = {"estado": Estado.TERRA, "cultura": "", "plantado_em": 0.0}
+	return resultado
+
+
+# --- Vender a colheita ---
+
+func pode_vender(cultura: String, quantidade: int) -> Dictionary:
+	if not _culturas.has(cultura):
+		return _recusa(RECUSA_CULTURA_DESCONHECIDA)
+	if quantidade <= 0:
+		return _recusa(RECUSA_QUANTIDADE_INVALIDA)
+	var guardado := quantidade_colhida(cultura)
+	if guardado < quantidade:
+		return _recusa(RECUSA_SEM_COLHEITA, {"falta": quantidade - guardado})
+	return _aceita({"cultura": cultura, "quantidade": quantidade, "valor": preco_de_venda(cultura) * quantidade})
+
+
+## Tira `quantidade` da colheita guardada e soma o valor nas moedas.
+func vender(cultura: String, quantidade: int) -> Dictionary:
+	var resultado := pode_vender(cultura, quantidade)
+	if not resultado["ok"]:
+		return resultado
+	colheita[cultura] = quantidade_colhida(cultura) - quantidade
+	moedas += int(resultado["valor"])
 	return resultado
 
 

@@ -6,13 +6,14 @@
 	},
 	"economia": {
 		"moedas_iniciais": 40,
-		"preco_primeiro_tile": 0,
-		"preco_tile": 10
+		"sementes_iniciais": { "milho": 4 }
 	},
 	"acoes": {
 		"colocar_terra": { "nome": "Colocando terra", "duracao_s": 1.5 },
 		"plantar": { "nome": "Plantando", "duracao_s": 1.0 },
-		"colher": { "nome": "Colhendo", "duracao_s": 0.8 }
+		"colher": { "nome": "Colhendo", "duracao_s": 0.8 },
+		"mover": { "nome": "Movendo", "duracao_s": 1.2 },
+		"excluir": { "nome": "Excluindo", "duracao_s": 1.2 }
 	},
 	"personagem": {
 		"velocidade_m_s": 3.0

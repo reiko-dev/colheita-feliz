@@ -1,8 +1,9 @@
 class_name Farmer
 extends Node3D
 ## Personagem provisório: cápsula, cabeça e chapéu, sem esqueleto e sem modelo
-## externo. Anda em linha reta até um ponto e avisa quando chega. O balanço ao
-## andar e ao trabalhar é feito por código.
+## externo. Anda em linha reta até um ponto e avisa quando chega, ou segue a
+## direção que o teclado manda. O balanço ao andar e ao trabalhar é feito por
+## código.
 
 signal chegou
 
@@ -13,6 +14,12 @@ const ALTURA_DA_CABECA := 1.72
 var velocidade := 3.0
 ## Ligado enquanto ele executa uma ação parado.
 var trabalhando := false
+## Direção no chão pedida pelo teclado. Vale só enquanto ele não está indo a
+## um ponto nem trabalhando. Zero deixa ele parado.
+var direcao_manual := Vector3.ZERO
+## Retângulo no chão (x e z) de onde ele não sai.
+var limite_minimo := Vector2(-INF, -INF)
+var limite_maximo := Vector2(INF, INF)
 
 var _destino := Vector3.ZERO
 var _andando := false
@@ -56,6 +63,7 @@ func _init() -> void:
 
 func _process(delta: float) -> void:
 	_tempo += delta
+	var em_movimento := _andando
 	if _andando:
 		var falta := _destino - position
 		falta.y = 0.0
@@ -70,12 +78,19 @@ func _process(delta: float) -> void:
 			position += direcao * passo
 			var alvo := atan2(direcao.x, direcao.z)
 			rotation.y = lerp_angle(rotation.y, alvo, minf(1.0, delta * 12.0))
+	elif not trabalhando and direcao_manual.length_squared() > 0.0001:
+		var rumo := Vector3(direcao_manual.x, 0.0, direcao_manual.z).normalized()
+		position += rumo * velocidade * delta
+		position.x = clampf(position.x, limite_minimo.x, limite_maximo.x)
+		position.z = clampf(position.z, limite_minimo.y, limite_maximo.y)
+		rotation.y = lerp_angle(rotation.y, atan2(rumo.x, rumo.z), minf(1.0, delta * 12.0))
+		em_movimento = true
 
 	# Balanço do corpo: saltinhos ao andar, amassa e estica ao trabalhar.
 	var salto := 0.0
 	var inclinacao := 0.0
 	var escala := Vector3.ONE
-	if _andando:
+	if em_movimento:
 		salto = absf(sin(_tempo * 11.0)) * 0.07
 		inclinacao = sin(_tempo * 11.0) * 0.06
 	elif trabalhando:
@@ -88,7 +103,11 @@ func _process(delta: float) -> void:
 
 ## Anda em linha reta até `ponto`. Emite `chegou` no fim.
 func ir_para(ponto: Vector3) -> void:
-	_destino = Vector3(ponto.x, 0.0, ponto.z)
+	_destino = Vector3(
+		clampf(ponto.x, limite_minimo.x, limite_maximo.x),
+		0.0,
+		clampf(ponto.z, limite_minimo.y, limite_maximo.y)
+	)
 	_andando = true
 
 

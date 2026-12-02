@@ -4,6 +4,7 @@
 		"tempo_crescimento_s": 15.0,
 		"preco_semente": 5,
 		"colheita_por_tile": 9,
+		"preco_venda": 1,
 		"fases": [
 			{
 				"id": "broto",
