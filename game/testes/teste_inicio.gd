@@ -98,6 +98,8 @@ var _marcador_da_origem: MeshInstance3D
 var _marcador_do_destino: MeshInstance3D
 var _raiz_dos_marcadores: Node3D
 var _raiz_das_plantas: Node3D
+# Vector2i -> SeloDeColheita. Um selo por tile maduro, flutuando acima dele.
+var _selos: Dictionary = {}
 # Vector2i -> Array de CropPlant. As plantas de uma casa são criadas no
 # primeiro plantio e reaproveitadas nos seguintes da mesma cultura.
 var _plantas: Dictionary = {}
@@ -192,6 +194,7 @@ func _process(delta: float) -> void:
 		_atualizar_interface()
 		_hud.mostrar_aviso("A plantação amadureceu. Toque nela para colher.")
 
+	_atualizar_selos()
 	_atualizar_fantasma()
 	_posicionar_indicador()
 	if _demonstracao:
@@ -983,6 +986,12 @@ func _atualizar_foco(ponto_da_tela: Vector2) -> void:
 
 
 func _casa_sob(ponto_da_tela: Vector2) -> Vector2i:
+	# Tocar no selo de pronto vale como tocar no tile dele.
+	for casa: Vector2i in _selos:
+		var selo: SeloDeColheita = _selos[casa]
+		if is_instance_valid(selo) and not selo.saindo() and not _camera.is_position_behind(selo.global_position):
+			if _camera.unproject_position(selo.global_position).distance_to(ponto_da_tela) < 30.0:
+				return casa
 	var origem := _camera.project_ray_origin(ponto_da_tela)
 	var direcao := _camera.project_ray_normal(ponto_da_tela)
 	# O milho alto esconde parte da casa de trás. Se o raio passa por um pé já
@@ -1032,6 +1041,36 @@ func _andar_ate(ponto: Vector3) -> void:
 	_marcador_do_destino.position = Vector3(destino.x, 0.035, destino.z)
 	_marcador_do_destino.visible = true
 	_fazendeiro.ir_para(destino)
+
+
+## Põe um selo com a foto da cultura acima de cada tile maduro e tira dos que
+## não estão mais maduros (colhidos, excluídos, movidos) ou já têm colheita na fila.
+func _atualizar_selos() -> void:
+	for casa: Vector2i in _selos.keys():
+		var selo: SeloDeColheita = _selos[casa]
+		if not is_instance_valid(selo):
+			_selos.erase(casa)
+			continue
+		if not _fazenda.esta_madura(casa, _relogio) or _tem_ordem_na_casa(casa):
+			selo.sair()
+			_selos.erase(casa)
+			continue
+		# A foto da cultura pode chegar depois do selo: troca a estrela pela foto.
+		var id := _fazenda.cultura_da_casa(casa)
+		if selo.get_meta("tem_foto", false) == false and _foto_madura(id) != null:
+			selo.texture = SeloDeColheita.textura_do_selo(id, _foto_madura(id))
+			selo.set_meta("tem_foto", true)
+	for casa in _fazenda.casas_com_terra():
+		if _selos.has(casa) or not _fazenda.esta_madura(casa, _relogio) or _tem_ordem_na_casa(casa):
+			continue
+		var id := _fazenda.cultura_da_casa(casa)
+		var selo := SeloDeColheita.new()
+		selo.name = "Selo_%d_%d" % [casa.x, casa.y]
+		_raiz_das_plantas.add_child(selo)
+		var altura := _altura_madura(_dados_da_cultura(id)) + 0.55
+		selo.configurar(id, _foto_madura(id), _centro_da_casa(casa) + Vector3(0.0, altura, 0.0))
+		selo.set_meta("tem_foto", _foto_madura(id) != null)
+		_selos[casa] = selo
 
 
 func _atualizar_fantasma() -> void:
