@@ -34,5 +34,44 @@
 				"altura_final": 1.45
 			}
 		]
+	},
+	"cenoura": {
+		"nome": "Cenoura",
+		"artigo": "a",
+		"categoria": "Hortaliças",
+		"tempo_crescimento_s": 25.0,
+		"preco_semente": 8,
+		"colheita_por_tile": 9,
+		"preco_venda": 2,
+		"plantas_por_lado": 3,
+		"fases": [
+			{
+				"id": "broto",
+				"nome": "Broto",
+				"modelo": "res://assets/models/cenoura/cenoura.glb",
+				"inicio": 0.0,
+				"altura_inicial": 0.35,
+				"altura_final": 0.5,
+				"enterrar": 0.8
+			},
+			{
+				"id": "jovem",
+				"nome": "Jovem",
+				"modelo": "res://assets/models/cenoura/cenoura.glb",
+				"inicio": 0.35,
+				"altura_inicial": 0.6,
+				"altura_final": 0.75,
+				"enterrar": 0.7
+			},
+			{
+				"id": "maduro",
+				"nome": "Madura",
+				"modelo": "res://assets/models/cenoura/cenoura.glb",
+				"inicio": 1.0,
+				"altura_inicial": 0.9,
+				"altura_final": 0.9,
+				"enterrar": 0.62
+			}
+		]
 	}
 }
