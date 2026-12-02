@@ -9,7 +9,8 @@ extends Sprite3D
 ## Lado da textura do selo, em pixels.
 const LADO_PX := 128
 const COR_FUNDO := Color("fbf6ea")
-const COR_BORDA := Color("7a4a2a")
+## Verde de "pronto", o mesmo da ferramenta em uso na barra.
+const COR_BORDA := Color("3f8a24")
 const COR_SOMBRA := Color(0.29, 0.18, 0.10, 0.35)
 
 static var _texturas: Dictionary = {}
@@ -26,7 +27,7 @@ func _init() -> void:
 	render_priority = 10
 	shaded = false
 	texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	pixel_size = 0.55 / float(LADO_PX)
+	pixel_size = 0.85 / float(LADO_PX)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -95,7 +96,15 @@ static func textura_do_selo(id: String, foto: Texture2D) -> Texture2D:
 		if figura.is_compressed():
 			figura.decompress()
 		figura.convert(Image.FORMAT_RGBA8)
-		var lado := int(raio * 1.7)
+		# A foto tem margem transparente: recorta só a planta, quadrada.
+		var usado := figura.get_used_rect()
+		if usado.size.x > 0 and usado.size.y > 0:
+			var lado_usado := maxi(usado.size.x, usado.size.y)
+			var quadrado := Rect2i(usado.get_center() - Vector2i(lado_usado, lado_usado) / 2, Vector2i(lado_usado, lado_usado))
+			var recorte := Image.create(lado_usado, lado_usado, false, Image.FORMAT_RGBA8)
+			recorte.blit_rect(figura, quadrado, Vector2i.ZERO)
+			figura = recorte
+		var lado := int(raio * 1.45)
 		figura.resize(lado, lado, Image.INTERPOLATE_LANCZOS)
 		var canto := Vector2i(int(centro.x) - lado / 2, int(centro.y) - lado / 2)
 		imagem.blend_rect(figura, Rect2i(Vector2i.ZERO, figura.get_size()), canto)
