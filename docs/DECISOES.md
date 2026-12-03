@@ -79,7 +79,7 @@ Pedido do Vitor em 2026-12-03. O depósito deixou de ser só um número e virou 
 - Save antigo, sem o depósito: ele entra no canto inicial ou, se ali tem tile, na primeira posição livre. Sem nenhuma posição livre, fica no canto inicial e os tiles debaixo dele saem.
 - Sem `tamanho` na configuração, o depósito não ocupa casa nenhuma e vale a `capacidade` antiga. Os testes das regras usam isso.
 
-O celeiro (`game/world/celeiro.gd`) é feito por código e ganha um anexo por nível. É placeholder até o modelo chegar.
+O celeiro (`game/world/celeiro.gd`) usa três modelos do Tripo: o pequeno no nível 1, o médio nos níveis 2 e 3 e o grande do 4 em diante. Os maiores passam um pouco das 2 x 2 casas, para o prédio crescer a cada troca.
 
 ## Sem Vigor
 
@@ -93,9 +93,14 @@ No seletor de sementes, apertar e arrastar leva a semente até os tiles. Ela pla
 
 Tudo o que o jogador lê está em `data/textos.json`, por seção. `Textos.t("secao.chave", valores)` devolve o texto e aplica os valores com `%`. Singular e plural são chaves separadas e a escolha fica no código. Nomes de cultura, de ação e de terreno continuam em `data/culturas.json` e `data/jogo.json`.
 
-## Personagem e cenário procedurais
+## Personagem, celeiro e cenário do Tripo
 
-O personagem (`game/player/farmer.gd`) e o cenário (`game/world/cenario.gd`) são feitos por código, com formas simples. São placeholders até os modelos chegarem. A lista está em `assets/MANIFESTO.md` e em `docs/SIMULADO.md`.
+Gerados no Tripo em 2026-12-03 a partir de texto, com aprovação do Vitor. A lista está em `assets/MANIFESTO.md`.
+
+- **Personagem** (`game/player/farmer.gd`): um modelo com esqueleto e seis clipes (parado, andar, enxada, plantar, colher, carregar). Os clipes têm de 6 a 20 s e as ações do jogo duram até 1,5 s, então cada ação toca só um trecho (`INICIO`). O clipe "enxada" não é usado, porque nele o personagem trabalha deitado no chão: preparar a terra usa um trecho do clipe de plantar, com a enxada na mão. As ferramentas continuam feitas por código, presas ao osso da mão direita.
+- **Cenário** (`game/world/cenario.gd`): flores, pedras, arbustos, árvores, pinheiros e tocos, um MultiMesh por tipo. O pinheiro veio laranja do Tripo e a textura foi recolorida para verde.
+- **Fases das culturas**: broto e jovem próprios para as seis culturas, em `data/culturas.json`.
+- **Texturas**: importadas com no máximo 1024 px e WebP com perda (qualidade 0,8), nos `.import`. Sem isso o build Web passava de 70 MB com gzip.
 
 ## Cena principal com nome antigo
 

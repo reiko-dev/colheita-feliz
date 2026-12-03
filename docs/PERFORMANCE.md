@@ -18,12 +18,12 @@ Por ser renderização em software, **fps não foi medido** e não vale como ref
 
 | Cena | Chamadas de desenho | Objetos | Primitivas por quadro | Memória de vídeo |
 | --- | --- | --- | --- | --- |
-| Partida nova (cena inicial) | 115 | 183 | 124.145 | 114,6 MB |
-| 4 tiles de milho maduro (36 pés) | 185 | 303 | 319.657 | 181,9 MB |
+| Partida nova (cena inicial), com os modelos do Tripo | 95 | 152 | 55.130 | 107,3 MB |
+| 4 tiles de milho maduro (36 pés), antes dos modelos do Tripo | 185 | 303 | 319.657 | 181,9 MB |
 
 ### Partida nova
 
-Meta: menos de 150 chamadas de desenho na cena inicial. Resultado: 115, dentro da meta.
+Meta: menos de 150 chamadas de desenho na cena inicial. Resultado: 95, dentro da meta.
 
 ### Com 4 tiles de milho maduro
 
@@ -46,12 +46,12 @@ Meta: 40 MB. Medido em 2026-12-03, export Web de release do Godot 4.7.2, sem thr
 | Arquivo | Sem compressão | Com gzip |
 | --- | --- | --- |
 | `index.wasm` (o motor) | 39,5 MB | 10,1 MB |
-| `index.pck` (o jogo) | 11,7 MB | 11,5 MB |
-| Pasta inteira | 50 MB | 21,7 MB |
+| `index.pck` (o jogo) | 8,0 MB | 7,5 MB |
+| Pasta inteira | 46 MB | 17 MB |
 
-O que o navegador baixa, com gzip, fica em 21,7 MB, dentro da meta. Sem compressão a pasta passa de 40 MB, e só o motor já ocupa 39,5 MB. Por isso o servidor que hospedar o jogo precisa entregar `.wasm` e `.pck` com gzip ou brotli. O CI confere o tamanho com gzip.
+O que o navegador baixa, com gzip, fica em 17 MB, dentro da meta. Sem compressão a pasta passa de 40 MB, e só o motor já ocupa 39,5 MB. Por isso o servidor que hospedar o jogo precisa entregar `.wasm` e `.pck` com gzip ou brotli. O CI confere o tamanho com gzip.
 
-- As texturas das plantas são importadas com no máximo 1024 px (`process/size_limit=1024` nos `.import`). Com os 2048 px originais a pasta dava 66 MB.
+- As 28 texturas dos modelos são importadas com no máximo 1024 px e WebP com perda, qualidade 0,8 (`process/size_limit=1024` e `compress/mode=1` nos `.import`). Com os 2048 px originais e sem perda, o build passava de 70 MB com gzip.
 - Para baixar mais: compilar um template de export sem os módulos que o jogo não usa (física 3D avançada, navegação, XR) e reduzir as texturas para 512 px.
 
 ## Build Android

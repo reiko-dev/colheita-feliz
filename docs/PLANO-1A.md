@@ -18,7 +18,7 @@ Situação conferida no código em 2026-12-03, depois do commit da Fase 1A. A re
 | 3 | Plantar sem reabrir menus | Pronto | |
 | 4 | Três fases visíveis, amadurece no tempo configurado | Pronto | Só o milho tem um modelo por fase; as outras cinco usam o modelo maduro menor (ver "Modelos") |
 | 5 | Indicador de planta pronta | Pronto | Selo com a foto da cultura e brilho |
-| 6 | Personagem anda até o tile; fila com cancelamento | Pronto | Fila, desvio da plantação e cancelar tocando de novo na casa, testados na cena. Animações distintas por ação existem, ainda placeholder |
+| 6 | Personagem anda até o tile; fila com cancelamento | Pronto | Fila, desvio da plantação e cancelar tocando de novo na casa, testados na cena. Personagem com modelo e animações do Tripo; as ferramentas ainda são feitas por código |
 | 7 | Colher: recompensa aparece e produto entra no depósito | Pronto | Popup com ícone, quantidade e XP, produto voando até o depósito e depósito com capacidade |
 | 8 | "Colher tudo" colhe só as maduras | Pronto | Testado na cena: enfileira só os 4 maduros |
 | 9 | Depósito cheio avisa e não perde produto | Pronto | Colheita que não cabe é recusada inteira; testado na cena |
@@ -73,8 +73,8 @@ Cada entrega termina com os testes de `tests/run_tests.gd` passando e, quando me
 - [x] Textos do jogo num arquivo só (`data/textos.json`, lido por `core/textos.gd`).
 
 ### 7. Personagem e cenário
-- [x] Animações distintas de parado, andar, preparar solo, plantar e colher, com ferramenta na mão (personagem ainda procedural, marcado como placeholder).
-- [x] Flores, pedras, arbustos e uma árvore procedurais em volta do quintal.
+- [x] Animações distintas de parado, andar, preparar solo, plantar e colher, com ferramenta na mão (modelo e animações do Tripo; ferramentas por código).
+- [x] Flores, pedras, arbustos, árvores, pinheiros e tocos (modelos do Tripo) em volta do quintal.
 
 ### 8. Fechamento
 - [x] Testes anti-duplicação (toque rápido, ação repetida, recarregar no meio).
@@ -87,7 +87,7 @@ As caixas são marcadas conforme cada entrega entra no branch. Os critérios 1 a
 
 ## Segunda rodada (2026-12-03, pedidos do Vitor)
 
-- [x] Depósito como construção: ocupa 2 x 2 casas, abre com o toque, muda de lugar com o Mover e sobe de nível com moedas (cinco níveis em `data/jogo.json`). O celeiro é feito por código, provisório.
+- [x] Depósito como construção: ocupa 2 x 2 casas, abre com o toque, muda de lugar com o Mover e sobe de nível com moedas (cinco níveis em `data/jogo.json`). O celeiro usa três modelos do Tripo, um por faixa de nível.
 - [x] Vigor removido do jogo (decisão do Vitor).
 - [x] Arrastar a semente do seletor até os tiles.
 - [x] Textos num arquivo só.
@@ -105,7 +105,8 @@ Todos em `data/`, escolhidos pelo Claude e ainda não confirmados pelo Vitor: ve
 
 ## Pendências
 
-- Modelos por fase das culturas novas (depende de créditos e do ok do Vitor).
+- Ferramentas do personagem com modelo próprio e animação de enxada melhor (o clipe do Tripo não serviu).
+- Desvios dos modelos de fase: morango e abóbora jovens já mostram o fruto colorido, o tomate jovem tem fruto grande e o broto da alface lembra couve.
 - Medir fps em aparelho.
 - Instalar o APK de debug num aparelho e gerar o de release (precisa de uma keystore de release).
 - Reduzir as chamadas de desenho das plantas (ver `docs/PERFORMANCE.md`).
