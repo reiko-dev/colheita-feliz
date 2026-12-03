@@ -31,8 +31,18 @@ FONTES = {
 MARCA = "-- hash-da-config: "
 
 
+# Campos das culturas que são só de apresentação (modelos e alturas de cada
+# fase). O servidor não usa, e sem eles trocar um modelo não pede publicação.
+SO_DO_CLIENTE = ("fases",)
+
+
 def carregar() -> dict:
-    return {chave: json.loads(caminho.read_text(encoding="utf-8")) for chave, caminho in FONTES.items()}
+    config = {chave: json.loads(caminho.read_text(encoding="utf-8")) for chave, caminho in FONTES.items()}
+    config["culturas"] = {
+        cultura: {campo: valor for campo, valor in dados.items() if campo not in SO_DO_CLIENTE}
+        for cultura, dados in config["culturas"].items()
+    }
+    return config
 
 
 def canonico(dados) -> str:

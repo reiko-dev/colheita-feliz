@@ -79,7 +79,7 @@ A resposta é sempre `{"ok", "motivo", ...}`. Regras:
 
 ## A configuração é a mesma para cliente e servidor
 
-O cliente lê `data/*.json`. O servidor lê `config_jogo`. `tools/publicar_config.py` liga os dois: ele gera uma migração com o conteúdo de `data/jogo.json`, `data/culturas.json` e `data/social.json`.
+O cliente lê `data/*.json`. O servidor lê `config_jogo`. `tools/publicar_config.py` liga os dois: ele gera uma migração com o conteúdo de `data/jogo.json`, `data/culturas.json` e `data/social.json`. As fases visuais das culturas (modelos e alturas) ficam de fora, porque o servidor não usa.
 
 ```sh
 python3 tools/publicar_config.py             # gera a migração se data/ mudou
