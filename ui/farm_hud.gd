@@ -27,25 +27,25 @@ const COR_ATUAL := Color("f2b544")
 const COR_PENDENTE := Color("e6d5b0")
 ## Distância do aviso até o alto da tela.
 const ALTURA_DO_AVISO := 78.0
-## Ferramentas da barra: nome que vai no sinal, ícone e rótulo.
+## Ferramentas da barra: nome que vai no sinal, ícone e chave do rótulo (data/textos.json).
 const FERRAMENTAS: Array[Array] = [
-	["nenhuma", "ponteiro", "Andar"],
-	["terra", "pa", "Terra"],
-	["plantar", "plantar", "Plantar"],
-	["colher", "foice", "Colher"],
-	["mover", "mover", "Mover"],
-	["excluir", "excluir", "Excluir"],
+	["nenhuma", "ponteiro", "ferramentas.andar"],
+	["terra", "pa", "ferramentas.terra"],
+	["plantar", "plantar", "ferramentas.plantar"],
+	["colher", "foice", "ferramentas.colher"],
+	["mover", "mover", "ferramentas.mover"],
+	["excluir", "excluir", "ferramentas.excluir"],
 ]
-## Botões da câmera, em duas colunas: ação que vai no sinal, ícone e dica.
+## Botões da câmera, em duas colunas: ação que vai no sinal, ícone e chave da dica (data/textos.json).
 const CAMERA: Array[Array] = [
-	["zoom_mais", "mais", "Aproximar"],
-	["zoom_menos", "menos", "Afastar"],
-	["girar_esq", "girar_esq", "Girar para a esquerda"],
-	["girar_dir", "girar_dir", "Girar para a direita"],
-	["inclinar_cima", "inclinar_cima", "Olhar mais de cima"],
-	["inclinar_baixo", "inclinar_baixo", "Olhar mais de lado"],
-	["centralizar", "centralizar", "Voltar a câmera"],
-	["tela_cheia", "tela_cheia", "Tela cheia"],
+	["zoom_mais", "mais", "camera.aproximar"],
+	["zoom_menos", "menos", "camera.afastar"],
+	["girar_esq", "girar_esq", "camera.girar_esquerda"],
+	["girar_dir", "girar_dir", "camera.girar_direita"],
+	["inclinar_cima", "inclinar_cima", "camera.olhar_de_cima"],
+	["inclinar_baixo", "inclinar_baixo", "camera.olhar_de_lado"],
+	["centralizar", "centralizar", "camera.voltar"],
+	["tela_cheia", "tela_cheia", "camera.tela_cheia"],
 ]
 
 var loja: LojaFeirinha
@@ -166,22 +166,22 @@ func atualizar_recursos(dados: Dictionary) -> void:
 	var xp := int(dados.get("xp", 0))
 	_barra_de_xp.max_value = para_subir
 	_barra_de_xp.value = xp
-	_rotulo_do_xp.text = "%d/%d XP" % [xp, para_subir]
+	_rotulo_do_xp.text = Textos.t("hud.xp", [xp, para_subir])
 	_pilula_do_vigor.visible = bool(dados.get("vigor_ativo", true))
 	atualizar_vigor(int(dados.get("vigor", 0)), int(dados.get("vigor_maximo", 0)), float(dados.get("proximo_vigor_s", 0.0)))
 	var capacidade := int(dados.get("capacidade", 0))
 	var guardado := int(dados.get("deposito", 0))
-	_botao_do_deposito.definir_texto("%d/%d" % [guardado, capacidade] if capacidade > 0 else "Depósito")
-	_botao_do_deposito.tooltip_text = "Depósito: %d guardados" % guardado
+	_botao_do_deposito.definir_texto("%d/%d" % [guardado, capacidade] if capacidade > 0 else Textos.t("ferramentas.deposito"))
+	_botao_do_deposito.tooltip_text = Textos.t("hud.deposito_dica", guardado)
 
 
 ## O Vigor muda sozinho com o tempo: a cena chama isto uma vez por segundo.
 func atualizar_vigor(vigor: int, maximo: int, proximo_s: float) -> void:
 	_rotulo_vigor.text = "%d/%d" % [vigor, maximo]
 	if vigor >= maximo:
-		_pilula_do_vigor.tooltip_text = "Vigor cheio. Preparar terra nova e expandir gastam Vigor."
+		_pilula_do_vigor.tooltip_text = Textos.t("hud.vigor_cheio")
 	else:
-		_pilula_do_vigor.tooltip_text = "Vigor: mais 1 em %d s. Preparar terra nova e expandir gastam Vigor." % ceili(proximo_s)
+		_pilula_do_vigor.tooltip_text = Textos.t("hud.vigor_recarga", ceili(proximo_s))
 
 
 ## Uma entrada por cultura: {id, nome, sementes, colhido, foto (Texture2D ou nulo)}.
@@ -195,7 +195,7 @@ func atualizar_culturas(culturas: Array, escolhida: String) -> void:
 ## Mostra o botão "Colher tudo" quando há tile maduro esperando.
 func definir_colher_tudo(maduros: int) -> void:
 	_botao_colher_tudo.visible = maduros > 1
-	_botao_colher_tudo.text = "Colher tudo (%d)" % maduros
+	_botao_colher_tudo.text = Textos.t("ferramentas.colher_tudo_contagem", maduros)
 
 
 ## Destaca a ferramenta em uso na barra e mostra a dica dela. Dica vazia some.
@@ -292,7 +292,7 @@ func _montar_recursos() -> void:
 	estilo.content_margin_bottom = 8.0
 	var pilula := Estilo.painel(estilo)
 	pilula.name = "Nivel"
-	pilula.tooltip_text = "Nível e XP. Colher dá XP."
+	pilula.tooltip_text = Textos.t("hud.nivel_dica")
 	linha.add_child(pilula)
 	var conteudo := HBoxContainer.new()
 	conteudo.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -309,11 +309,11 @@ func _montar_recursos() -> void:
 	linha_do_nivel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	linha_do_nivel.add_theme_constant_override("separation", 8)
 	coluna.add_child(linha_do_nivel)
-	linha_do_nivel.add_child(Estilo.rotulo("Nível", 15, Estilo.MARROM, true))
+	linha_do_nivel.add_child(Estilo.rotulo(Textos.t("hud.nivel"), 15, Estilo.MARROM, true))
 	_rotulo_do_nivel = Estilo.rotulo("1", 19, Estilo.MARROM_ESCURO, true)
 	_rotulo_do_nivel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	linha_do_nivel.add_child(_rotulo_do_nivel)
-	_rotulo_do_xp = Estilo.rotulo("0/20 XP", 13, Estilo.CINZA, true)
+	_rotulo_do_xp = Estilo.rotulo(Textos.t("hud.xp_inicial"), 13, Estilo.CINZA, true)
 	linha_do_nivel.add_child(_rotulo_do_xp)
 	_barra_de_xp = ProgressBar.new()
 	_barra_de_xp.show_percentage = false
@@ -323,10 +323,10 @@ func _montar_recursos() -> void:
 	_barra_de_xp.add_theme_stylebox_override("fill", Estilo.caixa(Color("f2b544"), 5))
 	coluna.add_child(_barra_de_xp)
 
-	_rotulo_moedas = _criar_recurso(linha, "moeda", "Moedinhas")
+	_rotulo_moedas = _criar_recurso(linha, "moeda", Textos.t("comum.moedinhas"))
 	_pilula_de_moedas = _rotulo_moedas.get_parent().get_parent()
-	_rotulo_gemas = _criar_recurso(linha, "gema", "Gemas")
-	_rotulo_vigor = _criar_recurso(linha, "vigor", "Vigor")
+	_rotulo_gemas = _criar_recurso(linha, "gema", Textos.t("comum.gemas"))
+	_rotulo_vigor = _criar_recurso(linha, "vigor", Textos.t("hud.vigor"))
 	_pilula_do_vigor = _rotulo_vigor.get_parent().get_parent()
 
 
@@ -370,7 +370,7 @@ func _montar_camera() -> void:
 	for item: Array in CAMERA:
 		var acao := String(item[0])
 		var botao := BotaoDeIcone.new(String(item[1]), "", 48.0, 28.0)
-		botao.tooltip_text = String(item[2])
+		botao.tooltip_text = Textos.t(String(item[2]))
 		botao.pressed.connect(func() -> void: pediu_camera.emit(acao))
 		grade.add_child(botao)
 
@@ -403,12 +403,12 @@ func _montar_ferramentas() -> void:
 	_seletor.visible = false
 	coluna.add_child(_seletor)
 
-	_botao_colher_tudo = Estilo.botao_de_texto("Colher tudo", Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE)
+	_botao_colher_tudo = Estilo.botao_de_texto(Textos.t("ferramentas.colher_tudo"), Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE)
 	_botao_colher_tudo.name = "ColherTudo"
 	_botao_colher_tudo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_botao_colher_tudo.icon = Estilo.icone("foice")
 	_botao_colher_tudo.add_theme_constant_override("icon_max_width", 26)
-	_botao_colher_tudo.tooltip_text = "Colhe todos os tiles prontos, um depois do outro"
+	_botao_colher_tudo.tooltip_text = Textos.t("ferramentas.colher_tudo_dica")
 	_botao_colher_tudo.visible = false
 	_botao_colher_tudo.pressed.connect(func() -> void: pediu_colher_tudo.emit())
 	coluna.add_child(_botao_colher_tudo)
@@ -421,7 +421,7 @@ func _montar_ferramentas() -> void:
 
 	for item: Array in FERRAMENTAS:
 		var nome := String(item[0])
-		var botao := BotaoDeIcone.new(String(item[1]), String(item[2]), 76.0, 42.0)
+		var botao := BotaoDeIcone.new(String(item[1]), Textos.t(String(item[2])), 76.0, 42.0)
 		botao.pressed.connect(func() -> void: pediu_ferramenta.emit(nome))
 		barra.add_child(botao)
 		_botoes_de_ferramenta[nome] = botao
@@ -431,18 +431,18 @@ func _montar_ferramentas() -> void:
 	espaco.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	barra.add_child(espaco)
 
-	_botao_do_deposito = BotaoDeIcone.new("deposito", "Depósito", 76.0, 42.0)
+	_botao_do_deposito = BotaoDeIcone.new("deposito", Textos.t("ferramentas.deposito"), 76.0, 42.0)
 	_botao_do_deposito.name = "BotaoDoDeposito"
 	_botao_do_deposito.pressed.connect(func() -> void: pediu_deposito.emit())
 	barra.add_child(_botao_do_deposito)
 
-	_botao_da_loja = BotaoDeIcone.new("loja", "Loja", 76.0, 42.0)
+	_botao_da_loja = BotaoDeIcone.new("loja", Textos.t("ferramentas.loja"), 76.0, 42.0)
 	_botao_da_loja.name = "BotaoDaLoja"
 	_botao_da_loja.pressed.connect(func() -> void: pediu_loja.emit())
 	barra.add_child(_botao_da_loja)
 
-	_botao_cancelar = BotaoDeIcone.new("fechar", "Cancelar", 76.0, 34.0)
-	_botao_cancelar.tooltip_text = "Cancela a ação em andamento e esvazia a fila"
+	_botao_cancelar = BotaoDeIcone.new("fechar", Textos.t("ferramentas.cancelar"), 76.0, 34.0)
+	_botao_cancelar.tooltip_text = Textos.t("ferramentas.cancelar_dica")
 	_botao_cancelar.pressed.connect(func() -> void: pediu_cancelar.emit())
 	barra.add_child(_botao_cancelar)
 	definir_cancelar_visivel(false)
@@ -472,8 +472,8 @@ func _reconstruir_seletor() -> void:
 		var foto: Texture2D = cultura.get("foto")
 		var sementes := int(cultura["sementes"])
 		botao.definir_figura(foto if foto != null else Estilo.icone("semente"), 40.0)
-		botao.definir_texto("%s · %d" % [String(cultura["nome"]), sementes])
-		botao.tooltip_text = "%s: %d sementes" % [String(cultura["nome"]), sementes]
+		botao.definir_texto(Textos.t("hud.semente_rotulo", [String(cultura["nome"]), sementes]))
+		botao.tooltip_text = Textos.t("hud.semente_dica", [String(cultura["nome"]), sementes])
 		botao.ativo = id == _semente_escolhida
 		botao.modulate.a = 1.0 if sementes > 0 or botao.ativo else 0.6
 	_seletor.visible = _ferramenta_atual == "plantar" and _culturas.size() > 1
@@ -574,10 +574,10 @@ func _montar_confirmacao() -> void:
 	botoes.alignment = BoxContainer.ALIGNMENT_END
 	botoes.add_theme_constant_override("separation", 12)
 	coluna.add_child(botoes)
-	var botao_nao := Estilo.botao_de_texto("Cancelar", Estilo.CREME_ESCURO, Estilo.AREIA, Estilo.MARROM)
+	var botao_nao := Estilo.botao_de_texto(Textos.t("confirmacao.cancelar"), Estilo.CREME_ESCURO, Estilo.AREIA, Estilo.MARROM)
 	botao_nao.pressed.connect(responder_confirmacao.bind(false))
 	botoes.add_child(botao_nao)
-	_botao_confirmar = Estilo.botao_de_texto("Excluir", Estilo.CORAL, Estilo.CORAL_ESCURO, Color.WHITE)
+	_botao_confirmar = Estilo.botao_de_texto(Textos.t("confirmacao.excluir"), Estilo.CORAL, Estilo.CORAL_ESCURO, Color.WHITE)
 	_botao_confirmar.pressed.connect(responder_confirmacao.bind(true))
 	botoes.add_child(_botao_confirmar)
 
@@ -663,7 +663,7 @@ func mostrar_recompensa(ponto: Vector2, foto: Texture2D, quantidade: int, xp: in
 	linha.add_child(Estilo.rotulo("+%d" % quantidade, 20, Estilo.MARROM_ESCURO, true))
 	if xp > 0:
 		linha.add_child(Estilo.imagem(Estilo.icone("estrela"), 24.0))
-		linha.add_child(Estilo.rotulo("+%d XP" % xp, 18, Estilo.MARROM, true))
+		linha.add_child(Estilo.rotulo(Textos.t("hud.recompensa_xp", xp), 18, Estilo.MARROM, true))
 	_efeitos.add_child(popup)
 	popup.size = popup.get_combined_minimum_size()
 	popup.position = ponto - Vector2(popup.size.x * 0.5, popup.size.y + 6.0)
@@ -741,7 +741,7 @@ func celebrar_nivel(nivel: int, novidades: Array = []) -> void:
 	var estrela := Estilo.imagem(Estilo.icone("estrela"), 84.0)
 	estrela.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	coluna.add_child(estrela)
-	var titulo := Estilo.rotulo("Nível %d!" % nivel, 36, Estilo.MARROM_ESCURO, true)
+	var titulo := Estilo.rotulo(Textos.t("nivel.titulo", nivel), 36, Estilo.MARROM_ESCURO, true)
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	coluna.add_child(titulo)
 	for novidade: String in novidades:

@@ -551,7 +551,7 @@ func _ao_tocar_para_mover() -> void:
 		return
 	if _origem_do_movimento == SEM_CASA:
 		if _fazenda.estado_da_casa(_casa_em_foco) == Farm.Estado.LIVRE:
-			_hud.mostrar_aviso("Toque num tile de terra para mover.")
+			_hud.mostrar_aviso(Textos.t("avisos.mover_sem_tile"))
 		else:
 			_origem_do_movimento = _casa_em_foco
 			_atualizar_interface()
@@ -616,13 +616,13 @@ func _recusa_ao_mover_o_deposito(canto: Vector2i) -> String:
 	for x in range(retangulo.position.x, retangulo.end.x):
 		for y in range(retangulo.position.y, retangulo.end.y):
 			if _tem_ordem_na_casa(Vector2i(x, y)):
-				return "Tem uma casa da fila nesse lugar."
+				return Textos.t("recusas.fila_no_lugar")
 	var resultado := _fazenda.pode_mover_deposito(canto)
 	if resultado["ok"]:
 		return ""
 	if resultado["motivo"] == Farm.RECUSA_CASA_OCUPADA:
-		return "O depósito precisa de casas sem terra."
-	return "O depósito não cabe aí."
+		return Textos.t("recusas.deposito_sem_terra")
+	return Textos.t("recusas.deposito_nao_cabe")
 
 
 func _ponto_livre_perto_do_celeiro() -> Vector3:
@@ -644,12 +644,11 @@ func _ao_tocar_para_excluir() -> void:
 		_hud.mostrar_aviso(recusa)
 		return
 	_casa_a_excluir = _casa_em_foco
-	var texto := "O tile some de vez. Você não recebe nada de volta, e a casa fica livre."
+	var texto := Textos.t("confirmacao.excluir_texto")
 	if _fazenda.estado_da_casa(_casa_em_foco) == Farm.Estado.PLANTADO:
-		texto = "O tile e %s que está nele somem de vez. Você não recebe nada de volta, e a casa fica livre." \
-				% _nome_com_artigo(_fazenda.cultura_da_casa(_casa_em_foco)).to_lower()
+		texto = Textos.t("confirmacao.excluir_texto_plantado", _nome_com_artigo(_fazenda.cultura_da_casa(_casa_em_foco)).to_lower())
 	_ao_confirmar = _ao_responder_exclusao
-	_hud.pedir_confirmacao("Excluir este tile?", texto, "Excluir")
+	_hud.pedir_confirmacao(Textos.t("confirmacao.excluir_titulo"), texto, Textos.t("confirmacao.excluir"))
 
 
 func _ao_responder_confirmacao(aceitou: bool) -> void:
@@ -693,7 +692,7 @@ func _pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA) -> bool:
 ## conta as sementes já comprometidas com ordens que estão na fila.
 func _recusa_ao_pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA) -> String:
 	if _tem_ordem_na_casa(casa):
-		return "Essa casa já está na fila."
+		return Textos.t("recusas.casa_na_fila")
 	match tipo:
 		ACAO_TERRA:
 			if not _fazenda.dentro_da_area(casa):
@@ -701,7 +700,7 @@ func _recusa_ao_pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA
 			if _fazenda.estado_da_casa(casa) != Farm.Estado.LIVRE:
 				return _texto_da_recusa({"motivo": Farm.RECUSA_CASA_OCUPADA})
 			if _fazenda.casa_e_do_deposito(casa):
-				return "O depósito está nessa casa. Use o Mover para mudar ele de lugar."
+				return Textos.t("recusas.deposito_nessa_casa_use_mover")
 			# Conta o Vigor já prometido aos tiles que estão na fila.
 			var falta := _vigor_para_mais_um_tile() - _fazenda.vigor(_relogio)
 			if falta > 0:
@@ -725,9 +724,9 @@ func _recusa_ao_pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA
 				return _texto_da_recusa({"motivo": Farm.RECUSA_DEPOSITO_CHEIO})
 		ACAO_MOVER:
 			if _tem_ordem_na_casa(destino):
-				return "O destino já está na fila."
+				return Textos.t("recusas.destino_na_fila")
 			if _fazenda.casa_e_do_deposito(destino):
-				return "O depósito está nessa casa."
+				return Textos.t("recusas.deposito_nessa_casa")
 			var movimento := _fazenda.pode_mover_tile(casa, destino)
 			if not movimento["ok"]:
 				return _texto_da_recusa(movimento, tipo)
@@ -823,7 +822,7 @@ func _concluir_ordem() -> void:
 				_animar_terra(casa, false)
 				_soltar_poeira(_centro_da_casa(casa))
 				_limpar_plantas(casa)
-				_hud.mostrar_aviso("Tile excluído. A casa está livre de novo.")
+				_hud.mostrar_aviso(Textos.t("avisos.tile_excluido"))
 
 	if resultado["ok"]:
 		_indicador.concluir()
@@ -850,9 +849,9 @@ func _celebrar_nivel() -> void:
 	var novidades: Array = []
 	for id: String in _culturas:
 		if _fazenda.nivel_minimo(id) == _fazenda.nivel:
-			novidades.append("Novo na loja: semente de %s" % _nome_minusculo(id))
+			novidades.append(Textos.t("nivel.novidade_semente", _nome_minusculo(id)))
 	if not _fazenda.terrenos_a_venda().is_empty() and int(_fazenda.custo_da_expansao()["nivel"]) == _fazenda.nivel:
-		novidades.append("Agora dá para comprar um terreno vizinho")
+		novidades.append(Textos.t("nivel.novidade_terreno"))
 	_hud.celebrar_nivel(_fazenda.nivel, novidades)
 
 
@@ -896,7 +895,7 @@ func _cancelar_ordem_da_casa(casa: Vector2i) -> bool:
 				break
 		if not achou:
 			return false
-	_hud.mostrar_aviso("Ordem cancelada.")
+	_hud.mostrar_aviso(Textos.t("avisos.ordem_cancelada"))
 	_atualizar_interface()
 	return true
 
@@ -981,7 +980,7 @@ func _maduras_sem_ordem() -> Array[Vector2i]:
 func _ao_pedir_colher_tudo() -> void:
 	var maduras := _maduras_sem_ordem()
 	if maduras.is_empty():
-		_hud.mostrar_aviso("Nenhuma plantação pronta para colher.")
+		_hud.mostrar_aviso(Textos.t("avisos.nenhuma_pronta"))
 		return
 	var entraram := 0
 	for casa in Caminho.rota_curta(_casa_do_ponto(_fazendeiro.position), maduras):
@@ -992,8 +991,8 @@ func _ao_pedir_colher_tudo() -> void:
 			entraram += 1
 	var ficaram := maduras.size() - entraram
 	if ficaram > 0:
-		var quantos := "1 tile ficou" if ficaram == 1 else "%d tiles ficaram" % ficaram
-		_hud.mostrar_aviso("O depósito está cheio: %s sem colher. Venda um pouco e volte." % quantos)
+		var quantos := Textos.t("avisos.tile_ficou") if ficaram == 1 else Textos.t("avisos.tiles_ficaram", ficaram)
+		_hud.mostrar_aviso(Textos.t("avisos.deposito_cheio_sobrou", quantos))
 
 
 func _cultura_da_ordem(ordem: Dictionary) -> String:
@@ -1046,53 +1045,53 @@ func _alguma_casa_madura() -> bool:
 func _texto_da_recusa(resultado: Dictionary, tipo: String = "") -> String:
 	match String(resultado.get("motivo", "")):
 		Farm.RECUSA_FORA_DA_AREA:
-			return "Fora da área jogável."
+			return Textos.t("recusas.fora_da_area")
 		Farm.RECUSA_CASA_OCUPADA:
-			return "Essa casa já tem terra."
+			return Textos.t("recusas.casa_ocupada")
 		Farm.RECUSA_SEM_MOEDAS:
-			return "Faltam %s." % _moedas_por_extenso(int(resultado.get("falta", 0)))
+			return Textos.t("recusas.sem_moedas", _moedas_por_extenso(int(resultado.get("falta", 0))))
 		Farm.RECUSA_SEM_SEMENTE:
 			var nome := _nome_minusculo(_cultura_escolhida)
 			if _fazenda.moedas < _fazenda.preco_da_semente(_cultura_escolhida) and _total_colhido() > 0:
-				return "Você não tem semente de %s. Venda a colheita e compre na loja." % nome
-			return "Você não tem semente de %s. Compre na loja." % nome
+				return Textos.t("recusas.sem_semente_vender", nome)
+			return Textos.t("recusas.sem_semente", nome)
 		Farm.RECUSA_SEM_COLHEITA:
-			return "Você não tem colheita para vender."
+			return Textos.t("recusas.sem_colheita")
 		Farm.RECUSA_SEM_TERRA:
 			if tipo == ACAO_MOVER:
-				return "Aqui não tem tile para mover."
+				return Textos.t("recusas.sem_tile_mover")
 			if tipo == ACAO_EXCLUIR:
-				return "Aqui não tem tile para excluir."
-			return "Coloque um tile de terra aqui antes de plantar."
+				return Textos.t("recusas.sem_tile_excluir")
+			return Textos.t("recusas.sem_terra")
 		Farm.RECUSA_JA_PLANTADO:
-			return "Essa terra já está plantada."
+			return Textos.t("recusas.ja_plantado")
 		Farm.RECUSA_NADA_PLANTADO:
-			return "Não tem nada plantado aqui."
+			return Textos.t("recusas.nada_plantado")
 		Farm.RECUSA_SEM_VIGOR:
-			return "Falta Vigor. Ele volta sozinho: espere %s." % _tempo_por_extenso(float(resultado.get("espera_s", 0.0)))
+			return Textos.t("recusas.sem_vigor", _tempo_por_extenso(float(resultado.get("espera_s", 0.0))))
 		Farm.RECUSA_DEPOSITO_CHEIO:
-			return "O depósito está cheio. Venda um pouco antes de colher."
+			return Textos.t("recusas.deposito_cheio")
 		Farm.RECUSA_DEPOSITO_NO_MAXIMO:
-			return "O depósito já está no nível máximo."
+			return Textos.t("recusas.deposito_no_maximo")
 		Farm.RECUSA_NIVEL_BAIXO:
-			return "Isso libera no nível %d." % int(resultado.get("nivel", 1))
+			return Textos.t("recusas.nivel_baixo", int(resultado.get("nivel", 1)))
 		Farm.RECUSA_AINDA_CRESCENDO:
 			var cultura := String(resultado.get("cultura", ""))
-			var quem := _nome_com_artigo(cultura) if cultura != "" else "A planta"
-			return "%s ainda está crescendo. Faltam %d s." % [quem, ceili(float(resultado.get("falta", 0.0)))]
-	return "Não deu para fazer isso agora."
+			var quem := _nome_com_artigo(cultura) if cultura != "" else Textos.t("recusas.a_planta")
+			return Textos.t("recusas.ainda_crescendo", [quem, ceili(float(resultado.get("falta", 0.0)))])
+	return Textos.t("recusas.generica")
 
 
 func _moedas_por_extenso(valor: int) -> String:
-	return "1 moeda" if valor == 1 else "%d moedas" % valor
+	return Textos.t("formas.moeda_um") if valor == 1 else Textos.t("formas.moeda_varias", valor)
 
 
 func _tempo_por_extenso(segundos: float) -> String:
 	var total := maxi(1, ceili(segundos))
 	if total < 60:
-		return "%d s" % total
+		return Textos.t("formas.segundos", total)
 	var minutos := ceili(float(total) / 60.0)
-	return "1 minuto" if minutos == 1 else "%d minutos" % minutos
+	return Textos.t("formas.minuto_um") if minutos == 1 else Textos.t("formas.minuto_varios", minutos)
 
 
 # --- Ferramentas, cursores e interface ---
@@ -1127,23 +1126,23 @@ func _dica_da_ferramenta() -> String:
 		Ferramenta.TERRA:
 			var custo := _fazenda.custo_do_proximo_tile()
 			if custo == 0 and _fazenda.tiles_gratis_restantes() > 0:
-				return "Toque numa casa livre para preparar a terra. Tiles grátis: %d." % _fazenda.tiles_gratis_restantes()
+				return Textos.t("dicas.terra_gratis", _fazenda.tiles_gratis_restantes())
 			if custo == 0:
-				return "Toque numa casa livre para preparar a terra."
-			return "Toque numa casa livre para preparar a terra. Custa %d de Vigor." % custo
+				return Textos.t("dicas.terra")
+			return Textos.t("dicas.terra_vigor", custo)
 		Ferramenta.PLANTAR:
 			var sementes := _sementes_livres(_cultura_escolhida)
-			return "Toque na terra ou arraste a semente até ela para plantar %s. Sementes: %d." % [_nome_minusculo(_cultura_escolhida), maxi(0, sementes)]
+			return Textos.t("dicas.plantar", [_nome_minusculo(_cultura_escolhida), maxi(0, sementes)])
 		Ferramenta.COLHER:
-			return "Toque numa plantação pronta para colher."
+			return Textos.t("dicas.colher")
 		Ferramenta.MOVER:
 			if _movendo_deposito:
-				return "Agora toque onde o depósito vai ficar. Ele precisa de casas sem terra."
+				return Textos.t("dicas.mover_deposito")
 			if _origem_do_movimento == SEM_CASA:
-				return "Toque no tile ou no depósito que você quer mover."
-			return "Agora toque na casa livre para onde ele vai."
+				return Textos.t("dicas.mover_origem")
+			return Textos.t("dicas.mover_destino")
 		Ferramenta.EXCLUIR:
-			return "Toque no tile que você quer excluir. Não tem volta."
+			return Textos.t("dicas.excluir")
 	return ""
 
 
@@ -1267,7 +1266,7 @@ func _ao_soltar_semente(id: String, ponto_da_tela: Vector2) -> void:
 	_ao_arrastar_semente(id, ponto_da_tela)
 	if not _plantou_no_arrasto:
 		if not _tem_foco or _fazenda.estado_da_casa(_casa_em_foco) == Farm.Estado.LIVRE:
-			_hud.mostrar_aviso("Solte a semente num tile de terra.")
+			_hud.mostrar_aviso(Textos.t("avisos.solte_a_semente"))
 		else:
 			var recusa := _recusa_ao_pedir(ACAO_PLANTAR, _casa_em_foco)
 			if recusa != "":
@@ -1297,8 +1296,8 @@ func _ao_pedir_compra(cultura: String, quantidade: int) -> void:
 	_hud.loja.fechar()
 	# A semente comprada já fica escolhida para plantar.
 	_escolher_semente(cultura)
-	var nome := "1 semente" if quantidade == 1 else "%d sementes" % quantidade
-	_hud.mostrar_aviso("Comprou %s de %s." % [nome, _nome_minusculo(cultura)])
+	var nome := Textos.t("formas.semente_um") if quantidade == 1 else Textos.t("formas.semente_varias", quantidade)
+	_hud.mostrar_aviso(Textos.t("avisos.comprou_semente", [nome, _nome_minusculo(cultura)]))
 	_atualizar_interface()
 	_salvar()
 
@@ -1328,7 +1327,7 @@ func _ao_pedir_melhoria_do_deposito() -> void:
 		return
 	_celeiro.definir_nivel(_fazenda.nivel_do_deposito)
 	_celeiro.pular()
-	_hud.mostrar_aviso("Depósito no nível %d: agora cabem %d." % [_fazenda.nivel_do_deposito, _fazenda.capacidade_do_deposito()])
+	_hud.mostrar_aviso(Textos.t("avisos.deposito_melhorado", [_fazenda.nivel_do_deposito, _fazenda.capacidade_do_deposito()]))
 	_atualizar_interface()
 	_salvar()
 
@@ -1348,7 +1347,7 @@ func _depois_da_venda(quantidade: int, valor: int) -> void:
 	_cumprir_dica("vendeu")
 	var de := _hud.deposito.ponto_central() if _hud.deposito.aberta() else _hud.ponto_do_alvo("deposito")
 	_hud.voar(Estilo.icone("moeda"), de, "moedas", clampi(valor / 3, 3, 8))
-	_hud.mostrar_aviso("Vendeu %d por %s." % [quantidade, _moedas_por_extenso(valor)])
+	_hud.mostrar_aviso(Textos.t("avisos.vendeu", [quantidade, _moedas_por_extenso(valor)]))
 	_atualizar_interface()
 	_salvar()
 
@@ -1382,21 +1381,21 @@ func _historico_com_texto() -> Array:
 		var cultura := String(transacao.get("cultura", ""))
 		match String(transacao.get("tipo", "")):
 			Farm.TIPO_COMPRA:
-				item["texto"] = "Comprou %d de semente de %s" % [quantidade, _nome_minusculo(cultura)]
+				item["texto"] = Textos.t("historico.compra", [quantidade, _nome_minusculo(cultura)])
 			Farm.TIPO_PLANTIO:
-				item["texto"] = "Plantou %s" % _nome_minusculo(cultura)
+				item["texto"] = Textos.t("historico.plantio", _nome_minusculo(cultura))
 			Farm.TIPO_COLHEITA:
-				item["texto"] = "Colheu %d de %s (+%d XP)" % [quantidade, _nome_minusculo(cultura), int(transacao.get("xp", 0))]
+				item["texto"] = Textos.t("historico.colheita", [quantidade, _nome_minusculo(cultura), int(transacao.get("xp", 0))])
 			Farm.TIPO_VENDA:
-				item["texto"] = "Vendeu %d de %s" % [quantidade, _nome_minusculo(cultura)] if cultura != "" \
-						else "Vendeu tudo do depósito (%d)" % quantidade
+				item["texto"] = Textos.t("historico.venda", [quantidade, _nome_minusculo(cultura)]) if cultura != "" \
+						else Textos.t("historico.venda_tudo", quantidade)
 			Farm.TIPO_TILE:
 				var vigor := -int(transacao.get("vigor", 0))
-				item["texto"] = "Preparou um tile de terra" + (" (%d de Vigor)" % vigor if vigor > 0 else " (grátis)")
+				item["texto"] = Textos.t("historico.tile") + (Textos.t("historico.tile_vigor", vigor) if vigor > 0 else Textos.t("historico.tile_gratis"))
 			Farm.TIPO_MELHORIA:
-				item["texto"] = "Melhorou o depósito para o nível %d" % int(transacao.get("nivel", 0))
+				item["texto"] = Textos.t("historico.melhoria", int(transacao.get("nivel", 0)))
 			Farm.TIPO_EXPANSAO:
-				item["texto"] = "Comprou o %s" % _fazenda.nome_do_terreno(String(transacao.get("terreno", ""))).to_lower()
+				item["texto"] = Textos.t("historico.expansao", _fazenda.nome_do_terreno(String(transacao.get("terreno", ""))).to_lower())
 			_:
 				item["texto"] = String(transacao.get("tipo", ""))
 		lista.append(item)
@@ -1569,18 +1568,17 @@ func _pedir_compra_do_terreno(id: String) -> void:
 	var nome := _fazenda.nome_do_terreno(id)
 	var consulta := _fazenda.pode_comprar_terreno(id, _relogio)
 	if not consulta["ok"]:
-		_hud.mostrar_aviso("%s: %s, %d de Vigor, nível %d. %s" % [
+		_hud.mostrar_aviso(Textos.t("avisos.terreno_consulta", [
 			nome, _moedas_por_extenso(int(custo["moedas"])), int(custo["vigor"]), int(custo["nivel"]),
 			_texto_da_recusa(consulta, "expansao"),
-		])
+		]))
 		return
 	var casas := _fazenda.retangulo_do_terreno(id)
 	_ao_confirmar = _ao_responder_compra_do_terreno.bind(id)
 	_hud.pedir_confirmacao(
-		"Comprar o %s?" % nome.to_lower(),
-		"Custa %s e %d de Vigor. Sua área cresce %d x %d casas e a cerca passa a contornar o terreno novo." \
-				% [_moedas_por_extenso(int(custo["moedas"])), int(custo["vigor"]), casas.size.x, casas.size.y],
-		"Comprar",
+		Textos.t("confirmacao.terreno_titulo", nome.to_lower()),
+		Textos.t("confirmacao.terreno_texto", [_moedas_por_extenso(int(custo["moedas"])), int(custo["vigor"]), casas.size.x, casas.size.y]),
+		Textos.t("confirmacao.terreno_sim"),
 		"placa",
 		false
 	)
@@ -1609,7 +1607,7 @@ func _comprar_terreno(id: String) -> void:
 	_atualizar_placas()
 	_enquadrar_area()
 	_cumprir_dica("expandiu")
-	_hud.mostrar_aviso("O %s agora é seu. Já dá para preparar terra nele." % _fazenda.nome_do_terreno(id).to_lower())
+	_hud.mostrar_aviso(Textos.t("avisos.terreno_comprado", _fazenda.nome_do_terreno(id).to_lower()))
 	_atualizar_interface()
 	_salvar()
 
@@ -1658,7 +1656,7 @@ func _atualizar_placas() -> void:
 		raiz.add_child(placa)
 
 		var texto := Label3D.new()
-		texto.text = "À venda\n%d moedas · nível %d" % [int(custo["moedas"]), int(custo["nivel"])]
+		texto.text = Textos.t("terreno.placa", [int(custo["moedas"]), int(custo["nivel"])])
 		texto.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		texto.no_depth_test = true
 		texto.font = Estilo.fonte_forte()
@@ -1700,29 +1698,29 @@ func _atualizar_dica() -> void:
 	var acima_do_personagem := _camera.unproject_position(_fazendeiro.global_position + Vector3.UP * 2.1)
 	if not _dicas.get("terra", false):
 		if _ferramenta == Ferramenta.TERRA:
-			_hud.mostrar_dica("Toque no chão para preparar a terra", acima_do_personagem)
+			_hud.mostrar_dica(Textos.t("dicas.toque_no_chao"), acima_do_personagem)
 		else:
-			_hud.mostrar_dica("Escolha a Terra", _hud.ponto_do_botao("terra"))
+			_hud.mostrar_dica(Textos.t("dicas.escolha_a_terra"), _hud.ponto_do_botao("terra"))
 	elif not _dicas.get("plantou", false):
 		var vazia := _primeira_casa(Farm.Estado.TERRA)
 		if vazia == SEM_CASA or _ocupado():
 			_hud.esconder_dica()
 		else:
-			_hud.mostrar_dica("Toque na terra para plantar", _camera.unproject_position(_centro_da_casa(vazia) + Vector3.UP * 0.4))
+			_hud.mostrar_dica(Textos.t("dicas.toque_para_plantar"), _camera.unproject_position(_centro_da_casa(vazia) + Vector3.UP * 0.4))
 	elif not _dicas.get("colheu", false):
 		var maduras := _maduras_sem_ordem()
 		if maduras.is_empty():
 			_hud.esconder_dica()
 		else:
 			var altura := _altura_madura(_dados_da_cultura(_fazenda.cultura_da_casa(maduras[0]))) + 1.25
-			_hud.mostrar_dica("Pronto! Toque para colher", _camera.unproject_position(_centro_da_casa(maduras[0]) + Vector3.UP * altura))
+			_hud.mostrar_dica(Textos.t("dicas.pronto_para_colher"), _camera.unproject_position(_centro_da_casa(maduras[0]) + Vector3.UP * altura))
 	elif not _dicas.get("vendeu", false):
 		if _fazenda.ocupacao_do_deposito() > 0:
-			_hud.mostrar_dica("Venda a colheita no depósito", _hud.ponto_do_botao("deposito"))
+			_hud.mostrar_dica(Textos.t("dicas.venda_no_deposito"), _hud.ponto_do_botao("deposito"))
 		else:
 			_hud.esconder_dica()
 	else:
-		_hud.mostrar_dica("Compre mais sementes na loja", _hud.ponto_do_botao("loja"))
+		_hud.mostrar_dica(Textos.t("dicas.compre_sementes"), _hud.ponto_do_botao("loja"))
 
 
 ## Primeira casa com tile no estado pedido, na ordem de leitura. SEM_CASA se

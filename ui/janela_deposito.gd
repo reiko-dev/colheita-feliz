@@ -67,7 +67,7 @@ func _init() -> void:
 	cabecalho.add_theme_constant_override("separation", 14)
 	corpo.add_child(cabecalho)
 	cabecalho.add_child(Estilo.imagem(Estilo.icone("deposito"), 46.0))
-	cabecalho.add_child(Estilo.rotulo("Depósito", 28, Estilo.MARROM_ESCURO, true))
+	cabecalho.add_child(Estilo.rotulo(Textos.t("deposito.titulo"), 28, Estilo.MARROM_ESCURO, true))
 	var ocupacao := VBoxContainer.new()
 	ocupacao.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ocupacao.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -83,7 +83,7 @@ func _init() -> void:
 	_barra_da_ocupacao.add_theme_stylebox_override("background", Estilo.caixa(Estilo.CREME_ESCURO, 6))
 	ocupacao.add_child(_barra_da_ocupacao)
 	var fechar_botao := BotaoDeIcone.new("fechar", "", 46.0, 24.0)
-	fechar_botao.tooltip_text = "Fechar"
+	fechar_botao.tooltip_text = Textos.t("comum.fechar")
 	fechar_botao.pressed.connect(fechar)
 	cabecalho.add_child(fechar_botao)
 
@@ -96,9 +96,9 @@ func _init() -> void:
 	var abas := HBoxContainer.new()
 	abas.add_theme_constant_override("separation", 8)
 	corpo.add_child(abas)
-	_botao_produtos = _criar_aba("Produtos", "produtos")
+	_botao_produtos = _criar_aba(Textos.t("deposito.aba_produtos"), "produtos")
 	abas.add_child(_botao_produtos)
-	_botao_historico = _criar_aba("Histórico", "historico")
+	_botao_historico = _criar_aba(Textos.t("deposito.aba_historico"), "historico")
 	abas.add_child(_botao_historico)
 
 	_rolagem = ScrollContainer.new()
@@ -210,13 +210,13 @@ func _reconstruir() -> void:
 		guardado += int(item.get("quantidade", 0))
 		valor += int(item.get("quantidade", 0)) * int(item.get("preco", 0))
 	if _capacidade > 0:
-		_rotulo_da_ocupacao.text = "%d de %d guardados" % [guardado, _capacidade]
+		_rotulo_da_ocupacao.text = Textos.t("deposito.ocupacao", [guardado, _capacidade])
 		_barra_da_ocupacao.max_value = _capacidade
 		_barra_da_ocupacao.value = guardado
 		var cheio := guardado >= _capacidade
 		_barra_da_ocupacao.add_theme_stylebox_override("fill", Estilo.caixa(Estilo.CORAL if cheio else Estilo.VERDE, 6))
 	else:
-		_rotulo_da_ocupacao.text = "%d guardados" % guardado
+		_rotulo_da_ocupacao.text = Textos.t("deposito.ocupacao_sem_limite", guardado)
 		_barra_da_ocupacao.max_value = 1
 		_barra_da_ocupacao.value = 0
 	_pintar_aba(_botao_produtos, _aba == "produtos")
@@ -240,7 +240,7 @@ func _reconstruir() -> void:
 			tem_produto = true
 			_lista.add_child(_criar_linha(item))
 	if not tem_produto:
-		var vazio := Estilo.rotulo("O depósito está vazio. O que você colher vem para cá.", 18, Estilo.CINZA)
+		var vazio := Estilo.rotulo(Textos.t("deposito.vazio"), 18, Estilo.CINZA)
 		vazio.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vazio.custom_minimum_size.y = 220.0
 		vazio.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -250,18 +250,18 @@ func _reconstruir() -> void:
 	estimativa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	estimativa.add_theme_constant_override("separation", 0)
 	_rodape.add_child(estimativa)
-	estimativa.add_child(Estilo.rotulo("Valor estimado de tudo", 13, Estilo.CINZA))
+	estimativa.add_child(Estilo.rotulo(Textos.t("deposito.valor_estimado"), 13, Estilo.CINZA))
 	var linha_do_valor := HBoxContainer.new()
 	linha_do_valor.add_theme_constant_override("separation", 6)
 	estimativa.add_child(linha_do_valor)
 	linha_do_valor.add_child(Estilo.imagem(Estilo.icone("moeda"), 24.0))
 	linha_do_valor.add_child(Estilo.rotulo(str(valor), 22, Estilo.MARROM_ESCURO, true))
-	var tudo := Estilo.botao_de_texto("Vender tudo por %d" % valor, Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE)
+	var tudo := Estilo.botao_de_texto(Textos.t("deposito.vender_tudo", valor), Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE)
 	tudo.name = "VenderTudo"
 	tudo.custom_minimum_size = Vector2(250.0, 52.0)
 	tudo.disabled = not tem_produto
 	if not tem_produto:
-		tudo.text = "Nada para vender"
+		tudo.text = Textos.t("deposito.nada_para_vender")
 	tudo.pressed.connect(vender_tudo)
 	_rodape.add_child(tudo)
 
@@ -290,11 +290,11 @@ func _criar_linha(item: Dictionary) -> Control:
 	textos.alignment = BoxContainer.ALIGNMENT_CENTER
 	textos.add_theme_constant_override("separation", 0)
 	linha.add_child(textos)
-	textos.add_child(Estilo.rotulo("%s · %d" % [String(item.get("nome", id)), guardado], 19, Estilo.MARROM_ESCURO, true))
-	textos.add_child(Estilo.rotulo("%d cada · %d no total" % [preco, preco * guardado], 14, Estilo.CINZA))
+	textos.add_child(Estilo.rotulo(Textos.t("deposito.produto_quantidade", [String(item.get("nome", id)), guardado]), 19, Estilo.MARROM_ESCURO, true))
+	textos.add_child(Estilo.rotulo(Textos.t("deposito.produto_preco", [preco, preco * guardado]), 14, Estilo.CINZA))
 
 	var menos := BotaoDeIcone.new("menos", "", 44.0, 22.0)
-	menos.tooltip_text = "Vender uma a menos"
+	menos.tooltip_text = Textos.t("deposito.vender_menos")
 	menos.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	menos.pressed.connect(_mudar_quantidade.bind(id, escolhido - 1))
 	linha.add_child(menos)
@@ -303,12 +303,12 @@ func _criar_linha(item: Dictionary) -> Control:
 	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	linha.add_child(numero)
 	var mais := BotaoDeIcone.new("mais", "", 44.0, 22.0)
-	mais.tooltip_text = "Vender uma a mais"
+	mais.tooltip_text = Textos.t("deposito.vender_mais")
 	mais.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mais.pressed.connect(_mudar_quantidade.bind(id, escolhido + 1))
 	linha.add_child(mais)
 
-	var vender_botao := Estilo.botao_de_texto("Vender por %d" % (preco * escolhido), Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE)
+	var vender_botao := Estilo.botao_de_texto(Textos.t("deposito.vender_por", preco * escolhido), Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE)
 	vender_botao.name = "Vender_" + id
 	vender_botao.custom_minimum_size = Vector2(170.0, 46.0)
 	vender_botao.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -333,18 +333,18 @@ func _montar_melhoria() -> void:
 	textos.alignment = BoxContainer.ALIGNMENT_CENTER
 	textos.add_theme_constant_override("separation", 0)
 	_faixa_da_melhoria.add_child(textos)
-	textos.add_child(Estilo.rotulo("Nível %d de %d" % [nivel, maximo], 18, Estilo.MARROM_ESCURO, true))
+	textos.add_child(Estilo.rotulo(Textos.t("deposito.nivel", [nivel, maximo]), 18, Estilo.MARROM_ESCURO, true))
 	if proxima.is_empty():
-		textos.add_child(Estilo.rotulo("O depósito está no nível máximo.", 14, Estilo.CINZA))
+		textos.add_child(Estilo.rotulo(Textos.t("deposito.nivel_maximo"), 14, Estilo.CINZA))
 		return
-	textos.add_child(Estilo.rotulo("No nível %d cabem %d." % [int(proxima["nivel"]), int(proxima["capacidade"])], 14, Estilo.CINZA))
-	var botao := Estilo.botao_de_texto("Melhorar por %d" % int(proxima["moedas"]), Estilo.SOL, Estilo.SOL_ESCURO, Estilo.MARROM_ESCURO)
+	textos.add_child(Estilo.rotulo(Textos.t("deposito.proximo_nivel", [int(proxima["nivel"]), int(proxima["capacidade"])]), 14, Estilo.CINZA))
+	var botao := Estilo.botao_de_texto(Textos.t("deposito.melhorar_por", int(proxima["moedas"])), Estilo.SOL, Estilo.SOL_ESCURO, Estilo.MARROM_ESCURO)
 	botao.name = "Melhorar"
 	botao.icon = Estilo.icone("moeda")
 	botao.expand_icon = true
 	botao.custom_minimum_size = Vector2(230.0, 46.0)
 	botao.disabled = not bool(_melhoria.get("tem_moedas", false))
-	botao.tooltip_text = "Faltam moedas para melhorar." if botao.disabled else "Aumenta o que cabe no depósito."
+	botao.tooltip_text = Textos.t("deposito.melhorar_sem_moedas") if botao.disabled else Textos.t("deposito.melhorar_dica")
 	botao.pressed.connect(melhorar)
 	_faixa_da_melhoria.add_child(botao)
 
@@ -360,7 +360,7 @@ func _mudar_quantidade(id: String, quantidade: int) -> void:
 
 func _montar_historico() -> void:
 	if _historico.is_empty():
-		var vazio := Estilo.rotulo("Nada por aqui ainda. Compras, colheitas e vendas aparecem nesta lista.", 18, Estilo.CINZA)
+		var vazio := Estilo.rotulo(Textos.t("deposito.historico_vazio"), 18, Estilo.CINZA)
 		vazio.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vazio.custom_minimum_size.y = 220.0
 		vazio.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

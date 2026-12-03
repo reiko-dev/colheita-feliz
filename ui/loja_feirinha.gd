@@ -253,17 +253,17 @@ func _montar_cabecalho(painel: Control) -> void:
 	selo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	selo.add_child(Estilo.imagem(Estilo.icone("plantar"), 26.0))
 	linha_do_titulo.add_child(selo)
-	linha_do_titulo.add_child(Estilo.rotulo("Feirinha", 26, Estilo.MARROM, true))
+	linha_do_titulo.add_child(Estilo.rotulo(Textos.t("loja.titulo"), 26, Estilo.MARROM, true))
 
 	var espaco := Control.new()
 	espaco.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	linha.add_child(espaco)
 
-	_rotulo_moedas = _saldo(linha, "moeda", "Moedinhas")
-	_rotulo_gemas = _saldo(linha, "gema", "Gemas")
+	_rotulo_moedas = _saldo(linha, "moeda", Textos.t("comum.moedinhas"))
+	_rotulo_gemas = _saldo(linha, "gema", Textos.t("comum.gemas"))
 
 	var fechar_botao := BotaoDeIcone.new("fechar", "", 46.0, 24.0)
-	fechar_botao.tooltip_text = "Fechar"
+	fechar_botao.tooltip_text = Textos.t("comum.fechar")
 	fechar_botao.pressed.connect(fechar)
 	linha.add_child(fechar_botao)
 
@@ -365,14 +365,14 @@ func _montar_grade() -> void:
 	if _aba != "Sementes":
 		_grade.visible = false
 		_vazio.visible = true
-		_vazio.text = "Esta aba usa a mesma grade. Os itens chegam nas próximas fases."
+		_vazio.text = Textos.t("loja.aba_sem_itens")
 		return
 	var visiveis := _itens.filter(
 		func(item: Dictionary) -> bool: return _filtro == "Todas" or item.get("categoria", "") == _filtro
 	)
 	_grade.visible = not visiveis.is_empty()
 	_vazio.visible = visiveis.is_empty()
-	_vazio.text = "Ainda não tem semente de %s." % _filtro.to_lower()
+	_vazio.text = Textos.t("loja.filtro_vazio", _filtro.to_lower())
 	for item: Dictionary in visiveis:
 		_grade.add_child(_criar_card(item))
 
@@ -428,7 +428,7 @@ func _criar_card(item: Dictionary) -> Control:
 		var cadeado := Estilo.imagem(Estilo.icone("cadeado"), 36.0)
 		cadeado.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		coluna_da_tranca.add_child(cadeado)
-		var em_breve := Estilo.rotulo("Nível %d" % int(item.get("nivel_minimo", 1)) if falta_nivel else "Em breve", 14, Color.WHITE, true)
+		var em_breve := Estilo.rotulo(Textos.t("loja.nivel_minimo", int(item.get("nivel_minimo", 1))) if falta_nivel else Textos.t("comum.em_breve"), 14, Color.WHITE, true)
 		em_breve.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		coluna_da_tranca.add_child(em_breve)
 
@@ -445,7 +445,7 @@ func _criar_card(item: Dictionary) -> Control:
 		espaco.custom_minimum_size.x = 6.0
 		linha.add_child(espaco)
 		linha.add_child(Estilo.imagem(_miniatura(id, -1), 18.0))
-		linha.add_child(Estilo.rotulo("Colhe %d" % int(item.get("colheita", 0)), 14, Estilo.CINZA))
+		linha.add_child(Estilo.rotulo(Textos.t("loja.colhe", int(item.get("colheita", 0))), 14, Estilo.CINZA))
 	else:
 		linha.add_child(Estilo.rotulo(String(item.get("categoria", "")), 14, Estilo.CINZA))
 
@@ -461,7 +461,7 @@ func _criar_card(item: Dictionary) -> Control:
 		linha_do_rodape.add_child(Estilo.imagem(Estilo.icone("moeda"), 20.0))
 		linha_do_rodape.add_child(Estilo.rotulo(str(int(item.get("preco", 0))), 17, Estilo.MARROM, true))
 	else:
-		linha_do_rodape.add_child(Estilo.rotulo("Sem preço ainda", 14, Estilo.CINZA))
+		linha_do_rodape.add_child(Estilo.rotulo(Textos.t("loja.sem_preco"), 14, Estilo.CINZA))
 	return botao
 
 
@@ -469,7 +469,7 @@ func _montar_detalhe() -> void:
 	_esvaziar(_detalhe)
 	var item := _item(_selecionado)
 	if item.is_empty() or _aba != "Sementes":
-		var aviso := Estilo.rotulo("Escolha uma semente para ver os detalhes.", 17, Estilo.CINZA)
+		var aviso := Estilo.rotulo(Textos.t("loja.escolha"), 17, Estilo.CINZA)
 		aviso.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		aviso.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		aviso.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -492,11 +492,11 @@ func _montar_detalhe() -> void:
 	_detalhe.add_child(Estilo.rotulo(String(item.get("nome", id)), 24, Estilo.MARROM_ESCURO, true))
 
 	if not disponivel:
-		var texto := Estilo.rotulo("Esta semente ainda não está no jogo. Ela chega numa das próximas fases.", 16, Estilo.CINZA)
+		var texto := Estilo.rotulo(Textos.t("loja.indisponivel"), 16, Estilo.CINZA)
 		texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		texto.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_detalhe.add_child(texto)
-		var trancado := Estilo.botao_de_texto("Em breve", Estilo.CREME_ESCURO, Estilo.AREIA, Estilo.CINZA)
+		var trancado := Estilo.botao_de_texto(Textos.t("comum.em_breve"), Estilo.CREME_ESCURO, Estilo.AREIA, Estilo.CINZA)
 		trancado.disabled = true
 		_detalhe.add_child(trancado)
 		return
@@ -522,10 +522,10 @@ func _montar_detalhe() -> void:
 	var numeros := HBoxContainer.new()
 	numeros.add_theme_constant_override("separation", 8)
 	_detalhe.add_child(numeros)
-	_numero(numeros, "Cresce em", _tempo_por_extenso(float(item.get("tempo_s", 0.0))), false)
-	_numero(numeros, "Colhe", "%d por tile" % int(item.get("colheita", 0)), false)
-	_numero(numeros, "XP", "+%d" % int(item.get("xp", 0)), false)
-	_numero(numeros, "Cada uma", _moedas_por_extenso(preco), true)
+	_numero(numeros, Textos.t("loja.cresce_em"), _tempo_por_extenso(float(item.get("tempo_s", 0.0))), false)
+	_numero(numeros, Textos.t("loja.colhe_titulo"), Textos.t("loja.por_tile", int(item.get("colheita", 0))), false)
+	_numero(numeros, Textos.t("loja.xp"), "+%d" % int(item.get("xp", 0)), false)
+	_numero(numeros, Textos.t("loja.cada_uma"), _moedas_por_extenso(preco), true)
 
 	var espaco := Control.new()
 	espaco.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -536,7 +536,7 @@ func _montar_detalhe() -> void:
 	linha_da_quantidade.add_theme_constant_override("separation", 6)
 	_detalhe.add_child(linha_da_quantidade)
 	var menos := BotaoDeIcone.new("menos", "", 40.0, 22.0)
-	menos.tooltip_text = "Uma a menos"
+	menos.tooltip_text = Textos.t("loja.menos")
 	menos.pressed.connect(func() -> void: definir_quantidade(_quantidade - 1))
 	linha_da_quantidade.add_child(menos)
 	var numero := Estilo.rotulo(str(_quantidade), 22, Estilo.MARROM_ESCURO, true)
@@ -544,7 +544,7 @@ func _montar_detalhe() -> void:
 	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	linha_da_quantidade.add_child(numero)
 	var mais := BotaoDeIcone.new("mais", "", 40.0, 22.0)
-	mais.tooltip_text = "Uma a mais"
+	mais.tooltip_text = Textos.t("loja.mais")
 	mais.pressed.connect(func() -> void: definir_quantidade(_quantidade + 1))
 	linha_da_quantidade.add_child(mais)
 	var meio := Control.new()
@@ -553,7 +553,7 @@ func _montar_detalhe() -> void:
 	for atalho in ATALHOS_DE_QUANTIDADE:
 		var ativo := atalho == _quantidade
 		var botao := Button.new()
-		botao.text = "×%d" % atalho
+		botao.text = Textos.t("loja.atalho", atalho)
 		botao.focus_mode = Control.FOCUS_NONE
 		botao.custom_minimum_size = Vector2(46.0, 36.0)
 		botao.add_theme_font_size_override("font_size", 15)
@@ -570,13 +570,13 @@ func _montar_detalhe() -> void:
 	var comprar := Estilo.botao_de_texto("", Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE)
 	comprar.custom_minimum_size.y = 52.0
 	if _falta_nivel(item):
-		comprar.text = "Libera no nível %d" % int(item.get("nivel_minimo", 1))
+		comprar.text = Textos.t("loja.libera_no_nivel", int(item.get("nivel_minimo", 1)))
 		comprar.disabled = true
 	elif total > _moedas:
-		comprar.text = "Faltam %s" % _moedas_por_extenso(total - _moedas)
+		comprar.text = Textos.t("loja.faltam", _moedas_por_extenso(total - _moedas))
 		comprar.disabled = true
 	else:
-		comprar.text = "Comprar por %d" % total
+		comprar.text = Textos.t("loja.comprar_por", total)
 		comprar.icon = Estilo.icone("moeda")
 		comprar.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		comprar.add_theme_constant_override("icon_max_width", 26)
@@ -625,14 +625,14 @@ func _miniatura(id: String, indice: int) -> Texture2D:
 
 func _tempo_por_extenso(segundos: float) -> String:
 	if segundos < 60.0:
-		return "%d s" % roundi(segundos)
+		return Textos.t("formas.segundos", roundi(segundos))
 	if segundos < 3600.0:
-		return "%d min" % roundi(segundos / 60.0)
-	return "%d h" % roundi(segundos / 3600.0)
+		return Textos.t("formas.minutos_curto", roundi(segundos / 60.0))
+	return Textos.t("formas.horas", roundi(segundos / 3600.0))
 
 
 func _moedas_por_extenso(valor: int) -> String:
-	return "1 moeda" if valor == 1 else "%d moedas" % valor
+	return Textos.t("formas.moeda_um") if valor == 1 else Textos.t("formas.moeda_varias", valor)
 
 
 func _ao_escolher_aba(nome: String) -> void:

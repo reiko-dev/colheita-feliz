@@ -33,6 +33,7 @@ func _init() -> void:
 	_testar_contorno_da_cerca()
 	_testar_construcao_do_deposito()
 	_testar_vigor_desligado()
+	_testar_textos()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -1553,3 +1554,14 @@ func _testar_vigor_desligado() -> void:
 	_conferir(fazenda.casas_com_terra().size() == 8, "com o Vigor desligado dá para colocar tiles sem esperar")
 	_conferir(int(fazenda.custo_da_expansao()["vigor"]) == 0, "com o Vigor desligado a expansão não custa Vigor")
 	_conferir(_nova().vigor_ativo(), "sem a chave, o Vigor continua ligado")
+
+
+func _testar_textos() -> void:
+	var dados: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/textos.json"))
+	_conferir(typeof(dados) == TYPE_DICTIONARY and not (dados as Dictionary).is_empty(), "textos.json abre")
+	_conferir(Textos.tem("recusas.fora_da_area"), "Textos.tem acha chave existente")
+	_conferir(not Textos.tem("nao.existe"), "Textos.tem recusa chave inexistente")
+	_conferir(Textos.t("recusas.fora_da_area") == "Fora da área jogável.", "Textos.t devolve o texto")
+	_conferir(Textos.t("formas.moeda_varias", 3) == "3 moedas", "Textos.t aplica um valor")
+	_conferir(Textos.t("avisos.vendeu", [2, "1 moeda"]) == "Vendeu 2 por 1 moeda.", "Textos.t aplica vários valores")
+	_conferir(Textos.t("nao.existe") == "nao.existe", "chave inexistente devolve a própria chave")
