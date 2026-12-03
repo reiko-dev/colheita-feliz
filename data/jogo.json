@@ -63,7 +63,7 @@
 			]
 		},
 		"niveis": {
-			"xp_base": 60,
+			"xp_base": 120,
 			"expoente": 1.8,
 			"nivel_maximo": 40
 		}

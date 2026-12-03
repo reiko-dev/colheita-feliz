@@ -28,7 +28,10 @@ jobs:
       - name: A configuração de data/ está publicada nas migrações
         run: python3 tools/publicar_config.py --conferir
 
-      - name: Migrações e testes de servidor (regras, idempotência, RLS, social, migração do save)
+      - name: A planilha docs/ECONOMIA.md confere com data/
+        run: python3 tools/economia.py --conferir
+
+      - name: Migrações e testes de servidor (regras, idempotência, RLS, social, migração do save, fase 2)
         env:
           TESTE_DB_URL: postgresql://postgres@localhost:5432/postgres
         run: supabase/tests/rodar.sh

@@ -577,6 +577,7 @@
 		"alvo_por_participante": 600,
 		"maximo_de_participantes": 10,
 		"minimo_para_resgatar": 100,
+		"bonus_por_amigo_pct": 10,
 		"moedas": [
 			300,
 			60
