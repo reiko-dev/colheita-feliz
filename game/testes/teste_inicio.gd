@@ -119,6 +119,8 @@ var _cenario: Cenario
 var _celeiro: Celeiro
 ## A ferramenta Mover pegou a construção do depósito, e não um tile.
 var _movendo_deposito := false
+## O arrasto de semente em curso já plantou em algum tile.
+var _plantou_no_arrasto := false
 var _material_do_chao: ShaderMaterial
 # id do terreno à venda -> Node3D com a placa e o contorno.
 var _placas: Dictionary = {}
@@ -1131,7 +1133,7 @@ func _dica_da_ferramenta() -> String:
 			return "Toque numa casa livre para preparar a terra. Custa %d de Vigor." % custo
 		Ferramenta.PLANTAR:
 			var sementes := _sementes_livres(_cultura_escolhida)
-			return "Toque na terra para plantar %s. Sementes: %d." % [_nome_minusculo(_cultura_escolhida), maxi(0, sementes)]
+			return "Toque na terra ou arraste a semente até ela para plantar %s. Sementes: %d." % [_nome_minusculo(_cultura_escolhida), maxi(0, sementes)]
 		Ferramenta.COLHER:
 			return "Toque numa plantação pronta para colher."
 		Ferramenta.MOVER:
@@ -1246,6 +1248,31 @@ func _escolher_semente(id: String) -> void:
 	_atualizar_cursor_de_plantio()
 	_atualizar_interface()
 	_salvar()
+
+
+## A semente arrastada planta em cada tile vazio por onde passa. Quem decide
+## se pode é a mesma regra do toque, então a fila e as sementes são respeitadas.
+func _ao_arrastar_semente(id: String, ponto_da_tela: Vector2) -> void:
+	if id != _cultura_escolhida:
+		_escolher_semente(id)
+	_atualizar_foco(ponto_da_tela)
+	if _tem_foco and _fazenda.estado_da_casa(_casa_em_foco) == Farm.Estado.TERRA \
+			and _recusa_ao_pedir(ACAO_PLANTAR, _casa_em_foco) == "":
+		_pedir(ACAO_PLANTAR, _casa_em_foco)
+		_plantou_no_arrasto = true
+
+
+## Ao soltar: se o arrasto não plantou nada, diz por que não deu na casa do fim.
+func _ao_soltar_semente(id: String, ponto_da_tela: Vector2) -> void:
+	_ao_arrastar_semente(id, ponto_da_tela)
+	if not _plantou_no_arrasto:
+		if not _tem_foco or _fazenda.estado_da_casa(_casa_em_foco) == Farm.Estado.LIVRE:
+			_hud.mostrar_aviso("Solte a semente num tile de terra.")
+		else:
+			var recusa := _recusa_ao_pedir(ACAO_PLANTAR, _casa_em_foco)
+			if recusa != "":
+				_hud.mostrar_aviso(recusa)
+	_plantou_no_arrasto = false
 
 
 func _abrir_loja() -> void:
@@ -2242,6 +2269,8 @@ func _montar_interface(culturas: Dictionary) -> void:
 	add_child(_hud)
 	_hud.pediu_ferramenta.connect(_ao_pedir_ferramenta)
 	_hud.pediu_semente.connect(_escolher_semente)
+	_hud.arrastou_semente.connect(_ao_arrastar_semente)
+	_hud.soltou_semente.connect(_ao_soltar_semente)
 	_hud.pediu_loja.connect(_abrir_loja)
 	_hud.pediu_deposito.connect(_abrir_deposito)
 	_hud.pediu_colher_tudo.connect(_ao_pedir_colher_tudo)

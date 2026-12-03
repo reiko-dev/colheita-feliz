@@ -10,6 +10,9 @@ extends CanvasLayer
 
 signal pediu_ferramenta(nome: String)
 signal pediu_semente(cultura: String)
+## O jogador pegou uma semente do seletor e está levando até os tiles.
+signal arrastou_semente(cultura: String, ponto: Vector2)
+signal soltou_semente(cultura: String, ponto: Vector2)
 signal pediu_loja
 signal pediu_deposito
 signal pediu_colher_tudo
@@ -18,6 +21,8 @@ signal pediu_camera(acao: String)
 signal respondeu_confirmacao(aceitou: bool)
 
 const COR_FEITO := Color("3f8a24")
+## Distância, em pixels, a partir da qual o aperto na semente vira arrasto.
+const LIMIAR_DO_ARRASTO := 14.0
 const COR_ATUAL := Color("f2b544")
 const COR_PENDENTE := Color("e6d5b0")
 ## Distância do aviso até o alto da tela.
@@ -71,6 +76,10 @@ var _botao_colher_tudo: Button
 var _dica: PanelContainer
 var _rotulo_da_dica: Label
 var _aviso: PanelContainer
+## Semente que o jogador está arrastando ("" se nenhuma) e a figura que segue o dedo.
+var _semente_no_ar := ""
+var _aperto_na_semente := Vector2.ZERO
+var _figura_no_ar: TextureRect
 var _rotulo_do_aviso: Label
 var _tween_do_aviso: Tween
 var _confirmacao: Control
@@ -124,6 +133,7 @@ func _init() -> void:
 	_raiz.add_child(deposito)
 	deposito.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+	_montar_figura_no_ar()
 	_montar_confirmacao()
 	_montar_aviso()
 	_montar_celebracao()
@@ -453,6 +463,7 @@ func _reconstruir_seletor() -> void:
 			var botao := BotaoDeIcone.new("semente", id, 86.0, 40.0)
 			botao.name = "Semente_" + id
 			botao.pressed.connect(func() -> void: pediu_semente.emit(id))
+			botao.gui_input.connect(_ao_mexer_na_semente.bind(id, botao))
 			_seletor.add_child(botao)
 			_botoes_de_semente[id] = botao
 	for cultura: Dictionary in _culturas:
@@ -466,6 +477,45 @@ func _reconstruir_seletor() -> void:
 		botao.ativo = id == _semente_escolhida
 		botao.modulate.a = 1.0 if sementes > 0 or botao.ativo else 0.6
 	_seletor.visible = _ferramenta_atual == "plantar" and _culturas.size() > 1
+
+
+## Arrastar a semente: o aperto começa no botão dela, e a figura segue o dedo
+## até os tiles. Um arrasto curto continua valendo como toque no botão.
+func _ao_mexer_na_semente(evento: InputEvent, id: String, botao: Control) -> void:
+	var clique := evento as InputEventMouseButton
+	if clique != null and clique.button_index == MOUSE_BUTTON_LEFT:
+		if clique.pressed:
+			_aperto_na_semente = clique.global_position
+			_semente_no_ar = ""
+		elif _semente_no_ar != "":
+			var cultura := _semente_no_ar
+			_semente_no_ar = ""
+			_figura_no_ar.visible = false
+			soltou_semente.emit(cultura, clique.global_position)
+		return
+	var movimento := evento as InputEventMouseMotion
+	if movimento == null or (movimento.button_mask & MOUSE_BUTTON_MASK_LEFT) == 0:
+		return
+	if _semente_no_ar == "" and movimento.global_position.distance_to(_aperto_na_semente) > LIMIAR_DO_ARRASTO:
+		_semente_no_ar = id
+		_figura_no_ar.texture = (botao as BotaoDeIcone).figura()
+		_figura_no_ar.visible = true
+	if _semente_no_ar != "":
+		_figura_no_ar.position = movimento.global_position - _figura_no_ar.size * 0.5
+		arrastou_semente.emit(_semente_no_ar, movimento.global_position)
+
+
+func arrastando_semente() -> bool:
+	return _semente_no_ar != ""
+
+
+func _montar_figura_no_ar() -> void:
+	_figura_no_ar = Estilo.imagem(Estilo.icone("semente"), 64.0)
+	_figura_no_ar.name = "SementeNoAr"
+	_figura_no_ar.visible = false
+	_figura_no_ar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_figura_no_ar.size = Vector2(64.0, 64.0)
+	_raiz.add_child(_figura_no_ar)
 
 
 func _montar_aviso() -> void:

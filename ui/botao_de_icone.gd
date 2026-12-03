@@ -50,6 +50,11 @@ func definir_figura(textura: Texture2D, lado: float) -> void:
 	_figura.texture = textura
 
 
+## A figura que o botão mostra, ou nulo se ele não tem.
+func figura() -> Texture2D:
+	return _figura.texture if _figura != null else null
+
+
 func definir_texto(texto: String) -> void:
 	if _rotulo != null:
 		_rotulo.text = texto

@@ -36,6 +36,22 @@ func _esperar(segundos: float) -> void:
 	await create_timer(segundos).timeout
 
 
+## Evento de mouse no ponto: `botao` diz se é aperto ou soltura (senão é movimento).
+func _mouse(ponto: Vector2, apertado: bool, botao: bool) -> void:
+	var evento: InputEventMouse
+	if botao:
+		var clique := InputEventMouseButton.new()
+		clique.button_index = MOUSE_BUTTON_LEFT
+		clique.pressed = apertado
+		evento = clique
+	else:
+		evento = InputEventMouseMotion.new()
+	evento.button_mask = MOUSE_BUTTON_MASK_LEFT if apertado else 0
+	evento.position = ponto
+	evento.global_position = ponto
+	root.push_input(evento, true)
+
+
 func _foto(nome: String) -> void:
 	if _fotos == "":
 		return
@@ -299,6 +315,41 @@ func _rodar() -> void:
 	_cena.call("_escolher_ferramenta", 0)
 	await _esperar(0.8)
 	await _foto("16-celeiro-nivel-2-mudado")
+
+	# Arrastar a semente: planta em cada tile vazio por onde passa, sem passar das sementes.
+	_cena.call("_cancelar_tudo")
+	var vazios: Array[Vector2i] = []
+	for casa in fazenda.casas_com_terra():
+		if fazenda.estado_da_casa(casa) == Farm.Estado.TERRA:
+			vazios.append(casa)
+	_conferir(vazios.size() >= 3, "sobram tiles vazios para o teste do arrasto")
+	var tinha := fazenda.quantidade_de_sementes("milho")
+	_conferir(tinha == 2, "o teste do arrasto começa com 2 sementes de milho")
+	# O primeiro tile recebe a semente pelo caminho de verdade: aperta no botão
+	# da semente, arrasta e solta em cima do tile.
+	_cena.call("_escolher_ferramenta", 2)
+	await _esperar(0.3)
+	var botao_da_semente := hud.find_child("Semente_milho", true, false) as Control
+	_conferir(botao_da_semente != null and botao_da_semente.is_visible_in_tree(), "o seletor mostra a semente de milho")
+	var de := botao_da_semente.get_global_rect().get_center()
+	var ate := olho.unproject_position(Vector3((vazios[0].x + 0.5) * 2.0, 0.0, (vazios[0].y + 0.5) * 2.0))
+	_mouse(de, true, true)
+	for passo in 6:
+		_mouse(de.lerp(ate, float(passo + 1) / 6.0), true, false)
+		await process_frame
+	_conferir(hud.arrastando_semente(), "arrastar a partir do botão pega a semente")
+	_mouse(ate, false, true)
+	await process_frame
+	_conferir(not hud.arrastando_semente(), "soltar larga a semente")
+	_conferir(_cena.call("_tem_ordem_na_casa", vazios[0]), "a semente solta no tile põe o plantio na fila")
+	for casa in vazios:
+		var no_tile := olho.unproject_position(Vector3((casa.x + 0.5) * 2.0, 0.0, (casa.y + 0.5) * 2.0))
+		_cena.call("_ao_arrastar_semente", "milho", no_tile)
+	_conferir(_cena.call("_pendentes", "plantar") == 2, "o arrasto planta só até acabarem as sementes")
+	hud.soltou_semente.emit("milho", olho.unproject_position(Vector3(-30.0, 0.0, -30.0)))
+	_conferir(_cena.call("_pendentes", "plantar") == 2, "soltar fora da área não muda a fila")
+	await _livre()
+	_conferir(fazenda.quantidade_de_sementes("milho") == 0, "as duas sementes arrastadas foram plantadas")
 
 	# 14. Sem duplicação: concluir duas vezes a mesma ordem aplica uma só.
 	_cena.set("_adianto", 80.0)
