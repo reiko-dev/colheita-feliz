@@ -25,7 +25,7 @@ const OSSO_DA_MAO := "mixamorig_RightHand"
 ## separados), então a ferramenta sai da mão como continuação do braço.
 const GIRO_DA_FERRAMENTA := Vector3(PI, 0.0, 0.0)
 ## As ferramentas no tamanho do personagem chibi.
-const TAMANHO_DA_FERRAMENTA := 0.6
+const TAMANHO_DA_FERRAMENTA := 0.85
 
 const COR_CABO := Color(0.62, 0.42, 0.25)
 const COR_METAL := Color(0.80, 0.84, 0.87)
@@ -43,11 +43,16 @@ const ANIMACOES := {
 const CLIPES := {
 	"parado": "parado",
 	"andando": "andar",
-	"enxada": "enxada",
+	"enxada": "plantar",
 	"plantar": "plantar",
 	"foice": "colher",
 	"carregar": "carregar",
 }
+## Segundo do clipe em que cada animação do jogo começa. As ações duram até
+## 1,5 s e os clipes do modelo têm de 6 a 20 s, então cada ação mostra só o
+## trecho que combina com ela. O clipe "enxada" do modelo fica sem uso: nele
+## o personagem trabalha deitado no chão.
+const INICIO := {"enxada": 3.9, "carregar": 5.0}
 ## Velocidade de cada clipe. O andar acompanha os 3 m/s do movimento.
 const RITMO := {"andar": 1.6, "enxada": 1.3, "plantar": 1.2, "colher": 1.2, "carregar": 1.2}
 
@@ -250,7 +255,7 @@ func _tocar(nome: String, do_inicio: bool = false) -> void:
 	_clipe_atual = clipe
 	_tocador.play(clipe, MISTURA, float(RITMO.get(clipe, 1.0)))
 	if do_inicio:
-		_tocador.seek(0.0, true)
+		_tocador.seek(float(INICIO.get(nome, 0.0)), true)
 
 
 func _mostrar_ferramenta(nome: String) -> void:

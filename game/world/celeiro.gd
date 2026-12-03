@@ -15,8 +15,10 @@ const MODELOS := {
 ## Giro, em graus, que deixa a porta de cada modelo virada para +z (os
 ## modelos convertidos olham para +x).
 const GIRO_DA_PORTA := {1: -90.0, 2: -90.0, 3: -90.0}
-## Quanto do terreno o celeiro ocupa (o resto fica de respiro).
-const OCUPACAO := 0.9
+## Quanto do terreno cada modelo ocupa. Os modelos maiores têm anexos e
+## enfeites em volta, então passam um pouco do terreno para o prédio não
+## parecer menor a cada melhoria.
+const OCUPACAO := {1: 0.8, 2: 1.1, 3: 1.3}
 
 ## Lados do terreno ocupado, em metros.
 var _lado := Vector2(4.0, 4.0)
@@ -79,7 +81,8 @@ func _remontar() -> void:
 	var pegada := Vector2(tamanho.x, tamanho.z)
 	if absf(sin(giro)) > 0.7:
 		pegada = Vector2(tamanho.z, tamanho.x)
-	var escala := minf(_lado.x * OCUPACAO / pegada.x, _lado.y * OCUPACAO / pegada.y)
+	var ocupacao := float(OCUPACAO[qual])
+	var escala := minf(_lado.x * ocupacao / pegada.x, _lado.y * ocupacao / pegada.y)
 	_altura = tamanho.y * escala
 
 	var modelo := ModeloGlb.instanciar(caminho, escala)

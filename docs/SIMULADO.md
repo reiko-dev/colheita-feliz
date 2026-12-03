@@ -14,8 +14,7 @@ O que ainda não é de verdade na Fase 1A, e onde está no código. O que funcio
 
 | Item | Situação | Onde |
 | --- | --- | --- |
-| Personagem | Feito por código, com formas simples, sem esqueleto e sem modelo externo. As animações também são por código. | `game/player/farmer.gd` |
-| Cenário | Flores, pedras, arbustos e árvores feitos por código, com formas simples. | `game/world/cenario.gd` |
+| Ferramentas do personagem | Enxada, foice e semente feitas por código, presas à mão do modelo. | `game/player/farmer.gd` |
 | Cerca | Feita por código, com formas simples. | `game/world/cerca.gd` |
 | Placas de terreno à venda | Feitas por código. | `game/testes/teste_inicio.gd` (`_atualizar_placas`) |
 | Fases broto e jovem de cenoura, alface, tomate, morango e abóbora | Reaproveitam o modelo maduro, menor, com parte enterrada (`enterrar`) e fruto verde (`fruto_verde`). Só o milho tem um modelo por fase. Ver `assets/MANIFESTO.md`. | `data/culturas.json`, `game/crops/crop_plant.gd` |
