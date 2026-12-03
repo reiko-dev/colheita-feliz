@@ -42,13 +42,6 @@
 				}
 			]
 		},
-		"vigor": {
-			"ativo": false,
-			"maximo": 20,
-			"segundos_por_ponto": 30,
-			"custo_do_tile": 2,
-			"tiles_gratis": 4
-		},
 		"niveis": {
 			"xp_base": 20,
 			"expoente": 1.5,
@@ -83,8 +76,6 @@
 	"expansao": {
 		"moedas_base": 150,
 		"fator_moedas": 1.8,
-		"vigor_base": 8,
-		"vigor_por_compra": 4,
 		"nivel_base": 2,
 		"niveis_por_compra": 2,
 		"terrenos": [

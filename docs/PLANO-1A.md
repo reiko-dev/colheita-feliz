@@ -4,7 +4,7 @@ Situação conferida no código em 2026-12-03, depois do commit da Fase 1A. A re
 
 ## Regras do Vitor que mudam o texto do prompt
 
-- Não existe lote pronto. Cada tile é colocado pelo jogador na casa que ele quiser, dentro da área jogável. Por isso "a partida começa com 4 tiles" vira "os 4 primeiros tiles são grátis" (não gastam Vigor), e "preparar o solo" é o ato de colocar o tile.
+- Não existe lote pronto. Cada tile é colocado pelo jogador na casa que ele quiser, dentro da área jogável. Por isso "a partida começa com 4 tiles" deixa de valer, e "preparar o solo" é o ato de colocar o tile.
 - Tiles no nível do chão e conectados entre si.
 - As seis culturas já estão no jogo (o prompt pedia só o milho).
 - Execuções em sequência no Godot. Uma entrega por vez.
@@ -14,7 +14,7 @@ Situação conferida no código em 2026-12-03, depois do commit da Fase 1A. A re
 | # | Critério | Situação | O que falta |
 | --- | --- | --- | --- |
 | 1 | Partida nova com 4 tiles e 4 sementes de milho | Pronto | Coberto em `tests/cena_quintal.gd`: sem tile, 4 sementes de milho e 4 tiles grátis |
-| 2 | Preparar tile com animação; primeiro preparo sem Vigor | Pronto | Os 4 primeiros não gastam Vigor e o quinto gasta (testado na cena) |
+| 2 | Preparar tile tem animação e não tem custo | Pronto | Colocar muitos tiles seguidos funciona sem espera (testado na cena) |
 | 3 | Plantar sem reabrir menus | Pronto | |
 | 4 | Três fases visíveis, amadurece no tempo configurado | Pronto | Só o milho tem um modelo por fase; as outras cinco usam o modelo maduro menor (ver "Modelos") |
 | 5 | Indicador de planta pronta | Pronto | Selo com a foto da cultura e brilho |
@@ -38,11 +38,11 @@ Cada entrega termina com os testes de `tests/run_tests.gd` passando e, quando me
 
 ### 1. Economia no core
 - [x] XP e níveis com curva em `data/jogo.json`; XP por colheita e nível mínimo por cultura em `data/culturas.json`.
-- [x] Vigor com máximo e regeneração por timestamp. Colocar tile gasta Vigor; os 4 primeiros são grátis. Plantar e colher não gastam.
+- [x] Colocar tile é livre: sem custo e sem espera. Plantar e colher também não gastam nada além da semente.
 - [x] Gemas: campo no estado, sem fonte de ganho.
 - [x] Depósito com capacidade. Colheita que não cabe é recusada inteira.
 - [x] Toda operação econômica aceita um id de operação, é idempotente e entra no histórico de transações.
-- [x] HUD do topo: nível, barra de XP, Moedinhas, Gemas e Vigor.
+- [x] HUD do topo: nível, barra de XP, Moedinhas e Gemas.
 
 ### 2. Save local versionado
 - [x] `SaveRepository` (interface) e `LocalSaveRepository` (arquivo em `user://`).
@@ -64,7 +64,7 @@ Cada entrega termina com os testes de `tests/run_tests.gd` passando e, quando me
 - [x] Celebração curta ao subir de nível.
 
 ### 5. Primeira expansão
-- [x] Terreno vizinho comprável com Moedinhas, Vigor e nível mínimo, com custo vindo de uma curva não linear em `data/jogo.json`.
+- [x] Terreno vizinho comprável com Moedinhas e nível mínimo, com custo vindo de uma curva não linear em `data/jogo.json`.
 - [x] A área jogável passa a ser a união dos terrenos; a cerca segue o contorno.
 - [x] Terrenos vizinhos visíveis, dessaturados, e que ganham cor na compra.
 
@@ -88,7 +88,7 @@ As caixas são marcadas conforme cada entrega entra no branch. Os critérios 1 a
 ## Segunda rodada (2026-12-03, pedidos do Vitor)
 
 - [x] Depósito como construção: ocupa 2 x 2 casas, abre com o toque, muda de lugar com o Mover e sobe de nível com moedas (cinco níveis em `data/jogo.json`). O celeiro é feito por código, provisório.
-- [x] Chave `economia.vigor.ativo`. Está em `false`: nada gasta Vigor e ele não aparece no HUD. Falta o Vitor decidir se o Vigor sai de vez.
+- [x] Vigor removido do jogo (decisão do Vitor).
 - [x] Arrastar a semente do seletor até os tiles.
 - [x] Textos num arquivo só.
 - [x] APK de debug do Android.

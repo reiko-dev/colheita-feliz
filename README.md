@@ -48,13 +48,13 @@ Ferramentas da barra: Terra (pá), Plantar, Colher (foice), Mover e Excluir. Cad
 
 ## O que já existe
 
-- `game/testes/teste_inicio.tscn`: o quintal, a cena do jogo. A área jogável começa com 6 x 6 casas vazias, cercadas. Não existe lote pronto: com a ferramenta Terra o jogador escolhe a casa de cada tile (o tile fantasma fica verde onde cabe e vermelho onde não cabe). Os 4 primeiros tiles não gastam Vigor. Depois planta, espera crescer, colhe com a foice, vende no Depósito e compra mais semente na loja. Mover leva um tile para outra casa com o que estiver plantado nele, e Excluir apaga o tile de vez, depois de uma confirmação e sem devolver nada.
-- Economia: Moedinhas, Gemas (só o campo, sem uso ainda), nível e XP, Vigor que regenera com o tempo e depósito com capacidade. Colheita que não cabe no depósito é recusada inteira. Cada colheita dá XP e subir de nível tem uma celebração. O nível mínimo de cada cultura vem de `data/culturas.json` e a loja tranca o que está acima do nível.
-- Expansão: os terrenos vizinhos aparecem dessaturados, com uma placa de venda. Comprar um (Moedinhas, Vigor e nível mínimo) soma o terreno à área jogável, e a cerca passa a seguir o novo contorno.
+- `game/testes/teste_inicio.tscn`: o quintal, a cena do jogo. A área jogável começa com 6 x 6 casas vazias, cercadas. Não existe lote pronto: com a ferramenta Terra o jogador escolhe a casa de cada tile (o tile fantasma fica verde onde cabe e vermelho onde não cabe). Colocar terra é livre. Depois planta, espera crescer, colhe com a foice, vende no Depósito e compra mais semente na loja. Mover leva um tile para outra casa com o que estiver plantado nele, e Excluir apaga o tile de vez, depois de uma confirmação e sem devolver nada.
+- Economia: Moedinhas, Gemas (só o campo, sem uso ainda), nível e XP e depósito com capacidade. Colheita que não cabe no depósito é recusada inteira. Cada colheita dá XP e subir de nível tem uma celebração. O nível mínimo de cada cultura vem de `data/culturas.json` e a loja tranca o que está acima do nível.
+- Expansão: os terrenos vizinhos aparecem dessaturados, com uma placa de venda. Comprar um (Moedinhas e nível mínimo) soma o terreno à área jogável, e a cerca passa a seguir o novo contorno.
 - Save: o estado vai para um arquivo local depois de cada operação e ao fechar. Ao abrir de novo, tudo volta como estava, com o que amadureceu nesse tempo.
 - Dicas da primeira sessão: uma por vez, no próprio cenário (colocar terra, plantar, colher, vender, comprar semente).
 - Cenário: flores, pedras, arbustos e árvores em volta do mapa, feitos por código.
-- `core/farm.gd`: regras puras da fazenda: terrenos, colocação livre, mudança e exclusão dos tiles, moedas, sementes, plantio, colheita, depósito, venda, XP, Vigor e expansão. Toda operação econômica aceita um id de operação, é idempotente e entra no histórico. Cada ação tem uma consulta (`pode_...`) e uma aplicação, e a recusa vem com o motivo.
+- `core/farm.gd`: regras puras da fazenda: terrenos, colocação livre, mudança e exclusão dos tiles, moedas, sementes, plantio, colheita, depósito, venda, XP e expansão. Toda operação econômica aceita um id de operação, é idempotente e entra no histórico. Cada ação tem uma consulta (`pode_...`) e uma aplicação, e a recusa vem com o motivo.
 - `core/save_data.gd` e `core/save_repository.gd`: formato versionado do save, com migração, e o contrato de onde ele é guardado.
 - `services/local_save_repository.gd`: guarda o save em `user://save.json`, com arquivo temporário e cópia `.bak`.
 - `core/caminho.gd`: caminho do personagem na grade, desviando da plantação.
@@ -65,7 +65,7 @@ Ferramentas da barra: Terra (pá), Plantar, Colher (foice), Mover e Excluir. Cad
 - `game/crops/crop_snapshot.gd`: fotografa a cultura a partir do modelo 3D. As fotos viram as miniaturas da loja e o cursor de plantio.
 - `game/crops/crop_plant.gd`: a planta. Um modelo por fase, crescimento contínuo dentro da fase, amassa e estica na troca, brilho quando madura.
 - `assets/ui/icones/`: os ícones da interface, em PNG, com a fonte em SVG ao lado.
-- `data/jogo.json`: área jogável, terrenos à venda e a curva da expansão, economia (Moedinhas, Vigor, níveis, depósito), duração de cada ação e velocidade do personagem.
+- `data/jogo.json`: área jogável, terrenos à venda e a curva da expansão, economia (Moedinhas, níveis, depósito), duração de cada ação e velocidade do personagem.
 - `data/culturas.json`: tempo, fases, modelos, alturas, preço da semente, colheita por tile, preço de venda, XP e nível mínimo de cada cultura.
 - `data/loja.json`: abas, filtros e sementes da vitrine da loja. As abas além de Sementes ainda não têm itens.
 - `game/testes/teste_crescimento.tscn`: cinco tiles conectados com milho que cresce em 15 segundos e passa por três fases. Um painel controla a animação: tocar, pausar, arrastar a linha do tempo, pular de fase, colher, velocidade, vento e a comparação entre o vento só nas folhas e o balanço antigo do pé inteiro. Atalhos: Espaço, setas, C e R.

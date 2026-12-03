@@ -1,7 +1,7 @@
 class_name FarmHud
 extends CanvasLayer
-## Interface do quintal: recursos no topo (nível, XP, Moedinhas, Gemas e
-## Vigor), barra de ferramentas embaixo, botões da câmera, dica da ferramenta em
+## Interface do quintal: recursos no topo (nível, XP, Moedinhas e
+## Gemas), barra de ferramentas embaixo, botões da câmera, dica da ferramenta em
 ## uso, dica da primeira sessão, confirmação, avisos curtos, recompensas que
 ## voam, a loja (LojaFeirinha) e o depósito (JanelaDeposito).
 ##
@@ -54,11 +54,9 @@ var deposito: JanelaDeposito
 var _raiz: Control
 var _rotulo_moedas: Label
 var _rotulo_gemas: Label
-var _rotulo_vigor: Label
 var _rotulo_do_nivel: Label
 var _rotulo_do_xp: Label
 var _barra_de_xp: ProgressBar
-var _pilula_do_vigor: Control
 var _pilula_de_moedas: Control
 var _moedas_mostradas := -1
 var _tween_das_moedas: Tween
@@ -147,8 +145,7 @@ func _init() -> void:
 
 # --- O que a cena manda mostrar ---
 
-## `dados` traz: moedas, gemas, nivel, xp, xp_para_subir, vigor, vigor_maximo,
-## proximo_vigor_s (segundos até o próximo ponto, 0 se cheio), deposito e
+## `dados` traz: moedas, gemas, nivel, xp, xp_para_subir, deposito e
 ## capacidade (0 quer dizer sem limite).
 func atualizar_recursos(dados: Dictionary) -> void:
 	var moedas := int(dados.get("moedas", 0))
@@ -167,21 +164,10 @@ func atualizar_recursos(dados: Dictionary) -> void:
 	_barra_de_xp.max_value = para_subir
 	_barra_de_xp.value = xp
 	_rotulo_do_xp.text = Textos.t("hud.xp", [xp, para_subir])
-	_pilula_do_vigor.visible = bool(dados.get("vigor_ativo", true))
-	atualizar_vigor(int(dados.get("vigor", 0)), int(dados.get("vigor_maximo", 0)), float(dados.get("proximo_vigor_s", 0.0)))
 	var capacidade := int(dados.get("capacidade", 0))
 	var guardado := int(dados.get("deposito", 0))
 	_botao_do_deposito.definir_texto("%d/%d" % [guardado, capacidade] if capacidade > 0 else Textos.t("ferramentas.deposito"))
 	_botao_do_deposito.tooltip_text = Textos.t("hud.deposito_dica", guardado)
-
-
-## O Vigor muda sozinho com o tempo: a cena chama isto uma vez por segundo.
-func atualizar_vigor(vigor: int, maximo: int, proximo_s: float) -> void:
-	_rotulo_vigor.text = "%d/%d" % [vigor, maximo]
-	if vigor >= maximo:
-		_pilula_do_vigor.tooltip_text = Textos.t("hud.vigor_cheio")
-	else:
-		_pilula_do_vigor.tooltip_text = Textos.t("hud.vigor_recarga", ceili(proximo_s))
 
 
 ## Uma entrada por cultura: {id, nome, sementes, colhido, foto (Texture2D ou nulo)}.
@@ -326,8 +312,6 @@ func _montar_recursos() -> void:
 	_rotulo_moedas = _criar_recurso(linha, "moeda", Textos.t("comum.moedinhas"))
 	_pilula_de_moedas = _rotulo_moedas.get_parent().get_parent()
 	_rotulo_gemas = _criar_recurso(linha, "gema", Textos.t("comum.gemas"))
-	_rotulo_vigor = _criar_recurso(linha, "vigor", Textos.t("hud.vigor"))
-	_pilula_do_vigor = _rotulo_vigor.get_parent().get_parent()
 
 
 func _definir_moedas_mostradas(valor: int) -> void:

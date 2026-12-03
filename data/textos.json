@@ -10,8 +10,6 @@
 		"moeda_varias": "%d moedas",
 		"semente_um": "1 semente",
 		"semente_varias": "%d sementes",
-		"minuto_um": "1 minuto",
-		"minuto_varios": "%d minutos",
 		"segundos": "%d s",
 		"minutos_curto": "%d min",
 		"horas": "%d h"
@@ -46,10 +44,7 @@
 		"nivel_dica": "Nível e XP. Colher dá XP.",
 		"xp": "%d/%d XP",
 		"xp_inicial": "0/20 XP",
-		"vigor": "Vigor",
 		"deposito_dica": "Depósito: %d guardados",
-		"vigor_cheio": "Vigor cheio. Preparar terra nova e expandir gastam Vigor.",
-		"vigor_recarga": "Vigor: mais 1 em %d s. Preparar terra nova e expandir gastam Vigor.",
 		"semente_rotulo": "%s · %d",
 		"semente_dica": "%s: %d sementes",
 		"recompensa_xp": "+%d XP"
@@ -66,7 +61,7 @@
 		"excluir_texto": "O tile some de vez. Você não recebe nada de volta, e a casa fica livre.",
 		"excluir_texto_plantado": "O tile e %s que está nele somem de vez. Você não recebe nada de volta, e a casa fica livre.",
 		"terreno_titulo": "Comprar o %s?",
-		"terreno_texto": "Custa %s e %d de Vigor. Sua área cresce %d x %d casas e a cerca passa a contornar o terreno novo.",
+		"terreno_texto": "Custa %s. Sua área cresce %d x %d casas e a cerca passa a contornar o terreno novo.",
 		"terreno_sim": "Comprar"
 	},
 	"avisos": {
@@ -81,7 +76,7 @@
 		"comprou_semente": "Comprou %s de %s.",
 		"deposito_melhorado": "Depósito no nível %d: agora cabem %d.",
 		"vendeu": "Vendeu %d por %s.",
-		"terreno_consulta": "%s: %s, %d de Vigor, nível %d. %s",
+		"terreno_consulta": "%s: %s, nível %d. %s",
 		"terreno_comprado": "O %s agora é seu. Já dá para preparar terra nele."
 	},
 	"recusas": {
@@ -103,7 +98,6 @@
 		"sem_terra": "Coloque um tile de terra aqui antes de plantar.",
 		"ja_plantado": "Essa terra já está plantada.",
 		"nada_plantado": "Não tem nada plantado aqui.",
-		"sem_vigor": "Falta Vigor. Ele volta sozinho: espere %s.",
 		"deposito_cheio": "O depósito está cheio. Venda um pouco antes de colher.",
 		"deposito_no_maximo": "O depósito já está no nível máximo.",
 		"nivel_baixo": "Isso libera no nível %d.",
@@ -112,9 +106,7 @@
 		"generica": "Não deu para fazer isso agora."
 	},
 	"dicas": {
-		"terra_gratis": "Toque numa casa livre para preparar a terra. Tiles grátis: %d.",
 		"terra": "Toque numa casa livre para preparar a terra.",
-		"terra_vigor": "Toque numa casa livre para preparar a terra. Custa %d de Vigor.",
 		"plantar": "Toque na terra ou arraste a semente até ela para plantar %s. Sementes: %d.",
 		"colher": "Toque numa plantação pronta para colher.",
 		"mover_deposito": "Agora toque onde o depósito vai ficar. Ele precisa de casas sem terra.",
@@ -135,8 +127,6 @@
 		"venda": "Vendeu %d de %s",
 		"venda_tudo": "Vendeu tudo do depósito (%d)",
 		"tile": "Preparou um tile de terra",
-		"tile_vigor": " (%d de Vigor)",
-		"tile_gratis": " (grátis)",
 		"melhoria": "Melhorou o depósito para o nível %d",
 		"expansao": "Comprou o %s"
 	},

@@ -91,16 +91,14 @@ func _rodar() -> void:
 	await _abrir()
 	var fazenda: Farm = _cena.get("_fazenda")
 	var hud: FarmHud = _cena.get("_hud")
-	var vigor_cheio := fazenda.vigor_maximo()
 
-	# 1. Partida nova: nenhuma terra, 4 sementes de milho, 4 tiles grátis.
+	# 1. Partida nova: nenhuma terra, 4 sementes de milho.
 	_conferir(fazenda.casas_com_terra().is_empty(), "a partida nova começa sem tile")
 	_conferir(fazenda.quantidade_de_sementes("milho") == 4, "a partida nova começa com 4 sementes de milho")
-	_conferir(fazenda.tiles_gratis_restantes() == 4, "os 4 primeiros tiles são grátis")
 	await _esperar(1.0)
 	await _foto("01-partida-nova")
 
-	# 2. Preparar 4 tiles: não gasta Vigor.
+	# 2. Preparar 4 tiles.
 	var casas: Array[Vector2i] = [Vector2i(2, 2), Vector2i(3, 2), Vector2i(2, 3), Vector2i(3, 3)]
 	_cena.call("_escolher_ferramenta", 1)
 	for casa in casas:
@@ -111,16 +109,11 @@ func _rodar() -> void:
 	_conferir((_cena.get("_fazendeiro") as Farmer).animacao_atual() != "parado", "o personagem sai do lugar para cumprir a fila")
 	await _livre()
 	_conferir(fazenda.casas_com_terra().size() == 4, "os 4 tiles foram preparados")
-	_conferir(fazenda.vigor(_cena.get("_relogio")) == vigor_cheio, "os 4 primeiros tiles não gastam Vigor")
 
-	# 2b. O quinto tile gasta Vigor.
+	# 2b. O quinto tile entra do mesmo jeito.
 	_cena.call("_pedir", "colocar_terra", Vector2i(4, 2))
 	await _livre()
-	if fazenda.vigor_ativo():
-		_conferir(fazenda.vigor(_cena.get("_relogio")) < vigor_cheio, "o quinto tile gasta Vigor")
-	else:
-		_conferir(fazenda.estado_da_casa(Vector2i(4, 2)) == Farm.Estado.TERRA, "com o Vigor desligado, o quinto tile entra sem custo")
-		_conferir(not hud.get("_pilula_do_vigor").visible, "com o Vigor desligado, ele some do HUD")
+	_conferir(fazenda.estado_da_casa(Vector2i(4, 2)) == Farm.Estado.TERRA, "o quinto tile entra")
 
 	# 6. Cancelar: uma ordem sai da fila quando o jogador toca de novo nela.
 	_cena.call("_pedir", "colocar_terra", Vector2i(0, 0))
@@ -256,7 +249,7 @@ func _rodar() -> void:
 	hud.responder_confirmacao(false)
 	_conferir(not fazenda.terrenos_do_jogador().has(terreno), "responder não mantém o terreno à venda")
 	_cena.call("_comprar_terreno", terreno)
-	_conferir(fazenda.terrenos_do_jogador().has(terreno), "com nível, moedas e Vigor, compra o terreno")
+	_conferir(fazenda.terrenos_do_jogador().has(terreno), "com nível e moedas, compra o terreno")
 	_conferir(fazenda.moedas == 5, "a expansão desconta as moedas")
 	var novo := fazenda.retangulo_do_terreno(terreno)
 	_conferir(fazenda.dentro_da_area(novo.position), "a área jogável cresce")
@@ -265,8 +258,7 @@ func _rodar() -> void:
 	_conferir(not (_cena.get("_placas") as Dictionary).has(terreno), "a placa de venda do terreno comprado some")
 	await _esperar(1.6)
 	await _foto("13-depois-da-expansao")
-	var vigor_antes := fazenda.vigor(_cena.get("_relogio"))
-	_conferir(_cena.call("_pedir", "colocar_terra", novo.position) or vigor_antes < 2, "dá para preparar terra no terreno novo")
+	_conferir(_cena.call("_pedir", "colocar_terra", novo.position), "dá para preparar terra no terreno novo")
 	await _livre()
 
 	# Depósito como construção: ocupa casas, abre com o toque, muda de lugar e sobe de nível.

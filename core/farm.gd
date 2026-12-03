@@ -9,14 +9,14 @@ extends RefCounted
 ## "ok" e, na recusa, "motivo" (uma das constantes RECUSA_*).
 ## Todos os números de balanceamento vêm de data/.
 ##
-## Este é o único lugar em que moedas, sementes, colheita, Vigor e XP mudam.
+## Este é o único lugar em que moedas, sementes, colheita e XP mudam.
 ## Toda operação que mexe neles aceita um id de operação (`id_op`): repetir o
 ## mesmo id não aplica nada de novo e devolve "repetida". Cada operação
 ## aplicada entra no histórico de transações.
 ##
-## Quem chama informa o instante atual (`agora`, em segundos). O crescimento e
-## o Vigor são sempre calculados a partir de instantes guardados, nunca de
-## contadores em memória.
+## Quem chama informa o instante atual (`agora`, em segundos). O crescimento é
+## sempre calculado a partir de instantes guardados, nunca de contadores em
+## memória.
 
 enum Estado { LIVRE, TERRA, PLANTADO }
 
@@ -31,7 +31,6 @@ const RECUSA_AINDA_CRESCENDO := "ainda_crescendo"
 const RECUSA_SEM_COLHEITA := "sem_colheita"
 const RECUSA_QUANTIDADE_INVALIDA := "quantidade_invalida"
 const RECUSA_CULTURA_DESCONHECIDA := "cultura_desconhecida"
-const RECUSA_SEM_VIGOR := "sem_vigor"
 const RECUSA_DEPOSITO_CHEIO := "deposito_cheio"
 const RECUSA_NIVEL_BAIXO := "nivel_baixo"
 const RECUSA_TERRENO_DESCONHECIDO := "terreno_desconhecido"
@@ -80,11 +79,8 @@ var _expansao: Dictionary = {}
 var _casas: Dictionary = {}
 # Ids dos terrenos que o jogador tem, na ordem da compra. O primeiro é o inicial.
 var _terrenos: Array[String] = [ID_DO_TERRENO_INICIAL]
-# Vigor guardado no instante `_vigor_em`. O valor de agora sai de `vigor(agora)`.
 ## Canto (menor x e menor y) da construção do depósito, em casas.
 var _canto_do_deposito := Vector2i.ZERO
-var _vigor := 0
-var _vigor_em := 0.0
 # Ids de operação já aplicados, na ordem, para repetir sem efeito.
 var _operacoes: Array[String] = []
 var _operacoes_vistas: Dictionary = {}
@@ -104,7 +100,6 @@ func _init(config: Dictionary = {}, culturas: Dictionary = {}) -> void:
 	for cultura: String in sementes_iniciais:
 		if _culturas.has(cultura):
 			sementes[cultura] = maxi(0, int(sementes_iniciais[cultura]))
-	_vigor = vigor_maximo()
 	_canto_do_deposito = _canto_inicial_do_deposito()
 
 
@@ -164,18 +159,14 @@ func limites_da_area() -> Rect2i:
 	return limites
 
 
-## Custo da próxima expansão: {"moedas", "vigor", "nivel"}. A curva vem de
+## Custo da próxima expansão: {"moedas", "nivel"}. A curva vem de
 ## data/jogo.json e sobe a cada terreno comprado.
 func custo_da_expansao() -> Dictionary:
 	var compradas := _terrenos.size() - 1
 	var base_moedas := float(_expansao.get("moedas_base", 0))
 	var fator := float(_expansao.get("fator_moedas", 1.0))
-	var custo_vigor := int(_expansao.get("vigor_base", 0)) + compradas * int(_expansao.get("vigor_por_compra", 0))
-	if not vigor_ativo():
-		custo_vigor = 0
 	return {
 		"moedas": roundi(base_moedas * pow(fator, compradas)),
-		"vigor": mini(custo_vigor, vigor_maximo()),
 		"nivel": int(_expansao.get("nivel_base", 1)) + compradas * int(_expansao.get("niveis_por_compra", 0)),
 	}
 
@@ -192,10 +183,7 @@ func pode_comprar_terreno(id: String, agora: float = 0.0) -> Dictionary:
 		return _recusa(RECUSA_NIVEL_BAIXO, {"nivel": int(custo["nivel"])})
 	if moedas < int(custo["moedas"]):
 		return _recusa(RECUSA_SEM_MOEDAS, {"falta": int(custo["moedas"]) - moedas})
-	var tem := vigor(agora)
-	if tem < int(custo["vigor"]):
-		return _recusa(RECUSA_SEM_VIGOR, {"falta": int(custo["vigor"]) - tem, "espera_s": espera_por_vigor(int(custo["vigor"]), agora)})
-	return _aceita({"terreno": id, "moedas": int(custo["moedas"]), "vigor": int(custo["vigor"])})
+	return _aceita({"terreno": id, "moedas": int(custo["moedas"])})
 
 
 ## Compra o terreno: ele passa a fazer parte da área jogável.
@@ -206,9 +194,8 @@ func comprar_terreno(id: String, agora: float = 0.0, id_op: String = "") -> Dict
 	if not resultado["ok"]:
 		return resultado
 	moedas -= int(resultado["moedas"])
-	_gastar_vigor(int(resultado["vigor"]), agora)
 	_terrenos.append(id)
-	_registrar(id_op, TIPO_EXPANSAO, agora, {"terreno": id, "moedas": -int(resultado["moedas"]), "vigor": -int(resultado["vigor"])})
+	_registrar(id_op, TIPO_EXPANSAO, agora, {"terreno": id, "moedas": -int(resultado["moedas"])})
 	return resultado
 
 
@@ -420,75 +407,15 @@ func xp_para_subir(de_nivel: int = -1) -> int:
 	return maxi(1, roundi(base * pow(float(n), expoente)))
 
 
-# --- Vigor ---
-
-## Com "ativo": false em data/jogo.json nada gasta Vigor e o HUD não o mostra.
-func vigor_ativo() -> bool:
-	var config := _config_do_vigor()
-	return bool(config.get("ativo", true)) and int(config.get("maximo", 0)) > 0
-
-
-func vigor_maximo() -> int:
-	return maxi(0, int(_config_do_vigor().get("maximo", 0)))
-
-
-## Vigor no instante `agora`: o guardado mais o que regenerou desde então.
-func vigor(agora: float) -> int:
-	var maximo := vigor_maximo()
-	if _vigor >= maximo:
-		return maximo
-	var intervalo := _segundos_por_ponto()
-	if intervalo <= 0.0:
-		return _vigor
-	var ganhos := floori(maxf(0.0, agora - _vigor_em) / intervalo)
-	return mini(maximo, _vigor + ganhos)
-
-
-## Segundos até o próximo ponto de Vigor. Zero se já está cheio.
-func segundos_para_o_proximo_vigor(agora: float) -> float:
-	if vigor(agora) >= vigor_maximo():
-		return 0.0
-	var intervalo := _segundos_por_ponto()
-	if intervalo <= 0.0:
-		return 0.0
-	var passado := maxf(0.0, agora - _vigor_em)
-	return intervalo - fmod(passado, intervalo)
-
-
-## Segundos até ter `quanto` de Vigor. Zero se já tem.
-func espera_por_vigor(quanto: int, agora: float) -> float:
-	var falta := mini(quanto, vigor_maximo()) - vigor(agora)
-	if falta <= 0:
-		return 0.0
-	return segundos_para_o_proximo_vigor(agora) + float(falta - 1) * _segundos_por_ponto()
-
-
-## Vigor que o próximo tile vai custar. Os primeiros são grátis.
-func custo_do_proximo_tile() -> int:
-	var config := _config_do_vigor()
-	if not vigor_ativo() or tiles_colocados < int(config.get("tiles_gratis", 0)):
-		return 0
-	return maxi(0, int(config.get("custo_do_tile", 0)))
-
-
-## Tiles grátis que ainda restam.
-func tiles_gratis_restantes() -> int:
-	return maxi(0, int(_config_do_vigor().get("tiles_gratis", 0)) - tiles_colocados)
-
-
 # --- Colocar tile de terra ---
 
-## Colocar terra não custa moedas. Gasta Vigor, menos nos primeiros tiles.
+## Colocar terra é livre: não custa moedas nem espera.
 func pode_colocar_terra(casa: Vector2i, agora: float = 0.0) -> Dictionary:
 	if not dentro_da_area(casa):
 		return _recusa(RECUSA_FORA_DA_AREA)
 	if estado_da_casa(casa) != Estado.LIVRE or casa_e_do_deposito(casa):
 		return _recusa(RECUSA_CASA_OCUPADA)
-	var custo := custo_do_proximo_tile()
-	var tem := vigor(agora)
-	if tem < custo:
-		return _recusa(RECUSA_SEM_VIGOR, {"falta": custo - tem, "espera_s": espera_por_vigor(custo, agora)})
-	return _aceita({"vigor": custo})
+	return _aceita()
 
 
 func colocar_terra(casa: Vector2i, agora: float = 0.0, id_op: String = "") -> Dictionary:
@@ -497,11 +424,9 @@ func colocar_terra(casa: Vector2i, agora: float = 0.0, id_op: String = "") -> Di
 	var resultado := pode_colocar_terra(casa, agora)
 	if not resultado["ok"]:
 		return resultado
-	var custo := int(resultado["vigor"])
-	_gastar_vigor(custo, agora)
 	tiles_colocados += 1
 	_casas[casa] = {"estado": Estado.TERRA, "cultura": "", "plantado_em": 0.0}
-	_registrar(id_op, TIPO_TILE, agora, {"vigor": -custo})
+	_registrar(id_op, TIPO_TILE, agora, {})
 	return resultado
 
 
@@ -534,7 +459,7 @@ func pode_remover_tile(casa: Vector2i) -> Dictionary:
 
 
 ## Exclui o tile e o que estiver plantado nele. A perda é total: não devolve
-## moedas, semente, Vigor nem colheita. A casa volta a ficar livre.
+## moedas, semente nem colheita. A casa volta a ficar livre.
 func remover_tile(casa: Vector2i) -> Dictionary:
 	var resultado := pode_remover_tile(casa)
 	if not resultado["ok"]:
@@ -586,7 +511,7 @@ func pode_plantar(casa: Vector2i, cultura: String) -> Dictionary:
 	return _aceita()
 
 
-## Planta no instante `agora` (segundos). Gasta uma semente e nenhum Vigor.
+## Planta no instante `agora` (segundos). Gasta uma semente.
 func plantar(casa: Vector2i, cultura: String, agora: float, id_op: String = "") -> Dictionary:
 	if _ja_aplicada(id_op):
 		return _repetida()
@@ -707,8 +632,6 @@ func para_dicionario() -> Dictionary:
 		"gemas": gemas,
 		"nivel": nivel,
 		"xp": xp,
-		"vigor": _vigor,
-		"vigor_em": _vigor_em,
 		"sementes": sementes.duplicate(),
 		"colheita": colheita.duplicate(),
 		"tiles_colocados": tiles_colocados,
@@ -729,8 +652,6 @@ func carregar(dados: Dictionary) -> void:
 	gemas = maxi(0, int(dados.get("gemas", gemas)))
 	nivel = clampi(int(dados.get("nivel", 1)), 1, nivel_maximo())
 	xp = maxi(0, int(dados.get("xp", 0)))
-	_vigor = clampi(int(dados.get("vigor", vigor_maximo())), 0, vigor_maximo())
-	_vigor_em = float(dados.get("vigor_em", 0.0))
 	tiles_colocados = maxi(0, int(dados.get("tiles_colocados", 0)))
 
 	sementes = _so_culturas_conhecidas(dados.get("sementes", sementes))
@@ -842,29 +763,6 @@ func _acomodar_deposito() -> void:
 	for x in range(retangulo.position.x, retangulo.end.x):
 		for y in range(retangulo.position.y, retangulo.end.y):
 			_casas.erase(Vector2i(x, y))
-
-
-func _config_do_vigor() -> Dictionary:
-	return _economia.get("vigor", {})
-
-
-func _segundos_por_ponto() -> float:
-	return float(_config_do_vigor().get("segundos_por_ponto", 0.0))
-
-
-## Fixa o Vigor no valor de agora e desconta. A regeneração do ponto que já
-## estava a caminho continua valendo.
-func _gastar_vigor(quanto: int, agora: float) -> void:
-	if quanto <= 0:
-		return
-	var atual := vigor(agora)
-	var estava_cheio := atual >= vigor_maximo()
-	var resto := 0.0
-	var intervalo := _segundos_por_ponto()
-	if not estava_cheio and intervalo > 0.0:
-		resto = fmod(maxf(0.0, agora - _vigor_em), intervalo)
-	_vigor = maxi(0, atual - quanto)
-	_vigor_em = agora - resto
 
 
 ## Soma XP e sobe de nível enquanto der. Devolve quantos níveis subiu.

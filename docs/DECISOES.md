@@ -6,7 +6,7 @@ Cada seção diz o que foi decidido e por quê. Os números de balanceamento est
 
 O jogador coloca cada tile na casa que quiser, dentro da área jogável. Por isso:
 
-- "A partida começa com 4 tiles" virou "os 4 primeiros tiles não gastam Vigor" (`tiles_gratis` em `data/jogo.json`).
+- "A partida começa com 4 tiles" deixou de valer: a partida começa sem tile nenhum, e colocar terra é livre.
 - "Preparar o solo" é o ato de colocar o tile.
 
 É regra do Vitor, dono do projeto.
@@ -31,18 +31,18 @@ Os dois saem com código 1 se alguma verificação falhar.
 
 ## Farm é o serviço único das operações econômicas
 
-Moedas, sementes, colheita, Vigor e XP só mudam em `core/farm.gd`. A cena só pede e mostra.
+Moedas, sementes, colheita e XP só mudam em `core/farm.gd`. A cena só pede e mostra.
 
 - **Consulta e aplicação.** Cada ação tem `pode_...` (só consulta) e a função que aplica. Ambas devolvem `{"ok", "motivo"}`. O motivo é uma constante `RECUSA_*`.
 - **Id de operação.** As operações econômicas aceitam `id_op` (colocar terra, comprar semente, plantar, colher, vender, vender tudo, comprar terreno). A cena gera um id novo por ordem da fila.
 - **Idempotência.** Se o `id_op` já foi aplicado, a função não muda nada e devolve `{"ok": true, "repetida": true}`. Recusa não grava o id, então ele continua livre. Sem id (vazio), toda chamada vale.
 - **Histórico.** Cada operação aplicada entra em `historico` com id, tipo, instante e os valores. Ficam as últimas 120 transações (`LIMITE_DO_HISTORICO`).
 - **Ids guardados.** Os últimos 400 ids ficam em `_operacoes` (`LIMITE_DE_OPERACOES`). Eles vão no save, então repetir uma operação depois de reabrir o jogo também não aplica de novo.
-- Mover e excluir tile não têm `id_op` nem histórico. Não mexem em moedas, sementes, colheita nem Vigor.
+- Mover e excluir tile não têm `id_op` nem histórico. Não mexem em moedas, sementes, colheita.
 
 ## Tempo por timestamp
 
-O relógio do jogo é a hora do sistema (`Time.get_unix_time_from_system()`). O crescimento e o Vigor são calculados a partir de instantes guardados (`plantado_em`, `vigor_em`), nunca de contadores em memória. Por isso a planta amadurece e o Vigor regenera com o jogo fechado.
+O relógio do jogo é a hora do sistema (`Time.get_unix_time_from_system()`). O crescimento é calculado a partir de um instante guardado (`plantado_em`), nunca de contador em memória. Por isso a planta amadurece com o jogo fechado.
 
 Consequência conhecida: mudar o relógio do aparelho adianta o crescimento. Isso só se resolve com o servidor, na Fase 1B.
 
@@ -81,9 +81,9 @@ Pedido do Vitor em 2026-12-03. O depósito deixou de ser só um número e virou 
 
 O celeiro (`game/world/celeiro.gd`) é feito por código e ganha um anexo por nível. É placeholder até o modelo chegar.
 
-## Vigor com chave
+## Sem Vigor
 
-`economia.vigor.ativo` em `data/jogo.json`. Com `false`, colocar tile e expandir não gastam Vigor e o HUD não mostra o Vigor. As regras e os testes do Vigor continuam no código. Está em `false` desde 2026-12-03, porque o Vitor lembrava de ter deixado o Vigor de lado; a decisão final é dele.
+O Vitor decidiu em 2026-12-03 que o jogo não tem Vigor. Colocar terra é livre e a expansão custa moedas e nível. O "Prompt 1A" original pedia Vigor, e essa parte não vale mais. Saves antigos com `vigor` e `vigor_em` continuam carregando: os campos são ignorados.
 
 ## Arrastar a semente
 
@@ -120,11 +120,6 @@ Todos os números abaixo foram escolhidos pelo Claude e ainda não foram confirm
 | Depósito | nível 3 | cabe 220, custa 320 |
 | Depósito | nível 4 | cabe 360, custa 750 |
 | Depósito | nível 5 | cabe 600, custa 1600 |
-| Vigor | ativo | não |
-| Vigor | máximo | 20 |
-| Vigor | segundos por ponto | 30 |
-| Vigor | custo do tile | 2 |
-| Vigor | tiles grátis | 4 |
 | Níveis | xp_base | 20 |
 | Níveis | expoente | 1,5 |
 | Níveis | nível máximo | 30 |
@@ -136,8 +131,6 @@ Todos os números abaixo foram escolhidos pelo Claude e ainda não foram confirm
 | Personagem | velocidade | 4,5 m/s |
 | Expansão | moedas_base | 150 |
 | Expansão | fator_moedas | 1,8 |
-| Expansão | vigor_base | 8 |
-| Expansão | vigor_por_compra | 4 |
 | Expansão | nivel_base | 2 |
 | Expansão | niveis_por_compra | 2 |
 | Terrenos | leste | origem (6, 0), 3 x 6 |
@@ -172,14 +165,14 @@ Fórmula de `Farm.xp_para_subir`: `round(xp_base * nivel ^ expoente)`.
 | 4 para 5 | 160 |
 | 5 para 6 | 224 |
 
-Fórmula de `Farm.custo_da_expansao`, com `n` terrenos já comprados: moedas `round(150 * 1,8 ^ n)`, Vigor `min(8 + 4n, 20)`, nível `2 + 2n`.
+Fórmula de `Farm.custo_da_expansao`, com `n` terrenos já comprados: moedas `round(150 * 1,8 ^ n)`, nível `2 + 2n`.
 
-| Expansão | Moedas | Vigor | Nível mínimo |
-| --- | --- | --- | --- |
-| 1ª | 150 | 8 | 2 |
-| 2ª | 270 | 12 | 4 |
-| 3ª | 486 | 16 | 6 |
-| 4ª | 875 | 20 | 8 |
+| Expansão | Moedas | Nível mínimo |
+| --- | --- | --- |
+| 1ª | 150 | 2 |
+| 2ª | 270 | 4 |
+| 3ª | 486 | 6 |
+| 4ª | 875 | 8 |
 
 ### Velocidade do personagem
 

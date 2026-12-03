@@ -21,7 +21,7 @@ func _init() -> void:
 	_testar_fazenda()
 	_testar_mover_e_excluir()
 	_testar_varias_culturas()
-	_testar_vigor()
+	_testar_terra_livre()
 	_testar_xp_e_niveis()
 	_testar_deposito()
 	_testar_sem_duplicacao()
@@ -32,7 +32,6 @@ func _init() -> void:
 	_testar_dados_reais()
 	_testar_contorno_da_cerca()
 	_testar_construcao_do_deposito()
-	_testar_vigor_desligado()
 	_testar_textos()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
@@ -315,7 +314,7 @@ func _testar_varias_culturas() -> void:
 	_conferir(fazenda.plantar(Vector2i(0, 0), "cenoura", 30.0)["ok"], "o tile que tinha milho aceita cenoura")
 
 
-# --- Apoio das regras novas (Vigor, XP, depósito, expansão, save) ---
+# --- Apoio das regras novas (XP, depósito, expansão, save) ---
 
 func _culturas_de_teste() -> Dictionary:
 	return {
@@ -334,8 +333,6 @@ func _expansao_de_teste() -> Dictionary:
 	return {
 		"moedas_base": 20,
 		"fator_moedas": 1.58,
-		"vigor_base": 3,
-		"vigor_por_compra": 5,
 		"nivel_base": 2,
 		"niveis_por_compra": 2,
 		"terrenos": [
@@ -355,7 +352,6 @@ func _config_de_teste(economia: Dictionary = {}, com_expansao: bool = true) -> D
 		"gemas_iniciais": 7,
 		"sementes_iniciais": {"milho": 2},
 		"deposito": {"capacidade": 0},
-		"vigor": {"maximo": 10, "segundos_por_ponto": 30, "custo_do_tile": 2, "tiles_gratis": 0},
 		"niveis": {"xp_base": 10, "expoente": 1.0, "nivel_maximo": 10},
 	}
 	base.merge(economia, true)
@@ -376,7 +372,7 @@ func _via_json(dados: Dictionary) -> Dictionary:
 	return lido as Dictionary
 
 
-## Muda campos do estado da fazenda (nível, moedas, Vigor...) como se viessem de um save.
+## Muda campos do estado da fazenda (nível, moedas...) como se viessem de um save.
 func _com_estado(fazenda: Farm, mudancas: Dictionary) -> void:
 	var dados := fazenda.para_dicionario()
 	dados.merge(mudancas, true)
@@ -395,94 +391,35 @@ func _plantar_varias(fazenda: Farm, cultura: String, quantas: int, agora: float,
 	return casas
 
 
-func _testar_vigor() -> void:
-	# Máximo 10, um ponto a cada 30 s, os 2 primeiros tiles grátis e depois 2 por tile.
-	var fazenda := _nova({"vigor": {"maximo": 10, "segundos_por_ponto": 30, "custo_do_tile": 2, "tiles_gratis": 2}}, false)
-	_conferir(fazenda.vigor_maximo() == 10, "o Vigor máximo vem da configuração")
-	_conferir(fazenda.vigor(0.0) == 10, "o Vigor começa no máximo")
-	_conferir(fazenda.vigor(5000.0) == 10, "cheio, o Vigor não passa do máximo com o tempo")
-	_conferir(_perto(fazenda.segundos_para_o_proximo_vigor(0.0), 0.0), "cheio, não falta tempo para o próximo ponto")
-	_conferir(_perto(fazenda.espera_por_vigor(10, 0.0), 0.0), "cheio, não há espera por Vigor")
-	_conferir(fazenda.tiles_gratis_restantes() == 2, "começa com os tiles grátis da configuração")
-	_conferir(fazenda.custo_do_proximo_tile() == 0, "o primeiro tile é grátis")
-	_conferir(int(fazenda.pode_colocar_terra(Vector2i(0, 0), 100.0)["vigor"]) == 0, "a consulta do tile grátis diz custo 0")
+func _testar_terra_livre() -> void:
+	# Colocar terra não tem custo nem espera, nem com o relógio parado.
+	var fazenda := _nova({}, false)
+	var consulta := fazenda.pode_colocar_terra(Vector2i(0, 0), 0.0)
+	_conferir(consulta["ok"], "a consulta de colocar terra aceita")
+	var todos_ok := true
+	for i in 20:
+		var casa := Vector2i(i % 6, i / 6)
+		if not fazenda.colocar_terra(casa, 0.0)["ok"]:
+			todos_ok = false
+	_conferir(todos_ok, "colocar 20 tiles seguidos funciona sem espera")
+	_conferir(fazenda.tiles_colocados == 20 and fazenda.casas_com_terra().size() == 20, "os 20 tiles entram e são contados")
+	_conferir(fazenda.moedas == 100, "colocar terra não gasta moedas")
+	_conferir(fazenda.colocar_terra(Vector2i(0, 0), 0.0)["motivo"] == Farm.RECUSA_CASA_OCUPADA, "casa ocupada continua recusando")
 
-	# Os tiles grátis não gastam Vigor.
-	_conferir(fazenda.colocar_terra(Vector2i(0, 0), 100.0)["ok"], "coloca o primeiro tile grátis")
-	_conferir(fazenda.colocar_terra(Vector2i(1, 0), 100.0)["ok"], "coloca o segundo tile grátis")
-	_conferir(fazenda.vigor(100.0) == 10, "os tiles grátis não gastam Vigor")
-	_conferir(fazenda.tiles_gratis_restantes() == 0, "acabaram os tiles grátis")
-	_conferir(fazenda.custo_do_proximo_tile() == 2, "depois dos grátis, cada tile custa o valor da configuração")
-
-	# Os seguintes gastam.
-	var terceiro := fazenda.colocar_terra(Vector2i(2, 0), 100.0)
-	_conferir(terceiro["ok"] and int(terceiro["vigor"]) == 2, "o terceiro tile custa 2 de Vigor")
-	_conferir(fazenda.vigor(100.0) == 8, "o tile pago desconta o Vigor")
-	_conferir(fazenda.vigor(129.0) == 8, "29 s depois ainda não voltou nenhum ponto")
-
-	# Gastar no meio de um intervalo não perde a fração já regenerada.
-	_conferir(fazenda.vigor(115.0) == 8, "meio intervalo depois ainda são 8 pontos")
-	_conferir(fazenda.colocar_terra(Vector2i(3, 0), 115.0)["ok"], "o quarto tile, pago no meio do intervalo")
-	_conferir(fazenda.vigor(115.0) == 6, "gastar de novo deixa 6")
-	_conferir(fazenda.vigor(129.9) == 6, "ainda 6 um instante antes do ponto")
-	_conferir(fazenda.vigor(130.0) == 7, "o próximo ponto chega em t=130, sem perder os 15 s já corridos")
-	_conferir(fazenda.vigor(159.9) == 7, "o ponto seguinte só em t=160")
-	_conferir(fazenda.vigor(160.0) == 8, "o ponto seguinte chega 30 s depois")
-	_conferir(fazenda.vigor(0.0) == 6, "relógio atrasado não regenera Vigor")
-	_conferir(_perto(fazenda.segundos_para_o_proximo_vigor(115.0), 15.0), "faltam 15 s para o próximo ponto")
-	_conferir(_perto(fazenda.segundos_para_o_proximo_vigor(130.0), 30.0), "recém-chegado um ponto, faltam 30 s para o outro")
-	_conferir(_perto(fazenda.espera_por_vigor(6, 115.0), 0.0), "quem já tem o Vigor pedido não espera")
-	_conferir(_perto(fazenda.espera_por_vigor(7, 115.0), 15.0), "para ter 7 faltam 15 s")
-	_conferir(_perto(fazenda.espera_por_vigor(10, 115.0), 105.0), "para ter 10 faltam 15 + 3 x 30 s")
-	_conferir(_perto(fazenda.espera_por_vigor(50, 115.0), 105.0), "pedir mais que o máximo espera só até o máximo")
-	_conferir(fazenda.vigor(115.0 + 30.0 * 3.0) == 9, "regenera um ponto por intervalo")
-	_conferir(fazenda.vigor(100000.0) == 10, "a regeneração para no máximo")
-	_conferir(_perto(fazenda.segundos_para_o_proximo_vigor(100000.0), 0.0), "de volta ao máximo, não falta tempo")
-
-	# Sem Vigor: recusa com o que falta e quanto esperar.
-	var seco := _nova({"vigor": {"maximo": 4, "segundos_por_ponto": 30, "custo_do_tile": 2, "tiles_gratis": 0}}, false)
-	seco.colocar_terra(Vector2i(0, 0), 0.0)
-	seco.colocar_terra(Vector2i(1, 0), 0.0)
-	_conferir(seco.vigor(0.0) == 0, "dois tiles pagos esvaziam o Vigor de 4")
-	var recusa := seco.colocar_terra(Vector2i(2, 0), 0.0)
-	_conferir(recusa["motivo"] == Farm.RECUSA_SEM_VIGOR, "recusa tile sem Vigor")
-	_conferir(int(recusa.get("falta", 0)) == 2, "diz quanto Vigor falta")
-	_conferir(_perto(float(recusa.get("espera_s", -1.0)), 60.0), "diz quanto tempo esperar (30 s + 30 s)")
-	_conferir(seco.estado_da_casa(Vector2i(2, 0)) == Farm.Estado.LIVRE, "tile recusado por Vigor não é colocado")
-	_conferir(seco.tiles_colocados == 2 and seco.historico.size() == 2, "recusa por Vigor não conta tile nem entra no histórico")
-	_conferir(seco.vigor(0.0) == 0, "a recusa não gasta Vigor")
-	recusa = seco.pode_colocar_terra(Vector2i(2, 0), 10.0)
-	_conferir(int(recusa.get("falta", 0)) == 2 and _perto(float(recusa.get("espera_s", -1.0)), 50.0), "a espera diminui com o tempo")
-	recusa = seco.pode_colocar_terra(Vector2i(2, 0), 30.0)
-	_conferir(int(recusa.get("falta", 0)) == 1 and _perto(float(recusa.get("espera_s", -1.0)), 30.0), "com 1 ponto, falta 1 e espera 30 s")
-	_conferir(seco.colocar_terra(Vector2i(2, 0), 60.0)["ok"], "com o Vigor regenerado o tile é colocado")
-	_conferir(seco.vigor(60.0) == 0, "o tile gastou os 2 pontos regenerados")
-	_conferir(seco.colocar_terra(Vector2i(0, 0), 60.0)["motivo"] == Farm.RECUSA_CASA_OCUPADA, "a recusa por casa ocupada vem antes e não gasta Vigor")
-
-	# Plantar e colher nunca gastam Vigor; mover e excluir não gastam nem devolvem.
+	# Plantar e colher não mexem em tiles; mover e excluir não mudam a contagem.
 	var roca := _nova()
 	roca.colocar_terra(Vector2i(0, 0), 0.0)
 	roca.colocar_terra(Vector2i(1, 0), 0.0)
-	var vigor_guardado := roca.vigor(10.0)
-	var vigor_em_antes: Variant = roca.para_dicionario()["vigor_em"]
-	var vigor_antes: Variant = roca.para_dicionario()["vigor"]
-	_conferir(vigor_guardado == 6, "dois tiles pagos, 6 de 10")
 	roca.plantar(Vector2i(0, 0), "milho", 0.0)
-	_conferir(roca.vigor(10.0) == vigor_guardado, "plantar não gasta Vigor")
 	_conferir(roca.colher(Vector2i(0, 0), 10.0)["ok"], "colhe a plantação")
-	_conferir(roca.vigor(10.0) == vigor_guardado, "colher não gasta Vigor")
-	_conferir(roca.para_dicionario()["vigor"] == vigor_antes and roca.para_dicionario()["vigor_em"] == vigor_em_antes, "plantar e colher não mexem no Vigor guardado")
 	_conferir(roca.mover_tile(Vector2i(1, 0), Vector2i(3, 3))["ok"], "move um tile")
-	_conferir(roca.vigor(10.0) == vigor_guardado and roca.tiles_colocados == 2, "mover não gasta Vigor nem conta como tile novo")
 	_conferir(roca.remover_tile(Vector2i(3, 3))["ok"], "exclui um tile")
-	_conferir(roca.vigor(10.0) == vigor_guardado, "excluir não devolve Vigor")
-	_conferir(roca.para_dicionario()["vigor"] == vigor_antes and roca.para_dicionario()["vigor_em"] == vigor_em_antes, "mover e excluir não mexem no Vigor guardado")
-	_conferir(roca.custo_do_proximo_tile() == 2, "excluir não devolve o tile grátis nem muda o custo do próximo")
+	_conferir(roca.tiles_colocados == 2, "mover e excluir não contam como tile novo")
 
 
 func _testar_xp_e_niveis() -> void:
 	# Nível 1 pede 10 de XP, nível 2 pede 20 (xp_base 10, expoente 1).
-	var fazenda := _nova({"vigor": {}}, false)
+	var fazenda := _nova({}, false)
 	_conferir(fazenda.xp_para_subir() == 10 and fazenda.xp_para_subir(2) == 20 and fazenda.xp_para_subir(5) == 50, "o XP para subir segue a curva da configuração")
 	_conferir(fazenda.nivel == 1 and fazenda.xp == 0, "a fazenda começa no nível 1 sem XP")
 	_conferir(fazenda.xp_da_colheita("milho") == 3, "o milho de teste rende 3 de XP")
@@ -501,21 +438,21 @@ func _testar_xp_e_niveis() -> void:
 	_conferir(int(fazenda.colher(casas[4], 10.0)["niveis_ganhos"]) == 0 and fazenda.xp == 5, "no nível 2 o XP segue somando a partir da sobra")
 
 	# Exatamente o XP que falta também sobe, e a sobra é zero.
-	var justa := _nova({"vigor": {}}, false)
+	var justa := _nova({}, false)
 	_com_estado(justa, {"xp": 7})
 	var casa_justa := _plantar_varias(justa, "milho", 1, 0.0)
 	justa.colher(casa_justa[0], 10.0)
 	_conferir(justa.nivel == 2 and justa.xp == 0, "juntar exatamente o XP do nível sobe com sobra zero")
 
 	# Uma colheita pode subir vários níveis.
-	var rica := _nova({"vigor": {}}, false)
+	var rica := _nova({}, false)
 	var casa_ouro := _plantar_varias(rica, "ouro", 1, 0.0)
 	var salto := rica.colher(casa_ouro[0], 10.0)
 	_conferir(int(salto["niveis_ganhos"]) == 2, "45 de XP sobem dois níveis (10 + 20)")
 	_conferir(rica.nivel == 3 and rica.xp == 15, "nível 3 com 15 de XP de sobra")
 
 	# O nível não passa do máximo.
-	var topo := _nova({"vigor": {}, "niveis": {"xp_base": 10, "expoente": 1.0, "nivel_maximo": 3}}, false)
+	var topo := _nova({"niveis": {"xp_base": 10, "expoente": 1.0, "nivel_maximo": 3}}, false)
 	_conferir(topo.nivel_maximo() == 3, "o nível máximo vem da configuração")
 	var ouros := _plantar_varias(topo, "ouro", 3, 0.0)
 	var primeira := topo.colher(ouros[0], 10.0)
@@ -531,7 +468,7 @@ func _testar_xp_e_niveis() -> void:
 	_conferir(topo.nivel == 1, "carregar nível zero vira nível 1")
 
 	# Nível mínimo bloqueia a compra de semente.
-	var curta := _nova({"vigor": {}}, false)
+	var curta := _nova({}, false)
 	_conferir(curta.nivel_minimo("raro") == 3 and curta.nivel_minimo("milho") == 1, "cada cultura tem o seu nível mínimo")
 	_conferir(curta.nivel_minimo("fantasma") == 1, "cultura sem dados pede nível 1")
 	var moedas := curta.moedas
@@ -549,7 +486,7 @@ func _testar_xp_e_niveis() -> void:
 
 func _testar_deposito() -> void:
 	# Cabem 13 unidades: um milho (9) mais um trigo (4) lotam o depósito.
-	var fazenda := _nova({"vigor": {}, "deposito": {"capacidade": 13}}, false)
+	var fazenda := _nova({"deposito": {"capacidade": 13}}, false)
 	_conferir(fazenda.capacidade_do_deposito() == 13, "a capacidade vem da configuração")
 	_conferir(fazenda.ocupacao_do_deposito() == 0 and fazenda.espaco_no_deposito() == 13, "depósito vazio: ocupação 0 e todo o espaço livre")
 	_conferir(fazenda.valor_do_deposito() == 0, "depósito vazio vale zero")
@@ -605,7 +542,7 @@ func _testar_deposito() -> void:
 	_conferir(_nova().vender_tudo()["motivo"] == Farm.RECUSA_SEM_COLHEITA, "fazenda nova também recusa vender tudo")
 
 	# Capacidade zero quer dizer sem limite.
-	var livre := _nova({"vigor": {}, "deposito": {"capacidade": 0}}, false)
+	var livre := _nova({"deposito": {"capacidade": 0}}, false)
 	_conferir(livre.capacidade_do_deposito() == 0, "capacidade zero fica zero")
 	_conferir(livre.espaco_no_deposito() >= 1000000, "sem limite, o espaço é enorme")
 	var muitos := _plantar_varias(livre, "milho", 6, 0.0)
@@ -613,11 +550,11 @@ func _testar_deposito() -> void:
 		livre.colher(casa, 10.0)
 	_conferir(livre.quantidade_colhida("milho") == 54 and livre.ocupacao_do_deposito() == 54, "sem limite, colhe quanto quiser")
 	_conferir(livre.espaco_no_deposito() >= 1000000, "sem limite, o espaço continua enorme com o depósito cheio de coisa")
-	_conferir(_nova({"vigor": {}, "deposito": {}}, false).capacidade_do_deposito() == 0, "sem bloco de capacidade, não há limite")
-	_conferir(_nova({"vigor": {}, "deposito": {"capacidade": -5}}, false).capacidade_do_deposito() == 0, "capacidade negativa vira sem limite")
+	_conferir(_nova({"deposito": {}}, false).capacidade_do_deposito() == 0, "sem bloco de capacidade, não há limite")
+	_conferir(_nova({"deposito": {"capacidade": -5}}, false).capacidade_do_deposito() == 0, "capacidade negativa vira sem limite")
 
 	# Capacidade menor que uma colheita: nunca cabe.
-	var pequena := _nova({"vigor": {}, "deposito": {"capacidade": 5}}, false)
+	var pequena := _nova({"deposito": {"capacidade": 5}}, false)
 	var tile_grande := _plantar_varias(pequena, "milho", 1, 0.0)
 	var nao_cabe := pequena.colher(tile_grande[0], 10.0)
 	_conferir(nao_cabe["motivo"] == Farm.RECUSA_DEPOSITO_CHEIO and int(nao_cabe["quantidade"]) == 9 and int(nao_cabe["espaco"]) == 5, "colheita maior que o depósito inteiro é recusada")
@@ -667,7 +604,6 @@ func _conferir_aplica_uma_vez(nome: String, preparar: Callable, operacao: Callab
 	_conferir(duas.ocupacao_do_deposito() == uma.ocupacao_do_deposito() and JSON.stringify(duas.colheita) == JSON.stringify(uma.colheita), "%s: o depósito é o de uma aplicação só" % nome)
 	_conferir(JSON.stringify(duas.sementes) == JSON.stringify(uma.sementes), "%s: as sementes são as de uma aplicação só" % nome)
 	_conferir(duas.xp == uma.xp and duas.nivel == uma.nivel, "%s: o XP é o de uma aplicação só" % nome)
-	_conferir(duas.vigor(40.0) == uma.vigor(40.0), "%s: o Vigor é o de uma aplicação só" % nome)
 	_conferir(duas.historico.size() == uma.historico.size(), "%s: o histórico tem uma transação só" % nome)
 	_conferir(JSON.stringify(duas.estatisticas) == JSON.stringify(uma.estatisticas), "%s: as estatísticas são as de uma aplicação só" % nome)
 	_conferir(JSON.stringify(duas.para_dicionario()) == JSON.stringify(uma.para_dicionario()), "%s: o estado inteiro é igual" % nome)
@@ -760,7 +696,7 @@ func _testar_sem_duplicacao() -> void:
 # --- Histórico e estatísticas ---
 
 func _testar_historico() -> void:
-	var fazenda := _nova({"vigor": {"maximo": 10, "segundos_por_ponto": 30, "custo_do_tile": 2, "tiles_gratis": 1}})
+	var fazenda := _nova()
 	_conferir(fazenda.historico.is_empty() and fazenda.estatisticas.is_empty(), "fazenda nova não tem histórico nem estatísticas")
 	fazenda.colocar_terra(Vector2i(0, 0), 10.0, "t1")
 	fazenda.colocar_terra(Vector2i(1, 0), 20.0, "t2")
@@ -785,10 +721,8 @@ func _testar_historico() -> void:
 		_conferir(String(transacao["tipo"]) == tipos[i], "a transação %d é do tipo %s" % [i, tipos[i]])
 		_conferir(transacao.has("em") and transacao.has("id"), "a transação %d tem instante e id" % i)
 
-	var t_gratis := fazenda.historico[0]
-	_conferir(_perto(float(t_gratis["em"]), 10.0) and String(t_gratis["id"]) == "t1", "o tile guarda o instante e o id")
-	_conferir(int(t_gratis["vigor"]) == 0, "o tile grátis não gasta Vigor")
-	_conferir(int(fazenda.historico[1]["vigor"]) == -2, "o tile pago registra o Vigor como negativo")
+	var t_primeiro := fazenda.historico[0]
+	_conferir(_perto(float(t_primeiro["em"]), 10.0) and String(t_primeiro["id"]) == "t1", "o tile guarda o instante e o id")
 	var compra := fazenda.historico[2]
 	_conferir(String(compra["cultura"]) == "milho" and int(compra["quantidade"]) == 3 and int(compra["moedas"]) == -15, "a compra de semente tem cultura, quantidade e moedas negativas")
 	_conferir(int(fazenda.historico[3]["moedas"]) == -2 and int(fazenda.historico[3]["quantidade"]) == 1, "a segunda compra também")
@@ -804,7 +738,7 @@ func _testar_historico() -> void:
 	_conferir(int(venda_geral["quantidade"]) == 9 and int(venda_geral["moedas"]) == 17, "vender tudo soma as moedas de tudo (5 x 1 + 4 x 3)")
 	_conferir(int(itens_vendidos.get("milho", 0)) == 5 and int(itens_vendidos.get("trigo", 0)) == 4, "vender tudo lista o que vendeu")
 	var expansao := fazenda.historico[10]
-	_conferir(String(expansao["terreno"]) == "leste" and int(expansao["moedas"]) == -20 and int(expansao["vigor"]) == -3, "a expansão tem terreno, moedas e Vigor negativos")
+	_conferir(String(expansao["terreno"]) == "leste" and int(expansao["moedas"]) == -20, "a expansão tem terreno e moedas negativas")
 
 	# Estatísticas da vida da fazenda.
 	var totais := fazenda.estatisticas
@@ -841,7 +775,7 @@ func _testar_historico() -> void:
 
 # --- Salvar e carregar ---
 
-## Fazenda com um pouco de tudo: tiles, plantação, colheita, XP, Vigor gasto,
+## Fazenda com um pouco de tudo: tiles, plantação, colheita, XP,
 ## terreno comprado, histórico e estatísticas.
 func _fazenda_rica() -> Farm:
 	var fazenda := _nova()
@@ -868,10 +802,6 @@ func _testar_save() -> void:
 	carregada.carregar(lido as Dictionary)
 	_conferir(carregada.moedas == original.moedas and carregada.gemas == original.gemas and carregada.gemas == 7, "carregar reproduz moedas e gemas")
 	_conferir(carregada.nivel == 2 and carregada.xp == original.xp and carregada.xp == 3, "carregar reproduz nível e XP")
-	for instante: float in [100.0, 150.0, 160.0, 189.0, 190.0, 1000.0]:
-		_conferir(carregada.vigor(instante) == original.vigor(instante), "carregar reproduz o Vigor em t=%d" % int(instante))
-	_conferir(carregada.vigor(160.0) == 3, "o Vigor de t=160 é o esperado das contas (2 guardados + 1 regenerado)")
-	_conferir(_perto(carregada.segundos_para_o_proximo_vigor(160.0), original.segundos_para_o_proximo_vigor(160.0)), "a fração já regenerada também foi guardada")
 	_conferir(carregada.quantidade_de_sementes("milho") == original.quantidade_de_sementes("milho"), "carregar reproduz as sementes")
 	_conferir(carregada.quantidade_colhida("milho") == 5 and carregada.ocupacao_do_deposito() == 5, "carregar reproduz a colheita")
 	_conferir(carregada.tiles_colocados == 3 and carregada.casas_com_terra().size() == 3, "carregar reproduz os tiles colocados")
@@ -937,7 +867,6 @@ func _testar_save() -> void:
 	vazia.carregar({})
 	_conferir(vazia.moedas == 100 and vazia.gemas == 7, "sem moedas e gemas no save, valem as iniciais")
 	_conferir(vazia.nivel == 1 and vazia.xp == 0, "sem nível e XP, começa no nível 1 sem XP")
-	_conferir(vazia.vigor(0.0) == 10 and vazia.vigor(12345.0) == 10, "sem Vigor no save, começa cheio")
 	_conferir(vazia.quantidade_de_sementes("milho") == 2, "sem sementes no save, valem as iniciais")
 	_conferir(vazia.colheita.is_empty() and vazia.ocupacao_do_deposito() == 0, "sem colheita no save, o depósito começa vazio")
 	_conferir(vazia.casas_com_terra().is_empty() and vazia.tiles_colocados == 0, "sem casas no save, não há tiles")
@@ -950,11 +879,16 @@ func _testar_save() -> void:
 	var negativa := _nova()
 	_com_estado(negativa, {"moedas": -50, "xp": -3})
 	_conferir(negativa.moedas == 0 and negativa.xp == 0, "moedas e XP negativos no save viram zero")
-	var vigor_alto := _nova()
-	_com_estado(vigor_alto, {"vigor": 999})
-	_conferir(vigor_alto.vigor(0.0) == 10, "Vigor acima do máximo no save é limitado ao máximo")
-	_com_estado(vigor_alto, {"vigor": -4, "vigor_em": 0.0})
-	_conferir(vigor_alto.vigor(0.0) == 0, "Vigor negativo no save vira zero")
+
+	# Save antigo, de quando o jogo tinha Vigor: os campos sobram e são ignorados.
+	var antigo := _fazenda_rica().para_dicionario()
+	antigo["vigor"] = 7
+	antigo["vigor_em"] = 123.0
+	var de_antes := _nova()
+	de_antes.carregar(antigo)
+	_conferir(de_antes.moedas == _fazenda_rica().moedas and de_antes.tiles_colocados == 3 and de_antes.casas_com_terra().size() == 3, "save antigo com vigor e vigor_em carrega o resto normalmente")
+	_conferir(not de_antes.para_dicionario().has("vigor") and not de_antes.para_dicionario().has("vigor_em"), "o save novo não guarda mais vigor nem vigor_em")
+	_conferir(de_antes.colocar_terra(Vector2i(5, 5), 0.0)["ok"], "a fazenda carregada de um save antigo coloca terra")
 
 	_testar_save_data()
 	_testar_repositorio_local()
@@ -1064,7 +998,7 @@ func _testar_repositorio_local() -> void:
 # --- Terrenos e expansão ---
 
 func _testar_expansao() -> void:
-	var fazenda := _nova({"moedas_iniciais": 1000, "vigor": {"maximo": 12, "segundos_por_ponto": 30, "custo_do_tile": 2, "tiles_gratis": 0}})
+	var fazenda := _nova({"moedas_iniciais": 1000})
 	var inicial := Rect2i(0, 0, 6, 6)
 	_conferir(fazenda.retangulo_do_terreno("inicial") == inicial, "o terreno inicial começa na casa (0, 0)")
 	_conferir(fazenda.retangulo_do_terreno("leste") == Rect2i(6, 0, 3, 6), "o terreno do leste vem da configuração")
@@ -1079,9 +1013,10 @@ func _testar_expansao() -> void:
 	_conferir(not fazenda.dentro_da_area(Vector2i(7, 0)) and not fazenda.dentro_da_area(Vector2i(-1, 0)), "antes da compra, as casas do terreno novo estão fora da área")
 	_conferir(fazenda.colocar_terra(Vector2i(7, 0), 0.0)["motivo"] == Farm.RECUSA_FORA_DA_AREA, "não dava para colocar tile no terreno ainda não comprado")
 
-	# A curva de custo: moedas_base x fator^n arredondado, Vigor e nível crescendo por compra.
+	# A curva de custo: moedas_base x fator^n arredondado, nível crescendo por compra.
 	var custo := fazenda.custo_da_expansao()
-	_conferir(int(custo["moedas"]) == 20 and int(custo["vigor"]) == 3 and int(custo["nivel"]) == 2, "primeira expansão: 20 moedas, 3 de Vigor, nível 2")
+	_conferir(int(custo["moedas"]) == 20 and int(custo["nivel"]) == 2, "primeira expansão: 20 moedas, nível 2")
+	_conferir(not custo.has("vigor"), "o custo da expansão não tem a chave de energia")
 
 	# Recusas, na ordem em que as regras olham.
 	_conferir(fazenda.pode_comprar_terreno("inicial")["motivo"] == Farm.RECUSA_TERRENO_JA_COMPRADO, "o terreno inicial já é do jogador")
@@ -1095,19 +1030,14 @@ func _testar_expansao() -> void:
 	_com_estado(fazenda, {"nivel": 2, "moedas": 10})
 	var pobre := fazenda.comprar_terreno("leste", 0.0)
 	_conferir(pobre["motivo"] == Farm.RECUSA_SEM_MOEDAS and int(pobre.get("falta", 0)) == 10, "recusa por moedas e diz quanto falta (20 - 10)")
-	_com_estado(fazenda, {"moedas": 1000, "vigor": 1, "vigor_em": 0.0})
-	var cansada := fazenda.comprar_terreno("leste", 0.0)
-	_conferir(cansada["motivo"] == Farm.RECUSA_SEM_VIGOR and int(cansada.get("falta", 0)) == 2, "recusa por Vigor e diz quanto falta (3 - 1)")
-	_conferir(_perto(float(cansada.get("espera_s", -1.0)), 60.0), "e quanto esperar (30 s + 30 s)")
-	_conferir(fazenda.moedas == 1000 and fazenda.vigor(0.0) == 1 and fazenda.terrenos_do_jogador() == so_inicial, "nenhuma recusa gasta moedas ou Vigor nem entrega terreno")
+	_com_estado(fazenda, {"moedas": 1000})
+	_conferir(fazenda.moedas == 1000 and fazenda.terrenos_do_jogador() == so_inicial, "nenhuma recusa gasta moedas nem entrega terreno")
 	_conferir(fazenda.historico.is_empty(), "nenhuma recusa entra no histórico")
-	_com_estado(fazenda, {"vigor": 12})
 
 	# Primeira compra: o terreno do leste.
 	var compra := fazenda.comprar_terreno("leste", 0.0)
-	_conferir(compra["ok"] and int(compra["moedas"]) == 20 and int(compra["vigor"]) == 3, "compra o terreno do leste")
+	_conferir(compra["ok"] and int(compra["moedas"]) == 20, "compra o terreno do leste")
 	_conferir(fazenda.moedas == 980, "a compra desconta as moedas")
-	_conferir(fazenda.vigor(0.0) == 9, "a compra desconta o Vigor")
 	var dois: Array[String] = ["inicial", "leste"]
 	_conferir(fazenda.terrenos_do_jogador() == dois, "o terreno comprado entra na lista do jogador")
 	var restantes: Array[String] = ["alem", "oeste", "longe", "quina"]
@@ -1124,31 +1054,24 @@ func _testar_expansao() -> void:
 
 	# Segunda compra: o terreno de além só encosta no do leste.
 	custo = fazenda.custo_da_expansao()
-	_conferir(int(custo["moedas"]) == 32 and int(custo["vigor"]) == 8 and int(custo["nivel"]) == 4, "segunda expansão: 20 x 1,58 = 32 moedas, 3 + 5 = 8 de Vigor, nível 4")
+	_conferir(int(custo["moedas"]) == 32 and int(custo["nivel"]) == 4, "segunda expansão: 20 x 1,58 = 32 moedas, nível 4")
 	_conferir(fazenda.pode_comprar_terreno("alem")["motivo"] == Farm.RECUSA_NIVEL_BAIXO, "depois de comprar o do leste, o de além é vizinho, mas pede nível 4")
-	_conferir(fazenda.vigor(0.0) == 7, "o tile colocado no terreno novo gastou 2 de Vigor (9 - 2)")
-	_com_estado(fazenda, {"nivel": 4, "vigor": 12})
+	_com_estado(fazenda, {"nivel": 4})
 	var alem := fazenda.comprar_terreno("alem", 0.0)
 	_conferir(alem["ok"], "com nível 4 compra o terreno de além, que encosta no do leste")
 	_conferir(fazenda.moedas == 948, "a segunda compra custou 32")
-	_conferir(fazenda.vigor(0.0) == 4, "a segunda compra gastou 8 de Vigor (12 - 8)")
 	_conferir(fazenda.dentro_da_area(Vector2i(10, 2)) and not fazenda.dentro_da_area(Vector2i(10, 3)), "a área de além tem 3 linhas")
 
-	# Terceira compra: custo de Vigor limitado ao máximo, e coordenadas negativas.
+	# Terceira compra, em coordenadas negativas.
 	custo = fazenda.custo_da_expansao()
 	_conferir(int(custo["moedas"]) == 50, "terceira expansão: 20 x 1,58^2 = 49,9 arredonda para 50 moedas")
-	_conferir(int(custo["vigor"]) == 12, "3 + 2 x 5 = 13 fica limitado ao máximo de 12")
 	_conferir(int(custo["nivel"]) == 6, "nível 6 na terceira")
 	_com_estado(fazenda, {"nivel": 6})
-	var espera := fazenda.pode_comprar_terreno("oeste", 0.0)
-	_conferir(espera["motivo"] == Farm.RECUSA_SEM_VIGOR and int(espera.get("falta", 0)) == 8, "com 4 de Vigor faltam 8 para os 12 da terceira")
-	_conferir(_perto(float(espera.get("espera_s", -1.0)), 240.0), "e a espera é de 240 s (30 s + 7 x 30 s)")
 	_conferir(not fazenda.dentro_da_area(Vector2i(-1, 0)), "antes da compra, coordenada negativa está fora")
-	_conferir(fazenda.comprar_terreno("oeste", 240.0)["ok"], "esperando o Vigor, compra o terreno do oeste")
-	_conferir(fazenda.moedas == 898 and fazenda.vigor(240.0) == 0, "a terceira gastou 50 moedas e os 12 de Vigor")
+	_conferir(fazenda.comprar_terreno("oeste", 240.0)["ok"], "compra o terreno do oeste")
+	_conferir(fazenda.moedas == 898, "a terceira gastou 50 moedas")
 	_conferir(fazenda.dentro_da_area(Vector2i(-1, 0)) and fazenda.dentro_da_area(Vector2i(-3, 5)), "a área cresce para coordenadas negativas")
 	_conferir(not fazenda.dentro_da_area(Vector2i(-4, 0)) and not fazenda.dentro_da_area(Vector2i(-1, 6)), "e só até onde o terreno vai")
-	_com_estado(fazenda, {"vigor": 12})
 	_conferir(fazenda.colocar_terra(Vector2i(-2, 3), 240.0)["ok"], "dá para colocar tile em coordenada negativa")
 	_conferir(fazenda.estado_da_casa(Vector2i(-2, 3)) == Farm.Estado.TERRA, "e o tile fica lá")
 	var quatro: Array[String] = ["inicial", "leste", "alem", "oeste"]
@@ -1159,7 +1082,7 @@ func _testar_expansao() -> void:
 	_conferir(quina_agora != Farm.RECUSA_TERRENO_DISTANTE, "o terreno da quina passa a encostar no do oeste depois que ele é comprado")
 
 	# Carregar um save com terrenos mantém a área.
-	var recarregada := _nova({"moedas_iniciais": 1000, "vigor": {"maximo": 12, "segundos_por_ponto": 30, "custo_do_tile": 2, "tiles_gratis": 0}})
+	var recarregada := _nova({"moedas_iniciais": 1000})
 	recarregada.carregar(_via_json(fazenda.para_dicionario()))
 	_conferir(recarregada.terrenos_do_jogador() == quatro and recarregada.dentro_da_area(Vector2i(-2, 3)), "o save carrega os terrenos e as casas deles")
 	_conferir(recarregada.estado_da_casa(Vector2i(-2, 3)) == Farm.Estado.TERRA, "e os tiles em coordenadas negativas")
@@ -1376,20 +1299,12 @@ func _testar_dados_reais() -> void:
 			var por_tile := int((todas[id] as Dictionary).get("colheita_por_tile", 0))
 			_conferir(capacidade >= 4 * por_tile, "o depósito comporta a colheita de 4 tiles de %s" % id)
 
-	# Vigor: dá para pagar um tile e a primeira expansão.
-	var vigor: Dictionary = economia.get("vigor", {})
 	var expansao: Dictionary = config.get("expansao", {})
-	var maximo := int(vigor.get("maximo", 0))
-	_conferir(maximo >= int(vigor.get("custo_do_tile", 0)) and maximo > 0, "o Vigor máximo paga um tile")
-	_conferir(maximo >= int(expansao.get("vigor_base", 0)), "o Vigor máximo paga a primeira expansão")
-	_conferir(float(vigor.get("segundos_por_ponto", 0.0)) > 0.0, "o Vigor regenera")
-	_conferir(int(vigor.get("tiles_gratis", 0)) >= 0, "tiles grátis não é negativo")
 
 	# Níveis: a curva sobe e o máximo passa de 1.
 	var real := Farm.new(config, todas)
 	_conferir(real.nivel_maximo() >= 2, "há mais de um nível")
 	_conferir(real.xp_para_subir(2) > real.xp_para_subir(1) and real.xp_para_subir(1) > 0, "cada nível pede mais XP que o anterior")
-	_conferir(real.vigor(0.0) == real.vigor_maximo(), "a partida de verdade começa com o Vigor cheio")
 
 	# Terrenos: ids únicos, tamanho, e todos encostam em outro.
 	var terrenos: Array = expansao.get("terrenos", [])
@@ -1433,9 +1348,7 @@ func _testar_dados_reais() -> void:
 	_conferir(custos.size() == terrenos.size(), "foram compradas todas as expansões")
 	if custos.size() >= 2:
 		_conferir(int(custos[1]["moedas"]) > int(custos[0]["moedas"]), "a segunda expansão custa mais moedas que a primeira")
-		_conferir(int(custos[1]["vigor"]) >= int(custos[0]["vigor"]) and int(custos[1]["nivel"]) > int(custos[0]["nivel"]), "a segunda expansão pede mais Vigor e nível")
-	for custo: Dictionary in custos:
-		_conferir(int(custo["vigor"]) <= real.vigor_maximo(), "o Vigor de cada expansão cabe no máximo")
+		_conferir(int(custos[1]["nivel"]) > int(custos[0]["nivel"]), "a segunda expansão pede mais nível")
 	_conferir(simulada.limites_da_area() == simulada.limites_do_mapa(), "comprando tudo, a área é o mapa inteiro")
 
 
@@ -1543,17 +1456,6 @@ func _testar_construcao_do_deposito() -> void:
 			livre = livre and velha.dentro_da_area(Vector2i(x, y)) and velha.estado_da_casa(Vector2i(x, y)) == Farm.Estado.LIVRE
 	_conferir(livre, "no save antigo o depósito vai para casas livres")
 	_conferir(velha.nivel_do_deposito == 1, "no save antigo o depósito começa no nível 1")
-
-
-func _testar_vigor_desligado() -> void:
-	var fazenda := _nova({"vigor": {"ativo": false, "maximo": 10, "segundos_por_ponto": 30, "custo_do_tile": 2, "tiles_gratis": 0}})
-	_conferir(not fazenda.vigor_ativo(), "Vigor desligado pela chave")
-	_conferir(fazenda.custo_do_proximo_tile() == 0, "com o Vigor desligado o tile não custa Vigor")
-	for i in 8:
-		fazenda.colocar_terra(Vector2i(i % 6, i / 6), float(i))
-	_conferir(fazenda.casas_com_terra().size() == 8, "com o Vigor desligado dá para colocar tiles sem esperar")
-	_conferir(int(fazenda.custo_da_expansao()["vigor"]) == 0, "com o Vigor desligado a expansão não custa Vigor")
-	_conferir(_nova().vigor_ativo(), "sem a chave, o Vigor continua ligado")
 
 
 func _testar_textos() -> void:

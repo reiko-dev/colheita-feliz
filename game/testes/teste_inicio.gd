@@ -59,7 +59,7 @@ const ACAO_MOVER := "mover"
 const ACAO_EXCLUIR := "excluir"
 
 ## De quanto em quanto tempo, em segundos, o HUD confere o que muda sozinho
-## (Vigor que regenera, tiles que amadurecem).
+## (tiles que amadurecem).
 const INTERVALO_DE_CONFERENCIA := 0.25
 ## Altura, em metros, de onde saem o popup e o produto da colheita.
 const ALTURA_DA_RECOMPENSA := 1.1
@@ -311,9 +311,8 @@ func _process(delta: float) -> void:
 		_mostrar_cursor_da_demonstracao()
 
 
-## Vigor que regenera e tiles que amadurecem mudam sem toque do jogador.
+## Tiles que amadurecem mudam sem toque do jogador.
 func _conferir_o_que_muda_sozinho() -> void:
-	_hud.atualizar_vigor(_fazenda.vigor(_relogio), _fazenda.vigor_maximo(), _fazenda.segundos_para_o_proximo_vigor(_relogio))
 	_hud.definir_colher_tudo(_maduras_sem_ordem().size())
 	if not _dicas.get("cresceu", false) and _alguma_casa_madura():
 		_cumprir_dica("cresceu")
@@ -701,14 +700,6 @@ func _recusa_ao_pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA
 				return _texto_da_recusa({"motivo": Farm.RECUSA_CASA_OCUPADA})
 			if _fazenda.casa_e_do_deposito(casa):
 				return Textos.t("recusas.deposito_nessa_casa_use_mover")
-			# Conta o Vigor já prometido aos tiles que estão na fila.
-			var falta := _vigor_para_mais_um_tile() - _fazenda.vigor(_relogio)
-			if falta > 0:
-				return _texto_da_recusa({
-					"motivo": Farm.RECUSA_SEM_VIGOR,
-					"falta": falta,
-					"espera_s": _fazenda.espera_por_vigor(_vigor_para_mais_um_tile(), _relogio),
-				})
 		ACAO_PLANTAR:
 			var plantio := _fazenda.pode_plantar(casa, _cultura_escolhida)
 			if not plantio["ok"] and plantio["motivo"] != Farm.RECUSA_SEM_SEMENTE:
@@ -943,16 +934,6 @@ func _sementes_livres(cultura: String) -> int:
 	return total
 
 
-## Vigor que precisa existir para aceitar mais um tile, somando os tiles que
-## já estão na fila. Os primeiros tiles da fazenda são grátis.
-func _vigor_para_mais_um_tile() -> int:
-	if not _fazenda.vigor_ativo():
-		return 0
-	var config: Dictionary = _config.get("economia", {}).get("vigor", {})
-	var pagos := maxi(0, _pendentes(ACAO_TERRA) + 1 - _fazenda.tiles_gratis_restantes())
-	return pagos * maxi(0, int(config.get("custo_do_tile", 0)))
-
-
 ## Espaço do depósito que ainda não está prometido às colheitas da fila.
 func _espaco_livre_no_deposito() -> int:
 	var total := _fazenda.espaco_no_deposito()
@@ -1067,8 +1048,6 @@ func _texto_da_recusa(resultado: Dictionary, tipo: String = "") -> String:
 			return Textos.t("recusas.ja_plantado")
 		Farm.RECUSA_NADA_PLANTADO:
 			return Textos.t("recusas.nada_plantado")
-		Farm.RECUSA_SEM_VIGOR:
-			return Textos.t("recusas.sem_vigor", _tempo_por_extenso(float(resultado.get("espera_s", 0.0))))
 		Farm.RECUSA_DEPOSITO_CHEIO:
 			return Textos.t("recusas.deposito_cheio")
 		Farm.RECUSA_DEPOSITO_NO_MAXIMO:
@@ -1084,14 +1063,6 @@ func _texto_da_recusa(resultado: Dictionary, tipo: String = "") -> String:
 
 func _moedas_por_extenso(valor: int) -> String:
 	return Textos.t("formas.moeda_um") if valor == 1 else Textos.t("formas.moeda_varias", valor)
-
-
-func _tempo_por_extenso(segundos: float) -> String:
-	var total := maxi(1, ceili(segundos))
-	if total < 60:
-		return Textos.t("formas.segundos", total)
-	var minutos := ceili(float(total) / 60.0)
-	return Textos.t("formas.minuto_um") if minutos == 1 else Textos.t("formas.minuto_varios", minutos)
 
 
 # --- Ferramentas, cursores e interface ---
@@ -1124,12 +1095,7 @@ func _escolher_ferramenta(ferramenta: Ferramenta) -> void:
 func _dica_da_ferramenta() -> String:
 	match _ferramenta:
 		Ferramenta.TERRA:
-			var custo := _fazenda.custo_do_proximo_tile()
-			if custo == 0 and _fazenda.tiles_gratis_restantes() > 0:
-				return Textos.t("dicas.terra_gratis", _fazenda.tiles_gratis_restantes())
-			if custo == 0:
-				return Textos.t("dicas.terra")
-			return Textos.t("dicas.terra_vigor", custo)
+			return Textos.t("dicas.terra")
 		Ferramenta.PLANTAR:
 			var sementes := _sementes_livres(_cultura_escolhida)
 			return Textos.t("dicas.plantar", [_nome_minusculo(_cultura_escolhida), maxi(0, sementes)])
@@ -1390,8 +1356,7 @@ func _historico_com_texto() -> Array:
 				item["texto"] = Textos.t("historico.venda", [quantidade, _nome_minusculo(cultura)]) if cultura != "" \
 						else Textos.t("historico.venda_tudo", quantidade)
 			Farm.TIPO_TILE:
-				var vigor := -int(transacao.get("vigor", 0))
-				item["texto"] = Textos.t("historico.tile") + (Textos.t("historico.tile_vigor", vigor) if vigor > 0 else Textos.t("historico.tile_gratis"))
+				item["texto"] = Textos.t("historico.tile")
 			Farm.TIPO_MELHORIA:
 				item["texto"] = Textos.t("historico.melhoria", int(transacao.get("nivel", 0)))
 			Farm.TIPO_EXPANSAO:
@@ -1409,10 +1374,6 @@ func _atualizar_interface() -> void:
 		"nivel": _fazenda.nivel,
 		"xp": _fazenda.xp,
 		"xp_para_subir": _fazenda.xp_para_subir(),
-		"vigor": _fazenda.vigor(_relogio),
-		"vigor_maximo": _fazenda.vigor_maximo(),
-		"vigor_ativo": _fazenda.vigor_ativo(),
-		"proximo_vigor_s": _fazenda.segundos_para_o_proximo_vigor(_relogio),
 		"deposito": _fazenda.ocupacao_do_deposito(),
 		"capacidade": _fazenda.capacidade_do_deposito(),
 	})
@@ -1569,7 +1530,7 @@ func _pedir_compra_do_terreno(id: String) -> void:
 	var consulta := _fazenda.pode_comprar_terreno(id, _relogio)
 	if not consulta["ok"]:
 		_hud.mostrar_aviso(Textos.t("avisos.terreno_consulta", [
-			nome, _moedas_por_extenso(int(custo["moedas"])), int(custo["vigor"]), int(custo["nivel"]),
+			nome, _moedas_por_extenso(int(custo["moedas"])), int(custo["nivel"]),
 			_texto_da_recusa(consulta, "expansao"),
 		]))
 		return
@@ -1577,7 +1538,7 @@ func _pedir_compra_do_terreno(id: String) -> void:
 	_ao_confirmar = _ao_responder_compra_do_terreno.bind(id)
 	_hud.pedir_confirmacao(
 		Textos.t("confirmacao.terreno_titulo", nome.to_lower()),
-		Textos.t("confirmacao.terreno_texto", [_moedas_por_extenso(int(custo["moedas"])), int(custo["vigor"]), casas.size.x, casas.size.y]),
+		Textos.t("confirmacao.terreno_texto", [_moedas_por_extenso(int(custo["moedas"])), casas.size.x, casas.size.y]),
 		Textos.t("confirmacao.terreno_sim"),
 		"placa",
 		false
