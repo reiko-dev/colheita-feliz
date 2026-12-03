@@ -66,6 +66,10 @@
 	},
 	"avisos": {
 		"mover_sem_tile": "Toque num tile de terra para mover.",
+		"sincronia_corrigida": "O servidor não aceitou uma ação. Sua fazenda foi atualizada.",
+		"fazenda_atualizada": "Sua fazenda foi atualizada.",
+		"sem_conexao": "Sem conexão",
+		"sem_conexao_com_fila": "Sem conexão: %d para enviar",
 		"tile_excluido": "Tile excluído. A casa está livre de novo.",
 		"ordem_cancelada": "Ordem cancelada.",
 		"nenhuma_pronta": "Nenhuma plantação pronta para colher.",

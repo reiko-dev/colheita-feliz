@@ -100,6 +100,14 @@ var _relogio := 0.0
 var _adianto := 0.0
 var _demonstracao := false
 var _repositorio: SaveRepository
+## Liga o jogo ao servidor. Nulo quando o jogo roda só no aparelho
+## (demonstração, testes, `--offline`, ou sem data/servidor.json).
+var _sinc: Sincronizador
+## Havia um save no aparelho quando o jogo abriu.
+var _save_existia := false
+## O save do aparelho já foi conferido com o servidor alguma vez. Enquanto
+## não, ele é progresso de antes da conta e sobe na primeira entrada.
+var _save_ja_online := false
 ## Parte de cada id de operação que muda a cada abertura do jogo.
 var _semente_dos_ids := ""
 var _contador_de_ids := 0
@@ -196,6 +204,7 @@ func _ready() -> void:
 	_relogio = _agora()
 
 	_abrir_save(argumentos)
+	_abrir_servidor(argumentos)
 
 	RenderingServer.global_shader_parameter_set("vento_intensidade", 1.0)
 	RenderingServer.global_shader_parameter_set("vento_so_folhas", 1.0)
@@ -224,12 +233,18 @@ func _notification(o_que: int) -> void:
 	if o_que == NOTIFICATION_WM_CLOSE_REQUEST or o_que == NOTIFICATION_APPLICATION_PAUSED \
 			or o_que == NOTIFICATION_WM_GO_BACK_REQUEST or o_que == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_salvar()
+	# O jogo voltou para a frente: confere se algo mudou no servidor.
+	if (o_que == NOTIFICATION_APPLICATION_RESUMED or o_que == NOTIFICATION_APPLICATION_FOCUS_IN) and _sinc != null:
+		_sinc.conferir_agora()
 
 
 # --- Relógio, save e ids de operação ---
 
+## A hora do jogo. Com servidor, é a hora dele: o relógio do aparelho pode
+## estar errado, e quem decide se a planta amadureceu é o servidor.
 func _agora() -> float:
-	return Time.get_unix_time_from_system() + _adianto
+	var agora := Time.get_unix_time_from_system() + _adianto
+	return _sinc.hora_do_servidor(agora) if _sinc != null else agora
 
 
 ## Id novo para uma operação econômica. O mesmo id nunca é aplicado duas vezes
@@ -255,6 +270,8 @@ func _abrir_save(argumentos: PackedStringArray) -> void:
 	var save := SaveData.migrar(_repositorio.carregar())
 	if save.is_empty():
 		return
+	_save_existia = true
+	_save_ja_online = bool(save.get("online", false))
 	_fazenda.carregar(save["fazenda"])
 	var sessao: Dictionary = save.get("sessao", {})
 	var escolhida := String(sessao.get("cultura_escolhida", _cultura_escolhida))
@@ -269,7 +286,141 @@ func _salvar() -> void:
 	if _repositorio == null or _fazenda == null:
 		return
 	var sessao := {"cultura_escolhida": _cultura_escolhida, "dicas": _dicas}
-	_repositorio.salvar(SaveData.montar(_fazenda.para_dicionario(), sessao, _agora()))
+	var save := SaveData.montar(_fazenda.para_dicionario(), sessao, _agora())
+	if _save_ja_online:
+		save["online"] = true
+	_repositorio.salvar(save)
+	if _sinc != null:
+		_sinc.definir_sessao(sessao)
+
+
+# --- Servidor ---
+
+## Liga o jogo ao servidor, se houver um. Os testes entregam um servidor de
+## mentira pela meta "servidor_de_teste"; fora isso, a demonstração, os testes
+## de cena, `--sem-save` e `--offline` rodam só no aparelho.
+func _abrir_servidor(argumentos: PackedStringArray) -> void:
+	var servidor: Servidor = null
+	if has_meta("servidor_de_teste"):
+		servidor = get_meta("servidor_de_teste")
+	elif _demonstracao or has_meta("argumentos_de_teste") or "--sem-save" in argumentos or "--offline" in argumentos:
+		return
+	else:
+		var config := ServidorSupabase.ler_config()
+		if config.is_empty():
+			return
+		servidor = ServidorSupabase.new(config)
+		servidor.name = "Servidor"
+		add_child(servidor)
+	_sinc = Sincronizador.new()
+	_sinc.name = "Sincronizador"
+	_sinc.servidor = servidor
+	for argumento in argumentos:
+		if argumento.begins_with("--fila="):
+			_sinc.caminho_da_fila = argumento.trim_prefix("--fila=")
+	_sinc.fornecer_save = _save_para_migrar
+	_sinc.estado_recebido.connect(_ao_receber_estado)
+	_sinc.situacao_mudou.connect(_atualizar_conexao)
+	add_child(_sinc)
+
+
+## O save do aparelho que ainda não passou pelo servidor, para subir na
+## primeira entrada da conta. Vazio se não há progresso de antes da conta.
+func _save_para_migrar() -> Dictionary:
+	if not _save_existia or _save_ja_online:
+		return {}
+	var sessao := {"cultura_escolhida": _cultura_escolhida, "dicas": _dicas}
+	return SaveData.montar(_fazenda.para_dicionario(), sessao, _agora())
+
+
+## Manda para o servidor uma ação que as regras do aparelho já aceitaram.
+func _enviar(tipo: String, dados: Dictionary, id_op: String = "") -> void:
+	if _sinc != null:
+		_sinc.registrar(tipo, dados, id_op if id_op != "" else _novo_id())
+
+
+## O servidor respondeu e não há ação esperando para subir. Se o aparelho
+## mostra a mesma fazenda, só acerta o instante de cada plantio. Se mostra
+## outra (ação recusada, ajuda de um amigo, outro aparelho), adota a do servidor.
+func _ao_receber_estado(estado: Dictionary, houve_recusa: bool) -> void:
+	var do_servidor: Variant = estado.get("fazenda")
+	if typeof(do_servidor) != TYPE_DICTIONARY:
+		return
+	var primeira_vez := not _save_ja_online
+	_save_ja_online = true
+	if primeira_vez and not _save_existia:
+		# Aparelho sem save: as escolhas guardadas na conta voltam.
+		_adotar_sessao(estado.get("sessao"))
+	_relogio = _agora()
+	if Operacoes.resumo(do_servidor) == Operacoes.resumo(_fazenda.para_dicionario()):
+		_acertar_plantios(do_servidor)
+	else:
+		_adotar_fazenda(do_servidor)
+		if houve_recusa:
+			_hud.mostrar_aviso(Textos.t("avisos.sincronia_corrigida"))
+		elif not primeira_vez:
+			_hud.mostrar_aviso(Textos.t("avisos.fazenda_atualizada"))
+	_salvar()
+
+
+func _adotar_sessao(sessao: Variant) -> void:
+	if typeof(sessao) != TYPE_DICTIONARY:
+		return
+	var escolhida := String(sessao.get("cultura_escolhida", _cultura_escolhida))
+	if _culturas.has(escolhida):
+		_cultura_escolhida = escolhida
+	var dicas: Variant = sessao.get("dicas", {})
+	if typeof(dicas) == TYPE_DICTIONARY and not (dicas as Dictionary).is_empty():
+		_dicas = (dicas as Dictionary).duplicate()
+
+
+## O instante do plantio é o do servidor (a ação chega lá um pouco depois do
+## toque, ou bem depois se o jogador estava sem rede).
+func _acertar_plantios(do_servidor: Dictionary) -> void:
+	for item: Variant in do_servidor.get("casas", []):
+		if typeof(item) != TYPE_DICTIONARY or String(item.get("cultura", "")) == "":
+			continue
+		var casa := Vector2i(int(item.get("x", 0)), int(item.get("y", 0)))
+		var quando := float(item.get("plantado_em", 0.0))
+		if _fazenda.estado_da_casa(casa) != Farm.Estado.PLANTADO or is_equal_approx(_fazenda.plantado_em(casa), quando):
+			continue
+		_fazenda.definir_plantado_em(casa, quando)
+		if _plantas.has(casa):
+			for planta: CropPlant in _plantas[casa]:
+				planta.acertar_plantio(quando)
+
+
+## Troca a fazenda do aparelho pela do servidor e refaz o que está na tela.
+func _adotar_fazenda(do_servidor: Dictionary) -> void:
+	_cancelar_tudo()
+	_origem_do_movimento = SEM_CASA
+	_movendo_deposito = false
+	for casa in _fazenda.casas_com_terra():
+		_pintar_casa(casa, 0.0, false)
+		_limpar_plantas(casa)
+	for id in _fazenda.terrenos_do_jogador():
+		_pintar_dono(_fazenda.retangulo_do_terreno(id), 0.0, false)
+	_fazenda.carregar(do_servidor)
+	for id in _fazenda.terrenos_do_jogador():
+		_pintar_dono(_fazenda.retangulo_do_terreno(id), 1.0, false)
+	_remontar_do_estado()
+	_atualizar_cerca()
+	_atualizar_placas()
+	if _fazenda.casa_e_do_deposito(_casa_do_ponto(_fazendeiro.position)):
+		_fazendeiro.position = _ponto_livre_perto_do_celeiro()
+	_atualizar_interface()
+
+
+## Avisa no HUD quando o jogo está sem falar com o servidor.
+func _atualizar_conexao() -> void:
+	if _sinc == null or _hud == null:
+		return
+	if _sinc.conectado or not _sinc.tentou:
+		_hud.definir_conexao("")
+	elif _sinc.pendentes() > 0:
+		_hud.definir_conexao(Textos.t("avisos.sem_conexao_com_fila", _sinc.pendentes()))
+	else:
+		_hud.definir_conexao(Textos.t("avisos.sem_conexao"))
 
 
 ## Mostra no mundo o que veio do save: a terra de cada tile e as plantas, já
@@ -583,6 +734,7 @@ func _ao_tocar_para_mover_o_deposito() -> void:
 		_hud.mostrar_aviso(recusa)
 		return
 	_fazenda.mover_deposito(canto)
+	_enviar(Operacoes.MOVER_DEPOSITO, Operacoes.casa(canto))
 	_movendo_deposito = false
 	_posicionar_celeiro()
 	_celeiro.pular()
@@ -816,12 +968,34 @@ func _concluir_ordem() -> void:
 				_hud.mostrar_aviso(Textos.t("avisos.tile_excluido"))
 
 	if resultado["ok"]:
+		if not resultado.get("repetida", false):
+			_enviar_ordem(tipo, casa, id_op)
 		_indicador.concluir()
 		_salvar()
 	else:
 		_indicador.cancelar()
 		_hud.mostrar_aviso(_texto_da_recusa(resultado, tipo))
 	_encerrar_ordem()
+
+
+## Manda para o servidor a ordem que o personagem acabou de cumprir.
+func _enviar_ordem(tipo: String, casa: Vector2i, id_op: String) -> void:
+	var dados := Operacoes.casa(casa)
+	match tipo:
+		ACAO_TERRA:
+			_enviar(Operacoes.COLOCAR_TERRA, dados, id_op)
+		ACAO_PLANTAR:
+			dados["cultura"] = _cultura_da_ordem(_ordem)
+			_enviar(Operacoes.PLANTAR, dados, id_op)
+		ACAO_COLHER:
+			_enviar(Operacoes.COLHER, dados, id_op)
+		ACAO_MOVER:
+			var destino: Vector2i = _ordem["destino"]
+			dados["para_x"] = destino.x
+			dados["para_y"] = destino.y
+			_enviar(Operacoes.MOVER_TILE, dados, id_op)
+		ACAO_EXCLUIR:
+			_enviar(Operacoes.REMOVER_TILE, dados, id_op)
 
 
 ## Popup acima do tile, produto voando para o depósito e, se subiu de nível, a
@@ -1254,10 +1428,12 @@ func _abrir_deposito() -> void:
 
 
 func _ao_pedir_compra(cultura: String, quantidade: int) -> void:
-	var resultado := _fazenda.comprar_semente(cultura, quantidade, _relogio, _novo_id())
+	var id_op := _novo_id()
+	var resultado := _fazenda.comprar_semente(cultura, quantidade, _relogio, id_op)
 	if not resultado["ok"]:
 		_hud.mostrar_aviso(_texto_da_recusa(resultado))
 		return
+	_enviar(Operacoes.COMPRAR_SEMENTE, {"cultura": cultura, "quantidade": quantidade}, id_op)
 	_cumprir_dica("comprou")
 	_hud.loja.fechar()
 	# A semente comprada já fica escolhida para plantar.
@@ -1270,27 +1446,33 @@ func _ao_pedir_compra(cultura: String, quantidade: int) -> void:
 
 ## Venda de um produto, pela linha dele no depósito.
 func _ao_pedir_venda(cultura: String, quantidade: int) -> void:
-	var resultado := _fazenda.vender(cultura, quantidade, _relogio, _novo_id())
+	var id_op := _novo_id()
+	var resultado := _fazenda.vender(cultura, quantidade, _relogio, id_op)
 	if not resultado["ok"]:
 		_hud.mostrar_aviso(_texto_da_recusa(resultado))
 		return
+	_enviar(Operacoes.VENDER, {"cultura": cultura, "quantidade": quantidade}, id_op)
 	_depois_da_venda(quantidade, int(resultado["valor"]))
 
 
 ## Venda em lote: tudo o que está guardado, de todas as culturas.
 func _ao_pedir_venda_total() -> void:
-	var resultado := _fazenda.vender_tudo(_relogio, _novo_id())
+	var id_op := _novo_id()
+	var resultado := _fazenda.vender_tudo(_relogio, id_op)
 	if not resultado["ok"]:
 		_hud.mostrar_aviso(_texto_da_recusa(resultado))
 		return
+	_enviar(Operacoes.VENDER_TUDO, {}, id_op)
 	_depois_da_venda(int(resultado["quantidade"]), int(resultado["valor"]))
 
 
 func _ao_pedir_melhoria_do_deposito() -> void:
-	var resultado := _fazenda.melhorar_deposito(_relogio, _novo_id())
+	var id_op := _novo_id()
+	var resultado := _fazenda.melhorar_deposito(_relogio, id_op)
 	if not resultado["ok"]:
 		_hud.mostrar_aviso(_texto_da_recusa(resultado))
 		return
+	_enviar(Operacoes.MELHORAR_DEPOSITO, {}, id_op)
 	_celeiro.definir_nivel(_fazenda.nivel_do_deposito)
 	_celeiro.pular()
 	_hud.mostrar_aviso(Textos.t("avisos.deposito_melhorado", [_fazenda.nivel_do_deposito, _fazenda.capacidade_do_deposito()]))
@@ -1551,10 +1733,12 @@ func _ao_responder_compra_do_terreno(aceitou: bool, id: String) -> void:
 
 
 func _comprar_terreno(id: String) -> void:
-	var resultado := _fazenda.comprar_terreno(id, _relogio, _novo_id())
+	var id_op := _novo_id()
+	var resultado := _fazenda.comprar_terreno(id, _relogio, id_op)
 	if not resultado["ok"]:
 		_hud.mostrar_aviso(_texto_da_recusa(resultado, "expansao"))
 		return
+	_enviar(Operacoes.COMPRAR_TERRENO, {"terreno": id}, id_op)
 	var casas := _fazenda.retangulo_do_terreno(id)
 	# O terreno ganha cor aos poucos, a cerca muda de lugar e a câmera abre.
 	var tween := create_tween()

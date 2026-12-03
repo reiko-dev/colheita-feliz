@@ -12,7 +12,7 @@ A referência é o "Prompt 1B" de `cozy-farm-prompt-por-fase-v2.md`: conta, save
 ## Como a fase está dividida
 
 1. **Servidor** (este PR). Migrações em `supabase/migrations`, testes em `supabase/tests`, publicação da configuração e este plano. Não toca em cena nem em `core/`.
-2. **Cliente Godot** (PR seguinte, depois do PR 5 mesclado). `SupabaseSaveRepository`, fila de operações sem rede, telas de conta, amigos, visita e presentes.
+2. **Cliente Godot** (no mesmo PR, depois do PR 5 mesclado). Conta anônima, fila de operações sem rede, telas de conta, amigos, visita e presentes.
 
 ## Escolhas de arquitetura
 
@@ -152,15 +152,36 @@ O script recria um banco de teste num Postgres comum, aplica as migrações na o
 | `04_social.sql` | Amigos, visita, ajuda, presentes e os limites |
 | `05_migracao_do_save.sql` | Migração única, sem perda, sem duplicar e com os tetos |
 
-## Plano do cliente (próximo PR)
+## O cliente Godot
 
-1. **Configuração.** URL e chave pública do projeto num arquivo de configuração. A chave pública pode ficar no repositório; a `service_role` nunca.
-2. **Sessão.** Login anônimo por HTTP ao abrir, token guardado em `user://`, renovação automática.
-3. **`SupabaseSaveRepository`.** `carregar` chama `entrar()`. O jogo usa `agora` do servidor para acertar o relógio local (diferença entre os dois), então o crescimento que o jogador vê bate com o do servidor.
-4. **Fila de operações.** Cada ação continua passando por `Farm` na hora (previsão) e entra numa fila gravada em disco, com o mesmo `id_op`. A fila sobe por `aplicar_operacoes`. Se o servidor recusar, o cliente carrega o estado devolvido e corrige a tela.
-5. **Migração.** No primeiro login, se existe `user://save.json`, chama `migrar_save_local` antes de qualquer operação.
-6. **Conta.** Tela para escolher o apelido e vincular e-mail ou Google.
-7. **Social.** Lista de amigos, modo visita (a cena sem ferramentas, só o regador), caixa de presentes e o resumo de novidades ao voltar.
+### Feito: conta anônima, save na nuvem e jogo sem rede
+
+| Arquivo | O que faz |
+| --- | --- |
+| `data/servidor.json` | URL e chave pública do projeto. A chave pública pode ficar no repositório; a `service_role` nunca. Sem este arquivo o jogo roda só no aparelho |
+| `services/servidor.gd` | O contrato: `chamar(funcao, parametros)` |
+| `services/servidor_supabase.gd` | Supabase por HTTP. Cria a conta anônima no primeiro acesso, guarda os tokens em `user://conta.json` e renova sozinho |
+| `services/sincronizador.gd` | A fila de ações gravada em disco, o envio em lotes por `aplicar_operacoes`, as novas tentativas, a diferença de relógio e a subida do save antigo |
+| `core/operacoes.gd` | Os nomes das operações, como aplicar uma delas numa `Farm` e o resumo que diz se duas fazendas estão iguais |
+
+Como funciona:
+
+1. **O save do aparelho continua existindo**, agora como cópia local. O jogo abre na hora com ele, sem esperar a rede.
+2. **Cada ação passa por `Farm` no aparelho** (a previsão) e entra na fila com o mesmo `id_op`. A fila sobe em lotes. Se a resposta se perder, o lote sobe de novo e o servidor não aplica duas vezes.
+3. **Quando a fila esvazia, a cena compara** a fazenda do aparelho com a do servidor. Se são iguais, só acerta o instante de cada plantio. Se são diferentes (ação recusada, ajuda de amigo, outro aparelho), a do servidor substitui a do aparelho e a tela é refeita.
+4. **O relógio do jogo é o do servidor.** A cena soma à hora do aparelho a diferença medida em cada resposta.
+5. **O save de antes da conta sobe uma vez**, por `migrar_save_local`, na primeira entrada. O save do aparelho ganha a marca `online` depois de conferido com o servidor, e daí em diante não migra mais.
+6. **Sem rede** o HUD mostra "Sem conexão" e quantas ações esperam. As tentativas se espaçam de 2 s até 60 s.
+
+O jogo roda só no aparelho na demonstração, nos testes de cena, com `--sem-save` e com `--offline`.
+
+Testes: `tests/sincronia.gd` (a fila contra um servidor de mentira) e `tests/cena_online.gd` (a cena inteira contra o mesmo servidor de mentira). O servidor de mentira fica em `tests/apoio/servidor_falso.gd` e usa as regras de `core/`. O teste contra o Supabase de verdade ainda não foi feito: precisa do acesso anônimo ligado no painel.
+
+### Falta
+
+1. **Conta.** Tela para escolher o apelido e vincular e-mail ou Google.
+2. **Social.** Lista de amigos, modo visita (a cena sem ferramentas, só o regador), caixa de presentes e o resumo de novidades ao voltar.
+3. **Teste entre duas contas reais** no projeto do Supabase.
 
 ### O que muda para o jogador sem rede
 
@@ -168,7 +189,7 @@ Plantar sem rede vale a partir do momento em que a fila sobe, porque o instante 
 
 ## O que o Vitor precisa fazer no painel do Supabase
 
-- Criar o projeto (ou aprovar que o Claude crie).
+- O projeto já existe: `colheita-feliz`, em São Paulo.
 - Em Authentication, ligar o acesso anônimo e o vínculo manual de identidade.
 - Para o login com Google: criar as credenciais OAuth no Google Cloud e colar no provedor Google do Supabase. O segredo fica só no painel.
 

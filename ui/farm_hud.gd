@@ -54,6 +54,8 @@ var deposito: JanelaDeposito
 var _raiz: Control
 var _rotulo_moedas: Label
 var _rotulo_gemas: Label
+var _pilula_da_conexao: Control
+var _rotulo_da_conexao: Label
 var _rotulo_do_nivel: Label
 var _rotulo_do_xp: Label
 var _barra_de_xp: ProgressBar
@@ -196,6 +198,17 @@ func definir_ferramenta(nome: String, dica: String = "") -> void:
 
 
 ## O botão some sem sair do lugar, para a barra não andar debaixo do dedo.
+## Texto curto sobre a conexão com o servidor, ao lado dos recursos. Vazio
+## esconde o aviso.
+func definir_conexao(texto: String) -> void:
+	_rotulo_da_conexao.text = texto
+	_pilula_da_conexao.visible = texto != ""
+
+
+func texto_da_conexao() -> String:
+	return _rotulo_da_conexao.text if _pilula_da_conexao.visible else ""
+
+
 func definir_cancelar_visivel(visivel: bool) -> void:
 	_botao_cancelar.modulate.a = 1.0 if visivel else 0.0
 	_botao_cancelar.disabled = not visivel
@@ -312,6 +325,16 @@ func _montar_recursos() -> void:
 	_rotulo_moedas = _criar_recurso(linha, "moeda", Textos.t("comum.moedinhas"))
 	_pilula_de_moedas = _rotulo_moedas.get_parent().get_parent()
 	_rotulo_gemas = _criar_recurso(linha, "gema", Textos.t("comum.gemas"))
+
+	# Aviso de conexão: só aparece quando há algo a dizer (sem rede, enviando).
+	_pilula_da_conexao = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CREME, 18, 3), 14.0, 6.0))
+	_pilula_da_conexao.name = "Conexao"
+	_pilula_da_conexao.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_pilula_da_conexao.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pilula_da_conexao.visible = false
+	linha.add_child(_pilula_da_conexao)
+	_rotulo_da_conexao = Estilo.rotulo("", 14, Estilo.MARROM, true)
+	_pilula_da_conexao.add_child(_rotulo_da_conexao)
 
 
 func _definir_moedas_mostradas(valor: int) -> void:

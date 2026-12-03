@@ -50,6 +50,12 @@ jobs:
       - name: Teste da cena de ponta a ponta
         run: ~/godot/godot --headless --path . -s tests/cena_quintal.gd
 
+      - name: Testes da sincronização com o servidor
+        run: ~/godot/godot --headless --path . -s tests/sincronia.gd
+
+      - name: Teste da cena jogando online
+        run: ~/godot/godot --headless --path . -s tests/cena_online.gd
+
       - name: Build Web
         run: |
           mkdir -p build/web

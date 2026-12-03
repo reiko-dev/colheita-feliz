@@ -98,6 +98,13 @@ func plantar(plantado_em: float) -> void:
 	estado = Estado.CRESCENDO
 
 
+## Corrige o instante do plantio sem recomeçar a planta (o servidor informou
+## o instante certo). Não faz nada num canteiro vazio.
+func acertar_plantio(plantado_em: float) -> void:
+	if estado != Estado.VAZIA:
+		_plantado_em = plantado_em
+
+
 ## Esvazia o canteiro na hora, sem animação e sem avisar ninguém.
 ## Serve para quando o relógio volta para antes do plantio.
 func limpar() -> void:
