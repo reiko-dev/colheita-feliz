@@ -86,7 +86,7 @@ Para as culturas novas, use `--fruto nao-verde`: tudo o que não é folha verde 
 
 Não são arquivos de modelo: o código monta a malha. Todos são placeholders até os modelos de verdade chegarem.
 
-O cenário usa os modelos acima, um MultiMesh por modelo, com semente fixa e só fora do mapa: 30 canteiros de flores, 18 pedras, 26 arbustos, 7 árvores, 4 pinheiros e 5 tocos (cerca de 167 mil triângulos no total, em seis chamadas de desenho).
+O cenário usa os modelos acima, em blocos de 16 m com um MultiMesh por modelo em cada bloco, e semente fixa por estágio. As peças baixas cobrem a terra que não é do jogador; as árvores ficam fora do retângulo do próximo estágio. A quantidade de cada peça por 100 m² está em `game/world/cenario.gd` (`MISTURAS`).
 
 | O que | Onde | Observações |
 | --- | --- | --- |

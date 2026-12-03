@@ -52,6 +52,13 @@ func _mouse(ponto: Vector2, apertado: bool, botao: bool) -> void:
 	root.push_input(evento, true)
 
 
+func _ate(condicao: Callable, limite_s: float = 40.0) -> bool:
+	var limite := Time.get_ticks_msec() + int(limite_s * 1000.0)
+	while not condicao.call() and Time.get_ticks_msec() < limite:
+		await process_frame
+	return condicao.call()
+
+
 func _foto(nome: String) -> void:
 	if _fotos == "":
 		return
@@ -171,6 +178,9 @@ func _rodar() -> void:
 	_conferir(fazenda.casas_com_terra().size() == 4, "o save traz os 4 tiles de volta")
 	_conferir(fazenda.casas_maduras(_cena.get("_relogio")).size() == 4, "as plantas voltam maduras depois de reabrir")
 	_conferir((_cena.get("_plantas") as Dictionary).size() == 4, "as plantas reaparecem no mundo")
+	var campo: CampoDePlantas = _cena.get("_campo")
+	_conferir(await _ate(func() -> bool: return campo.quantas() == 36, 6.0), "paradas, as 36 plantas passam para o desenho em lote")
+	_conferir(campo.lotes() <= 2, "as plantas iguais do mesmo bloco dividem um lote só (%d)" % campo.lotes())
 	await _foto("06-reaberto")
 
 	# 8. Colher tudo: planta mais uma (que não amadurece) e colhe só as maduras.
@@ -187,6 +197,7 @@ func _rodar() -> void:
 	await _esperar(0.3)
 	await _foto("08-colhido")
 	_conferir(fazenda.quantidade_colhida("milho") == 36, "as 4 colheitas entraram no depósito")
+	_conferir(await _ate(func() -> bool: return campo.quantas() == 9, 6.0), "colhidas, as plantas saem do lote; a que cresce continua nele")
 	_conferir(fazenda.estado_da_casa(Vector2i(4, 3)) == Farm.Estado.PLANTADO, "a planta que ainda cresce não foi colhida")
 	_conferir(fazenda.xp > 0 or fazenda.nivel > 1, "colher deu XP")
 
@@ -231,7 +242,7 @@ func _rodar() -> void:
 	var postes_antes: int = (_cena.get("_cerca") as Cerca).get_child(0).multimesh.instance_count
 	_cena.call("_comprar_terreno", terreno)
 	_conferir(not fazenda.terrenos_do_jogador().has(terreno), "sem nível e moedas, o terreno não é comprado")
-	var custo := fazenda.custo_da_expansao()
+	var custo := fazenda.custo_do_terreno(terreno)
 	var estado := fazenda.para_dicionario()
 	estado["nivel"] = int(custo["nivel"])
 	estado["moedas"] = int(custo["moedas"]) + 5

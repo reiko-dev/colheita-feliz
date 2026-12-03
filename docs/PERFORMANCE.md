@@ -16,21 +16,25 @@ Por ser renderização em software, **fps não foi medido** e não vale como ref
 
 ## Medições
 
-| Cena | Chamadas de desenho | Objetos | Primitivas por quadro | Memória de vídeo |
-| --- | --- | --- | --- | --- |
-| Partida nova (cena inicial), com os modelos do Tripo | 95 | 152 | 55.130 | 107,3 MB |
-| 4 tiles de milho maduro (36 pés), antes dos modelos do Tripo | 185 | 303 | 319.657 | 181,9 MB |
+Como medir: `xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 -s tests/medir_desempenho.gd` (com `-- --sem-lote` para comparar).
+
+| Cena (Fase 2, 2026-12-03) | Chamadas de desenho | Objetos |
+| --- | --- | --- |
+| Partida nova | 129 | 194 |
+| Quintal cheio: 32 tiles de milho maduro (288 pés), em lote | 169 | 539 |
+| O mesmo, com cada pé desenhado sozinho | 743 | 1.113 |
 
 ### Partida nova
 
-Meta: menos de 150 chamadas de desenho na cena inicial. Resultado: 95, dentro da meta.
+Meta: menos de 150 chamadas de desenho na cena inicial. Resultado: 129, dentro da meta. Na Fase 1A eram 95; a diferença é o cenário, que agora cobre a terra à venda e vem em blocos de 16 m (um MultiMesh por modelo em cada bloco), para o motor deixar de fora o que não está no quadro. Flores, pedras e tocos deixam de ser desenhados a mais de 95 m da câmera.
 
-### Com 4 tiles de milho maduro
+### Fazenda cheia
 
-185 chamadas de desenho, acima de 150. A meta do plano fala da cena inicial, então isso não reprova, mas é o ponto a melhorar.
+As plantas paradas (crescendo dentro da mesma fase, ou maduras) são desenhadas em lote: um MultiMesh por modelo em cada bloco de 16 m (`game/crops/campo_de_plantas.gd`). A planta sai do lote só enquanto anima. Com o quintal inteiro plantado, as 288 plantas custam 1 lote, e a cena vai de 743 para 169 chamadas de desenho. O que sobra por tile é o selo de "pronto".
 
-- Causa: cada pé de planta é um `MeshInstance3D` com material próprio (9 por tile), e a sombra desenha de novo.
-- Melhoria sugerida: um MultiMesh por tile ou por cultura, e modelos reduzidos para 1.500 triângulos (hoje cerca de 3.000, ver `assets/MANIFESTO.md`).
+As casas em que nada está animando são atualizadas no máximo duas vezes por segundo, em vez de todo quadro.
+
+O que continua pesado é a geometria: cada pé de milho tem cerca de 3.000 triângulos, então 288 pés são perto de 860 mil triângulos, mais a sombra. O lote não muda isso. Reduzir os modelos para 1.500 triângulos continua pendente (ver `assets/MANIFESTO.md`).
 
 ## Tamanho
 

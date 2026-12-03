@@ -263,6 +263,11 @@ func estagio_da_casa(casa: Vector2i) -> int:
 	return -1
 
 
+## Casas do estágio: do canto do limite até o fim dele. Vazio se não existe.
+func limite_do_estagio(indice: int) -> Rect2i:
+	return _limite_do_estagio(indice)
+
+
 func nome_do_estagio(indice: int) -> String:
 	var estagios := _estagios()
 	if indice < 0 or indice >= estagios.size():
