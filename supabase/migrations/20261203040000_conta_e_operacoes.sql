@@ -561,7 +561,11 @@ begin
 	if found then
 		return v_anterior || jsonb_build_object('repetida', true);
 	end if;
-	if jsonb_typeof(p_itens) is distinct from 'object' or v_moedas < 0 or v_gemas < 0 or v_xp < 0 then
+	-- Valor presente que não é um inteiro razoável invalida a recompensa inteira.
+	if jsonb_typeof(p_itens) is distinct from 'object' or v_moedas < 0 or v_gemas < 0 or v_xp < 0
+		or (p_itens ? 'moedas' and privado.inteiro(p_itens, 'moedas') is null)
+		or (p_itens ? 'gemas' and privado.inteiro(p_itens, 'gemas') is null)
+		or (p_itens ? 'xp' and privado.inteiro(p_itens, 'xp') is null) then
 		return privado.recusa('dados_invalidos');
 	end if;
 	if jsonb_typeof(p_itens -> 'sementes') = 'object' then

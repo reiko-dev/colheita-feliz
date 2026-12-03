@@ -123,4 +123,44 @@ as $$
 	select * from public.fazendas where jogador_id = teste.id(p_nome);
 $$;
 
+-- Impressão digital de todas as tabelas do jogo, lida por fora da RLS. Se
+-- nada mudou no banco, a foto é a mesma.
+create function teste.foto() returns text
+language sql stable security definer set search_path = ''
+as $$
+	select md5(concat_ws('|',
+		(select string_agg(to_jsonb(t)::text, ',' order by t.jogador_id) from public.fazendas t),
+		(select string_agg(to_jsonb(t)::text, ',' order by t.jogador_id, t.x, t.y) from public.casas t),
+		(select string_agg(to_jsonb(t)::text, ',' order by t.jogador_id, t.id_op) from public.operacoes t),
+		(select string_agg(to_jsonb(t)::text, ',' order by t.id) from public.jogadores t),
+		(select string_agg(to_jsonb(t)::text, ',' order by t.jogador_id) from public.sessoes t),
+		(select string_agg(to_jsonb(t)::text, ',' order by t.id) from public.amizades t),
+		(select string_agg(to_jsonb(t)::text, ',' order by t.id) from public.ajudas t),
+		(select string_agg(to_jsonb(t)::text, ',' order by t.id) from public.presentes t)
+	));
+$$;
+
+-- Aplica a mesma operação duas vezes com o mesmo id, como o jogador atual, e
+-- confere que a segunda volta como repetida, com o resultado original, sem
+-- mudar nada no banco. Devolve o resultado da primeira.
+create function teste.duas_vezes(p_id text, p_tipo text, p_dados jsonb, p_descricao text) returns jsonb
+language plpgsql set search_path = ''
+as $$
+declare
+	r1 jsonb;
+	r2 jsonb;
+	v_antes text;
+begin
+	r1 := public.aplicar_operacao(p_id, p_tipo, p_dados);
+	perform teste.igual(r1 ->> 'ok', 'true', p_descricao || ': a primeira vez é aplicada');
+	v_antes := teste.foto();
+	r2 := public.aplicar_operacao(p_id, p_tipo, p_dados);
+	perform teste.igual(r2 ->> 'repetida', 'true', p_descricao || ': a segunda vez volta como repetida');
+	perform teste.igual((r2 - 'repetida')::text, (r1 - 'revisao' - 'agora')::text,
+		p_descricao || ': a repetida traz o resultado original');
+	perform teste.igual(teste.foto(), v_antes, p_descricao || ': a repetida não muda nada no banco');
+	return r1;
+end;
+$$;
+
 grant execute on all functions in schema teste to anon, authenticated, service_role;
