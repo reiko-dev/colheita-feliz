@@ -234,3 +234,22 @@ Todos em `data/social.json`, escolhidos pelo Claude e ainda não confirmados pel
 - **O livro de operações cresce sem limite.** Para o MVP não pesa. Depois, uma limpeza periódica pode apagar ids com mais de 30 dias.
 - **Sem filtro de palavrão no apelido e sem limite de tentativas na busca por apelido.** Ficam para antes do lançamento público.
 - **Sem atualização ao vivo.** O dono vê a ajuda ao voltar ou ao sincronizar. Realtime do Supabase pode entrar depois, se fizer falta.
+
+## Conta: e-mail e Google
+
+A janela Amigos mostra a situação da conta e oferece "Vincular e-mail", "Vincular Google" e "Já tenho conta".
+
+- Vincular e-mail: `PUT /auth/v1/user {email}` manda um código de 6 números; `POST /auth/v1/verify {type: "email_change"}` confirma. A conta e a fazenda continuam as mesmas.
+- Entrar por e-mail: `POST /auth/v1/otp {create_user: false}` e `POST /auth/v1/verify {type: "email"}`. Só entra em conta que já existe.
+- Vincular Google: `GET /auth/v1/user/identities/authorize?provider=google`, abre o navegador e o jogo confere `GET /auth/v1/user` até a identidade aparecer.
+- Entrar com Google: PKCE. No computador o retorno é `http://127.0.0.1:53682/`; na Web, a própria página do jogo. No celular ainda não (precisa do login nativo); lá, usar o e-mail.
+- Ao entrar em outra conta, o `Servidor` emite `conta_trocada`: a fila é esquecida (`Sincronizador.recomecar`), o save do aparelho não sobe e a fazenda da conta toma o lugar.
+
+Configuração no painel do Supabase (Authentication):
+
+- Sign In / Providers: "Allow anonymous sign-ins" e "Allow manual linking" ligados; Google ligado com o Client ID e o segredo (o segredo fica só no painel).
+- URL Configuration, Redirect URLs: `http://127.0.0.1:53682/` e o endereço do jogo na Web.
+- Emails, modelos "Magic Link" e "Change Email Address": o corpo precisa mostrar `{{ .Token }}`, porque o jogo pede o código e não usa o link.
+- O envio de e-mail padrão do Supabase só manda para endereços da equipe e poucos por hora. Antes do lançamento, configurar SMTP próprio.
+
+Testes: `tests/cena_conta.gd`.

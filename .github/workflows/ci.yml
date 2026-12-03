@@ -59,6 +59,9 @@ jobs:
       - name: Teste de amigos, presentes, visita e rega
         run: ~/godot/godot --headless --path . -s tests/cena_amigos.gd
 
+      - name: Teste da conta (e-mail e Google)
+        run: ~/godot/godot --headless --path . -s tests/cena_conta.gd
+
       - name: Build Web
         run: |
           mkdir -p build/web

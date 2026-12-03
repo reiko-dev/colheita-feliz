@@ -23,6 +23,18 @@ var fora_do_ar := false
 ## As próximas N chamadas são aplicadas, mas a resposta se perde no caminho.
 var respostas_a_perder := 0
 
+## A conta: e-mail e Google vinculados. O código que "chega no e-mail" é
+## sempre CODIGO_DO_EMAIL.
+const CODIGO_DO_EMAIL := "123456"
+var email := ""
+var google := false
+## Contas que já existem em outro lugar, por e-mail: {"id", "apelido",
+## "codigo_de_amigo", "fazenda": Farm.para_dicionario(), "revisao"}.
+var contas_por_email: Dictionary = {}
+## A conta que o Google devolve em "entrar" (mesmo formato), ou vazio.
+var conta_do_google: Dictionary = {}
+var _codigo_pedido: Dictionary = {}
+
 ## Nome de cada função chamada, na ordem.
 var chamadas: Array[String] = []
 ## Ids de operação aplicados de verdade (sem contar as repetições).
@@ -135,3 +147,71 @@ func _aplicar(id_op: String, tipo: String, dados: Dictionary) -> Dictionary:
 		aplicadas.append(id_op)
 		revisao += 1
 	return resultado
+
+
+# --- Conta ---
+
+func conta() -> Dictionary:
+	await get_tree().process_frame
+	if fora_do_ar:
+		return {"ok": false, "erro": "sem_conexao"}
+	return {"ok": true, "anonima": email == "" and not google, "email": email, "email_a_confirmar": "", "google": google}
+
+
+func pedir_codigo(endereco: String, modo: String) -> Dictionary:
+	await get_tree().process_frame
+	if fora_do_ar:
+		return {"ok": false, "erro": "sem_conexao"}
+	chamadas.append("pedir_codigo")
+	if modo == MODO_VINCULAR and contas_por_email.has(endereco):
+		return {"ok": false, "erro": "email_exists"}
+	if modo == MODO_ENTRAR and not contas_por_email.has(endereco):
+		return {"ok": false, "erro": "otp_disabled"}
+	_codigo_pedido = {"email": endereco, "modo": modo}
+	return {"ok": true}
+
+
+func confirmar_codigo(endereco: String, codigo: String, modo: String) -> Dictionary:
+	await get_tree().process_frame
+	if fora_do_ar:
+		return {"ok": false, "erro": "sem_conexao"}
+	chamadas.append("confirmar_codigo")
+	if codigo != CODIGO_DO_EMAIL or _codigo_pedido.get("email", "") != endereco or _codigo_pedido.get("modo", "") != modo:
+		return {"ok": false, "erro": "otp_expired"}
+	_codigo_pedido = {}
+	if modo == MODO_VINCULAR:
+		email = endereco
+		return {"ok": true}
+	_virar(contas_por_email[endereco])
+	email = endereco
+	return {"ok": true}
+
+
+func usar_google(modo: String) -> Dictionary:
+	await get_tree().process_frame
+	if fora_do_ar:
+		return {"ok": false, "erro": "sem_conexao"}
+	chamadas.append("usar_google")
+	if modo == MODO_VINCULAR:
+		google = true
+		return {"ok": true}
+	if conta_do_google.is_empty():
+		return {"ok": false, "erro": "google_sem_resposta"}
+	_virar(conta_do_google)
+	google = true
+	return {"ok": true}
+
+
+## Este servidor passa a atender outra conta, como depois de um login.
+func _virar(outra: Dictionary) -> void:
+	id = String(outra.get("id", "outra-conta"))
+	apelido = String(outra.get("apelido", ""))
+	codigo_de_amigo = String(outra.get("codigo_de_amigo", "OUTRA1"))
+	fazenda.carregar(outra.get("fazenda", {}))
+	revisao = int(outra.get("revisao", 1))
+	save_local_migrado = true
+	email = ""
+	google = false
+	_resultados.clear()
+	aplicadas.clear()
+	conta_trocada.emit()

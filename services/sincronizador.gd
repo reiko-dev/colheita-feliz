@@ -61,6 +61,8 @@ var _falhas_seguidas := 0
 var _desde_a_conferencia := 0.0
 var _sessao_pendente: Variant = null
 var _sessao_enviada := ""
+## Sobe a cada troca de conta: resposta pedida antes da troca é descartada.
+var _geracao := 0
 
 
 func _ready() -> void:
@@ -126,6 +128,24 @@ func conferir_agora() -> void:
 	_desde_a_conferencia = intervalo_de_conferencia
 
 
+## A sessão passou a ser de outra conta: esquece a fila e o que sabia da conta
+## anterior e entra de novo. O que estava na fila era da outra conta.
+func recomecar() -> void:
+	_geracao += 1
+	_ocupado = false
+	_fila.clear()
+	_gravar_fila()
+	entrou = false
+	revisao = -1
+	jogador = {}
+	_houve_recusa = false
+	_sessao_pendente = null
+	_sessao_enviada = ""
+	_espera = 0.0
+	_falhas_seguidas = 0
+	situacao_mudou.emit()
+
+
 ## Chamada direta ao servidor, para o que só existe com rede: amigos, visita,
 ## ajuda e presentes. Corrotina. Devolve o mesmo que `Servidor.chamar`.
 func pedir(funcao: String, parametros: Dictionary = {}) -> Dictionary:
@@ -138,7 +158,10 @@ func pedir(funcao: String, parametros: Dictionary = {}) -> Dictionary:
 
 func _entrar() -> void:
 	_ocupado = true
+	var geracao := _geracao
 	var resposta: Dictionary = await servidor.chamar("entrar", {})
+	if geracao != _geracao:
+		return
 	if not _chegou(resposta) or typeof(resposta.get("dados")) != TYPE_DICTIONARY:
 		_falhou()
 		return
@@ -151,6 +174,8 @@ func _entrar() -> void:
 		# O que está na fila até aqui já está dentro do save.
 		var ja_no_save := _fila.size()
 		var migracao: Dictionary = await servidor.chamar("migrar_save_local", {"p_save": save})
+		if geracao != _geracao:
+			return
 		if not _chegou(migracao) or typeof(migracao.get("dados")) != TYPE_DICTIONARY:
 			_falhou()
 			return
@@ -170,8 +195,11 @@ func _entrar() -> void:
 
 func _enviar() -> void:
 	_ocupado = true
+	var geracao := _geracao
 	var lote := _fila.slice(0, tamanho_do_lote)
 	var resposta: Dictionary = await servidor.chamar("aplicar_operacoes", {"p_operacoes": lote})
+	if geracao != _geracao:
+		return
 	if not _chegou(resposta) or typeof(resposta.get("dados")) != TYPE_DICTIONARY:
 		_falhou()
 		return
@@ -202,9 +230,12 @@ func _enviar() -> void:
 
 func _conferir() -> void:
 	_ocupado = true
+	var geracao := _geracao
 	_desde_a_conferencia = 0.0
 	var antes := revisao
 	var resposta: Dictionary = await servidor.chamar("estado_da_fazenda", {})
+	if geracao != _geracao:
+		return
 	if not _chegou(resposta) or typeof(resposta.get("dados")) != TYPE_DICTIONARY:
 		_falhou()
 		return
@@ -219,10 +250,13 @@ func _conferir() -> void:
 
 func _enviar_sessao() -> void:
 	_ocupado = true
+	var geracao := _geracao
 	var dados: Dictionary = _sessao_pendente
 	var texto := JSON.stringify(dados)
 	_sessao_pendente = null
 	var resposta: Dictionary = await servidor.chamar("salvar_sessao", {"p_dados": dados})
+	if geracao != _geracao:
+		return
 	if not _chegou(resposta):
 		if _sessao_pendente == null:
 			_sessao_pendente = dados

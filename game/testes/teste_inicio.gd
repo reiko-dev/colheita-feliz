@@ -127,6 +127,8 @@ var _ajudas_da_sessao: Array = []
 var _buscando_amigos := false
 var _ultima_busca_de_novidades := -INTERVALO_DAS_NOVIDADES_MS
 var _amigo_a_remover := ""
+## O que o servidor disse da conta: {anonima, email, google}. Vazio até saber.
+var _conta: Dictionary = {}
 ## Visita em curso: {"dono": cartão do amigo, "restantes": {hoje, nesta_fazenda},
 ## "por_planta": int, "ajudas": {casa -> quantas}}. Vazio quando o jogador
 ## está na própria fazenda.
@@ -347,6 +349,7 @@ func _abrir_servidor(argumentos: PackedStringArray) -> void:
 	_sinc.fornecer_save = _save_para_migrar
 	_sinc.estado_recebido.connect(_ao_receber_estado)
 	_sinc.situacao_mudou.connect(_atualizar_conexao)
+	servidor.conta_trocada.connect(_ao_trocar_de_conta)
 	add_child(_sinc)
 
 
@@ -544,6 +547,7 @@ func _buscar_amigos() -> void:
 		return
 	_buscando_amigos = true
 	_mostrar_amigos()
+	_buscar_conta()
 	var amigos := await _chamar_servidor("amigos")
 	var novidades := await _chamar_servidor("novidades")
 	_buscando_amigos = false
@@ -605,6 +609,7 @@ func _mostrar_amigos() -> void:
 		"pedidos_enviados": _dados_dos_amigos.get("pedidos_enviados", []),
 		"presentes": presentes,
 		"ajudas": ajudas,
+		"conta": _conta,
 		"presente": {
 			"nome_da_cultura": _nome_minusculo(_cultura_do_presente()),
 			"quantidade": int(presentes_do_social.get("sementes_por_presente", 2)),
@@ -622,6 +627,73 @@ func _cultura_do_presente() -> String:
 		if minha.nivel_minimo(id) <= minha.nivel:
 			return id
 	return _cultura_escolhida
+
+
+# --- Conta: vincular e entrar com e-mail ou Google ---
+
+func _buscar_conta() -> void:
+	if _sinc == null or _sinc.servidor == null:
+		return
+	var conta: Dictionary = await _sinc.servidor.conta()
+	if conta.get("ok", false):
+		_conta = conta
+		_mostrar_amigos()
+
+
+func _texto_da_conta(resultado: Dictionary) -> String:
+	var chave := "conta.erros." + String(resultado.get("erro", "outro"))
+	return Textos.t(chave) if Textos.tem(chave) else Textos.t("conta.erros.outro")
+
+
+func _ao_pedir_codigo(email: String, modo: String) -> void:
+	var resultado: Dictionary = await _sinc.servidor.pedir_codigo(email, modo)
+	if resultado.get("ok", false):
+		_hud.amigos.codigo_enviado()
+	else:
+		_hud.amigos.mostrar_mensagem(_texto_da_conta(resultado), true)
+
+
+func _ao_confirmar_codigo(email: String, codigo: String, modo: String) -> void:
+	var resultado: Dictionary = await _sinc.servidor.confirmar_codigo(email, codigo, modo)
+	if not resultado.get("ok", false):
+		_hud.amigos.mostrar_mensagem(_texto_da_conta(resultado), true)
+		return
+	_hud.amigos.fechar_passo()
+	_hud.amigos.mostrar_mensagem(Textos.t("conta.entrou") if modo == Servidor.MODO_ENTRAR else Textos.t("conta.email_vinculado", email))
+	await _buscar_conta()
+
+
+func _ao_pedir_google(modo: String) -> void:
+	_hud.amigos.mostrar_mensagem(Textos.t("conta.esperando_google"))
+	var resultado: Dictionary = await _sinc.servidor.usar_google(modo)
+	if not resultado.get("ok", false):
+		var texto := _texto_da_conta(resultado)
+		_hud.amigos.mostrar_mensagem(texto, String(resultado.get("erro", "")) != "saindo_para_o_google")
+		return
+	_hud.amigos.fechar_passo()
+	_hud.amigos.mostrar_mensagem(Textos.t("conta.entrou") if modo == Servidor.MODO_ENTRAR else Textos.t("conta.google_vinculado"))
+	await _buscar_conta()
+
+
+func _ao_desistir_da_conta() -> void:
+	if _sinc != null and _sinc.servidor != null:
+		_sinc.servidor.cancelar_google()
+
+
+## O jogador entrou em outra conta: a fazenda deste aparelho dá lugar à da
+## conta, sem subir nada do que estava aqui.
+func _ao_trocar_de_conta() -> void:
+	_sair_da_visita()
+	_cancelar_tudo()
+	_save_ja_online = true
+	_mudanca_esperada = true
+	_conta = {}
+	_dados_dos_amigos = {}
+	_novidades = {}
+	_ajudas_da_sessao = []
+	_atualizar_selo_dos_amigos()
+	_sinc.recomecar()
+	_buscar_amigos()
 
 
 func _ao_pedir_apelido(apelido: String) -> void:
@@ -2881,6 +2953,10 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.amigos.pediu_presente.connect(_ao_pedir_presente)
 	_hud.amigos.pediu_receber.connect(_ao_pedir_receber)
 	_hud.amigos.pediu_visita.connect(_ao_pedir_visita)
+	_hud.amigos.pediu_codigo.connect(_ao_pedir_codigo)
+	_hud.amigos.confirmou_codigo.connect(_ao_confirmar_codigo)
+	_hud.amigos.pediu_google.connect(_ao_pedir_google)
+	_hud.amigos.desistiu_da_conta.connect(_ao_desistir_da_conta)
 
 	var dados_da_loja := _carregar_json(CAMINHO_LOJA)
 	_hud.loja.configurar(dados_da_loja, _itens_da_loja(dados_da_loja, culturas))
