@@ -304,7 +304,8 @@
 			"google_so_no_computador": "Por enquanto, entrar com Google só funciona no computador e na Web. No celular, use o e-mail.",
 			"cancelado": "",
 			"saindo_para_o_google": "Abrindo o Google...",
-			"outro": "Não deu certo. Tente de novo."
+			"outro": "Não deu certo. Tente de novo.",
+			"google_sem_conta": "Esse Google ainda não tem fazenda. Volte e use \"Vincular Google\" para guardar a fazenda deste aparelho nele."
 		}
 	}
 }
