@@ -13,7 +13,8 @@ jobs:
       postgres:
         image: postgres:17
         env:
-          POSTGRES_PASSWORD: postgres
+          # Banco descartável do CI, sem senha: só existe durante o job.
+          POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 5432:5432
         options: >-
@@ -29,5 +30,5 @@ jobs:
 
       - name: Migrações e testes de servidor (regras, idempotência, RLS, social, migração do save)
         env:
-          TESTE_DB_URL: postgresql://postgres:postgres@localhost:5432/postgres
+          TESTE_DB_URL: postgresql://postgres@localhost:5432/postgres
         run: supabase/tests/rodar.sh
