@@ -203,6 +203,7 @@ func _mostrar_fase(indice: int) -> void:
 	_malha.mesh = dados["malha"]
 	_malha.transform = dados["transformacao"]
 	_material.set_shader_parameter("textura_albedo", dados["textura"])
+	_material.set_shader_parameter("fruto_verde", clampf(float(fase.get("fruto_verde", 0.0)), 0.0, 1.0))
 	_fase_visual = indice
 	_pivo.visible = true
 
@@ -220,6 +221,16 @@ func _altura_atual() -> float:
 	return lerpf(inicial, altura_fim, 1.0 - pow(1.0 - local, 2.0))
 
 
+## Fração do modelo que fica abaixo do chão na fase visível. Serve para as
+## culturas que só têm o modelo maduro: na fase de broto, a planta aparece
+## menor e meio enterrada, e só as folhas de cima saem da terra.
+func _enterrar_atual() -> float:
+	if _fase_visual < 0:
+		return 0.0
+	var fase: Dictionary = _fases[_fase_visual]
+	return clampf(float(fase.get("enterrar", 0.0)), 0.0, 0.95)
+
+
 func _aplicar_forma() -> void:
 	var altura := maxf(_altura_atual(), 0.001)
 	# Madura, a planta não muda de tamanho: só o brilho de borda pulsa.
@@ -227,7 +238,7 @@ func _aplicar_forma() -> void:
 	if estado == Estado.MADURA and _fase_visual == _fase_logica:
 		pulso = 0.75 + 0.25 * sin(_tempo * 2.6 + _semente + 0.8)
 	_pivo.scale = Vector3.ONE * altura * _deformacao
-	_pivo.position.y = _erguer
+	_pivo.position.y = _erguer - altura * _deformacao.y * _enterrar_atual()
 	_material.set_shader_parameter("brilho_maduro", _brilho * pulso)
 
 
@@ -297,7 +308,7 @@ static func _carregar_modelo(caminho: String) -> Dictionary:
 	if _cache_modelos.has(caminho):
 		return _cache_modelos[caminho]
 
-	var dados := {"malha": null, "textura": null, "transformacao": Transform3D.IDENTITY}
+	var dados := {"malha": null, "textura": null, "transformacao": Transform3D.IDENTITY, "largura": 1.0}
 	_cache_modelos[caminho] = dados
 
 	var cena := load(caminho) as PackedScene
@@ -345,6 +356,11 @@ static func _carregar_modelo(caminho: String) -> Dictionary:
 	var centro := soma / float(maxi(quantidade, 1))
 
 	var escala := 1.0 / altura
+	# Maior distância do caule até a borda, dos dois lados: alface e abóbora
+	# são bem mais largas que altas, e a foto da loja precisa caber.
+	var raio := 0.0
+	for ponto in pontos:
+		raio = maxf(raio, Vector2(ponto.x - centro.x, ponto.z - centro.y).length())
 	var ajuste := Transform3D(
 		Basis.from_scale(Vector3(escala, escala, escala)),
 		Vector3(-centro.x, -minimo_y, -centro.y) * escala
@@ -358,8 +374,14 @@ static func _carregar_modelo(caminho: String) -> Dictionary:
 	dados["malha"] = malha
 	dados["textura"] = textura
 	dados["transformacao"] = ajuste * para_raiz
+	dados["largura"] = raio * 2.0 * escala
 	raiz.free()
 	return dados
+
+
+## Largura do modelo (diâmetro em volta do caule) para cada 1 de altura.
+static func largura_por_altura(caminho: String) -> float:
+	return float(_carregar_modelo(caminho).get("largura", 1.0))
 
 
 static func _achar_malha(no: Node) -> MeshInstance3D:

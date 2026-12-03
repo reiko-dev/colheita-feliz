@@ -10,7 +10,15 @@ Cada asset do jogo entra aqui com origem, parâmetros e pendências. Sem linha n
 | `assets/models/milho/milho_jovem.glb` | Milho, fase jovem | Higgsfield `7bbecee5`, Tripo `fbd27e6f` | 3.294 | Acima da meta de 1.500 |
 | `assets/models/milho/milho_maduro.glb` | Milho maduro, pé alto com três espigas | Higgsfield `faa2c07f`, Tripo `89870eb3` | 2.753 | Acima da meta de 1.500 |
 
-Parâmetros do Tripo em todos: modelo P2, `face_limit=3000`, textura sim, PBR não.
+| `assets/models/cenoura/cenoura.glb` | Cenoura inteira com rama (as três fases usam o mesmo modelo, mais ou menos enterrado) | Higgsfield `29684525`, Tripo `9c889661` | 2.780 | Tripo v3.1 |
+| `assets/models/alface/alface.glb` | Alface em roseta aberta | Higgsfield `59ce73d2`, Tripo `760a6837` | 2.930 | Tripo v3.1. Veio inclinado ~37°; a rotação do nó no GLB deixa o miolo para cima |
+| `assets/models/tomate/tomate.glb` | Pé de tomate com tutor e três frutos | Higgsfield `137ceff4`, Tripo `6b446bcc` | 2.912 | Tripo v3.1 |
+| `assets/models/morango/morango.glb` | Pé de morango com dois frutos | Higgsfield `9b8ba915`, Tripo `fe8ba4dd` | 2.896 | Tripo v3.1 |
+| `assets/models/abobora/abobora.glb` | Abóbora com cabo e gavinha | Higgsfield `0cc49d95`, Tripo `8d4850b3` | 2.928 | Tripo v3.1 |
+
+Parâmetros do Tripo: `face_limit=3000`, textura sim, PBR não. O milho usou o modelo P2 (110 créditos cada); as culturas novas usaram o v3.1 (30 créditos cada), com qualidade parecida no estilo low-poly.
+
+As culturas novas só têm o modelo maduro. As fases broto e jovem reaproveitam o mesmo modelo menor, com dois campos de `data/culturas.json`: `enterrar` (fração do modelo abaixo do chão; o shader corta o que fica embaixo) e `fruto_verde` (pinta de verde o que a máscara marca como fruto).
 
 Ao importar, o Godot extrai a textura de cada GLB para um JPG ao lado dele (`*_Color_*.jpg`). Esses arquivos e os `.import` ficam no repositório.
 
@@ -30,6 +38,8 @@ python3 tools/gerar_mascara_vento.py assets/models/milho/milho_maduro.glb --part
 ```
 
 Sem `--partes` vale só a automática. Um modelo sem máscara balança inteiro como se fosse folha.
+
+Para as culturas novas, use `--fruto nao-verde`: tudo o que não é folha verde (raiz da cenoura, abóbora, tomate, morango) fica parado e marcado como fruto. Nenhuma delas tem segmentação do Tripo.
 
 ## Ícones da interface
 

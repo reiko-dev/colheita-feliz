@@ -438,7 +438,7 @@ func _criar_card(item: Dictionary) -> Control:
 		var espaco := Control.new()
 		espaco.custom_minimum_size.x = 6.0
 		linha.add_child(espaco)
-		linha.add_child(Estilo.imagem(Estilo.icone("milho" if id == "milho" else "estrela"), 18.0))
+		linha.add_child(Estilo.imagem(_miniatura(id, -1), 18.0))
 		linha.add_child(Estilo.rotulo("Colhe %d" % int(item.get("colheita", 0)), 14, Estilo.CINZA))
 	else:
 		linha.add_child(Estilo.rotulo(String(item.get("categoria", "")), 14, Estilo.CINZA))

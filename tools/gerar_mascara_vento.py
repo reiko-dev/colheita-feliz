@@ -198,8 +198,12 @@ def distancia_ao_eixo(pontos: np.ndarray, centros: np.ndarray):
     return np.linalg.norm(desvio, axis=1), np.arctan2(desvio[:, 1], desvio[:, 0])
 
 
-def pontos_de_espiga(uvs: np.ndarray, textura: Image.Image | None) -> np.ndarray:
-    """Verdadeiro onde a textura é amarelo-ouro: grão de milho, não folha."""
+def pontos_de_espiga(uvs: np.ndarray, textura: Image.Image | None, fruto: str = "ouro") -> np.ndarray:
+    """Verdadeiro onde a textura tem a cor do fruto, não de folha.
+
+    `fruto` escolhe a regra: "ouro" é o grão do milho (amarelo-ouro); "nao-verde"
+    é tudo o que não é folha verde (raiz da cenoura, abóbora, tomate, morango).
+    """
     if textura is None or uvs is None:
         return np.zeros(len(uvs) if uvs is not None else 0, dtype=bool)
     largura, altura = textura.size
@@ -207,6 +211,9 @@ def pontos_de_espiga(uvs: np.ndarray, textura: Image.Image | None) -> np.ndarray
     x = np.clip((uvs[:, 0] % 1.0) * largura, 0, largura - 1).astype(int)
     y = np.clip((uvs[:, 1] % 1.0) * altura, 0, altura - 1).astype(int)
     matiz, saturacao, valor = hsv[y, x, 0], hsv[y, x, 1], hsv[y, x, 2]
+    if fruto == "nao-verde":
+        verde = (matiz > 0.15) & (matiz < 0.50)
+        return ~verde & (saturacao > 0.35) & (valor > 0.25)
     return (matiz > 0.07) & (matiz < 0.155) & (saturacao > 0.5) & (valor > 0.55)
 
 
@@ -220,15 +227,20 @@ def menor_distancia(pontos: np.ndarray, alvos: np.ndarray) -> np.ndarray:
     return saida
 
 
-def mascara_automatica(pontos: np.ndarray, uvs: np.ndarray, textura: Image.Image | None):
+def mascara_automatica(pontos: np.ndarray, uvs: np.ndarray, textura: Image.Image | None, fruto: str = "ouro"):
     centros = eixo_do_caule(pontos)
     distancia, angulo = distancia_ao_eixo(pontos, centros)
     flex = degrau_suave(FLEX_INICIO, FLEX_FIM, distancia)
+    if fruto != "ouro":
+        # Planta baixa e larga (cenoura, alface, abóbora): a ponta da folha é o
+        # que está mais longe do chão e do eixo; o pé fica parado.
+        flex = np.maximum(flex, degrau_suave(0.25, 0.9, pontos[:, 1])) * degrau_suave(0.02, 0.15, pontos[:, 1])
 
-    espiga = pontos_de_espiga(uvs, textura)
+    espiga = pontos_de_espiga(uvs, textura, fruto)
     # Só vale como espiga o que está perto do caule e em grupo: ponta de folha
-    # amarelada não trava.
-    espiga &= distancia < 0.2
+    # amarelada não trava. Fruto de outra cultura pode estar longe do eixo.
+    if fruto == "ouro":
+        espiga &= distancia < 0.2
     if espiga.sum() < 30:
         espiga[:] = False
     perto_da_espiga = menor_distancia(pontos, pontos[espiga])
@@ -321,6 +333,8 @@ def main() -> None:
     analise.add_argument("--partes", type=Path, help="GLB segmentado pelo Tripo")
     analise.add_argument("--previa", type=Path, help="PNG para conferir a máscara")
     analise.add_argument("--saida", type=Path, help="grava em outro arquivo em vez de sobrescrever")
+    analise.add_argument("--fruto", choices=["ouro", "nao-verde"], default="ouro",
+                         help="cor do que não balança: ouro (milho) ou nao-verde (demais culturas)")
     opcoes = analise.parse_args()
 
     documento, binario = ler_glb(opcoes.modelo)
@@ -334,7 +348,7 @@ def main() -> None:
     uvs = ler_acessor(documento, binario, primitiva["attributes"]["TEXCOORD_0"]).astype(np.float64) \
         if "TEXCOORD_0" in primitiva["attributes"] else None
     textura = textura_base(documento, binario, primitiva)
-    flex, fase, peso_espiga, centros = mascara_automatica(pontos, uvs, textura)
+    flex, fase, peso_espiga, centros = mascara_automatica(pontos, uvs, textura, opcoes.fruto)
 
     relatorio: list[tuple[str, str, int]] = []
     if opcoes.partes:
