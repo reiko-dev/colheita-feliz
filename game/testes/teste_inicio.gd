@@ -1,20 +1,29 @@
 extends Node3D
-## Cena de teste do início do jogo: o primeiro plantio.
+## O quintal: a cena do jogo na Fase 1A.
 ##
-## A área jogável é uma grade de casas vazias. Não existe lote pronto: o jogador
-## escolhe a ferramenta Terra, toca na casa e o personagem vai até lá colocar o
-## tile. Depois compra semente na loja, planta, espera crescer e colhe. Um tile
-## pode ser levado para outra casa (Mover) ou apagado de vez (Excluir).
+## A área jogável é uma grade de casas, formada pelos terrenos do jogador. Não
+## existe lote pronto: o jogador escolhe a ferramenta Terra, toca na casa e o
+## personagem vai até lá preparar o tile. Depois planta, espera crescer, colhe
+## com a foice, vende no depósito, compra semente na loja e compra o terreno
+## vizinho. Um tile pode ser levado para outra casa (Mover) ou apagado de vez
+## (Excluir).
 ##
-## Cada toque vira uma ordem na fila. O personagem anda até a casa, trabalha
-## pelo tempo da ação com o indicador de carregamento acima da cabeça, e só
-## quando o anel fecha é que o efeito e o custo são aplicados. As regras ficam
-## em core/farm.gd; aqui fica só a apresentação.
+## Cada toque vira uma ordem na fila. O personagem anda até a casa, desviando
+## da plantação, trabalha pelo tempo da ação com o indicador de carregamento
+## acima da cabeça, e só quando o anel fecha é que o efeito e o custo são
+## aplicados. Tocar de novo numa casa que está na fila cancela aquela ordem.
+## As regras ficam em core/farm.gd; aqui fica só a apresentação.
+##
+## O relógio do jogo é a hora do sistema, e o estado é salvo depois de cada
+## operação (SaveRepository): fechar e abrir de novo mostra tudo como estava,
+## com o que amadureceu nesse tempo.
 ##
 ## Sem ordem na fila, o personagem anda livre: toque na grama ou use WASD e as
 ## setas. A câmera gira, inclina e aproxima (ver game/world/camera_rig.gd).
 ##
-## Para gravar a demonstração sem mexer em nada, rode com `-- --demo`.
+## Argumentos depois de `--`: `--demo` roda a demonstração sozinha, para
+## gravar; `--sem-save` não lê nem grava o save; `--save=<caminho>` usa outro
+## arquivo de save; `--novo` começa uma partida nova, apagando o save.
 
 const CAMINHO_JOGO := "res://data/jogo.json"
 const CAMINHO_CULTURAS := "res://data/culturas.json"
@@ -49,6 +58,12 @@ const ACAO_COLHER := "colher"
 const ACAO_MOVER := "mover"
 const ACAO_EXCLUIR := "excluir"
 
+## De quanto em quanto tempo, em segundos, o HUD confere o que muda sozinho
+## (Vigor que regenera, tiles que amadurecem).
+const INTERVALO_DE_CONFERENCIA := 0.25
+## Altura, em metros, de onde saem o popup e o produto da colheita.
+const ALTURA_DA_RECOMPENSA := 1.1
+
 ## Lado do cursor do mouse, em pixels.
 const LADO_DO_CURSOR := 48
 ## Arrasto menor que isto, em pixels, ainda conta como toque.
@@ -56,13 +71,14 @@ const LIMIAR_DE_ARRASTO := 8.0
 const SEM_CASA := Vector2i(-99, -99)
 
 enum Fase { PARADO, ANDANDO, TRABALHANDO }
-enum Ferramenta { NENHUMA, TERRA, PLANTAR, MOVER, EXCLUIR }
+enum Ferramenta { NENHUMA, TERRA, PLANTAR, COLHER, MOVER, EXCLUIR }
 
 ## Nome de cada ferramenta na interface (o mesmo dos sinais do HUD).
 const NOMES_DAS_FERRAMENTAS := {
 	Ferramenta.NENHUMA: "nenhuma",
 	Ferramenta.TERRA: "terra",
 	Ferramenta.PLANTAR: "plantar",
+	Ferramenta.COLHER: "colher",
 	Ferramenta.MOVER: "mover",
 	Ferramenta.EXCLUIR: "excluir",
 }
@@ -77,15 +93,32 @@ var _cultura_escolhida := CULTURA_INICIAL
 var _fotos: Dictionary = {}
 var _fazenda: Farm
 var _tamanho := 2.0
-## Relógio do jogo, em segundos. É ele que as regras e as plantas recebem.
+## Relógio do jogo: a hora do sistema, em segundos. É ele que as regras e as
+## plantas recebem.
 var _relogio := 0.0
+## Segundos somados ao relógio. Só os testes usam, para o tempo passar depressa.
+var _adianto := 0.0
 var _demonstracao := false
+var _repositorio: SaveRepository
+## Parte de cada id de operação que muda a cada abertura do jogo.
+var _semente_dos_ids := ""
+var _contador_de_ids := 0
+var _tempo_da_conferencia := 0.0
+## Dicas da primeira sessão que o jogador já cumpriu (nome -> true).
+var _dicas: Dictionary = {}
+## O que fazer com a resposta da confirmação aberta.
+var _ao_confirmar := Callable()
 
 var _camera: Camera3D
 var _suporte_da_camera: CameraRig
 var _fazendeiro: Farmer
 var _hud: FarmHud
 var _indicador: ActionIndicator
+var _cerca: Cerca
+var _cenario: Cenario
+var _material_do_chao: ShaderMaterial
+# id do terreno à venda -> Node3D com a placa e o contorno.
+var _placas: Dictionary = {}
 var _imagem_do_solo: Image
 var _textura_do_solo: ImageTexture
 var _canto_da_mascara := Vector2i.ZERO
@@ -133,16 +166,13 @@ var _fase := Fase.PARADO
 var _tempo_da_acao := 0.0
 var _duracao_da_acao := 1.0
 
-# Passos do painel "Primeiros passos" que não saem direto do estado da fazenda.
-var _plantou := false
-var _cresceu := false
-var _colheu := false
-var _vendeu := false
-var _comprou := false
-
 
 func _ready() -> void:
-	if "--demo" in OS.get_cmdline_user_args():
+	var argumentos := OS.get_cmdline_user_args()
+	if has_meta("argumentos_de_teste"):
+		# Os testes de cena passam os argumentos por aqui.
+		argumentos = get_meta("argumentos_de_teste")
+	if "--demo" in argumentos:
 		# Demonstração para gravar: roda sozinha e ignora mouse e teclado.
 		_demonstracao = true
 		get_viewport().gui_disable_input = true
@@ -157,18 +187,25 @@ func _ready() -> void:
 	_fazenda = Farm.new(_config, culturas)
 	var area: Dictionary = _config.get("area_jogavel", {})
 	_tamanho = float(area.get("tamanho_da_casa", 2.0))
+	_semente_dos_ids = "%x%04x" % [int(Time.get_unix_time_from_system() * 1000.0), randi() % 65536]
+	_relogio = _agora()
+
+	_abrir_save(argumentos)
 
 	RenderingServer.global_shader_parameter_set("vento_intensidade", 1.0)
 	RenderingServer.global_shader_parameter_set("vento_so_folhas", 1.0)
 
 	_montar_ambiente()
 	_montar_chao()
+	_montar_cenario()
 	_montar_cerca()
 	_montar_grade_e_marcadores()
 	_montar_fazendeiro()
 	_montar_camera()
 	_montar_interface(culturas)
 	_preparar_cursores()
+	_remontar_do_estado()
+	_atualizar_placas()
 	_atualizar_interface()
 	_fotografar_culturas(culturas)
 
@@ -176,12 +213,76 @@ func _ready() -> void:
 		_rodar_demonstracao()
 
 
+func _notification(o_que: int) -> void:
+	# Fechar a janela, sair do aplicativo ou mandar para o fundo: salva antes.
+	if o_que == NOTIFICATION_WM_CLOSE_REQUEST or o_que == NOTIFICATION_APPLICATION_PAUSED \
+			or o_que == NOTIFICATION_WM_GO_BACK_REQUEST or o_que == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_salvar()
+
+
+# --- Relógio, save e ids de operação ---
+
+func _agora() -> float:
+	return Time.get_unix_time_from_system() + _adianto
+
+
+## Id novo para uma operação econômica. O mesmo id nunca é aplicado duas vezes
+## (Farm guarda os que já passaram).
+func _novo_id() -> String:
+	_contador_de_ids += 1
+	return "%s-%d" % [_semente_dos_ids, _contador_de_ids]
+
+
+## Escolhe onde o save fica e carrega o que houver. A demonstração e
+## `--sem-save` usam um repositório que não guarda nada.
+func _abrir_save(argumentos: PackedStringArray) -> void:
+	if _demonstracao or "--sem-save" in argumentos:
+		_repositorio = SaveRepository.new()
+		return
+	var caminho := LocalSaveRepository.CAMINHO_PADRAO
+	for argumento in argumentos:
+		if argumento.begins_with("--save="):
+			caminho = argumento.trim_prefix("--save=")
+	_repositorio = LocalSaveRepository.new(caminho)
+	if "--novo" in argumentos:
+		_repositorio.apagar()
+	var save := SaveData.migrar(_repositorio.carregar())
+	if save.is_empty():
+		return
+	_fazenda.carregar(save["fazenda"])
+	var sessao: Dictionary = save.get("sessao", {})
+	var escolhida := String(sessao.get("cultura_escolhida", _cultura_escolhida))
+	if _culturas.has(escolhida):
+		_cultura_escolhida = escolhida
+	var dicas: Variant = sessao.get("dicas", {})
+	if typeof(dicas) == TYPE_DICTIONARY:
+		_dicas = (dicas as Dictionary).duplicate()
+
+
+func _salvar() -> void:
+	if _repositorio == null or _fazenda == null:
+		return
+	var sessao := {"cultura_escolhida": _cultura_escolhida, "dicas": _dicas}
+	_repositorio.salvar(SaveData.montar(_fazenda.para_dicionario(), sessao, _agora()))
+
+
+## Mostra no mundo o que veio do save: a terra de cada tile e as plantas, já
+## na fase em que estão agora.
+func _remontar_do_estado() -> void:
+	for casa in _fazenda.casas_com_terra():
+		_pintar_casa(casa, 1.0, false)
+		if _fazenda.estado_da_casa(casa) == Farm.Estado.PLANTADO:
+			for planta: CropPlant in _plantas_da_casa(casa, _fazenda.cultura_da_casa(casa)):
+				planta.plantar(_fazenda.plantado_em(casa))
+	_textura_do_solo.update(_imagem_do_solo)
+
+
 func _exit_tree() -> void:
 	Input.set_custom_mouse_cursor(null)
 
 
 func _process(delta: float) -> void:
-	_relogio += delta
+	_relogio = _agora()
 	_ler_teclado(delta)
 	_conduzir_ordem(delta)
 
@@ -189,16 +290,25 @@ func _process(delta: float) -> void:
 		for planta: CropPlant in _plantas[casa]:
 			planta.atualizar(_relogio, delta)
 
-	if not _cresceu and _alguma_casa_madura():
-		_cresceu = true
-		_atualizar_interface()
-		_hud.mostrar_aviso("A plantação amadureceu. Toque nela para colher.")
+	_tempo_da_conferencia += delta
+	if _tempo_da_conferencia >= INTERVALO_DE_CONFERENCIA:
+		_tempo_da_conferencia = 0.0
+		_conferir_o_que_muda_sozinho()
 
 	_atualizar_selos()
 	_atualizar_fantasma()
 	_posicionar_indicador()
+	_atualizar_dica()
 	if _demonstracao:
 		_mostrar_cursor_da_demonstracao()
+
+
+## Vigor que regenera e tiles que amadurecem mudam sem toque do jogador.
+func _conferir_o_que_muda_sozinho() -> void:
+	_hud.atualizar_vigor(_fazenda.vigor(_relogio), _fazenda.vigor_maximo(), _fazenda.segundos_para_o_proximo_vigor(_relogio))
+	_hud.definir_colher_tudo(_maduras_sem_ordem().size())
+	if not _dicas.get("cresceu", false) and _alguma_casa_madura():
+		_cumprir_dica("cresceu")
 
 
 func _unhandled_input(evento: InputEvent) -> void:
@@ -287,6 +397,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 					_hud.responder_confirmacao(false)
 				elif _hud.loja.aberta():
 					_hud.loja.fechar()
+				elif _hud.deposito.aberta():
+					_hud.deposito.fechar()
 				else:
 					_escolher_ferramenta(Ferramenta.NENHUMA)
 			KEY_F11:
@@ -373,6 +485,14 @@ func _ao_pedir_camera(acao: String) -> void:
 # --- Toques e ordens ---
 
 func _ao_tocar(ponto_da_tela: Vector2) -> void:
+	# Terreno vizinho à venda: o toque abre a compra, com qualquer ferramenta.
+	var terreno := _terreno_a_venda_em(_casa_sob(ponto_da_tela))
+	if terreno != "":
+		_pedir_compra_do_terreno(terreno)
+		return
+	# Tocar de novo numa casa que está na fila cancela aquela ordem.
+	if _tem_foco and _tem_ordem_na_casa(_casa_em_foco) and _cancelar_ordem_da_casa(_casa_em_foco):
+		return
 	match _ferramenta:
 		Ferramenta.TERRA:
 			if _tem_foco:
@@ -382,6 +502,9 @@ func _ao_tocar(ponto_da_tela: Vector2) -> void:
 		Ferramenta.PLANTAR:
 			if _tem_foco:
 				_pedir(ACAO_PLANTAR, _casa_em_foco)
+		Ferramenta.COLHER:
+			if _tem_foco:
+				_pedir(ACAO_COLHER, _casa_em_foco)
 		Ferramenta.MOVER:
 			_ao_tocar_para_mover()
 		Ferramenta.EXCLUIR:
@@ -410,8 +533,6 @@ func _ao_tocar_para_mover() -> void:
 	if _origem_do_movimento == SEM_CASA:
 		if _fazenda.estado_da_casa(_casa_em_foco) == Farm.Estado.LIVRE:
 			_hud.mostrar_aviso("Toque num tile de terra para mover.")
-		elif _tem_ordem_na_casa(_casa_em_foco):
-			_hud.mostrar_aviso("Essa casa já está na fila.")
 		else:
 			_origem_do_movimento = _casa_em_foco
 			_atualizar_interface()
@@ -436,11 +557,20 @@ func _ao_tocar_para_excluir() -> void:
 	_casa_a_excluir = _casa_em_foco
 	var texto := "O tile some de vez. Você não recebe nada de volta, e a casa fica livre."
 	if _fazenda.estado_da_casa(_casa_em_foco) == Farm.Estado.PLANTADO:
-		texto = "O tile e o milho plantado nele somem de vez. Você não recebe nada de volta, e a casa fica livre."
+		texto = "O tile e %s que está nele somem de vez. Você não recebe nada de volta, e a casa fica livre." \
+				% _nome_com_artigo(_fazenda.cultura_da_casa(_casa_em_foco)).to_lower()
+	_ao_confirmar = _ao_responder_exclusao
 	_hud.pedir_confirmacao("Excluir este tile?", texto, "Excluir")
 
 
 func _ao_responder_confirmacao(aceitou: bool) -> void:
+	var resposta := _ao_confirmar
+	_ao_confirmar = Callable()
+	if resposta.is_valid():
+		resposta.call(aceitou)
+
+
+func _ao_responder_exclusao(aceitou: bool) -> void:
 	var casa := _casa_a_excluir
 	_casa_a_excluir = SEM_CASA
 	if aceitou and casa != SEM_CASA:
@@ -453,7 +583,9 @@ func _pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA) -> bool:
 	if recusa != "":
 		_hud.mostrar_aviso(recusa)
 		return false
-	var ordem := {"tipo": tipo, "casa": casa, "marcador": _criar_marcador(casa)}
+	# O id nasce com o toque: mesmo que a ordem seja concluída duas vezes por
+	# engano, as regras aplicam uma só.
+	var ordem := {"tipo": tipo, "casa": casa, "marcador": _criar_marcador(casa), "id_op": _novo_id()}
 	if tipo == ACAO_PLANTAR:
 		# A semente sai da escolha feita na hora do toque, mesmo que o jogador
 		# troque de semente antes de o personagem chegar.
@@ -479,6 +611,14 @@ func _recusa_ao_pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA
 				return _texto_da_recusa({"motivo": Farm.RECUSA_FORA_DA_AREA})
 			if _fazenda.estado_da_casa(casa) != Farm.Estado.LIVRE:
 				return _texto_da_recusa({"motivo": Farm.RECUSA_CASA_OCUPADA})
+			# Conta o Vigor já prometido aos tiles que estão na fila.
+			var falta := _vigor_para_mais_um_tile() - _fazenda.vigor(_relogio)
+			if falta > 0:
+				return _texto_da_recusa({
+					"motivo": Farm.RECUSA_SEM_VIGOR,
+					"falta": falta,
+					"espera_s": _fazenda.espera_por_vigor(_vigor_para_mais_um_tile(), _relogio),
+				})
 		ACAO_PLANTAR:
 			var plantio := _fazenda.pode_plantar(casa, _cultura_escolhida)
 			if not plantio["ok"] and plantio["motivo"] != Farm.RECUSA_SEM_SEMENTE:
@@ -489,6 +629,9 @@ func _recusa_ao_pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA
 			var colheita := _fazenda.pode_colher(casa, _relogio)
 			if not colheita["ok"]:
 				return _texto_da_recusa(colheita)
+			# Conta o espaço já prometido às colheitas que estão na fila.
+			if int(colheita["quantidade"]) > _espaco_livre_no_deposito():
+				return _texto_da_recusa({"motivo": Farm.RECUSA_DEPOSITO_CHEIO})
 		ACAO_MOVER:
 			if _tem_ordem_na_casa(destino):
 				return "O destino já está na fila."
@@ -509,7 +652,7 @@ func _conduzir_ordem(delta: float) -> void:
 				_ordem = _fila.pop_front()
 				_fase = Fase.ANDANDO
 				_fazendeiro.direcao_manual = Vector3.ZERO
-				_fazendeiro.ir_para(_ponto_de_trabalho(_ordem["casa"]))
+				_fazendeiro.seguir(_caminho_ate(_ponto_de_trabalho(_ordem["casa"]), _ordem["casa"]))
 		Fase.TRABALHANDO:
 			_tempo_da_acao += delta
 			_indicador.definir_progresso(_tempo_da_acao / _duracao_da_acao)
@@ -537,7 +680,7 @@ func _ao_chegar() -> void:
 	_tempo_da_acao = 0.0
 	_fase = Fase.TRABALHANDO
 	_fazendeiro.olhar_para(_centro_da_casa(casa))
-	_fazendeiro.trabalhando = true
+	_fazendeiro.trabalhar(tipo)
 	_indicador.mostrar(tipo, String(acao.get("nome", tipo)))
 	_posicionar_indicador()
 
@@ -546,24 +689,26 @@ func _ao_chegar() -> void:
 func _concluir_ordem() -> void:
 	var tipo := String(_ordem["tipo"])
 	var casa: Vector2i = _ordem["casa"]
+	var id_op := String(_ordem.get("id_op", ""))
 	var resultado := {"ok": false, "motivo": ""}
 	match tipo:
 		ACAO_TERRA:
-			resultado = _fazenda.colocar_terra(casa)
+			resultado = _fazenda.colocar_terra(casa, _relogio, id_op)
 			if resultado["ok"]:
 				_animar_terra(casa, true)
 				_soltar_poeira(_centro_da_casa(casa))
+				_cumprir_dica("terra")
 		ACAO_PLANTAR:
-			resultado = _fazenda.plantar(casa, _cultura_da_ordem(_ordem), _relogio)
+			resultado = _fazenda.plantar(casa, _cultura_da_ordem(_ordem), _relogio, id_op)
 			if resultado["ok"]:
-				_plantou = true
+				_cumprir_dica("plantou")
 				_mostrar_plantio(casa, _relogio)
 		ACAO_COLHER:
-			resultado = _fazenda.colher(casa, _relogio)
-			if resultado["ok"]:
-				_colheu = true
+			resultado = _fazenda.colher(casa, _relogio, id_op)
+			if resultado["ok"] and not resultado.get("repetida", false):
+				_cumprir_dica("colheu")
 				_mostrar_colheita(casa)
-				_hud.mostrar_aviso("Colheu %d de %s." % [int(resultado["quantidade"]), _nome_minusculo(String(resultado["cultura"]))])
+				_mostrar_recompensa(casa, resultado)
 		ACAO_MOVER:
 			var destino: Vector2i = _ordem["destino"]
 			var plantado := _fazenda.estado_da_casa(casa) == Farm.Estado.PLANTADO
@@ -589,10 +734,33 @@ func _concluir_ordem() -> void:
 
 	if resultado["ok"]:
 		_indicador.concluir()
+		_salvar()
 	else:
 		_indicador.cancelar()
 		_hud.mostrar_aviso(_texto_da_recusa(resultado, tipo))
 	_encerrar_ordem()
+
+
+## Popup acima do tile, produto voando para o depósito e, se subiu de nível, a
+## celebração.
+func _mostrar_recompensa(casa: Vector2i, resultado: Dictionary) -> void:
+	var cultura := String(resultado["cultura"])
+	var ponto := _camera.unproject_position(_centro_da_casa(casa) + Vector3.UP * ALTURA_DA_RECOMPENSA)
+	var foto := _foto_madura(cultura)
+	_hud.mostrar_recompensa(ponto, foto, int(resultado["quantidade"]), int(resultado.get("xp", 0)))
+	_hud.voar(foto if foto != null else Estilo.icone("milho"), ponto, "deposito", int(resultado["quantidade"]))
+	if int(resultado.get("niveis_ganhos", 0)) > 0:
+		_celebrar_nivel()
+
+
+func _celebrar_nivel() -> void:
+	var novidades: Array = []
+	for id: String in _culturas:
+		if _fazenda.nivel_minimo(id) == _fazenda.nivel:
+			novidades.append("Novo na loja: semente de %s" % _nome_minusculo(id))
+	if not _fazenda.terrenos_a_venda().is_empty() and int(_fazenda.custo_da_expansao()["nivel"]) == _fazenda.nivel:
+		novidades.append("Agora dá para comprar um terreno vizinho")
+	_hud.celebrar_nivel(_fazenda.nivel, novidades)
 
 
 func _encerrar_ordem() -> void:
@@ -616,11 +784,35 @@ func _cancelar_tudo() -> void:
 	_atualizar_interface()
 
 
+## Cancela só a ordem que usa a casa, esteja ela na fila ou em andamento.
+## Nada é aplicado nem cobrado. Devolve se havia ordem.
+func _cancelar_ordem_da_casa(casa: Vector2i) -> bool:
+	if _ordem_usa_a_casa(_ordem, casa):
+		_soltar_marcadores(_ordem)
+		_ordem = {}
+		_fazendeiro.parar()
+		_indicador.cancelar()
+		_fase = Fase.PARADO
+	else:
+		var achou := false
+		for i in _fila.size():
+			if _ordem_usa_a_casa(_fila[i], casa):
+				_soltar_marcadores(_fila[i])
+				_fila.remove_at(i)
+				achou = true
+				break
+		if not achou:
+			return false
+	_hud.mostrar_aviso("Ordem cancelada.")
+	_atualizar_interface()
+	return true
+
+
 func _consultar(ordem: Dictionary) -> Dictionary:
 	var casa: Vector2i = ordem["casa"]
 	match String(ordem["tipo"]):
 		ACAO_TERRA:
-			return _fazenda.pode_colocar_terra(casa)
+			return _fazenda.pode_colocar_terra(casa, _relogio)
 		ACAO_PLANTAR:
 			return _fazenda.pode_plantar(casa, _cultura_da_ordem(ordem))
 		ACAO_COLHER:
@@ -657,6 +849,56 @@ func _sementes_livres(cultura: String) -> int:
 		if ordem["tipo"] == ACAO_PLANTAR and _cultura_da_ordem(ordem) == cultura:
 			total -= 1
 	return total
+
+
+## Vigor que precisa existir para aceitar mais um tile, somando os tiles que
+## já estão na fila. Os primeiros tiles da fazenda são grátis.
+func _vigor_para_mais_um_tile() -> int:
+	var config: Dictionary = _config.get("economia", {}).get("vigor", {})
+	var pagos := maxi(0, _pendentes(ACAO_TERRA) + 1 - _fazenda.tiles_gratis_restantes())
+	return pagos * maxi(0, int(config.get("custo_do_tile", 0)))
+
+
+## Espaço do depósito que ainda não está prometido às colheitas da fila.
+func _espaco_livre_no_deposito() -> int:
+	var total := _fazenda.espaco_no_deposito()
+	var ordens: Array = _fila.duplicate()
+	if not _ordem.is_empty():
+		ordens.append(_ordem)
+	for ordem: Dictionary in ordens:
+		if ordem["tipo"] == ACAO_COLHER:
+			var cultura := _dados_da_cultura(_fazenda.cultura_da_casa(ordem["casa"]))
+			total -= int(cultura.get("colheita_por_tile", 0))
+	return total
+
+
+## Tiles maduros que ainda não têm ordem na fila.
+func _maduras_sem_ordem() -> Array[Vector2i]:
+	var lista: Array[Vector2i] = []
+	for casa in _fazenda.casas_maduras(_relogio):
+		if not _tem_ordem_na_casa(casa):
+			lista.append(casa)
+	return lista
+
+
+## "Colher tudo": põe na fila todos os tiles maduros, na ordem que deixa o
+## caminho curto. O que não cabe no depósito fica para depois, com aviso.
+func _ao_pedir_colher_tudo() -> void:
+	var maduras := _maduras_sem_ordem()
+	if maduras.is_empty():
+		_hud.mostrar_aviso("Nenhuma plantação pronta para colher.")
+		return
+	var entraram := 0
+	for casa in Caminho.rota_curta(_casa_do_ponto(_fazendeiro.position), maduras):
+		var cultura := _dados_da_cultura(_fazenda.cultura_da_casa(casa))
+		if int(cultura.get("colheita_por_tile", 0)) > _espaco_livre_no_deposito():
+			continue
+		if _pedir(ACAO_COLHER, casa):
+			entraram += 1
+	var ficaram := maduras.size() - entraram
+	if ficaram > 0:
+		var quantos := "1 tile ficou" if ficaram == 1 else "%d tiles ficaram" % ficaram
+		_hud.mostrar_aviso("O depósito está cheio: %s sem colher. Venda um pouco e volte." % quantos)
 
 
 func _cultura_da_ordem(ordem: Dictionary) -> String:
@@ -731,6 +973,12 @@ func _texto_da_recusa(resultado: Dictionary, tipo: String = "") -> String:
 			return "Essa terra já está plantada."
 		Farm.RECUSA_NADA_PLANTADO:
 			return "Não tem nada plantado aqui."
+		Farm.RECUSA_SEM_VIGOR:
+			return "Falta Vigor. Ele volta sozinho: espere %s." % _tempo_por_extenso(float(resultado.get("espera_s", 0.0)))
+		Farm.RECUSA_DEPOSITO_CHEIO:
+			return "O depósito está cheio. Venda um pouco antes de colher."
+		Farm.RECUSA_NIVEL_BAIXO:
+			return "Isso libera no nível %d." % int(resultado.get("nivel", 1))
 		Farm.RECUSA_AINDA_CRESCENDO:
 			var cultura := String(resultado.get("cultura", ""))
 			var quem := _nome_com_artigo(cultura) if cultura != "" else "A planta"
@@ -740,6 +988,14 @@ func _texto_da_recusa(resultado: Dictionary, tipo: String = "") -> String:
 
 func _moedas_por_extenso(valor: int) -> String:
 	return "1 moeda" if valor == 1 else "%d moedas" % valor
+
+
+func _tempo_por_extenso(segundos: float) -> String:
+	var total := maxi(1, ceili(segundos))
+	if total < 60:
+		return "%d s" % total
+	var minutos := ceili(float(total) / 60.0)
+	return "1 minuto" if minutos == 1 else "%d minutos" % minutos
 
 
 # --- Ferramentas, cursores e interface ---
@@ -771,10 +1027,15 @@ func _escolher_ferramenta(ferramenta: Ferramenta) -> void:
 func _dica_da_ferramenta() -> String:
 	match _ferramenta:
 		Ferramenta.TERRA:
-			return "Toque numa casa livre para colocar um tile de terra."
+			var custo := _fazenda.custo_do_proximo_tile()
+			if custo == 0 and _fazenda.tiles_gratis_restantes() > 0:
+				return "Toque numa casa livre para preparar a terra. Tiles grátis: %d." % _fazenda.tiles_gratis_restantes()
+			return "Toque numa casa livre para preparar a terra. Custa %d de Vigor." % custo
 		Ferramenta.PLANTAR:
 			var sementes := _sementes_livres(_cultura_escolhida)
 			return "Toque na terra para plantar %s. Sementes: %d." % [_nome_minusculo(_cultura_escolhida), maxi(0, sementes)]
+		Ferramenta.COLHER:
+			return "Toque numa plantação pronta para colher."
 		Ferramenta.MOVER:
 			if _origem_do_movimento == SEM_CASA:
 				return "Toque no tile que você quer mover."
@@ -790,6 +1051,7 @@ func _preparar_cursores() -> void:
 	_cursores["nenhuma"] = _cursor_da_textura(Estilo.icone("ponteiro"), Vector2(0.23, 0.11))
 	_cursores["terra"] = _cursor_da_textura(Estilo.icone("pa"), Vector2(0.22, 0.83))
 	_cursores["plantar"] = _cursor_da_textura(Estilo.icone("plantar"), Vector2(0.5, 0.84))
+	_cursores["colher"] = _cursor_da_textura(Estilo.icone("foice"), Vector2(0.75, 0.2))
 	_cursores["mover"] = _cursor_da_textura(Estilo.icone("mover"), Vector2(0.5, 0.5))
 	_cursores["excluir"] = _cursor_da_textura(Estilo.icone("excluir"), Vector2(0.5, 0.5))
 
@@ -883,62 +1145,69 @@ func _escolher_semente(id: String) -> void:
 	_cultura_escolhida = id
 	_atualizar_cursor_de_plantio()
 	_atualizar_interface()
+	_salvar()
 
 
 func _abrir_loja() -> void:
 	_escolher_ferramenta(Ferramenta.NENHUMA)
+	_hud.deposito.fechar()
 	_hud.loja.abrir()
 
 
+func _abrir_deposito() -> void:
+	_escolher_ferramenta(Ferramenta.NENHUMA)
+	_hud.loja.fechar()
+	_atualizar_interface()
+	_hud.deposito.abrir()
+
+
 func _ao_pedir_compra(cultura: String, quantidade: int) -> void:
-	var resultado := _fazenda.comprar_semente(cultura, quantidade)
+	var resultado := _fazenda.comprar_semente(cultura, quantidade, _relogio, _novo_id())
 	if not resultado["ok"]:
 		_hud.mostrar_aviso(_texto_da_recusa(resultado))
 		return
-	_comprou = true
+	_cumprir_dica("comprou")
 	_hud.loja.fechar()
 	# A semente comprada já fica escolhida para plantar.
 	_escolher_semente(cultura)
 	var nome := "1 semente" if quantidade == 1 else "%d sementes" % quantidade
 	_hud.mostrar_aviso("Comprou %s de %s." % [nome, _nome_minusculo(cultura)])
 	_atualizar_interface()
+	_salvar()
 
 
-## Vende de uma vez toda a colheita guardada, de todas as culturas.
-func _ao_pedir_venda() -> void:
-	var quantidade := 0
-	var valor := 0
-	for id: String in _culturas:
-		var guardado := _fazenda.quantidade_colhida(id)
-		if guardado <= 0:
-			continue
-		var resultado := _fazenda.vender(id, guardado)
-		if resultado["ok"]:
-			quantidade += guardado
-			valor += int(resultado["valor"])
-	if quantidade == 0:
-		_hud.mostrar_aviso(_texto_da_recusa({"motivo": Farm.RECUSA_SEM_COLHEITA}))
+## Venda de um produto, pela linha dele no depósito.
+func _ao_pedir_venda(cultura: String, quantidade: int) -> void:
+	var resultado := _fazenda.vender(cultura, quantidade, _relogio, _novo_id())
+	if not resultado["ok"]:
+		_hud.mostrar_aviso(_texto_da_recusa(resultado))
 		return
-	_vendeu = true
-	_hud.mostrar_aviso("Vendeu %d da colheita por %s." % [quantidade, _moedas_por_extenso(valor)])
+	_depois_da_venda(quantidade, int(resultado["valor"]))
+
+
+## Venda em lote: tudo o que está guardado, de todas as culturas.
+func _ao_pedir_venda_total() -> void:
+	var resultado := _fazenda.vender_tudo(_relogio, _novo_id())
+	if not resultado["ok"]:
+		_hud.mostrar_aviso(_texto_da_recusa(resultado))
+		return
+	_depois_da_venda(int(resultado["quantidade"]), int(resultado["valor"]))
+
+
+func _depois_da_venda(quantidade: int, valor: int) -> void:
+	_cumprir_dica("vendeu")
+	var de := _hud.deposito.ponto_central() if _hud.deposito.aberta() else _hud.ponto_do_alvo("deposito")
+	_hud.voar(Estilo.icone("moeda"), de, "moedas", clampi(valor / 3, 3, 8))
+	_hud.mostrar_aviso("Vendeu %d por %s." % [quantidade, _moedas_por_extenso(valor)])
 	_atualizar_interface()
+	_salvar()
 
 
 func _total_colhido() -> int:
-	var total := 0
-	for id: String in _culturas:
-		total += _fazenda.quantidade_colhida(id)
-	return total
+	return _fazenda.ocupacao_do_deposito()
 
 
-func _valor_da_colheita() -> int:
-	var total := 0
-	for id: String in _culturas:
-		total += _fazenda.quantidade_colhida(id) * _fazenda.preco_de_venda(id)
-	return total
-
-
-## Uma linha por cultura para o seletor de sementes e a colheita guardada.
+## Uma linha por cultura para o seletor de sementes e o depósito.
 func _resumo_das_culturas() -> Array:
 	var lista: Array = []
 	for id: String in _culturas:
@@ -947,23 +1216,61 @@ func _resumo_das_culturas() -> Array:
 			"nome": _nome_da_cultura(id),
 			"sementes": maxi(0, _sementes_livres(id)),
 			"colhido": _fazenda.quantidade_colhida(id),
+			"quantidade": _fazenda.quantidade_colhida(id),
+			"preco": _fazenda.preco_de_venda(id),
 			"foto": _foto_madura(id),
 		})
 	return lista
 
 
+## O histórico de Farm, com uma frase pronta em cada transação.
+func _historico_com_texto() -> Array:
+	var lista: Array = []
+	for transacao: Dictionary in _fazenda.historico:
+		var item := transacao.duplicate()
+		var quantidade := int(transacao.get("quantidade", 0))
+		var cultura := String(transacao.get("cultura", ""))
+		match String(transacao.get("tipo", "")):
+			Farm.TIPO_COMPRA:
+				item["texto"] = "Comprou %d de semente de %s" % [quantidade, _nome_minusculo(cultura)]
+			Farm.TIPO_PLANTIO:
+				item["texto"] = "Plantou %s" % _nome_minusculo(cultura)
+			Farm.TIPO_COLHEITA:
+				item["texto"] = "Colheu %d de %s (+%d XP)" % [quantidade, _nome_minusculo(cultura), int(transacao.get("xp", 0))]
+			Farm.TIPO_VENDA:
+				item["texto"] = "Vendeu %d de %s" % [quantidade, _nome_minusculo(cultura)] if cultura != "" \
+						else "Vendeu tudo do depósito (%d)" % quantidade
+			Farm.TIPO_TILE:
+				var vigor := -int(transacao.get("vigor", 0))
+				item["texto"] = "Preparou um tile de terra" + (" (%d de Vigor)" % vigor if vigor > 0 else " (grátis)")
+			Farm.TIPO_EXPANSAO:
+				item["texto"] = "Comprou o %s" % _fazenda.nome_do_terreno(String(transacao.get("terreno", ""))).to_lower()
+			_:
+				item["texto"] = String(transacao.get("tipo", ""))
+		lista.append(item)
+	return lista
+
+
 func _atualizar_interface() -> void:
-	_hud.atualizar_recursos(
-		_fazenda.moedas,
-		_fazenda.quantidade_de_sementes(_cultura_escolhida),
-		_total_colhido(),
-		_valor_da_colheita()
-	)
-	_hud.atualizar_culturas(_resumo_das_culturas(), _cultura_escolhida)
-	_hud.loja.atualizar_saldo(_fazenda.moedas)
-	_hud.atualizar_passos([_fazenda.tiles_colocados > 0, _plantou, _cresceu, _colheu, _vendeu, _comprou])
+	_hud.atualizar_recursos({
+		"moedas": _fazenda.moedas,
+		"gemas": _fazenda.gemas,
+		"nivel": _fazenda.nivel,
+		"xp": _fazenda.xp,
+		"xp_para_subir": _fazenda.xp_para_subir(),
+		"vigor": _fazenda.vigor(_relogio),
+		"vigor_maximo": _fazenda.vigor_maximo(),
+		"proximo_vigor_s": _fazenda.segundos_para_o_proximo_vigor(_relogio),
+		"deposito": _fazenda.ocupacao_do_deposito(),
+		"capacidade": _fazenda.capacidade_do_deposito(),
+	})
+	var resumo := _resumo_das_culturas()
+	_hud.atualizar_culturas(resumo, _cultura_escolhida)
+	_hud.loja.atualizar_saldo(_fazenda.moedas, _fazenda.gemas, _fazenda.nivel)
+	_hud.deposito.atualizar(resumo, _fazenda.capacidade_do_deposito(), _historico_com_texto())
 	_hud.definir_ferramenta(NOMES_DAS_FERRAMENTAS[_ferramenta], _dica_da_ferramenta())
 	_hud.definir_cancelar_visivel(_ocupado())
+	_hud.definir_colher_tudo(_maduras_sem_ordem().size())
 
 
 func _animar_grade(alvo: float) -> void:
@@ -1033,14 +1340,248 @@ func _ponto_no_chao(ponto_da_tela: Vector2) -> Vector3:
 
 ## Passeio livre: o personagem vai até o ponto, sem ordem na fila.
 func _andar_ate(ponto: Vector3) -> void:
-	var destino := Vector3(
-		clampf(ponto.x, _fazendeiro.limite_minimo.x, _fazendeiro.limite_maximo.x),
-		0.0,
-		clampf(ponto.z, _fazendeiro.limite_minimo.y, _fazendeiro.limite_maximo.y)
-	)
+	var destino := _prender_na_area(ponto)
 	_marcador_do_destino.position = Vector3(destino.x, 0.035, destino.z)
 	_marcador_do_destino.visible = true
-	_fazendeiro.ir_para(destino)
+	_fazendeiro.seguir(_caminho_ate(destino, _casa_do_ponto(destino)))
+
+
+func _casa_do_ponto(ponto: Vector3) -> Vector2i:
+	return Vector2i(floori(ponto.x / _tamanho), floori(ponto.z / _tamanho))
+
+
+## Verdadeiro se o personagem não deve pisar na casa: tem plantação nela.
+func _casa_bloqueada(casa: Vector2i) -> bool:
+	return _fazenda.estado_da_casa(casa) == Farm.Estado.PLANTADO
+
+
+## Pontos por onde o personagem passa para chegar a `destino` sem pisar na
+## plantação. `alvo` é a casa da ordem (ou a do destino, no passeio): ela e a
+## casa onde ele está valem como livres. Sem caminho, vai em linha reta.
+func _caminho_ate(destino: Vector3, alvo: Vector2i) -> Array[Vector3]:
+	var partida := _casa_do_ponto(_fazendeiro.position)
+	var chegada := _casa_do_ponto(_prender_na_area(destino))
+	var limites := _fazenda.limites_da_area().grow(1)
+	var livre := func(casa: Vector2i) -> bool:
+		return limites.has_point(casa) and _fazenda.dentro_da_area(casa) and not _casa_bloqueada(casa)
+	var casas := Caminho.achar(partida, chegada, livre)
+	var pontos: Array[Vector3] = [_fazendeiro.position]
+	for i in range(1, casas.size() - 1):
+		pontos.append(_centro_da_casa(casas[i]))
+	pontos.append(destino)
+	if casas.is_empty():
+		return [destino]
+	var bloqueada := func(casa: Vector2i) -> bool:
+		return casa != partida and casa != alvo and casa != chegada and _casa_bloqueada(casa)
+	var curto := Caminho.encurtar(pontos, _tamanho, bloqueada)
+	curto.remove_at(0)
+	return curto
+
+
+## O ponto permitido mais próximo: dentro dos terrenos do jogador, com a
+## folga do passeio até a cerca.
+func _prender_na_area(ponto: Vector3) -> Vector3:
+	var folga := maxf(0.0, FOLGA_DA_CERCA - FOLGA_DO_PASSEIO)
+	var melhor := ponto
+	var menor := INF
+	for id in _fazenda.terrenos_do_jogador():
+		var casas := _fazenda.retangulo_do_terreno(id)
+		var minimo := Vector2(casas.position) * _tamanho - Vector2(folga, folga)
+		var maximo := Vector2(casas.end) * _tamanho + Vector2(folga, folga)
+		var preso := Vector3(clampf(ponto.x, minimo.x, maximo.x), 0.0, clampf(ponto.z, minimo.y, maximo.y))
+		var distancia := Vector2(preso.x - ponto.x, preso.z - ponto.z).length_squared()
+		if distancia < menor:
+			menor = distancia
+			melhor = preso
+	return melhor
+
+
+# --- Terrenos vizinhos e expansão ---
+
+## Id do terreno à venda que contém a casa, ou vazio.
+func _terreno_a_venda_em(casa: Vector2i) -> String:
+	if _fazenda.dentro_da_area(casa):
+		return ""
+	for id in _fazenda.terrenos_a_venda():
+		if _fazenda.retangulo_do_terreno(id).has_point(casa):
+			return id
+	return ""
+
+
+## Toque num terreno vizinho: mostra o custo e pergunta, ou diz o que falta.
+func _pedir_compra_do_terreno(id: String) -> void:
+	if _hud.tem_janela_aberta():
+		return
+	var custo := _fazenda.custo_da_expansao()
+	var nome := _fazenda.nome_do_terreno(id)
+	var consulta := _fazenda.pode_comprar_terreno(id, _relogio)
+	if not consulta["ok"]:
+		_hud.mostrar_aviso("%s: %s, %d de Vigor, nível %d. %s" % [
+			nome, _moedas_por_extenso(int(custo["moedas"])), int(custo["vigor"]), int(custo["nivel"]),
+			_texto_da_recusa(consulta, "expansao"),
+		])
+		return
+	var casas := _fazenda.retangulo_do_terreno(id)
+	_ao_confirmar = _ao_responder_compra_do_terreno.bind(id)
+	_hud.pedir_confirmacao(
+		"Comprar o %s?" % nome.to_lower(),
+		"Custa %s e %d de Vigor. Sua área cresce %d x %d casas e a cerca passa a contornar o terreno novo." \
+				% [_moedas_por_extenso(int(custo["moedas"])), int(custo["vigor"]), casas.size.x, casas.size.y],
+		"Comprar",
+		"placa",
+		false
+	)
+
+
+func _ao_responder_compra_do_terreno(aceitou: bool, id: String) -> void:
+	if aceitou:
+		_comprar_terreno(id)
+
+
+func _comprar_terreno(id: String) -> void:
+	var resultado := _fazenda.comprar_terreno(id, _relogio, _novo_id())
+	if not resultado["ok"]:
+		_hud.mostrar_aviso(_texto_da_recusa(resultado, "expansao"))
+		return
+	var casas := _fazenda.retangulo_do_terreno(id)
+	# O terreno ganha cor aos poucos, a cerca muda de lugar e a câmera abre.
+	var tween := create_tween()
+	tween.tween_method(func(valor: float) -> void: _pintar_dono(casas, valor), 0.0, 1.0, 0.9) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	for x in range(casas.position.x, casas.end.x):
+		for y in range(casas.position.y, casas.end.y):
+			if (x + y) % 2 == 0:
+				_soltar_poeira(_centro_da_casa(Vector2i(x, y)))
+	_atualizar_cerca()
+	_atualizar_placas()
+	_enquadrar_area()
+	_cumprir_dica("expandiu")
+	_hud.mostrar_aviso("O %s agora é seu. Já dá para preparar terra nele." % _fazenda.nome_do_terreno(id).to_lower())
+	_atualizar_interface()
+	_salvar()
+
+
+## Uma placa "À venda" com o preço no meio de cada terreno que dá para comprar,
+## e o contorno dele no chão.
+func _atualizar_placas() -> void:
+	for id: String in _placas:
+		(_placas[id] as Node3D).queue_free()
+	_placas.clear()
+	var custo := _fazenda.custo_da_expansao()
+	for id in _fazenda.terrenos_a_venda():
+		if not _fazenda.pode_comprar_terreno(id, _relogio)["ok"] \
+				and _fazenda.pode_comprar_terreno(id, _relogio)["motivo"] == Farm.RECUSA_TERRENO_DISTANTE:
+			continue
+		var casas := _fazenda.retangulo_do_terreno(id)
+		var centro := Vector3(
+			(casas.position.x + casas.size.x * 0.5) * _tamanho, 0.0, (casas.position.y + casas.size.y * 0.5) * _tamanho
+		)
+		var raiz := Node3D.new()
+		raiz.name = "Terreno_" + id
+		raiz.position = centro
+		add_child(raiz)
+
+		var material := ShaderMaterial.new()
+		material.shader = SHADER_MARCADOR
+		material.set_shader_parameter("cor", Color(1.0, 1.0, 1.0, 0.55))
+		material.set_shader_parameter("preenchimento", 0.06)
+		material.set_shader_parameter("raio", 0.12)
+		var plano := PlaneMesh.new()
+		plano.size = Vector2(casas.size) * _tamanho - Vector2(0.5, 0.5)
+		var contorno := MeshInstance3D.new()
+		contorno.mesh = plano
+		contorno.material_override = material
+		contorno.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		contorno.position.y = 0.03
+		raiz.add_child(contorno)
+
+		var placa := Sprite3D.new()
+		placa.texture = Estilo.icone("placa")
+		placa.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		placa.shaded = false
+		placa.pixel_size = 1.5 / 128.0
+		placa.position.y = 0.75
+		placa.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		raiz.add_child(placa)
+
+		var texto := Label3D.new()
+		texto.text = "À venda\n%d moedas · nível %d" % [int(custo["moedas"]), int(custo["nivel"])]
+		texto.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		texto.no_depth_test = true
+		texto.font = Estilo.fonte_forte()
+		texto.font_size = 36
+		texto.outline_size = 12
+		texto.modulate = Color("fff4e0")
+		texto.outline_modulate = Color("4a2e1a")
+		texto.pixel_size = 0.011
+		texto.position.y = 2.55
+		raiz.add_child(texto)
+		_placas[id] = raiz
+
+
+## Leva a câmera para o meio da área do jogador, com ela inteira no quadro.
+func _enquadrar_area() -> void:
+	var casas := _fazenda.limites_da_area()
+	var centro := Vector3(
+		(casas.position.x + casas.size.x * 0.5) * _tamanho, 0.0, (casas.position.y + casas.size.y * 0.5) * _tamanho
+	)
+	_suporte_da_camera.configurar(centro, maxf(casas.size.x, casas.size.y) * _tamanho)
+
+
+# --- Dicas da primeira sessão ---
+
+func _cumprir_dica(nome: String) -> void:
+	if _dicas.get(nome, false):
+		return
+	_dicas[nome] = true
+	_salvar()
+
+
+## Uma dica curta por vez, no próprio cenário: aponta para o lugar onde está o
+## próximo passo (preparar, plantar, colher, vender, comprar semente). Cada
+## dica some de vez quando o jogador faz o que ela pede.
+func _atualizar_dica() -> void:
+	if _demonstracao or _hud.tem_janela_aberta() or _dicas.get("comprou", false):
+		_hud.esconder_dica()
+		return
+	var acima_do_personagem := _camera.unproject_position(_fazendeiro.global_position + Vector3.UP * 2.1)
+	if not _dicas.get("terra", false):
+		if _ferramenta == Ferramenta.TERRA:
+			_hud.mostrar_dica("Toque no chão para preparar a terra", acima_do_personagem)
+		else:
+			_hud.mostrar_dica("Escolha a Terra", _hud.ponto_do_botao("terra"))
+	elif not _dicas.get("plantou", false):
+		var vazia := _primeira_casa(Farm.Estado.TERRA)
+		if vazia == SEM_CASA or _ocupado():
+			_hud.esconder_dica()
+		else:
+			_hud.mostrar_dica("Toque na terra para plantar", _camera.unproject_position(_centro_da_casa(vazia) + Vector3.UP * 0.4))
+	elif not _dicas.get("colheu", false):
+		var maduras := _maduras_sem_ordem()
+		if maduras.is_empty():
+			_hud.esconder_dica()
+		else:
+			var altura := _altura_madura(_dados_da_cultura(_fazenda.cultura_da_casa(maduras[0]))) + 1.25
+			_hud.mostrar_dica("Pronto! Toque para colher", _camera.unproject_position(_centro_da_casa(maduras[0]) + Vector3.UP * altura))
+	elif not _dicas.get("vendeu", false):
+		if _fazenda.ocupacao_do_deposito() > 0:
+			_hud.mostrar_dica("Venda a colheita no depósito", _hud.ponto_do_botao("deposito"))
+		else:
+			_hud.esconder_dica()
+	else:
+		_hud.mostrar_dica("Compre mais sementes na loja", _hud.ponto_do_botao("loja"))
+
+
+## Primeira casa com tile no estado pedido, na ordem de leitura. SEM_CASA se
+## não tem.
+func _primeira_casa(estado: Farm.Estado) -> Vector2i:
+	var melhor := SEM_CASA
+	for casa in _fazenda.casas_com_terra():
+		if _fazenda.estado_da_casa(casa) != estado or _tem_ordem_na_casa(casa):
+			continue
+		if melhor == SEM_CASA or casa.y < melhor.y or (casa.y == melhor.y and casa.x < melhor.x):
+			melhor = casa
+	return melhor
 
 
 ## Põe um selo com a foto da cultura acima de cada tile maduro e tira dos que
@@ -1088,11 +1629,15 @@ func _atualizar_fantasma() -> void:
 				cor = COR_VALIDO if _recusa_ao_pedir(ACAO_PLANTAR, _casa_em_foco) == "" else COR_INVALIDO
 				preenchimento = 0.30
 				mostrar = tem_tile
+			Ferramenta.COLHER:
+				cor = COR_VALIDO if _recusa_ao_pedir(ACAO_COLHER, _casa_em_foco) == "" else COR_INVALIDO
+				preenchimento = 0.30
+				mostrar = _fazenda.estado_da_casa(_casa_em_foco) == Farm.Estado.PLANTADO
 			Ferramenta.MOVER:
 				if _origem_do_movimento == SEM_CASA:
 					cor = COR_ORIGEM
 					preenchimento = 0.30
-					mostrar = tem_tile and not _tem_ordem_na_casa(_casa_em_foco)
+					mostrar = tem_tile
 				else:
 					var cabe := _recusa_ao_pedir(ACAO_MOVER, _origem_do_movimento, _casa_em_foco) == ""
 					cor = COR_VALIDO if cabe else COR_INVALIDO
@@ -1161,8 +1706,9 @@ func _centro_da_casa(casa: Vector2i) -> Vector3:
 	return Vector3((casa.x + 0.5) * _tamanho, 0.0, (casa.y + 0.5) * _tamanho)
 
 
-func _lado_da_area() -> Vector2:
-	return Vector2(_fazenda.colunas, _fazenda.linhas) * _tamanho
+## Retângulo de casas em metros (x e z).
+func _em_metros(casas: Rect2i) -> Rect2:
+	return Rect2(Vector2(casas.position) * _tamanho, Vector2(casas.size) * _tamanho)
 
 
 ## Ponto na borda do tile onde o personagem para para trabalhar. Prefere um lado
@@ -1264,12 +1810,29 @@ func _animar_terra(casa: Vector2i, entrando: bool) -> void:
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
-func _pintar_casa(casa: Vector2i, valor: float) -> void:
+## Pinta a terra da casa no canal R da máscara. `enviar` falso deixa para
+## mandar a textura depois, quando são muitas casas de uma vez.
+func _pintar_casa(casa: Vector2i, valor: float, enviar: bool = true) -> void:
 	var base := (casa - _canto_da_mascara) * TEXELS_POR_CASA
 	for dx in TEXELS_POR_CASA:
 		for dy in TEXELS_POR_CASA:
-			_imagem_do_solo.set_pixel(base.x + dx, base.y + dy, Color(valor, 0.0, 0.0))
-	_textura_do_solo.update(_imagem_do_solo)
+			var cor := _imagem_do_solo.get_pixel(base.x + dx, base.y + dy)
+			cor.r = valor
+			_imagem_do_solo.set_pixel(base.x + dx, base.y + dy, cor)
+	if enviar:
+		_textura_do_solo.update(_imagem_do_solo)
+
+
+## Pinta o terreno como do jogador no canal G da máscara (de 0 a 1).
+func _pintar_dono(casas: Rect2i, valor: float, enviar: bool = true) -> void:
+	var base := (casas.position - _canto_da_mascara) * TEXELS_POR_CASA
+	for dx in casas.size.x * TEXELS_POR_CASA:
+		for dy in casas.size.y * TEXELS_POR_CASA:
+			var cor := _imagem_do_solo.get_pixel(base.x + dx, base.y + dy)
+			cor.g = valor
+			_imagem_do_solo.set_pixel(base.x + dx, base.y + dy, cor)
+	if enviar:
+		_textura_do_solo.update(_imagem_do_solo)
 
 
 func _soltar_poeira(posicao: Vector3) -> void:
@@ -1347,90 +1910,74 @@ func _montar_ambiente() -> void:
 	add_child(sol)
 
 
-## Chão único. A máscara cobre a área jogável inteira, com uma margem, e começa
-## vazia: cada tile colocado pinta a sua casa.
+## Chão único. A máscara cobre o mapa inteiro (os terrenos do jogador e os que
+## estão à venda), com uma margem. Começa sem terra: cada tile colocado pinta a
+## sua casa. Os terrenos do jogador já vêm marcados como dele.
 func _montar_chao() -> void:
-	_canto_da_mascara = -Vector2i(MARGEM_DA_MASCARA, MARGEM_DA_MASCARA)
-	var casas_na_mascara := Vector2i(_fazenda.colunas, _fazenda.linhas) \
-			+ Vector2i(MARGEM_DA_MASCARA, MARGEM_DA_MASCARA) * 2
+	var mapa := _fazenda.limites_do_mapa()
+	_canto_da_mascara = mapa.position - Vector2i(MARGEM_DA_MASCARA, MARGEM_DA_MASCARA)
+	var casas_na_mascara := mapa.size + Vector2i(MARGEM_DA_MASCARA, MARGEM_DA_MASCARA) * 2
 
 	_imagem_do_solo = Image.create_empty(
 		casas_na_mascara.x * TEXELS_POR_CASA,
 		casas_na_mascara.y * TEXELS_POR_CASA,
 		false,
-		Image.FORMAT_R8
+		Image.FORMAT_RGB8
 	)
 	_imagem_do_solo.fill(Color(0.0, 0.0, 0.0))
+	for id in _fazenda.terrenos_do_jogador():
+		_pintar_dono_sem_textura(_fazenda.retangulo_do_terreno(id))
 	_textura_do_solo = ImageTexture.create_from_image(_imagem_do_solo)
 
-	var material := ShaderMaterial.new()
-	material.shader = SHADER_CHAO
-	material.set_shader_parameter("mascara_solo", _textura_do_solo)
-	material.set_shader_parameter("origem_grade", Vector2(_canto_da_mascara) * _tamanho)
-	material.set_shader_parameter("tamanho_grade", Vector2(casas_na_mascara) * _tamanho)
+	_material_do_chao = ShaderMaterial.new()
+	_material_do_chao.shader = SHADER_CHAO
+	_material_do_chao.set_shader_parameter("mascara_solo", _textura_do_solo)
+	_material_do_chao.set_shader_parameter("origem_grade", Vector2(_canto_da_mascara) * _tamanho)
+	_material_do_chao.set_shader_parameter("tamanho_grade", Vector2(casas_na_mascara) * _tamanho)
 	var passo := _tamanho / float(PLANTAS_POR_LADO)
-	material.set_shader_parameter("passo_sulco", passo)
-	material.set_shader_parameter("deslocamento_sulco", passo * 0.5)
+	_material_do_chao.set_shader_parameter("passo_sulco", passo)
+	_material_do_chao.set_shader_parameter("deslocamento_sulco", passo * 0.5)
 
 	var plano := PlaneMesh.new()
-	plano.size = Vector2(120.0, 120.0)
+	plano.size = Vector2(140.0, 140.0)
 
 	var chao := MeshInstance3D.new()
 	chao.name = "Chao"
 	chao.mesh = plano
-	chao.material_override = material
+	chao.material_override = _material_do_chao
 	chao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var lado := _lado_da_area()
-	chao.position = Vector3(lado.x * 0.5, 0.0, lado.y * 0.5)
+	var centro := _em_metros(mapa).get_center()
+	chao.position = Vector3(centro.x, 0.0, centro.y)
 	add_child(chao)
 
 
-## Cerca baixa em volta da área jogável, para ela ficar visível.
+## Marca o terreno como do jogador antes de a textura existir.
+func _pintar_dono_sem_textura(casas: Rect2i) -> void:
+	var base := (casas.position - _canto_da_mascara) * TEXELS_POR_CASA
+	_imagem_do_solo.fill_rect(Rect2i(base, casas.size * TEXELS_POR_CASA), Color(0.0, 1.0, 0.0))
+
+
+## Flores, pedras, arbustos e árvores em volta do mapa.
+func _montar_cenario() -> void:
+	_cenario = Cenario.new()
+	_cenario.name = "Cenario"
+	add_child(_cenario)
+	_cenario.montar(_em_metros(_fazenda.limites_do_mapa()))
+
+
+## Cerca baixa que segue o contorno dos terrenos do jogador.
 func _montar_cerca() -> void:
-	var raiz := Node3D.new()
-	raiz.name = "Cerca"
-	add_child(raiz)
+	_cerca = Cerca.new()
+	_cerca.name = "Cerca"
+	add_child(_cerca)
+	_atualizar_cerca()
 
-	var madeira := ShaderMaterial.new()
-	madeira.shader = SHADER_COR
-	madeira.set_shader_parameter("cor", Color(0.74, 0.55, 0.36))
 
-	var malha_do_poste := BoxMesh.new()
-	malha_do_poste.size = Vector3(0.14, 0.62, 0.14)
-	var malha_da_tabua := BoxMesh.new()
-	malha_da_tabua.size = Vector3(1.0, 0.09, 0.05)
-
-	var lado := _lado_da_area()
-	var minimo := Vector3(-FOLGA_DA_CERCA, 0.0, -FOLGA_DA_CERCA)
-	var maximo := Vector3(lado.x + FOLGA_DA_CERCA, 0.0, lado.y + FOLGA_DA_CERCA)
-	var cantos: Array[Vector3] = [
-		minimo,
-		Vector3(maximo.x, 0.0, minimo.z),
-		maximo,
-		Vector3(minimo.x, 0.0, maximo.z),
-	]
-	for i in cantos.size():
-		var de := cantos[i]
-		var ate := cantos[(i + 1) % cantos.size()]
-		var trechos := maxi(1, roundi(de.distance_to(ate) / _tamanho))
-		for t in trechos:
-			var inicio := de.lerp(ate, float(t) / float(trechos))
-			var fim := de.lerp(ate, float(t + 1) / float(trechos))
-
-			var poste := MeshInstance3D.new()
-			poste.mesh = malha_do_poste
-			poste.material_override = madeira
-			poste.position = inicio + Vector3.UP * 0.31
-			raiz.add_child(poste)
-
-			for altura: float in [0.26, 0.48]:
-				var tabua := MeshInstance3D.new()
-				tabua.mesh = malha_da_tabua
-				tabua.material_override = madeira
-				tabua.position = (inicio + fim) * 0.5 + Vector3.UP * altura
-				tabua.scale.x = inicio.distance_to(fim)
-				tabua.rotation.y = atan2(-(fim.z - inicio.z), fim.x - inicio.x)
-				raiz.add_child(tabua)
+func _atualizar_cerca() -> void:
+	var retangulos: Array[Rect2i] = []
+	for id in _fazenda.terrenos_do_jogador():
+		retangulos.append(_fazenda.retangulo_do_terreno(id))
+	_cerca.montar(retangulos, _tamanho, FOLGA_DA_CERCA)
 
 
 func _montar_grade_e_marcadores() -> void:
@@ -1439,15 +1986,19 @@ func _montar_grade_e_marcadores() -> void:
 	_material_da_grade.shader = SHADER_GRADE
 	_material_da_grade.set_shader_parameter("tamanho_da_casa", _tamanho)
 	_material_da_grade.set_shader_parameter("opacidade", 0.0)
-	var lado := _lado_da_area()
+	# A grade cobre o mapa todo e só aparece onde o terreno é do jogador.
+	_material_da_grade.set_shader_parameter("mascara_solo", _textura_do_solo)
+	_material_da_grade.set_shader_parameter("origem_grade", _material_do_chao.get_shader_parameter("origem_grade"))
+	_material_da_grade.set_shader_parameter("tamanho_grade", _material_do_chao.get_shader_parameter("tamanho_grade"))
+	var mapa := _em_metros(_fazenda.limites_do_mapa())
 	var plano := PlaneMesh.new()
-	plano.size = lado + Vector2(0.06, 0.06)
+	plano.size = mapa.size + Vector2(0.06, 0.06)
 	var grade := MeshInstance3D.new()
 	grade.name = "Grade"
 	grade.mesh = plano
 	grade.material_override = _material_da_grade
 	grade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	grade.position = Vector3(lado.x * 0.5, 0.02, lado.y * 0.5)
+	grade.position = Vector3(mapa.get_center().x, 0.02, mapa.get_center().y)
 	add_child(grade)
 
 	_raiz_dos_marcadores = Node3D.new()
@@ -1486,14 +2037,13 @@ func _montar_grade_e_marcadores() -> void:
 	add_child(_raiz_das_plantas)
 
 
-## Câmera em órbita. Começa com a área jogável inteira no quadro.
+## Câmera em órbita. Começa com a área do jogador inteira no quadro.
 func _montar_camera() -> void:
-	var lado := _lado_da_area()
 	_suporte_da_camera = CameraRig.new()
 	_suporte_da_camera.name = "SuporteDaCamera"
 	_suporte_da_camera.seguir = _fazendeiro
 	add_child(_suporte_da_camera)
-	_suporte_da_camera.configurar(Vector3(lado.x * 0.5, 0.0, lado.y * 0.5), maxf(lado.x, lado.y))
+	_enquadrar_area()
 	_camera = _suporte_da_camera.camera
 	_camera.make_current()
 
@@ -1503,13 +2053,12 @@ func _montar_fazendeiro() -> void:
 	_fazendeiro = Farmer.new()
 	_fazendeiro.name = "Fazendeiro"
 	_fazendeiro.velocidade = float(personagem.get("velocidade_m_s", 3.0))
-	var lado := _lado_da_area()
-	_fazendeiro.position = Vector3(lado.x * 0.5 + _tamanho * 0.5, 0.0, lado.y * 0.5 + _tamanho * 0.5)
+	var inicial := _em_metros(_fazenda.retangulo_do_terreno(Farm.ID_DO_TERRENO_INICIAL))
+	_fazendeiro.position = Vector3(inicial.get_center().x + _tamanho * 0.5, 0.0, inicial.get_center().y + _tamanho * 0.5)
 	_fazendeiro.rotation.y = deg_to_rad(45.0)
-	# Ele anda livre até perto da cerca, e não passa dela.
-	var folga := maxf(0.0, FOLGA_DA_CERCA - FOLGA_DO_PASSEIO)
-	_fazendeiro.limite_minimo = Vector2(-folga, -folga)
-	_fazendeiro.limite_maximo = lado + Vector2(folga, folga)
+	# Ele anda livre até perto da cerca, não passa dela e não pisa na plantação.
+	_fazendeiro.prender = _prender_na_area
+	_fazendeiro.pode_pisar = func(ponto: Vector3) -> bool: return not _casa_bloqueada(_casa_do_ponto(ponto))
 	_fazendeiro.chegou.connect(_ao_chegar)
 	add_child(_fazendeiro)
 
@@ -1529,7 +2078,10 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.pediu_ferramenta.connect(_ao_pedir_ferramenta)
 	_hud.pediu_semente.connect(_escolher_semente)
 	_hud.pediu_loja.connect(_abrir_loja)
-	_hud.pediu_venda.connect(_ao_pedir_venda)
+	_hud.pediu_deposito.connect(_abrir_deposito)
+	_hud.pediu_colher_tudo.connect(_ao_pedir_colher_tudo)
+	_hud.deposito.pediu_venda.connect(_ao_pedir_venda)
+	_hud.deposito.pediu_venda_total.connect(_ao_pedir_venda_total)
 	_hud.pediu_cancelar.connect(_cancelar_tudo)
 	_hud.pediu_camera.connect(_ao_pedir_camera)
 	_hud.respondeu_confirmacao.connect(_ao_responder_confirmacao)
@@ -1554,6 +2106,8 @@ func _itens_da_loja(dados_da_loja: Dictionary, culturas: Dictionary) -> Array:
 			item["preco"] = _fazenda.preco_da_semente(id)
 			item["tempo_s"] = float(cultura.get("tempo_crescimento_s", 0.0))
 			item["colheita"] = int(cultura.get("colheita_por_tile", 0))
+			item["xp"] = _fazenda.xp_da_colheita(id)
+			item["nivel_minimo"] = _fazenda.nivel_minimo(id)
 			var nomes: Array = []
 			var fases: Array = cultura.get("fases", [])
 			for fase: Dictionary in fases:
@@ -1641,10 +2195,14 @@ func _rodar_demonstracao() -> void:
 	_tem_foco = false
 	await _esperar_ficar_livre()
 
-	# Vender: o milho colhido vira moedas.
+	# Vender: abre o depósito e vende tudo de uma vez.
 	await _esperar(1.2)
-	_ao_pedir_venda()
+	_abrir_deposito()
+	await _esperar(1.8)
+	_hud.deposito.vender_tudo()
 	await _esperar(1.6)
+	_hud.deposito.fechar()
+	await _esperar(0.6)
 
 	# Excluir: o tile que sobrou, ainda com milho, some de vez.
 	await _esperar(0.5)

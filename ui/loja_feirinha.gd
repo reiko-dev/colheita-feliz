@@ -27,6 +27,7 @@ var _itens: Array = []
 var _miniaturas: Dictionary = {}
 var _moedas := 0
 var _gemas := 0
+var _nivel := 1
 var _aba := "Sementes"
 var _filtro := "Todas"
 var _selecionado := ""
@@ -181,12 +182,16 @@ func definir_miniaturas(id: String, texturas: Array) -> void:
 	_reconstruir()
 
 
-func atualizar_saldo(moedas: int, gemas: int = 0) -> void:
+func atualizar_saldo(moedas: int, gemas: int = 0, nivel: int = 1) -> void:
+	var mudou_de_nivel := nivel != _nivel
 	_moedas = moedas
 	_gemas = gemas
+	_nivel = nivel
 	_rotulo_moedas.text = str(moedas)
 	_rotulo_gemas.text = str(gemas)
-	if visible:
+	if mudou_de_nivel:
+		_reconstruir()
+	elif visible:
 		_montar_detalhe()
 
 
@@ -225,7 +230,7 @@ func quantidade() -> int:
 ## Mesmo efeito de tocar em Comprar. A demonstração usa isso.
 func confirmar_compra() -> void:
 	var item := _item(_selecionado)
-	if item.is_empty() or not item.get("disponivel", false):
+	if item.is_empty() or not item.get("disponivel", false) or _falta_nivel(item):
 		return
 	pediu_compra.emit(_selecionado, _quantidade)
 
@@ -407,10 +412,11 @@ func _criar_card(item: Dictionary) -> Control:
 	moldura.custom_minimum_size.y = 100.0
 	coluna.add_child(moldura)
 	var figura := Estilo.imagem(_miniatura(id, -1), 92.0)
-	if not disponivel:
+	var falta_nivel := disponivel and _falta_nivel(item)
+	if not disponivel or falta_nivel:
 		figura.modulate = Color(1.0, 1.0, 1.0, 0.55)
 	moldura.add_child(figura)
-	if not disponivel:
+	if not disponivel or falta_nivel:
 		var tranca := Estilo.painel(Estilo.caixa(Color(0.16, 0.14, 0.09, 0.55), 14))
 		tranca.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		moldura.add_child(tranca)
@@ -422,7 +428,7 @@ func _criar_card(item: Dictionary) -> Control:
 		var cadeado := Estilo.imagem(Estilo.icone("cadeado"), 36.0)
 		cadeado.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		coluna_da_tranca.add_child(cadeado)
-		var em_breve := Estilo.rotulo("Em breve", 14, Color.WHITE, true)
+		var em_breve := Estilo.rotulo("Nível %d" % int(item.get("nivel_minimo", 1)) if falta_nivel else "Em breve", 14, Color.WHITE, true)
 		em_breve.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		coluna_da_tranca.add_child(em_breve)
 
@@ -518,6 +524,7 @@ func _montar_detalhe() -> void:
 	_detalhe.add_child(numeros)
 	_numero(numeros, "Cresce em", _tempo_por_extenso(float(item.get("tempo_s", 0.0))), false)
 	_numero(numeros, "Colhe", "%d por tile" % int(item.get("colheita", 0)), false)
+	_numero(numeros, "XP", "+%d" % int(item.get("xp", 0)), false)
 	_numero(numeros, "Cada uma", _moedas_por_extenso(preco), true)
 
 	var espaco := Control.new()
@@ -562,7 +569,10 @@ func _montar_detalhe() -> void:
 	var total := preco * _quantidade
 	var comprar := Estilo.botao_de_texto("", Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE)
 	comprar.custom_minimum_size.y = 52.0
-	if total > _moedas:
+	if _falta_nivel(item):
+		comprar.text = "Libera no nível %d" % int(item.get("nivel_minimo", 1))
+		comprar.disabled = true
+	elif total > _moedas:
 		comprar.text = "Faltam %s" % _moedas_por_extenso(total - _moedas)
 		comprar.disabled = true
 	else:
@@ -589,6 +599,11 @@ func _numero(pai: Control, titulo: String, valor: String, destaque: bool) -> voi
 
 
 # --- Apoio ---
+
+## Verdadeiro se a semente pede um nível maior que o do jogador.
+func _falta_nivel(item: Dictionary) -> bool:
+	return int(item.get("nivel_minimo", 1)) > _nivel
+
 
 func _item(id: String) -> Dictionary:
 	for item: Dictionary in _itens:

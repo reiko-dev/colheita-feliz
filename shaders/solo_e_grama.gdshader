@@ -1,8 +1,10 @@
 shader_type spatial;
 // Chão contínuo: grama e terra arada no mesmo plano, sem degrau.
-// A terra vem de uma máscara com um punhado de texels por tile. A filtragem
-// linear une tiles vizinhos sozinha: não existe sulco nem borda entre eles,
-// só o contorno externo, arredondado e irregular.
+// A terra vem do canal R de uma máscara com um punhado de texels por tile. A
+// filtragem linear une tiles vizinhos sozinha: não existe sulco nem borda
+// entre eles, só o contorno externo, arredondado e irregular.
+// O canal G da mesma máscara diz o que é do jogador: fora dos terrenos dele o
+// chão fica dessaturado e com uma névoa leve, e ganha cor quando é comprado.
 render_mode specular_disabled, ambient_light_disabled;
 
 uniform sampler2D mascara_solo : filter_linear, repeat_disable, hint_default_black;
@@ -21,6 +23,11 @@ uniform vec3 terra_clara : source_color = vec3(0.55, 0.36, 0.23);
 // Distância entre as linhas de plantio e deslocamento da primeira, em metros.
 uniform float passo_sulco = 0.6667;
 uniform float deslocamento_sulco = 0.3333;
+
+group_uniforms vizinhos;
+uniform vec3 cor_da_nevoa : source_color = vec3(0.78, 0.88, 0.80);
+uniform float dessaturar : hint_range(0.0, 1.0) = 0.45;
+uniform float nevoa : hint_range(0.0, 1.0) = 0.2;
 
 group_uniforms luz;
 uniform vec3 cor_sombra : source_color = vec3(0.47, 0.55, 0.80);
@@ -51,7 +58,8 @@ void fragment() {
 
 	// Campo de terra: 1 dentro dos tiles, 0 fora, com o contorno em 0.5.
 	vec2 uv = (p - origem_grade) / tamanho_grade;
-	float campo = texture(mascara_solo, uv).r;
+	vec4 mascara = texture(mascara_solo, uv);
+	float campo = mascara.r;
 	campo += (ruido(p * 3.1) - 0.5) * 0.16 + (ruido(p * 9.0) - 0.5) * 0.06;
 	float solo = smoothstep(0.47, 0.53, campo);
 	float aba = smoothstep(0.34, 0.47, campo) * (1.0 - solo);
@@ -74,6 +82,12 @@ void fragment() {
 
 	vec3 cor = mix(grama, terra, solo);
 	cor = mix(cor, grama_escura * 0.86, aba * 0.55);
+
+	// Terreno que não é do jogador: sem cor e com névoa, com a divisa irregular.
+	float dono = smoothstep(0.42, 0.58, mascara.g + (ruido(p * 1.7) - 0.5) * 0.22);
+	vec3 apagada = mix(cor, vec3(dot(cor, vec3(0.299, 0.587, 0.114))), dessaturar);
+	apagada = mix(apagada, cor_da_nevoa, nevoa);
+	cor = mix(apagada, cor, dono);
 
 	ALBEDO = cor;
 	ROUGHNESS = 1.0;

@@ -1,0 +1,275 @@
+extends SceneTree
+## Teste da cena do quintal de ponta a ponta, sem mouse: prepara tiles, planta,
+## deixa o tempo passar, colhe tudo, vende, compra semente, compra o terreno
+## vizinho, fecha e abre de novo.
+##
+## Uso, depois de importar o projeto uma vez:
+##   godot --headless --path . -s tests/cena_quintal.gd
+## Com `-- --fotos=<pasta>` (e sem --headless) salva uma captura de cada etapa.
+## Sai com código 1 se alguma verificação falhar.
+
+const CENA := "res://game/testes/teste_inicio.tscn"
+const SAVE := "user://teste_cena_quintal.json"
+
+var _total := 0
+var _falhas := 0
+var _fotos := ""
+var _cena: Node
+
+
+func _init() -> void:
+	for argumento in OS.get_cmdline_user_args():
+		if argumento.begins_with("--fotos="):
+			_fotos = argumento.trim_prefix("--fotos=")
+	LocalSaveRepository.new(SAVE).apagar()
+	_rodar()
+
+
+func _conferir(condicao: bool, descricao: String) -> void:
+	_total += 1
+	if not condicao:
+		_falhas += 1
+		printerr("FALHOU: %s" % descricao)
+
+
+func _esperar(segundos: float) -> void:
+	await create_timer(segundos).timeout
+
+
+func _foto(nome: String) -> void:
+	if _fotos == "":
+		return
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("%s/%s.png" % [_fotos, nome])
+
+
+## Abre a cena lendo e gravando o save de teste.
+func _abrir() -> void:
+	_cena = (load(CENA) as PackedScene).instantiate()
+	_cena.set_meta("argumentos_de_teste", PackedStringArray(["--save=" + SAVE]))
+	root.add_child(_cena)
+	await _esperar(0.3)
+
+
+func _fechar() -> void:
+	_cena.call("_salvar")
+	_cena.queue_free()
+	await _esperar(0.2)
+
+
+func _livre() -> void:
+	var limite := Time.get_ticks_msec() + 40000
+	while _cena.call("_ocupado") and Time.get_ticks_msec() < limite:
+		await process_frame
+	_conferir(not _cena.call("_ocupado"), "a fila esvazia em tempo razoável")
+
+
+## O estado como texto, depois de ir e voltar do JSON (como no arquivo de save,
+## em que todo número volta como decimal).
+func _como_no_arquivo(estado: Dictionary) -> String:
+	return JSON.stringify(JSON.parse_string(JSON.stringify(estado, "", true, true)), "", true, true)
+
+
+func _rodar() -> void:
+	await process_frame
+	await _abrir()
+	var fazenda: Farm = _cena.get("_fazenda")
+	var hud: FarmHud = _cena.get("_hud")
+	var vigor_cheio := fazenda.vigor_maximo()
+
+	# 1. Partida nova: nenhuma terra, 4 sementes de milho, 4 tiles grátis.
+	_conferir(fazenda.casas_com_terra().is_empty(), "a partida nova começa sem tile")
+	_conferir(fazenda.quantidade_de_sementes("milho") == 4, "a partida nova começa com 4 sementes de milho")
+	_conferir(fazenda.tiles_gratis_restantes() == 4, "os 4 primeiros tiles são grátis")
+	await _esperar(1.0)
+	await _foto("01-partida-nova")
+
+	# 2. Preparar 4 tiles: não gasta Vigor.
+	var casas: Array[Vector2i] = [Vector2i(2, 2), Vector2i(3, 2), Vector2i(2, 3), Vector2i(3, 3)]
+	_cena.call("_escolher_ferramenta", 1)
+	for casa in casas:
+		_conferir(_cena.call("_pedir", "colocar_terra", casa), "aceita preparar a casa %s" % casa)
+	_conferir(not _cena.call("_pedir", "colocar_terra", casas[0]), "recusa segunda ordem na mesma casa")
+	await _esperar(0.4)
+	await _foto("02-fila-de-tiles")
+	_conferir((_cena.get("_fazendeiro") as Farmer).animacao_atual() != "parado", "o personagem sai do lugar para cumprir a fila")
+	await _livre()
+	_conferir(fazenda.casas_com_terra().size() == 4, "os 4 tiles foram preparados")
+	_conferir(fazenda.vigor(_cena.get("_relogio")) == vigor_cheio, "os 4 primeiros tiles não gastam Vigor")
+
+	# 2b. O quinto tile gasta Vigor.
+	_cena.call("_pedir", "colocar_terra", Vector2i(4, 2))
+	await _livre()
+	_conferir(fazenda.vigor(_cena.get("_relogio")) < vigor_cheio, "o quinto tile gasta Vigor")
+
+	# 6. Cancelar: uma ordem sai da fila quando o jogador toca de novo nela.
+	_cena.call("_pedir", "colocar_terra", Vector2i(0, 0))
+	_cena.call("_pedir", "colocar_terra", Vector2i(5, 5))
+	_conferir(_cena.call("_cancelar_ordem_da_casa", Vector2i(5, 5)), "cancela a ordem que está na fila")
+	_conferir(_cena.call("_cancelar_ordem_da_casa", Vector2i(0, 0)), "cancela a ordem em andamento")
+	_conferir(not _cena.call("_ocupado"), "sem ordens depois de cancelar as duas")
+	_conferir(fazenda.estado_da_casa(Vector2i(0, 0)) == Farm.Estado.LIVRE, "ordem cancelada não coloca o tile")
+	# O mesmo pelo toque na tela: o segundo toque na casa cancela a ordem dela.
+	var camera: Camera3D = _cena.get("_camera")
+	var na_tela := camera.unproject_position(Vector3(1.0, 0.0, 9.0))
+	_cena.call("_atualizar_foco", na_tela)
+	_cena.call("_ao_tocar", na_tela)
+	_conferir(_cena.call("_tem_ordem_na_casa", Vector2i(0, 4)), "o toque com a Terra põe a casa na fila")
+	_cena.call("_ao_tocar", na_tela)
+	_conferir(not _cena.call("_tem_ordem_na_casa", Vector2i(0, 4)), "o segundo toque na mesma casa cancela a ordem")
+	# Toque num terreno vizinho: sem nível, só avisa o que falta.
+	var no_vizinho := camera.unproject_position(Vector3(15.0, 0.0, 5.0))
+	_cena.call("_atualizar_foco", no_vizinho)
+	_cena.call("_ao_tocar", no_vizinho)
+	_conferir(not hud.confirmacao_aberta(), "terreno vizinho sem nível não abre a compra")
+	fazenda.remover_tile(Vector2i(4, 2))
+	_cena.call("_pintar_casa", Vector2i(4, 2), 0.0)
+
+	# 3. Plantar em sequência, sem abrir menu.
+	_cena.call("_escolher_ferramenta", 2)
+	for casa in casas:
+		_conferir(_cena.call("_pedir", "plantar", casa), "aceita plantar em %s" % casa)
+	_conferir(not _cena.call("_pedir", "plantar", Vector2i(4, 2)), "recusa plantar sem terra")
+	await _livre()
+	_conferir(fazenda.quantidade_de_sementes("milho") == 0, "as 4 sementes foram plantadas")
+	_cena.call("_escolher_ferramenta", 0)
+	await _esperar(0.6)
+	await _foto("03-plantado")
+
+	# 4 e 5. Crescimento pelo relógio: nada maduro antes, tudo maduro depois.
+	_conferir(fazenda.casas_maduras(_cena.get("_relogio")).is_empty(), "recém-plantado não está maduro")
+	_conferir(not _cena.call("_pedir", "colher", casas[0]), "recusa colher planta que ainda cresce")
+	_cena.set("_adianto", 7.0)
+	await _esperar(0.8)
+	await _foto("04-crescendo")
+	_cena.set("_adianto", 16.0)
+	await _esperar(1.2)
+	_conferir(fazenda.casas_maduras(_cena.get("_relogio")).size() == 4, "as 4 plantas amadurecem no tempo configurado")
+	_conferir((_cena.get("_selos") as Dictionary).size() == 4, "cada tile maduro tem o selo de pronto")
+	await _foto("05-maduro")
+
+	# 13. Fechar e abrir de novo: tudo no lugar, com as plantas maduras.
+	await _fechar()
+	await _abrir()
+	fazenda = _cena.get("_fazenda")
+	hud = _cena.get("_hud")
+	_cena.set("_adianto", 16.0)
+	await _esperar(0.8)
+	_conferir(fazenda.casas_com_terra().size() == 4, "o save traz os 4 tiles de volta")
+	_conferir(fazenda.casas_maduras(_cena.get("_relogio")).size() == 4, "as plantas voltam maduras depois de reabrir")
+	_conferir((_cena.get("_plantas") as Dictionary).size() == 4, "as plantas reaparecem no mundo")
+	await _foto("06-reaberto")
+
+	# 8. Colher tudo: planta mais uma (que não amadurece) e colhe só as maduras.
+	fazenda.sementes["milho"] = 1
+	fazenda.colocar_terra(Vector2i(4, 3), _cena.get("_relogio"))
+	_cena.call("_pintar_casa", Vector2i(4, 3), 1.0)
+	_cena.call("_pedir", "plantar", Vector2i(4, 3))
+	await _livre()
+	_cena.call("_ao_pedir_colher_tudo")
+	_conferir(_cena.call("_pendentes", "colher") == 4, "Colher tudo põe na fila só os 4 maduros")
+	await _esperar(0.5)
+	await _foto("07-colhendo-tudo")
+	await _livre()
+	await _esperar(0.3)
+	await _foto("08-colhido")
+	_conferir(fazenda.quantidade_colhida("milho") == 36, "as 4 colheitas entraram no depósito")
+	_conferir(fazenda.estado_da_casa(Vector2i(4, 3)) == Farm.Estado.PLANTADO, "a planta que ainda cresce não foi colhida")
+	_conferir(fazenda.xp > 0 or fazenda.nivel > 1, "colher deu XP")
+
+	# 9. Depósito cheio: avisa e a planta continua lá.
+	fazenda.colheita["milho"] = fazenda.capacidade_do_deposito() - 3
+	_cena.set("_adianto", 40.0)
+	await _esperar(0.5)
+	_conferir(not _cena.call("_pedir", "colher", Vector2i(4, 3)), "recusa colher com o depósito cheio")
+	_conferir(fazenda.esta_madura(Vector2i(4, 3), _cena.get("_relogio")), "a planta continua madura no tile")
+	_conferir(fazenda.quantidade_colhida("milho") == fazenda.capacidade_do_deposito() - 3, "nada se perdeu")
+	fazenda.colheita["milho"] = 36
+
+	# 10. Vender: uma parte pelo produto e o resto em lote.
+	var moedas := fazenda.moedas
+	_cena.call("_abrir_deposito")
+	await _esperar(0.5)
+	await _foto("09-deposito")
+	_cena.call("_ao_pedir_venda", "milho", 10)
+	_conferir(fazenda.moedas == moedas + 10 and fazenda.quantidade_colhida("milho") == 26, "vende 10 pelo produto")
+	hud.deposito.vender_tudo()
+	_conferir(fazenda.moedas == moedas + 36 and fazenda.ocupacao_do_deposito() == 0, "vende o resto em lote")
+	var ultima: Dictionary = fazenda.historico[fazenda.historico.size() - 1]
+	_conferir(String(ultima["tipo"]) == Farm.TIPO_VENDA and int(ultima["moedas"]) == 26, "a venda entra no histórico")
+	hud.deposito.mostrar_aba("historico")
+	await _esperar(0.7)
+	await _foto("10-historico")
+	hud.deposito.fechar()
+
+	# 11. Comprar semente: funciona com saldo e é bloqueada sem saldo.
+	moedas = fazenda.moedas
+	_cena.call("_abrir_loja")
+	await _esperar(0.5)
+	await _foto("11-loja")
+	_cena.call("_ao_pedir_compra", "milho", 2)
+	_conferir(fazenda.moedas == moedas - 10 and fazenda.quantidade_de_sementes("milho") == 2, "compra 2 sementes de milho")
+	moedas = fazenda.moedas
+	_cena.call("_ao_pedir_compra", "milho", 999)
+	_conferir(fazenda.moedas == moedas and fazenda.quantidade_de_sementes("milho") == 2, "compra sem saldo não acontece")
+
+	# 12. Expansão: recusada sem nível; comprada, muda a área e a cerca.
+	var terreno: String = fazenda.terrenos_a_venda()[0]
+	var postes_antes: int = (_cena.get("_cerca") as Cerca).get_child(0).multimesh.instance_count
+	_cena.call("_comprar_terreno", terreno)
+	_conferir(not fazenda.terrenos_do_jogador().has(terreno), "sem nível e moedas, o terreno não é comprado")
+	var custo := fazenda.custo_da_expansao()
+	var estado := fazenda.para_dicionario()
+	estado["nivel"] = int(custo["nivel"])
+	estado["moedas"] = int(custo["moedas"]) + 5
+	fazenda.carregar(estado)
+	_cena.call("_atualizar_interface")
+	await _esperar(0.4)
+	await _foto("12-antes-da-expansao")
+	# Com tudo o que precisa, o toque no terreno abre a pergunta; "não" não compra.
+	hud.loja.fechar()
+	var no_terreno := (_cena.get("_camera") as Camera3D).unproject_position(Vector3(15.0, 0.0, 5.0))
+	_cena.call("_ao_tocar", no_terreno)
+	_conferir(hud.confirmacao_aberta(), "o toque no terreno vizinho abre a compra")
+	await _esperar(0.3)
+	await _foto("12b-pergunta-da-expansao")
+	hud.responder_confirmacao(false)
+	_conferir(not fazenda.terrenos_do_jogador().has(terreno), "responder não mantém o terreno à venda")
+	_cena.call("_comprar_terreno", terreno)
+	_conferir(fazenda.terrenos_do_jogador().has(terreno), "com nível, moedas e Vigor, compra o terreno")
+	_conferir(fazenda.moedas == 5, "a expansão desconta as moedas")
+	var novo := fazenda.retangulo_do_terreno(terreno)
+	_conferir(fazenda.dentro_da_area(novo.position), "a área jogável cresce")
+	var postes_depois: int = (_cena.get("_cerca") as Cerca).get_child(0).multimesh.instance_count
+	_conferir(postes_depois > postes_antes, "a cerca se redesenha no perímetro novo")
+	_conferir(not (_cena.get("_placas") as Dictionary).has(terreno), "a placa de venda do terreno comprado some")
+	await _esperar(1.6)
+	await _foto("13-depois-da-expansao")
+	var vigor_antes := fazenda.vigor(_cena.get("_relogio"))
+	_conferir(_cena.call("_pedir", "colocar_terra", novo.position) or vigor_antes < 2, "dá para preparar terra no terreno novo")
+	await _livre()
+
+	# 14. Sem duplicação: concluir duas vezes a mesma ordem aplica uma só.
+	_cena.set("_adianto", 80.0)
+	await _esperar(0.4)
+	var antes := fazenda.quantidade_colhida("milho")
+	_cena.call("_pedir", "colher", Vector2i(4, 3))
+	var ordem: Dictionary = (_cena.get("_fila") as Array)[0].duplicate()
+	await _livre()
+	_conferir(fazenda.quantidade_colhida("milho") == antes + 9, "a colheita entra uma vez")
+	var repetida := fazenda.colher(Vector2i(4, 3), _cena.get("_relogio"), String(ordem["id_op"]))
+	_conferir(repetida.get("repetida", false) and fazenda.quantidade_colhida("milho") == antes + 9, "repetir a mesma ordem não colhe de novo")
+
+	# 13 de novo: tudo isso sobrevive a fechar e abrir.
+	var esperado := _como_no_arquivo(fazenda.para_dicionario())
+	await _fechar()
+	await _abrir()
+	fazenda = _cena.get("_fazenda")
+	_conferir(_como_no_arquivo(fazenda.para_dicionario()) == esperado, "o estado inteiro volta igual depois de reabrir")
+	await _esperar(0.8)
+	await _foto("14-reaberto-no-fim")
+	await _fechar()
+
+	LocalSaveRepository.new(SAVE).apagar()
+	print("%d verificações, %d falhas" % [_total, _falhas])
+	quit(1 if _falhas > 0 else 0)

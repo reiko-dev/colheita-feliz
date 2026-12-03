@@ -8,6 +8,8 @@
 		"preco_semente": 5,
 		"colheita_por_tile": 9,
 		"preco_venda": 1,
+		"xp": 3,
+		"nivel_minimo": 1,
 		"fases": [
 			{
 				"id": "broto",
@@ -44,6 +46,8 @@
 		"colheita_por_tile": 9,
 		"preco_venda": 2,
 		"plantas_por_lado": 3,
+		"xp": 5,
+		"nivel_minimo": 2,
 		"fases": [
 			{
 				"id": "broto",
@@ -83,6 +87,8 @@
 		"colheita_por_tile": 9,
 		"preco_venda": 1,
 		"plantas_por_lado": 3,
+		"xp": 4,
+		"nivel_minimo": 1,
 		"fases": [
 			{
 				"id": "broto",
@@ -120,6 +126,8 @@
 		"colheita_por_tile": 9,
 		"preco_venda": 3,
 		"plantas_por_lado": 3,
+		"xp": 8,
+		"nivel_minimo": 3,
 		"fases": [
 			{
 				"id": "broto",
@@ -159,6 +167,8 @@
 		"colheita_por_tile": 9,
 		"preco_venda": 5,
 		"plantas_por_lado": 3,
+		"xp": 12,
+		"nivel_minimo": 4,
 		"fases": [
 			{
 				"id": "broto",
@@ -198,6 +208,8 @@
 		"colheita_por_tile": 4,
 		"preco_venda": 15,
 		"plantas_por_lado": 2,
+		"xp": 18,
+		"nivel_minimo": 5,
 		"fases": [
 			{
 				"id": "broto",
