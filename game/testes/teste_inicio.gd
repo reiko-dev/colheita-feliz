@@ -116,6 +116,9 @@ var _hud: FarmHud
 var _indicador: ActionIndicator
 var _cerca: Cerca
 var _cenario: Cenario
+var _celeiro: Celeiro
+## A ferramenta Mover pegou a construção do depósito, e não um tile.
+var _movendo_deposito := false
 var _material_do_chao: ShaderMaterial
 # id do terreno à venda -> Node3D com a placa e o contorno.
 var _placas: Dictionary = {}
@@ -199,6 +202,7 @@ func _ready() -> void:
 	_montar_chao()
 	_montar_cenario()
 	_montar_cerca()
+	_montar_celeiro()
 	_montar_grade_e_marcadores()
 	_montar_fazendeiro()
 	_montar_camera()
@@ -269,6 +273,8 @@ func _salvar() -> void:
 ## Mostra no mundo o que veio do save: a terra de cada tile e as plantas, já
 ## na fase em que estão agora.
 func _remontar_do_estado() -> void:
+	_posicionar_celeiro()
+	_celeiro.definir_nivel(_fazenda.nivel_do_deposito)
 	for casa in _fazenda.casas_com_terra():
 		_pintar_casa(casa, 1.0, false)
 		if _fazenda.estado_da_casa(casa) == Farm.Estado.PLANTADO:
@@ -493,6 +499,14 @@ func _ao_tocar(ponto_da_tela: Vector2) -> void:
 	# Tocar de novo numa casa que está na fila cancela aquela ordem.
 	if _tem_foco and _tem_ordem_na_casa(_casa_em_foco) and _cancelar_ordem_da_casa(_casa_em_foco):
 		return
+	# O celeiro: com a ferramenta Mover ele é pego; com as outras, abre o depósito.
+	if _toque_no_celeiro(ponto_da_tela) and not _movendo_deposito:
+		if _ferramenta == Ferramenta.MOVER and _origem_do_movimento == SEM_CASA:
+			_movendo_deposito = true
+			_atualizar_interface()
+		elif _ferramenta != Ferramenta.MOVER:
+			_abrir_deposito()
+		return
 	match _ferramenta:
 		Ferramenta.TERRA:
 			if _tem_foco:
@@ -528,6 +542,9 @@ func _ao_tocar_sem_ferramenta(ponto_da_tela: Vector2) -> void:
 
 
 func _ao_tocar_para_mover() -> void:
+	if _movendo_deposito:
+		_ao_tocar_para_mover_o_deposito()
+		return
 	if not _tem_foco:
 		return
 	if _origem_do_movimento == SEM_CASA:
@@ -545,6 +562,76 @@ func _ao_tocar_para_mover() -> void:
 	if _pedir(ACAO_MOVER, _origem_do_movimento, _casa_em_foco):
 		_origem_do_movimento = SEM_CASA
 		_atualizar_interface()
+
+
+## Com o celeiro na mão, o toque escolhe a casa do canto de cima e da esquerda.
+## Ele muda de lugar na hora, sem o personagem ir até lá.
+func _ao_tocar_para_mover_o_deposito() -> void:
+	if not _tem_foco:
+		_movendo_deposito = false
+		_atualizar_interface()
+		return
+	var canto := _canto_do_deposito_em(_casa_em_foco)
+	if canto == _fazenda.retangulo_do_deposito().position:
+		# Tocar no lugar onde ele já está desiste do movimento.
+		_movendo_deposito = false
+		_atualizar_interface()
+		return
+	var recusa := _recusa_ao_mover_o_deposito(canto)
+	if recusa != "":
+		_hud.mostrar_aviso(recusa)
+		return
+	_fazenda.mover_deposito(canto)
+	_movendo_deposito = false
+	_posicionar_celeiro()
+	_celeiro.pular()
+	_soltar_poeira(_celeiro.position)
+	# Se o celeiro caiu em cima do personagem, ele sai para o lado.
+	if _fazenda.casa_e_do_deposito(_casa_do_ponto(_fazendeiro.position)):
+		_fazendeiro.position = _ponto_livre_perto_do_celeiro()
+	_atualizar_interface()
+	_salvar()
+
+
+## A casa tocada vira o canto do celeiro, puxado para dentro da área se ele
+## fosse sair pela borda de baixo ou da direita.
+func _canto_do_deposito_em(casa: Vector2i) -> Vector2i:
+	var tamanho := _fazenda.retangulo_do_deposito().size
+	var canto := casa
+	for _i in tamanho.x:
+		if _fazenda.dentro_da_area(canto + Vector2i(tamanho.x - 1, 0)):
+			break
+		canto.x -= 1
+	for _i in tamanho.y:
+		if _fazenda.dentro_da_area(canto + Vector2i(0, tamanho.y - 1)):
+			break
+		canto.y -= 1
+	return canto
+
+
+func _recusa_ao_mover_o_deposito(canto: Vector2i) -> String:
+	var retangulo := Rect2i(canto, _fazenda.retangulo_do_deposito().size)
+	for x in range(retangulo.position.x, retangulo.end.x):
+		for y in range(retangulo.position.y, retangulo.end.y):
+			if _tem_ordem_na_casa(Vector2i(x, y)):
+				return "Tem uma casa da fila nesse lugar."
+	var resultado := _fazenda.pode_mover_deposito(canto)
+	if resultado["ok"]:
+		return ""
+	if resultado["motivo"] == Farm.RECUSA_CASA_OCUPADA:
+		return "O depósito precisa de casas sem terra."
+	return "O depósito não cabe aí."
+
+
+func _ponto_livre_perto_do_celeiro() -> Vector3:
+	var retangulo := _fazenda.retangulo_do_deposito()
+	for casa: Vector2i in [
+		Vector2i(retangulo.position.x, retangulo.end.y), Vector2i(retangulo.end.x, retangulo.position.y),
+		Vector2i(retangulo.position.x - 1, retangulo.position.y), Vector2i(retangulo.position.x, retangulo.position.y - 1),
+	]:
+		if _fazenda.dentro_da_area(casa) and not _casa_bloqueada(casa):
+			return _centro_da_casa(casa)
+	return _fazendeiro.position
 
 
 func _ao_tocar_para_excluir() -> void:
@@ -611,6 +698,8 @@ func _recusa_ao_pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA
 				return _texto_da_recusa({"motivo": Farm.RECUSA_FORA_DA_AREA})
 			if _fazenda.estado_da_casa(casa) != Farm.Estado.LIVRE:
 				return _texto_da_recusa({"motivo": Farm.RECUSA_CASA_OCUPADA})
+			if _fazenda.casa_e_do_deposito(casa):
+				return "O depósito está nessa casa. Use o Mover para mudar ele de lugar."
 			# Conta o Vigor já prometido aos tiles que estão na fila.
 			var falta := _vigor_para_mais_um_tile() - _fazenda.vigor(_relogio)
 			if falta > 0:
@@ -635,6 +724,8 @@ func _recusa_ao_pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA
 		ACAO_MOVER:
 			if _tem_ordem_na_casa(destino):
 				return "O destino já está na fila."
+			if _fazenda.casa_e_do_deposito(destino):
+				return "O depósito está nessa casa."
 			var movimento := _fazenda.pode_mover_tile(casa, destino)
 			if not movimento["ok"]:
 				return _texto_da_recusa(movimento, tipo)
@@ -854,6 +945,8 @@ func _sementes_livres(cultura: String) -> int:
 ## Vigor que precisa existir para aceitar mais um tile, somando os tiles que
 ## já estão na fila. Os primeiros tiles da fazenda são grátis.
 func _vigor_para_mais_um_tile() -> int:
+	if not _fazenda.vigor_ativo():
+		return 0
 	var config: Dictionary = _config.get("economia", {}).get("vigor", {})
 	var pagos := maxi(0, _pendentes(ACAO_TERRA) + 1 - _fazenda.tiles_gratis_restantes())
 	return pagos * maxi(0, int(config.get("custo_do_tile", 0)))
@@ -977,6 +1070,8 @@ func _texto_da_recusa(resultado: Dictionary, tipo: String = "") -> String:
 			return "Falta Vigor. Ele volta sozinho: espere %s." % _tempo_por_extenso(float(resultado.get("espera_s", 0.0)))
 		Farm.RECUSA_DEPOSITO_CHEIO:
 			return "O depósito está cheio. Venda um pouco antes de colher."
+		Farm.RECUSA_DEPOSITO_NO_MAXIMO:
+			return "O depósito já está no nível máximo."
 		Farm.RECUSA_NIVEL_BAIXO:
 			return "Isso libera no nível %d." % int(resultado.get("nivel", 1))
 		Farm.RECUSA_AINDA_CRESCENDO:
@@ -1010,6 +1105,7 @@ func _ao_pedir_ferramenta(nome: String) -> void:
 
 
 func _escolher_ferramenta(ferramenta: Ferramenta) -> void:
+	_movendo_deposito = false
 	_ferramenta = ferramenta
 	if ferramenta == Ferramenta.PLANTAR and _sementes_livres(_cultura_escolhida) <= 0:
 		# Sem semente da escolhida: pula para a primeira cultura que tem.
@@ -1030,6 +1126,8 @@ func _dica_da_ferramenta() -> String:
 			var custo := _fazenda.custo_do_proximo_tile()
 			if custo == 0 and _fazenda.tiles_gratis_restantes() > 0:
 				return "Toque numa casa livre para preparar a terra. Tiles grátis: %d." % _fazenda.tiles_gratis_restantes()
+			if custo == 0:
+				return "Toque numa casa livre para preparar a terra."
 			return "Toque numa casa livre para preparar a terra. Custa %d de Vigor." % custo
 		Ferramenta.PLANTAR:
 			var sementes := _sementes_livres(_cultura_escolhida)
@@ -1037,8 +1135,10 @@ func _dica_da_ferramenta() -> String:
 		Ferramenta.COLHER:
 			return "Toque numa plantação pronta para colher."
 		Ferramenta.MOVER:
+			if _movendo_deposito:
+				return "Agora toque onde o depósito vai ficar. Ele precisa de casas sem terra."
 			if _origem_do_movimento == SEM_CASA:
-				return "Toque no tile que você quer mover."
+				return "Toque no tile ou no depósito que você quer mover."
 			return "Agora toque na casa livre para onde ele vai."
 		Ferramenta.EXCLUIR:
 			return "Toque no tile que você quer excluir. Não tem volta."
@@ -1194,6 +1294,29 @@ func _ao_pedir_venda_total() -> void:
 	_depois_da_venda(int(resultado["quantidade"]), int(resultado["valor"]))
 
 
+func _ao_pedir_melhoria_do_deposito() -> void:
+	var resultado := _fazenda.melhorar_deposito(_relogio, _novo_id())
+	if not resultado["ok"]:
+		_hud.mostrar_aviso(_texto_da_recusa(resultado))
+		return
+	_celeiro.definir_nivel(_fazenda.nivel_do_deposito)
+	_celeiro.pular()
+	_hud.mostrar_aviso("Depósito no nível %d: agora cabem %d." % [_fazenda.nivel_do_deposito, _fazenda.capacidade_do_deposito()])
+	_atualizar_interface()
+	_salvar()
+
+
+## O que a janela do depósito mostra sobre o nível e a próxima melhoria.
+func _melhoria_do_deposito() -> Dictionary:
+	var proxima := _fazenda.proxima_melhoria_do_deposito()
+	return {
+		"nivel": _fazenda.nivel_do_deposito,
+		"nivel_maximo": _fazenda.nivel_maximo_do_deposito(),
+		"proxima": proxima,
+		"tem_moedas": not proxima.is_empty() and _fazenda.moedas >= int(proxima["moedas"]),
+	}
+
+
 func _depois_da_venda(quantidade: int, valor: int) -> void:
 	_cumprir_dica("vendeu")
 	var de := _hud.deposito.ponto_central() if _hud.deposito.aberta() else _hud.ponto_do_alvo("deposito")
@@ -1243,6 +1366,8 @@ func _historico_com_texto() -> Array:
 			Farm.TIPO_TILE:
 				var vigor := -int(transacao.get("vigor", 0))
 				item["texto"] = "Preparou um tile de terra" + (" (%d de Vigor)" % vigor if vigor > 0 else " (grátis)")
+			Farm.TIPO_MELHORIA:
+				item["texto"] = "Melhorou o depósito para o nível %d" % int(transacao.get("nivel", 0))
 			Farm.TIPO_EXPANSAO:
 				item["texto"] = "Comprou o %s" % _fazenda.nome_do_terreno(String(transacao.get("terreno", ""))).to_lower()
 			_:
@@ -1260,6 +1385,7 @@ func _atualizar_interface() -> void:
 		"xp_para_subir": _fazenda.xp_para_subir(),
 		"vigor": _fazenda.vigor(_relogio),
 		"vigor_maximo": _fazenda.vigor_maximo(),
+		"vigor_ativo": _fazenda.vigor_ativo(),
 		"proximo_vigor_s": _fazenda.segundos_para_o_proximo_vigor(_relogio),
 		"deposito": _fazenda.ocupacao_do_deposito(),
 		"capacidade": _fazenda.capacidade_do_deposito(),
@@ -1267,7 +1393,7 @@ func _atualizar_interface() -> void:
 	var resumo := _resumo_das_culturas()
 	_hud.atualizar_culturas(resumo, _cultura_escolhida)
 	_hud.loja.atualizar_saldo(_fazenda.moedas, _fazenda.gemas, _fazenda.nivel)
-	_hud.deposito.atualizar(resumo, _fazenda.capacidade_do_deposito(), _historico_com_texto())
+	_hud.deposito.atualizar(resumo, _fazenda.capacidade_do_deposito(), _historico_com_texto(), _melhoria_do_deposito())
 	_hud.definir_ferramenta(NOMES_DAS_FERRAMENTAS[_ferramenta], _dica_da_ferramenta())
 	_hud.definir_cancelar_visivel(_ocupado())
 	_hud.definir_colher_tudo(_maduras_sem_ordem().size())
@@ -1352,7 +1478,7 @@ func _casa_do_ponto(ponto: Vector3) -> Vector2i:
 
 ## Verdadeiro se o personagem não deve pisar na casa: tem plantação nela.
 func _casa_bloqueada(casa: Vector2i) -> bool:
-	return _fazenda.estado_da_casa(casa) == Farm.Estado.PLANTADO
+	return _fazenda.estado_da_casa(casa) == Farm.Estado.PLANTADO or _fazenda.casa_e_do_deposito(casa)
 
 
 ## Pontos por onde o personagem passa para chegar a `destino` sem pisar na
@@ -1634,7 +1760,9 @@ func _atualizar_fantasma() -> void:
 				preenchimento = 0.30
 				mostrar = _fazenda.estado_da_casa(_casa_em_foco) == Farm.Estado.PLANTADO
 			Ferramenta.MOVER:
-				if _origem_do_movimento == SEM_CASA:
+				if _movendo_deposito:
+					pass
+				elif _origem_do_movimento == SEM_CASA:
 					cor = COR_ORIGEM
 					preenchimento = 0.30
 					mostrar = tem_tile
@@ -1651,7 +1779,19 @@ func _atualizar_fantasma() -> void:
 				# Sem ferramenta, só destaca casas em que dá para agir.
 				mostrar = tem_tile
 
-	_fantasma.visible = mostrar
+	_fantasma.scale = Vector3.ONE
+	if _movendo_deposito and _tem_foco and not _hud.tem_janela_aberta():
+		# Fantasma do tamanho do celeiro, no lugar para onde ele iria.
+		var canto := _canto_do_deposito_em(_casa_em_foco)
+		var lugar := _em_metros(Rect2i(canto, _fazenda.retangulo_do_deposito().size))
+		_fantasma.visible = true
+		_fantasma.scale = Vector3(lugar.size.x / _tamanho, 1.0, lugar.size.y / _tamanho)
+		_fantasma.position = Vector3(lugar.get_center().x, 0.04, lugar.get_center().y)
+		_material_do_fantasma.set_shader_parameter("cor", COR_VALIDO if _recusa_ao_mover_o_deposito(canto) == "" else COR_INVALIDO)
+		_material_do_fantasma.set_shader_parameter("preenchimento", 0.38)
+		mostrar = false
+	else:
+		_fantasma.visible = mostrar
 	if mostrar:
 		var centro := _centro_da_casa(_casa_em_foco)
 		_fantasma.position = Vector3(centro.x, 0.04, centro.z)
@@ -1724,7 +1864,7 @@ func _ponto_de_trabalho(casa: Vector2i) -> Vector3:
 		var custo := ponto.distance_to(_fazendeiro.position)
 		if not _fazenda.dentro_da_area(vizinha):
 			custo += 60.0
-		elif _fazenda.estado_da_casa(vizinha) == Farm.Estado.PLANTADO:
+		elif _casa_bloqueada(vizinha):
 			custo += 100.0
 		if Vector3(lado.x, 0.0, lado.y).dot(lado_da_camera) < -0.01:
 			# Do lado de trás ele ficaria escondido pelo milho.
@@ -1980,6 +2120,31 @@ func _atualizar_cerca() -> void:
 	_cerca.montar(retangulos, _tamanho, FOLGA_DA_CERCA)
 
 
+func _montar_celeiro() -> void:
+	var lado := Vector2(_fazenda.retangulo_do_deposito().size) * _tamanho
+	_celeiro = Celeiro.new(lado if _fazenda.deposito_ocupa_casas() else Vector2(4.0, 4.0))
+	_celeiro.name = "Celeiro"
+	_celeiro.visible = _fazenda.deposito_ocupa_casas()
+	add_child(_celeiro)
+	_posicionar_celeiro()
+
+
+func _posicionar_celeiro() -> void:
+	var lugar := _em_metros(_fazenda.retangulo_do_deposito())
+	_celeiro.position = Vector3(lugar.get_center().x, 0.0, lugar.get_center().y)
+
+
+## Verdadeiro se o toque acerta o celeiro: o raio da câmera cruza a caixa dele.
+func _toque_no_celeiro(ponto_da_tela: Vector2) -> bool:
+	if not _fazenda.deposito_ocupa_casas():
+		return false
+	var lugar := _em_metros(_fazenda.retangulo_do_deposito()).grow(-_tamanho * 0.3)
+	var caixa := AABB(Vector3(lugar.position.x, 0.0, lugar.position.y), Vector3(lugar.size.x, _celeiro.altura() * 0.85, lugar.size.y))
+	var origem := _camera.project_ray_origin(ponto_da_tela)
+	var direcao := _camera.project_ray_normal(ponto_da_tela)
+	return caixa.intersects_ray(origem, direcao) != null
+
+
 func _montar_grade_e_marcadores() -> void:
 	# Linhas da grade, visíveis só quando a ferramenta pede a escolha de uma casa.
 	_material_da_grade = ShaderMaterial.new()
@@ -2082,6 +2247,7 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.pediu_colher_tudo.connect(_ao_pedir_colher_tudo)
 	_hud.deposito.pediu_venda.connect(_ao_pedir_venda)
 	_hud.deposito.pediu_venda_total.connect(_ao_pedir_venda_total)
+	_hud.deposito.pediu_melhoria.connect(_ao_pedir_melhoria_do_deposito)
 	_hud.pediu_cancelar.connect(_cancelar_tudo)
 	_hud.pediu_camera.connect(_ao_pedir_camera)
 	_hud.respondeu_confirmacao.connect(_ao_responder_confirmacao)

@@ -100,7 +100,11 @@ func _rodar() -> void:
 	# 2b. O quinto tile gasta Vigor.
 	_cena.call("_pedir", "colocar_terra", Vector2i(4, 2))
 	await _livre()
-	_conferir(fazenda.vigor(_cena.get("_relogio")) < vigor_cheio, "o quinto tile gasta Vigor")
+	if fazenda.vigor_ativo():
+		_conferir(fazenda.vigor(_cena.get("_relogio")) < vigor_cheio, "o quinto tile gasta Vigor")
+	else:
+		_conferir(fazenda.estado_da_casa(Vector2i(4, 2)) == Farm.Estado.TERRA, "com o Vigor desligado, o quinto tile entra sem custo")
+		_conferir(not hud.get("_pilula_do_vigor").visible, "com o Vigor desligado, ele some do HUD")
 
 	# 6. Cancelar: uma ordem sai da fila quando o jogador toca de novo nela.
 	_cena.call("_pedir", "colocar_terra", Vector2i(0, 0))
@@ -248,6 +252,53 @@ func _rodar() -> void:
 	var vigor_antes := fazenda.vigor(_cena.get("_relogio"))
 	_conferir(_cena.call("_pedir", "colocar_terra", novo.position) or vigor_antes < 2, "dá para preparar terra no terreno novo")
 	await _livre()
+
+	# Depósito como construção: ocupa casas, abre com o toque, muda de lugar e sobe de nível.
+	var celeiro: Celeiro = _cena.get("_celeiro")
+	var lugar := fazenda.retangulo_do_deposito()
+	_conferir(celeiro.visible and lugar.size == Vector2i(2, 2), "o depósito aparece no quintal e ocupa 2 x 2 casas")
+	_conferir(not _cena.call("_pedir", "colocar_terra", lugar.position), "não dá para preparar terra na casa do depósito")
+	_conferir(_cena.call("_casa_bloqueada", lugar.position), "o personagem desvia do depósito")
+	var olho: Camera3D = _cena.get("_camera")
+	var no_celeiro := olho.unproject_position(celeiro.position + Vector3.UP * 0.8)
+	_cena.call("_escolher_ferramenta", 0)
+	_cena.call("_atualizar_foco", no_celeiro)
+	_cena.call("_ao_tocar", no_celeiro)
+	_conferir(hud.deposito.aberta(), "tocar no celeiro abre o depósito")
+	estado = fazenda.para_dicionario()
+	var melhoria := fazenda.proxima_melhoria_do_deposito()
+	estado["moedas"] = int(melhoria["moedas"]) + 7
+	fazenda.carregar(estado)
+	_cena.call("_atualizar_interface")
+	await _esperar(0.4)
+	await _foto("15-deposito-com-melhoria")
+	var cabia := fazenda.capacidade_do_deposito()
+	hud.deposito.melhorar()
+	_conferir(fazenda.nivel_do_deposito == 2 and fazenda.moedas == 7, "melhorar sobe o nível e desconta as moedas")
+	_conferir(fazenda.capacidade_do_deposito() > cabia, "o depósito melhorado guarda mais")
+	_conferir(celeiro.nivel() == 2, "o celeiro mostra o nível novo")
+	hud.deposito.melhorar()
+	_conferir(fazenda.nivel_do_deposito == 2 and fazenda.moedas == 7, "sem moedas, a melhoria não acontece")
+	hud.deposito.fechar()
+	# Mover: pega o celeiro e solta em casas livres do terreno novo.
+	_cena.call("_escolher_ferramenta", 4)
+	_cena.call("_atualizar_foco", no_celeiro)
+	_cena.call("_ao_tocar", no_celeiro)
+	_conferir(_cena.get("_movendo_deposito"), "com o Mover, o toque pega o celeiro")
+	var em_cima_de_tile := olho.unproject_position(Vector3(5.0, 0.0, 5.0))
+	_cena.call("_atualizar_foco", em_cima_de_tile)
+	_cena.call("_ao_tocar", em_cima_de_tile)
+	_conferir(fazenda.retangulo_do_deposito() == lugar, "o celeiro não vai para cima de um tile")
+	var destino_do_celeiro := Vector2i(0, 4)
+	var no_destino := olho.unproject_position(Vector3(1.0, 0.0, 9.0))
+	_cena.call("_atualizar_foco", no_destino)
+	_cena.call("_ao_tocar", no_destino)
+	_conferir(fazenda.retangulo_do_deposito().position == destino_do_celeiro, "o celeiro muda para as casas livres tocadas")
+	_conferir(_cena.call("_pedir", "colocar_terra", lugar.position), "o lugar antigo do celeiro volta a aceitar terra")
+	_cena.call("_cancelar_tudo")
+	_cena.call("_escolher_ferramenta", 0)
+	await _esperar(0.8)
+	await _foto("16-celeiro-nivel-2-mudado")
 
 	# 14. Sem duplicação: concluir duas vezes a mesma ordem aplica uma só.
 	_cena.set("_adianto", 80.0)

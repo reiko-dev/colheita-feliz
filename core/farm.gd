@@ -37,6 +37,7 @@ const RECUSA_NIVEL_BAIXO := "nivel_baixo"
 const RECUSA_TERRENO_DESCONHECIDO := "terreno_desconhecido"
 const RECUSA_TERRENO_JA_COMPRADO := "terreno_ja_comprado"
 const RECUSA_TERRENO_DISTANTE := "terreno_distante"
+const RECUSA_DEPOSITO_NO_MAXIMO := "deposito_no_maximo"
 
 const TIPO_TILE := "tile"
 const TIPO_COMPRA := "compra_semente"
@@ -44,6 +45,7 @@ const TIPO_PLANTIO := "plantio"
 const TIPO_COLHEITA := "colheita"
 const TIPO_VENDA := "venda"
 const TIPO_EXPANSAO := "expansao"
+const TIPO_MELHORIA := "melhoria_do_deposito"
 
 ## Quantas transações e ids de operação ficam guardados.
 const LIMITE_DO_HISTORICO := 120
@@ -63,6 +65,8 @@ var sementes: Dictionary = {}
 var colheita: Dictionary = {}
 ## Quantos tiles já foram colocados na vida da fazenda. Só sobe.
 var tiles_colocados := 0
+## Nível da construção do depósito. Começa em 1.
+var nivel_do_deposito := 1
 ## Transações aplicadas, da mais antiga para a mais nova.
 var historico: Array[Dictionary] = []
 ## Totais da vida da fazenda: moedas_ganhas, colheitas, unidades_colhidas,
@@ -77,6 +81,8 @@ var _casas: Dictionary = {}
 # Ids dos terrenos que o jogador tem, na ordem da compra. O primeiro é o inicial.
 var _terrenos: Array[String] = [ID_DO_TERRENO_INICIAL]
 # Vigor guardado no instante `_vigor_em`. O valor de agora sai de `vigor(agora)`.
+## Canto (menor x e menor y) da construção do depósito, em casas.
+var _canto_do_deposito := Vector2i.ZERO
 var _vigor := 0
 var _vigor_em := 0.0
 # Ids de operação já aplicados, na ordem, para repetir sem efeito.
@@ -99,6 +105,7 @@ func _init(config: Dictionary = {}, culturas: Dictionary = {}) -> void:
 		if _culturas.has(cultura):
 			sementes[cultura] = maxi(0, int(sementes_iniciais[cultura]))
 	_vigor = vigor_maximo()
+	_canto_do_deposito = _canto_inicial_do_deposito()
 
 
 # --- Área jogável e terrenos ---
@@ -164,6 +171,8 @@ func custo_da_expansao() -> Dictionary:
 	var base_moedas := float(_expansao.get("moedas_base", 0))
 	var fator := float(_expansao.get("fator_moedas", 1.0))
 	var custo_vigor := int(_expansao.get("vigor_base", 0)) + compradas * int(_expansao.get("vigor_por_compra", 0))
+	if not vigor_ativo():
+		custo_vigor = 0
 	return {
 		"moedas": roundi(base_moedas * pow(fator, compradas)),
 		"vigor": mini(custo_vigor, vigor_maximo()),
@@ -278,10 +287,14 @@ func esta_madura(casa: Vector2i, agora: float) -> bool:
 
 # --- Depósito ---
 
-## Quantas unidades cabem no depósito. Zero quer dizer sem limite.
+## Quantas unidades cabem no depósito, no nível em que ele está. Zero quer
+## dizer sem limite.
 func capacidade_do_deposito() -> int:
-	var deposito: Dictionary = _economia.get("deposito", {})
-	return maxi(0, int(deposito.get("capacidade", 0)))
+	var niveis := _niveis_do_deposito()
+	if niveis.is_empty():
+		return maxi(0, int(_config_do_deposito().get("capacidade", 0)))
+	var dados: Dictionary = niveis[clampi(nivel_do_deposito, 1, niveis.size()) - 1]
+	return maxi(0, int(dados.get("capacidade", 0)))
 
 
 ## Unidades guardadas, somando todas as culturas.
@@ -308,6 +321,89 @@ func valor_do_deposito() -> int:
 	return total
 
 
+# --- Construção do depósito ---
+
+## O depósito é uma construção que ocupa casas da área. Sem "tamanho" em
+## data/jogo.json ele não ocupa lugar nenhum.
+func deposito_ocupa_casas() -> bool:
+	var tamanho := _tamanho_do_deposito()
+	return tamanho.x > 0 and tamanho.y > 0
+
+
+## Casas ocupadas pela construção. Vazio se ela não ocupa lugar.
+func retangulo_do_deposito() -> Rect2i:
+	if not deposito_ocupa_casas():
+		return Rect2i()
+	return Rect2i(_canto_do_deposito, _tamanho_do_deposito())
+
+
+func casa_e_do_deposito(casa: Vector2i) -> bool:
+	return deposito_ocupa_casas() and retangulo_do_deposito().has_point(casa)
+
+
+func nivel_maximo_do_deposito() -> int:
+	return maxi(1, _niveis_do_deposito().size())
+
+
+## O que a próxima melhoria custa e entrega: {"nivel", "moedas", "capacidade"}.
+## Vazio se o depósito já está no nível máximo.
+func proxima_melhoria_do_deposito() -> Dictionary:
+	var niveis := _niveis_do_deposito()
+	if nivel_do_deposito >= niveis.size():
+		return {}
+	var dados: Dictionary = niveis[nivel_do_deposito]
+	return {
+		"nivel": nivel_do_deposito + 1,
+		"moedas": maxi(0, int(dados.get("moedas", 0))),
+		"capacidade": maxi(0, int(dados.get("capacidade", 0))),
+	}
+
+
+func pode_melhorar_deposito() -> Dictionary:
+	var proxima := proxima_melhoria_do_deposito()
+	if proxima.is_empty():
+		return _recusa(RECUSA_DEPOSITO_NO_MAXIMO)
+	if moedas < int(proxima["moedas"]):
+		return _recusa(RECUSA_SEM_MOEDAS, {"falta": int(proxima["moedas"]) - moedas})
+	return _aceita(proxima)
+
+
+## Sobe um nível do depósito: gasta moedas e aumenta a capacidade.
+func melhorar_deposito(agora: float = 0.0, id_op: String = "") -> Dictionary:
+	if _ja_aplicada(id_op):
+		return _repetida()
+	var resultado := pode_melhorar_deposito()
+	if not resultado["ok"]:
+		return resultado
+	moedas -= int(resultado["moedas"])
+	nivel_do_deposito = int(resultado["nivel"])
+	_registrar(id_op, TIPO_MELHORIA, agora, {"nivel": nivel_do_deposito, "moedas": -int(resultado["moedas"])})
+	return resultado
+
+
+## A construção inteira precisa caber na área, em casas sem tile.
+func pode_mover_deposito(canto: Vector2i) -> Dictionary:
+	if not deposito_ocupa_casas():
+		return _recusa(RECUSA_FORA_DA_AREA)
+	if not _deposito_cabe_em(canto):
+		var retangulo := Rect2i(canto, _tamanho_do_deposito())
+		for x in range(retangulo.position.x, retangulo.end.x):
+			for y in range(retangulo.position.y, retangulo.end.y):
+				if not dentro_da_area(Vector2i(x, y)):
+					return _recusa(RECUSA_FORA_DA_AREA)
+		return _recusa(RECUSA_CASA_OCUPADA)
+	return _aceita()
+
+
+## Muda a construção de lugar. Não custa nada, como mover um tile.
+func mover_deposito(canto: Vector2i) -> Dictionary:
+	var resultado := pode_mover_deposito(canto)
+	if not resultado["ok"]:
+		return resultado
+	_canto_do_deposito = canto
+	return resultado
+
+
 # --- XP e níveis ---
 
 func nivel_maximo() -> int:
@@ -325,6 +421,12 @@ func xp_para_subir(de_nivel: int = -1) -> int:
 
 
 # --- Vigor ---
+
+## Com "ativo": false em data/jogo.json nada gasta Vigor e o HUD não o mostra.
+func vigor_ativo() -> bool:
+	var config := _config_do_vigor()
+	return bool(config.get("ativo", true)) and int(config.get("maximo", 0)) > 0
+
 
 func vigor_maximo() -> int:
 	return maxi(0, int(_config_do_vigor().get("maximo", 0)))
@@ -364,7 +466,7 @@ func espera_por_vigor(quanto: int, agora: float) -> float:
 ## Vigor que o próximo tile vai custar. Os primeiros são grátis.
 func custo_do_proximo_tile() -> int:
 	var config := _config_do_vigor()
-	if tiles_colocados < int(config.get("tiles_gratis", 0)):
+	if not vigor_ativo() or tiles_colocados < int(config.get("tiles_gratis", 0)):
 		return 0
 	return maxi(0, int(config.get("custo_do_tile", 0)))
 
@@ -380,7 +482,7 @@ func tiles_gratis_restantes() -> int:
 func pode_colocar_terra(casa: Vector2i, agora: float = 0.0) -> Dictionary:
 	if not dentro_da_area(casa):
 		return _recusa(RECUSA_FORA_DA_AREA)
-	if estado_da_casa(casa) != Estado.LIVRE:
+	if estado_da_casa(casa) != Estado.LIVRE or casa_e_do_deposito(casa):
 		return _recusa(RECUSA_CASA_OCUPADA)
 	var custo := custo_do_proximo_tile()
 	var tem := vigor(agora)
@@ -411,7 +513,7 @@ func pode_mover_tile(de: Vector2i, para: Vector2i) -> Dictionary:
 		return _recusa(RECUSA_SEM_TERRA)
 	if not dentro_da_area(para):
 		return _recusa(RECUSA_FORA_DA_AREA)
-	if estado_da_casa(para) != Estado.LIVRE:
+	if estado_da_casa(para) != Estado.LIVRE or casa_e_do_deposito(para):
 		return _recusa(RECUSA_CASA_OCUPADA)
 	return _aceita({"cultura": cultura_da_casa(de)})
 
@@ -611,6 +713,7 @@ func para_dicionario() -> Dictionary:
 		"colheita": colheita.duplicate(),
 		"tiles_colocados": tiles_colocados,
 		"terrenos": _terrenos.duplicate(),
+		"deposito": {"nivel": nivel_do_deposito, "x": _canto_do_deposito.x, "y": _canto_do_deposito.y},
 		"casas": casas,
 		"historico": historico.duplicate(true),
 		"estatisticas": estatisticas.duplicate(),
@@ -640,6 +743,12 @@ func carregar(dados: Dictionary) -> void:
 		if not _terrenos.has(texto) and not _definicao_do_terreno(texto).is_empty():
 			_terrenos.append(texto)
 
+	var guardado: Variant = dados.get("deposito", {})
+	var deposito: Dictionary = guardado if typeof(guardado) == TYPE_DICTIONARY else {}
+	nivel_do_deposito = clampi(int(deposito.get("nivel", 1)), 1, nivel_maximo_do_deposito())
+	var canto_inicial := _canto_inicial_do_deposito()
+	_canto_do_deposito = Vector2i(int(deposito.get("x", canto_inicial.x)), int(deposito.get("y", canto_inicial.y)))
+
 	_casas.clear()
 	var casas: Array = dados.get("casas", [])
 	for item: Variant in casas:
@@ -654,6 +763,7 @@ func carregar(dados: Dictionary) -> void:
 		else:
 			_casas[casa] = {"estado": Estado.TERRA, "cultura": "", "plantado_em": 0.0}
 	tiles_colocados = maxi(tiles_colocados, _casas.size())
+	_acomodar_deposito()
 
 	historico.clear()
 	var transacoes: Array = dados.get("historico", [])
@@ -676,6 +786,62 @@ func carregar(dados: Dictionary) -> void:
 func _duracao(cultura: String) -> float:
 	var dados: Dictionary = _culturas.get(cultura, {})
 	return float(dados.get("tempo_crescimento_s", 0.0))
+
+
+func _config_do_deposito() -> Dictionary:
+	return _economia.get("deposito", {})
+
+
+func _niveis_do_deposito() -> Array:
+	var niveis: Variant = _config_do_deposito().get("niveis", [])
+	return niveis if typeof(niveis) == TYPE_ARRAY else []
+
+
+func _tamanho_do_deposito() -> Vector2i:
+	var tamanho: Variant = _config_do_deposito().get("tamanho", [])
+	if typeof(tamanho) != TYPE_ARRAY or (tamanho as Array).size() < 2:
+		return Vector2i.ZERO
+	return Vector2i(maxi(0, int(tamanho[0])), maxi(0, int(tamanho[1])))
+
+
+func _canto_inicial_do_deposito() -> Vector2i:
+	var canto: Variant = _config_do_deposito().get("canto_inicial", [])
+	if typeof(canto) != TYPE_ARRAY or (canto as Array).size() < 2:
+		return Vector2i.ZERO
+	return Vector2i(int(canto[0]), int(canto[1]))
+
+
+## Todas as casas da construção, com o canto em `canto`, ficam na área e sem tile.
+func _deposito_cabe_em(canto: Vector2i) -> bool:
+	var retangulo := Rect2i(canto, _tamanho_do_deposito())
+	for x in range(retangulo.position.x, retangulo.end.x):
+		for y in range(retangulo.position.y, retangulo.end.y):
+			var casa := Vector2i(x, y)
+			if not dentro_da_area(casa) or estado_da_casa(casa) != Estado.LIVRE:
+				return false
+	return true
+
+
+## Depois de carregar: se a construção caiu fora da área ou em cima de um tile
+## (save antigo, regra que mudou), ela vai para o primeiro lugar livre. Sem
+## lugar livre, fica no canto inicial e os tiles debaixo dela saem.
+func _acomodar_deposito() -> void:
+	if not deposito_ocupa_casas() or _deposito_cabe_em(_canto_do_deposito):
+		return
+	var area := limites_da_area()
+	var candidatos: Array[Vector2i] = [_canto_inicial_do_deposito()]
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			candidatos.append(Vector2i(x, y))
+	for canto in candidatos:
+		if _deposito_cabe_em(canto):
+			_canto_do_deposito = canto
+			return
+	_canto_do_deposito = _canto_inicial_do_deposito()
+	var retangulo := retangulo_do_deposito()
+	for x in range(retangulo.position.x, retangulo.end.x):
+		for y in range(retangulo.position.y, retangulo.end.y):
+			_casas.erase(Vector2i(x, y))
 
 
 func _config_do_vigor() -> Dictionary:

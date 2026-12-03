@@ -157,6 +157,7 @@ func atualizar_recursos(dados: Dictionary) -> void:
 	_barra_de_xp.max_value = para_subir
 	_barra_de_xp.value = xp
 	_rotulo_do_xp.text = "%d/%d XP" % [xp, para_subir]
+	_pilula_do_vigor.visible = bool(dados.get("vigor_ativo", true))
 	atualizar_vigor(int(dados.get("vigor", 0)), int(dados.get("vigor_maximo", 0)), float(dados.get("proximo_vigor_s", 0.0)))
 	var capacidade := int(dados.get("capacidade", 0))
 	var guardado := int(dados.get("deposito", 0))

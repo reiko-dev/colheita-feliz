@@ -19,6 +19,8 @@ const VERDE_TEXTO := Color("2f6e1a")
 const GRAMA := Color("bfe3a0")
 const CORAL := Color("e0664c")
 const CORAL_ESCURO := Color("b94a34")
+const SOL := Color("f6c244")
+const SOL_ESCURO := Color("c98f1a")
 const TOLDO_CLARO := Color("fff4e0")
 const VEU := Color(0.13, 0.18, 0.09, 0.62)
 

@@ -31,6 +31,8 @@ func _init() -> void:
 	_testar_caminho()
 	_testar_dados_reais()
 	_testar_contorno_da_cerca()
+	_testar_construcao_do_deposito()
+	_testar_vigor_desligado()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -1349,8 +1351,25 @@ func _testar_dados_reais() -> void:
 
 	# Depósito: cabe a colheita de 4 tiles da cultura inicial.
 	var deposito: Dictionary = economia.get("deposito", {})
-	var capacidade := int(deposito.get("capacidade", 0))
-	_conferir(capacidade > 0, "o depósito tem capacidade")
+	var niveis_do_deposito: Array = deposito.get("niveis", [])
+	_conferir(niveis_do_deposito.size() >= 2, "o depósito tem pelo menos dois níveis")
+	var capacidade := int((niveis_do_deposito[0] as Dictionary).get("capacidade", 0)) if not niveis_do_deposito.is_empty() else 0
+	_conferir(capacidade > 0, "o depósito tem capacidade no nível 1")
+	_conferir(not niveis_do_deposito.is_empty() and int((niveis_do_deposito[0] as Dictionary).get("moedas", 0)) == 0, "o nível 1 do depósito não custa nada")
+	for i in range(1, niveis_do_deposito.size()):
+		var antes: Dictionary = niveis_do_deposito[i - 1]
+		var depois: Dictionary = niveis_do_deposito[i]
+		_conferir(int(depois.get("capacidade", 0)) > int(antes.get("capacidade", 0)), "o nível %d do depósito guarda mais que o anterior" % (i + 1))
+		_conferir(int(depois.get("moedas", 0)) > int(antes.get("moedas", 0)), "o nível %d do depósito custa mais que o anterior" % (i + 1))
+	var com_deposito := Farm.new(config, todas)
+	_conferir(com_deposito.deposito_ocupa_casas(), "o depósito ocupa casas")
+	var lugar := com_deposito.retangulo_do_deposito()
+	var cabe := true
+	for x in range(lugar.position.x, lugar.end.x):
+		for y in range(lugar.position.y, lugar.end.y):
+			cabe = cabe and com_deposito.dentro_da_area(Vector2i(x, y))
+	_conferir(cabe, "o depósito começa dentro da área inicial")
+	_conferir(com_deposito.limites_da_area().get_area() - lugar.get_area() >= 16, "sobra espaço para plantar com o depósito no lugar")
 	for id: String in iniciais:
 		if todas.has(id):
 			var por_tile := int((todas[id] as Dictionary).get("colheita_por_tile", 0))
@@ -1439,3 +1458,98 @@ func _testar_contorno_da_cerca() -> void:
 	# Coordenadas negativas (terrenos a oeste e ao norte).
 	var negativos: Array[Rect2i] = [Rect2i(-3, 0, 3, 2)]
 	_conferir(Cerca.contorno(negativos).size() == 10, "o contorno funciona com casas negativas")
+
+
+func _economia_com_deposito() -> Dictionary:
+	return {
+		"moedas_iniciais": 200,
+		"deposito": {
+			"tamanho": [2, 2],
+			"canto_inicial": [4, 0],
+			"niveis": [
+				{"capacidade": 9, "moedas": 0},
+				{"capacidade": 20, "moedas": 50},
+				{"capacidade": 40, "moedas": 120},
+			],
+		},
+	}
+
+
+func _testar_construcao_do_deposito() -> void:
+	# Sem "tamanho", o depósito não ocupa lugar (configuração antiga).
+	var antiga := _nova()
+	_conferir(not antiga.deposito_ocupa_casas(), "sem tamanho, o depósito não ocupa casas")
+	_conferir(not antiga.casa_e_do_deposito(Vector2i(0, 0)), "sem tamanho, nenhuma casa é do depósito")
+	_conferir(antiga.pode_melhorar_deposito()["motivo"] == Farm.RECUSA_DEPOSITO_NO_MAXIMO, "sem níveis, não há o que melhorar")
+
+	var fazenda := _nova(_economia_com_deposito())
+	_conferir(fazenda.retangulo_do_deposito() == Rect2i(4, 0, 2, 2), "o depósito começa no canto inicial")
+	_conferir(fazenda.casa_e_do_deposito(Vector2i(5, 1)), "a casa (5, 1) é do depósito")
+	_conferir(not fazenda.casa_e_do_deposito(Vector2i(3, 1)), "a casa (3, 1) não é do depósito")
+
+	# Tile não entra na casa do depósito.
+	_conferir(fazenda.pode_colocar_terra(Vector2i(4, 0), 0.0)["motivo"] == Farm.RECUSA_CASA_OCUPADA, "não dá para colocar terra em cima do depósito")
+	fazenda.colocar_terra(Vector2i(0, 0), 0.0)
+	_conferir(fazenda.pode_mover_tile(Vector2i(0, 0), Vector2i(5, 0))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "não dá para mover um tile para cima do depósito")
+
+	# Mover a construção.
+	_conferir(fazenda.pode_mover_deposito(Vector2i(5, 5))["motivo"] == Farm.RECUSA_FORA_DA_AREA, "o depósito não pode sair da área")
+	_conferir(fazenda.pode_mover_deposito(Vector2i(0, 0))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "o depósito não pode ficar em cima de um tile")
+	_conferir(fazenda.pode_mover_deposito(Vector2i(4, 1))["ok"], "o depósito pode ir para um lugar que cruza o lugar atual")
+	_conferir(fazenda.mover_deposito(Vector2i(2, 3))["ok"], "mover o depósito para casas livres funciona")
+	_conferir(fazenda.retangulo_do_deposito() == Rect2i(2, 3, 2, 2), "o depósito mudou de lugar")
+	_conferir(fazenda.pode_colocar_terra(Vector2i(4, 0), 0.0)["ok"], "o lugar antigo do depósito ficou livre")
+	_conferir(fazenda.mover_deposito(Vector2i(0, 0))["ok"] == false and fazenda.retangulo_do_deposito().position == Vector2i(2, 3), "movimento recusado não muda o lugar")
+
+	# Melhorar: gasta moedas, aumenta a capacidade, é idempotente.
+	_conferir(fazenda.capacidade_do_deposito() == 9, "nível 1 guarda 9")
+	var proxima := fazenda.proxima_melhoria_do_deposito()
+	_conferir(int(proxima["nivel"]) == 2 and int(proxima["moedas"]) == 50 and int(proxima["capacidade"]) == 20, "a próxima melhoria é o nível 2")
+	var antes := fazenda.moedas
+	_conferir(fazenda.melhorar_deposito(10.0, "m1")["ok"], "melhorar com moedas funciona")
+	_conferir(fazenda.nivel_do_deposito == 2 and fazenda.capacidade_do_deposito() == 20, "o depósito subiu para o nível 2")
+	_conferir(fazenda.moedas == antes - 50, "a melhoria custou 50 moedas")
+	var repetida := fazenda.melhorar_deposito(11.0, "m1")
+	_conferir(repetida.get("repetida", false) and fazenda.nivel_do_deposito == 2 and fazenda.moedas == antes - 50, "melhoria repetida não aplica de novo")
+	_conferir(String((fazenda.historico[-1] as Dictionary)["tipo"]) == Farm.TIPO_MELHORIA, "a melhoria entra no histórico")
+	_conferir(fazenda.melhorar_deposito(12.0, "m2")["ok"], "segunda melhoria funciona")
+	_conferir(fazenda.nivel_do_deposito == 3 and fazenda.capacidade_do_deposito() == 40, "o depósito chegou ao nível 3")
+	_conferir(fazenda.pode_melhorar_deposito()["motivo"] == Farm.RECUSA_DEPOSITO_NO_MAXIMO, "no nível máximo não há mais melhoria")
+	_conferir(fazenda.proxima_melhoria_do_deposito().is_empty(), "no nível máximo a próxima melhoria é vazia")
+
+	var pobre := _nova(_economia_com_deposito().merged({"moedas_iniciais": 10}, true))
+	var recusa := pobre.melhorar_deposito(0.0, "x")
+	_conferir(recusa["motivo"] == Farm.RECUSA_SEM_MOEDAS and int(recusa["falta"]) == 40, "sem moedas, a melhoria é recusada e diz quanto falta")
+	_conferir(pobre.nivel_do_deposito == 1 and pobre.moedas == 10, "melhoria recusada não muda nada")
+
+	# Salvar e carregar mantém nível e lugar.
+	var copia := _nova(_economia_com_deposito())
+	copia.carregar(_via_json(fazenda.para_dicionario()))
+	_conferir(copia.nivel_do_deposito == 3 and copia.retangulo_do_deposito() == Rect2i(2, 3, 2, 2), "o save guarda o nível e o lugar do depósito")
+	_conferir(_via_json(copia.para_dicionario()) == _via_json(fazenda.para_dicionario()), "o estado com depósito vai e volta igual")
+
+	# Save antigo, sem depósito e com tile no canto inicial: a construção procura lugar livre.
+	var velha := _nova(_economia_com_deposito())
+	var dados := velha.para_dicionario()
+	dados.erase("deposito")
+	dados["casas"] = [{"x": 4, "y": 0, "cultura": "", "plantado_em": 0.0}, {"x": 0, "y": 0, "cultura": "", "plantado_em": 0.0}]
+	velha.carregar(_via_json(dados))
+	_conferir(velha.casas_com_terra().size() == 2, "o save antigo mantém os tiles")
+	var achado := velha.retangulo_do_deposito()
+	var livre := true
+	for x in range(achado.position.x, achado.end.x):
+		for y in range(achado.position.y, achado.end.y):
+			livre = livre and velha.dentro_da_area(Vector2i(x, y)) and velha.estado_da_casa(Vector2i(x, y)) == Farm.Estado.LIVRE
+	_conferir(livre, "no save antigo o depósito vai para casas livres")
+	_conferir(velha.nivel_do_deposito == 1, "no save antigo o depósito começa no nível 1")
+
+
+func _testar_vigor_desligado() -> void:
+	var fazenda := _nova({"vigor": {"ativo": false, "maximo": 10, "segundos_por_ponto": 30, "custo_do_tile": 2, "tiles_gratis": 0}})
+	_conferir(not fazenda.vigor_ativo(), "Vigor desligado pela chave")
+	_conferir(fazenda.custo_do_proximo_tile() == 0, "com o Vigor desligado o tile não custa Vigor")
+	for i in 8:
+		fazenda.colocar_terra(Vector2i(i % 6, i / 6), float(i))
+	_conferir(fazenda.casas_com_terra().size() == 8, "com o Vigor desligado dá para colocar tiles sem esperar")
+	_conferir(int(fazenda.custo_da_expansao()["vigor"]) == 0, "com o Vigor desligado a expansão não custa Vigor")
+	_conferir(_nova().vigor_ativo(), "sem a chave, o Vigor continua ligado")

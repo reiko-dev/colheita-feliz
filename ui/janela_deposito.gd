@@ -8,6 +8,7 @@ extends Control
 
 signal pediu_venda(cultura: String, quantidade: int)
 signal pediu_venda_total
+signal pediu_melhoria
 signal fechou
 
 const LARGURA := 860.0
@@ -18,6 +19,8 @@ const LINHAS_DO_HISTORICO := 30
 var _itens: Array = []
 var _capacidade := 0
 var _historico: Array = []
+## Nível do depósito e a próxima melhoria: {nivel, nivel_maximo, proxima, tem_moedas}.
+var _melhoria: Dictionary = {}
 ## Quantidade escolhida para vender, por produto.
 var _quantidades: Dictionary = {}
 var _aba := "produtos"
@@ -29,6 +32,7 @@ var _botao_historico: Button
 var _lista: VBoxContainer
 var _rodape: HBoxContainer
 var _rolagem: ScrollContainer
+var _faixa_da_melhoria: HBoxContainer
 
 
 func _init() -> void:
@@ -83,6 +87,11 @@ func _init() -> void:
 	fechar_botao.pressed.connect(fechar)
 	cabecalho.add_child(fechar_botao)
 
+	# Nível da construção e o botão de melhorar.
+	_faixa_da_melhoria = HBoxContainer.new()
+	_faixa_da_melhoria.add_theme_constant_override("separation", 12)
+	corpo.add_child(_faixa_da_melhoria)
+
 	# Abas.
 	var abas := HBoxContainer.new()
 	abas.add_theme_constant_override("separation", 8)
@@ -111,7 +120,8 @@ func _init() -> void:
 ## `itens`: um por produto guardado ou conhecido, {id, nome, quantidade, preco,
 ## foto}. `capacidade` 0 quer dizer sem limite. `historico`: transações de
 ## Farm.historico, da mais antiga para a mais nova, com "nome" já resolvido.
-func atualizar(itens: Array, capacidade: int, historico: Array) -> void:
+func atualizar(itens: Array, capacidade: int, historico: Array, melhoria: Dictionary = {}) -> void:
+	_melhoria = melhoria
 	_itens = itens
 	_capacidade = capacidade
 	_historico = historico
@@ -147,6 +157,11 @@ func aberta() -> bool:
 ## Mesmo efeito de tocar em "Vender tudo". A demonstração usa isso.
 func vender_tudo() -> void:
 	pediu_venda_total.emit()
+
+
+## Mesmo efeito de tocar em "Melhorar".
+func melhorar() -> void:
+	pediu_melhoria.emit()
 
 
 ## Mesmo efeito de tocar em "Vender" na linha do produto.
@@ -207,6 +222,7 @@ func _reconstruir() -> void:
 	_pintar_aba(_botao_produtos, _aba == "produtos")
 	_pintar_aba(_botao_historico, _aba == "historico")
 
+	_montar_melhoria()
 	for filho in _lista.get_children():
 		_lista.remove_child(filho)
 		filho.queue_free()
@@ -299,6 +315,38 @@ func _criar_linha(item: Dictionary) -> Control:
 	vender_botao.pressed.connect(vender.bind(id))
 	linha.add_child(vender_botao)
 	return caixa
+
+
+## Faixa com o nível do depósito e o que a próxima melhoria custa e entrega.
+func _montar_melhoria() -> void:
+	for filho in _faixa_da_melhoria.get_children():
+		_faixa_da_melhoria.remove_child(filho)
+		filho.queue_free()
+	_faixa_da_melhoria.visible = not _melhoria.is_empty()
+	if _melhoria.is_empty():
+		return
+	var nivel := int(_melhoria.get("nivel", 1))
+	var maximo := int(_melhoria.get("nivel_maximo", 1))
+	var proxima: Dictionary = _melhoria.get("proxima", {})
+	var textos := VBoxContainer.new()
+	textos.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	textos.alignment = BoxContainer.ALIGNMENT_CENTER
+	textos.add_theme_constant_override("separation", 0)
+	_faixa_da_melhoria.add_child(textos)
+	textos.add_child(Estilo.rotulo("Nível %d de %d" % [nivel, maximo], 18, Estilo.MARROM_ESCURO, true))
+	if proxima.is_empty():
+		textos.add_child(Estilo.rotulo("O depósito está no nível máximo.", 14, Estilo.CINZA))
+		return
+	textos.add_child(Estilo.rotulo("No nível %d cabem %d." % [int(proxima["nivel"]), int(proxima["capacidade"])], 14, Estilo.CINZA))
+	var botao := Estilo.botao_de_texto("Melhorar por %d" % int(proxima["moedas"]), Estilo.SOL, Estilo.SOL_ESCURO, Estilo.MARROM_ESCURO)
+	botao.name = "Melhorar"
+	botao.icon = Estilo.icone("moeda")
+	botao.expand_icon = true
+	botao.custom_minimum_size = Vector2(230.0, 46.0)
+	botao.disabled = not bool(_melhoria.get("tem_moedas", false))
+	botao.tooltip_text = "Faltam moedas para melhorar." if botao.disabled else "Aumenta o que cabe no depósito."
+	botao.pressed.connect(melhorar)
+	_faixa_da_melhoria.add_child(botao)
 
 
 func _mudar_quantidade(id: String, quantidade: int) -> void:

@@ -11,9 +11,39 @@
 		},
 		"gemas_iniciais": 0,
 		"deposito": {
-			"capacidade": 60
+			"tamanho": [
+				2,
+				2
+			],
+			"canto_inicial": [
+				4,
+				0
+			],
+			"niveis": [
+				{
+					"capacidade": 60,
+					"moedas": 0
+				},
+				{
+					"capacidade": 120,
+					"moedas": 120
+				},
+				{
+					"capacidade": 220,
+					"moedas": 320
+				},
+				{
+					"capacidade": 360,
+					"moedas": 750
+				},
+				{
+					"capacidade": 600,
+					"moedas": 1600
+				}
+			]
 		},
 		"vigor": {
+			"ativo": false,
 			"maximo": 20,
 			"segundos_por_ponto": 30,
 			"custo_do_tile": 2,
