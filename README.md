@@ -53,13 +53,14 @@ Ferramentas da barra: Terra (pá), Plantar, Colher (foice), Mover e Excluir. Cad
 - Expansão: os terrenos vizinhos aparecem dessaturados, com uma placa de venda. Comprar um (Moedinhas e nível mínimo) soma o terreno à área jogável, e a cerca passa a seguir o novo contorno.
 - Save: o estado vai para um arquivo local depois de cada operação e ao fechar. Ao abrir de novo, tudo volta como estava, com o que amadureceu nesse tempo.
 - Dicas da primeira sessão: uma por vez, no próprio cenário (colocar terra, plantar, colher, vender, comprar semente).
-- Cenário: flores, pedras, arbustos e árvores em volta do mapa, feitos por código.
+- Cenário: canteiros de flores, pedras, arbustos, árvores, pinheiros e tocos em volta do mapa, modelos do Tripo.
 - `core/farm.gd`: regras puras da fazenda: terrenos, colocação livre, mudança e exclusão dos tiles, moedas, sementes, plantio, colheita, depósito, venda, XP e expansão. Toda operação econômica aceita um id de operação, é idempotente e entra no histórico. Cada ação tem uma consulta (`pode_...`) e uma aplicação, e a recusa vem com o motivo.
 - `core/save_data.gd` e `core/save_repository.gd`: formato versionado do save, com migração, e o contrato de onde ele é guardado.
 - `services/local_save_repository.gd`: guarda o save em `user://save.json`, com arquivo temporário e cópia `.bak`.
 - `core/caminho.gd`: caminho do personagem na grade, desviando da plantação.
 - `core/crop_growth.gd`: regras puras de crescimento, sem nós nem cena. Recebe o instante do plantio e o instante atual.
-- `game/player/farmer.gd`: personagem provisório feito de formas simples, com uma animação por ação. Segue o caminho que a cena manda, sem passar da cerca.
+- `game/player/farmer.gd`: o fazendeiro (modelo do Tripo com esqueleto mixamo), com uma animação por ação e a ferramenta na mão. Segue o caminho que a cena manda, sem passar da cerca.
+- `game/world/celeiro.gd`: o celeiro do depósito, um modelo para o nível 1, outro para os níveis 2 e 3 e outro do 4 em diante. `game/world/modelo_glb.gd` lê os modelos estáticos e os leva para o chão; `shaders/toon_textura.gdshader` é a luz em duas faixas com textura.
 - `game/world/cerca.gd`, `game/world/cenario.gd` e `game/world/selo_de_colheita.gd`: a cerca pelo contorno da área, o cenário em volta e o selo de planta pronta. `game/world/camera_rig.gd` é a câmera em órbita, com giro, inclinação e aproximação suaves.
 - `ui/farm_hud.gd`, `ui/janela_deposito.gd`, `ui/loja_feirinha.gd` e `ui/action_indicator.gd`: a interface (recursos no topo, barra de ferramentas, botões da câmera, dicas, confirmação e avisos), a janela do Depósito, a loja Feirinha e o anel de carregamento da ação. `ui/estilo.gd` e `ui/botao_de_icone.gd` guardam as cores e as peças que elas usam.
 - `game/crops/crop_snapshot.gd`: fotografa a cultura a partir do modelo 3D. As fotos viram as miniaturas da loja e o cursor de plantio.
