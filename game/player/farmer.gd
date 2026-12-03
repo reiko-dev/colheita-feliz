@@ -1,123 +1,175 @@
 class_name Farmer
 extends Node3D
-## Personagem provisório: cápsula, cabeça e chapéu, sem esqueleto e sem modelo
-## externo. Anda em linha reta até um ponto e avisa quando chega, ou segue a
-## direção que o teclado manda. O balanço ao andar e ao trabalhar é feito por
-## código.
+## O fazendeiro: o modelo do Tripo (assets/models/personagem/fazendeiro.glb),
+## com esqueleto mixamo e seis animações (parado, andar, enxada, plantar,
+## colher e carregar). As ferramentas (enxada, foice e a semente) ficam presas
+## à mão direita e só aparecem na ação que as usa.
+##
+## Segue um caminho de pontos e avisa quando chega, ou anda na direção que o
+## teclado manda.
 
 signal chegou
 
-const SHADER: Shader = preload("res://shaders/toon_cor.gdshader")
+const MODELO: PackedScene = preload("res://assets/models/personagem/fazendeiro.glb")
+const SHADER_COR: Shader = preload("res://shaders/toon_cor.gdshader")
 const ALTURA_DA_CABECA := 1.72
+## Altura do modelo, do chão ao alto do chapéu, em metros.
+const ALTURA := 1.5
+## O modelo olha para +x; este giro o deixa olhando para +z, como o jogo espera.
+const GIRO_DO_MODELO := -PI / 2.0
+## Tempo da mistura entre uma animação e a seguinte.
+const MISTURA := 0.2
+const OSSO_DA_MAO := "mixamorig_RightHand"
+## Giro das ferramentas no osso da mão. As ferramentas são feitas penduradas
+## para -y; o osso aponta +y para fora da mão (a mão do modelo não tem dedos
+## separados), então a ferramenta sai da mão como continuação do braço.
+const GIRO_DA_FERRAMENTA := Vector3(PI, 0.0, 0.0)
+## As ferramentas no tamanho do personagem chibi.
+const TAMANHO_DA_FERRAMENTA := 0.85
+
+const COR_CABO := Color(0.62, 0.42, 0.25)
+const COR_METAL := Color(0.80, 0.84, 0.87)
+const COR_SEMENTE := Color(0.93, 0.80, 0.45)
+
+## Ação de cada tipo de ordem da cena -> animação.
+const ANIMACOES := {
+	"colocar_terra": "enxada",
+	"plantar": "plantar",
+	"colher": "foice",
+	"mover": "carregar",
+	"excluir": "carregar",
+}
+## Nome da animação do jogo -> clipe do modelo.
+const CLIPES := {
+	"parado": "parado",
+	"andando": "andar",
+	"enxada": "plantar",
+	"plantar": "plantar",
+	"foice": "colher",
+	"carregar": "carregar",
+}
+## Segundo do clipe em que cada animação do jogo começa. As ações duram até
+## 1,5 s e os clipes do modelo têm de 6 a 20 s, então cada ação mostra só o
+## trecho que combina com ela. O clipe "enxada" do modelo fica sem uso: nele
+## o personagem trabalha deitado no chão.
+const INICIO := {"enxada": 3.9, "carregar": 5.0}
+## Velocidade de cada clipe. O andar acompanha os 3 m/s do movimento.
+const RITMO := {"andar": 1.6, "enxada": 1.3, "plantar": 1.2, "colher": 1.2, "carregar": 1.2}
 
 ## Metros por segundo.
 var velocidade := 3.0
-## Ligado enquanto ele executa uma ação parado.
-var trabalhando := false
 ## Direção no chão pedida pelo teclado. Vale só enquanto ele não está indo a
 ## um ponto nem trabalhando. Zero deixa ele parado.
 var direcao_manual := Vector3.ZERO
-## Retângulo no chão (x e z) de onde ele não sai.
-var limite_minimo := Vector2(-INF, -INF)
-var limite_maximo := Vector2(INF, INF)
+## Recebe um ponto e devolve o ponto permitido mais próximo (a área onde ele
+## pode andar). Sem isso, anda para qualquer lugar.
+var prender := Callable()
+## Recebe um ponto e diz se dá para pisar ali no passeio pelo teclado.
+var pode_pisar := Callable()
+## Ligado enquanto ele executa uma ação parado.
+var trabalhando: bool:
+	get:
+		return _animacao != ""
+	set(valor):
+		if not valor:
+			_animacao = ""
+			_mostrar_ferramenta("")
+		elif _animacao == "":
+			trabalhar("")
 
-var _destino := Vector3.ZERO
+var _caminho: Array[Vector3] = []
 var _andando := false
-var _tempo := 0.0
-var _corpo: Node3D
+var _animacao := ""
+var _modelo: Node3D
+var _tocador: AnimationPlayer
+var _clipe_atual := ""
+var _ferramentas: Dictionary = {}
 
 
 func _init() -> void:
-	_corpo = Node3D.new()
-	_corpo.name = "Corpo"
-	add_child(_corpo)
+	_modelo = MODELO.instantiate() as Node3D
+	_modelo.name = "Modelo"
+	_modelo.scale = Vector3.ONE * ALTURA
+	_modelo.rotation.y = GIRO_DO_MODELO
+	add_child(_modelo)
 
-	var tronco := CapsuleMesh.new()
-	tronco.radius = 0.27
-	tronco.height = 0.95
-	_adicionar(tronco, Vector3(0.0, 0.50, 0.0), Color(0.26, 0.47, 0.78))
+	for no in _modelo.find_children("*", "MeshInstance3D", true, false):
+		var malha := no as MeshInstance3D
+		var material := malha.get_active_material(0)
+		if material is BaseMaterial3D:
+			malha.material_override = ModeloGlb.material((material as BaseMaterial3D).albedo_texture)
 
-	var cabeca := SphereMesh.new()
-	cabeca.radius = 0.25
-	cabeca.height = 0.50
-	_adicionar(cabeca, Vector3(0.0, 1.18, 0.0), Color(0.97, 0.79, 0.63))
+	_tocador = _modelo.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_preparar_clipes()
+	_montar_ferramentas()
 
-	var olho := SphereMesh.new()
-	olho.radius = 0.035
-	olho.height = 0.07
-	_adicionar(olho, Vector3(-0.09, 1.22, 0.225), Color(0.16, 0.11, 0.09))
-	_adicionar(olho, Vector3(0.09, 1.22, 0.225), Color(0.16, 0.11, 0.09))
 
-	var aba := CylinderMesh.new()
-	aba.top_radius = 0.43
-	aba.bottom_radius = 0.43
-	aba.height = 0.04
-	_adicionar(aba, Vector3(0.0, 1.38, 0.0), Color(0.94, 0.78, 0.42))
-
-	var copa := CylinderMesh.new()
-	copa.top_radius = 0.19
-	copa.bottom_radius = 0.24
-	copa.height = 0.17
-	_adicionar(copa, Vector3(0.0, 1.47, 0.0), Color(0.94, 0.78, 0.42))
+func _ready() -> void:
+	_tocar("parado", true)
 
 
 func _process(delta: float) -> void:
-	_tempo += delta
 	var em_movimento := _andando
 	if _andando:
-		var falta := _destino - position
-		falta.y = 0.0
-		var distancia := falta.length()
-		var passo := velocidade * delta
-		if distancia <= passo:
-			position = Vector3(_destino.x, 0.0, _destino.z)
-			_andando = false
-			chegou.emit()
-		else:
-			var direcao := falta / distancia
-			position += direcao * passo
-			var alvo := atan2(direcao.x, direcao.z)
-			rotation.y = lerp_angle(rotation.y, alvo, minf(1.0, delta * 12.0))
-	elif not trabalhando and direcao_manual.length_squared() > 0.0001:
+		_seguir_caminho(delta)
+	elif _animacao == "" and direcao_manual.length_squared() > 0.0001:
 		var rumo := Vector3(direcao_manual.x, 0.0, direcao_manual.z).normalized()
-		position += rumo * velocidade * delta
-		position.x = clampf(position.x, limite_minimo.x, limite_maximo.x)
-		position.z = clampf(position.z, limite_minimo.y, limite_maximo.y)
+		_andar_pelo_teclado(rumo * velocidade * delta)
 		rotation.y = lerp_angle(rotation.y, atan2(rumo.x, rumo.z), minf(1.0, delta * 12.0))
 		em_movimento = true
-
-	# Balanço do corpo: saltinhos ao andar, amassa e estica ao trabalhar.
-	var salto := 0.0
-	var inclinacao := 0.0
-	var escala := Vector3.ONE
-	if em_movimento:
-		salto = absf(sin(_tempo * 11.0)) * 0.07
-		inclinacao = sin(_tempo * 11.0) * 0.06
-	elif trabalhando:
-		var onda := sin(_tempo * 9.0)
-		escala = Vector3(1.0 + onda * 0.04, 1.0 - onda * 0.06, 1.0 + onda * 0.04)
-	_corpo.position.y = salto
-	_corpo.rotation.z = inclinacao
-	_corpo.scale = escala
+	if _animacao != "":
+		_tocar(_animacao)
+	else:
+		_tocar("andando" if em_movimento else "parado")
 
 
 ## Anda em linha reta até `ponto`. Emite `chegou` no fim.
 func ir_para(ponto: Vector3) -> void:
-	_destino = Vector3(
-		clampf(ponto.x, limite_minimo.x, limite_maximo.x),
-		0.0,
-		clampf(ponto.z, limite_minimo.y, limite_maximo.y)
-	)
-	_andando = true
+	seguir([ponto])
+
+
+## Anda de ponto em ponto. Emite `chegou` quando chega ao último.
+func seguir(pontos: Array[Vector3]) -> void:
+	_caminho.clear()
+	for ponto in pontos:
+		var permitido := _prender(ponto)
+		_caminho.append(Vector3(permitido.x, 0.0, permitido.z))
+	_andando = not _caminho.is_empty()
 
 
 func parar() -> void:
 	_andando = false
+	_caminho.clear()
 	trabalhando = false
 
 
 func esta_andando() -> bool:
 	return _andando
+
+
+## Começa a animação da ação da cena (`tipo` é o da ordem: "colocar_terra",
+## "plantar", "colher", "mover" ou "excluir"). Tipo desconhecido usa a de
+## carregar.
+func trabalhar(tipo: String) -> void:
+	_animacao = String(ANIMACOES.get(tipo, "carregar"))
+	match _animacao:
+		"enxada":
+			_mostrar_ferramenta("enxada")
+		"foice":
+			_mostrar_ferramenta("foice")
+		"plantar":
+			_mostrar_ferramenta("semente")
+		_:
+			_mostrar_ferramenta("")
+	_tocar(_animacao, true)
+
+
+## Nome da animação em curso: "parado", "andando", "enxada", "plantar",
+## "foice" ou "carregar".
+func animacao_atual() -> String:
+	if _animacao != "":
+		return _animacao
+	return "andando" if _andando or direcao_manual.length_squared() > 0.0001 else "parado"
 
 
 ## Vira o rosto para `ponto`, sem andar.
@@ -128,12 +180,156 @@ func olhar_para(ponto: Vector3) -> void:
 		rotation.y = atan2(direcao.x, direcao.z)
 
 
-func _adicionar(malha: Mesh, posicao: Vector3, cor: Color) -> void:
+# --- Movimento ---
+
+func _seguir_caminho(delta: float) -> void:
+	var passo := velocidade * delta
+	while passo > 0.0 and not _caminho.is_empty():
+		var falta := _caminho[0] - position
+		falta.y = 0.0
+		var distancia := falta.length()
+		if distancia <= passo:
+			position = _caminho[0]
+			_caminho.remove_at(0)
+			passo -= distancia
+		else:
+			var direcao := falta / distancia
+			position += direcao * passo
+			rotation.y = lerp_angle(rotation.y, atan2(direcao.x, direcao.z), minf(1.0, delta * 14.0))
+			passo = 0.0
+	if _caminho.is_empty():
+		_andando = false
+		chegou.emit()
+
+
+## Anda o que o teclado pediu. Se o ponto não deixa pisar, tenta escorregar
+## por um eixo só.
+func _andar_pelo_teclado(passo: Vector3) -> void:
+	for tentativa: Vector3 in [passo, Vector3(passo.x, 0.0, 0.0), Vector3(0.0, 0.0, passo.z)]:
+		if tentativa.length_squared() < 0.0000001:
+			continue
+		var destino := _prender(position + tentativa)
+		if not pode_pisar.is_valid() or pode_pisar.call(destino):
+			position = Vector3(destino.x, 0.0, destino.z)
+			return
+
+
+func _prender(ponto: Vector3) -> Vector3:
+	if prender.is_valid():
+		return prender.call(ponto)
+	return ponto
+
+
+# --- Animações ---
+
+## Todos os clipes em laço, e sem o deslocamento do quadril no chão: quem anda
+## é o nó, não o esqueleto.
+func _preparar_clipes() -> void:
+	if _tocador == null:
+		return
+	for nome in _tocador.get_animation_list():
+		var clipe := _tocador.get_animation(nome)
+		if clipe.has_meta("preparado"):
+			continue
+		clipe.set_meta("preparado", true)
+		clipe.loop_mode = Animation.LOOP_LINEAR
+		for trilha in clipe.get_track_count():
+			if clipe.track_get_type(trilha) != Animation.TYPE_POSITION_3D:
+				continue
+			if not String(clipe.track_get_path(trilha)).ends_with(":mixamorig_Hips"):
+				continue
+			var inicio: Vector3 = clipe.track_get_key_value(trilha, 0)
+			for chave in clipe.track_get_key_count(trilha):
+				var valor: Vector3 = clipe.track_get_key_value(trilha, chave)
+				clipe.track_set_key_value(trilha, chave, Vector3(inicio.x, valor.y, inicio.z))
+
+
+## Toca a animação do jogo `nome`, misturando com a anterior. `do_inicio`
+## recomeça o clipe mesmo que ele já esteja tocando.
+func _tocar(nome: String, do_inicio: bool = false) -> void:
+	if _tocador == null:
+		return
+	var clipe: String = CLIPES.get(nome, "parado")
+	if clipe == _clipe_atual and not do_inicio:
+		return
+	_clipe_atual = clipe
+	_tocador.play(clipe, MISTURA, float(RITMO.get(clipe, 1.0)))
+	if do_inicio:
+		_tocador.seek(float(INICIO.get(nome, 0.0)), true)
+
+
+func _mostrar_ferramenta(nome: String) -> void:
+	for chave: String in _ferramentas:
+		(_ferramentas[chave] as Node3D).visible = chave == nome
+
+
+# --- Montagem ---
+
+## As ferramentas ficam na mão direita, escondidas até a ação pedir.
+func _montar_ferramentas() -> void:
+	var esqueleto := _modelo.find_child("Skeleton3D", true, false) as Skeleton3D
+	if esqueleto == null or esqueleto.find_bone(OSSO_DA_MAO) < 0:
+		return
+	var mao := BoneAttachment3D.new()
+	mao.name = "Mao"
+	mao.bone_name = OSSO_DA_MAO
+	esqueleto.add_child(mao)
+	# O modelo é escalado por ALTURA; as ferramentas são medidas em metros.
+	var suporte := Node3D.new()
+	suporte.name = "Ferramentas"
+	suporte.scale = Vector3.ONE * TAMANHO_DA_FERRAMENTA / ALTURA
+	suporte.rotation = GIRO_DA_FERRAMENTA
+	mao.add_child(suporte)
+
+	var enxada := Node3D.new()
+	enxada.name = "Enxada"
+	suporte.add_child(enxada)
+	var cabo := CylinderMesh.new()
+	cabo.top_radius = 0.022
+	cabo.bottom_radius = 0.022
+	cabo.height = 0.85
+	_adicionar(cabo, Vector3(0.0, -0.22, 0.0), COR_CABO, enxada)
+	var lamina := BoxMesh.new()
+	lamina.size = Vector3(0.2, 0.04, 0.17)
+	_adicionar(lamina, Vector3(0.0, -0.64, 0.08), COR_METAL, enxada)
+	_ferramentas["enxada"] = enxada
+
+	var foice := Node3D.new()
+	foice.name = "Foice"
+	suporte.add_child(foice)
+	var punho := CylinderMesh.new()
+	punho.top_radius = 0.025
+	punho.bottom_radius = 0.025
+	punho.height = 0.26
+	_adicionar(punho, Vector3(0.0, -0.08, 0.0), COR_CABO, foice)
+	# A lâmina curva é feita de três pedaços retos, em arco.
+	var pedaco := BoxMesh.new()
+	pedaco.size = Vector3(0.17, 0.06, 0.02)
+	for i in 3:
+		var angulo := deg_to_rad(20.0 + 42.0 * i)
+		var peca := _adicionar(pedaco, Vector3(-0.08 - sin(angulo) * 0.14 + 0.04, -0.24 - (1.0 - cos(angulo)) * 0.14, 0.0), COR_METAL, foice)
+		peca.rotation.z = angulo
+	_ferramentas["foice"] = foice
+
+	var semente := Node3D.new()
+	semente.name = "Semente"
+	suporte.add_child(semente)
+	var grao := SphereMesh.new()
+	grao.radius = 0.05
+	grao.height = 0.1
+	_adicionar(grao, Vector3(0.0, -0.04, 0.0), COR_SEMENTE, semente)
+	_ferramentas["semente"] = semente
+
+	_mostrar_ferramenta("")
+
+
+func _adicionar(malha: Mesh, posicao: Vector3, cor: Color, pai: Node3D) -> MeshInstance3D:
 	var material := ShaderMaterial.new()
-	material.shader = SHADER
+	material.shader = SHADER_COR
 	material.set_shader_parameter("cor", cor)
 	var peca := MeshInstance3D.new()
 	peca.mesh = malha
 	peca.position = posicao
 	peca.material_override = material
-	_corpo.add_child(peca)
+	pai.add_child(peca)
+	return peca

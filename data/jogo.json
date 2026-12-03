@@ -6,16 +6,119 @@
 	},
 	"economia": {
 		"moedas_iniciais": 40,
-		"sementes_iniciais": { "milho": 4 }
+		"sementes_iniciais": {
+			"milho": 4
+		},
+		"gemas_iniciais": 0,
+		"deposito": {
+			"tamanho": [
+				2,
+				2
+			],
+			"canto_inicial": [
+				4,
+				0
+			],
+			"niveis": [
+				{
+					"capacidade": 60,
+					"moedas": 0
+				},
+				{
+					"capacidade": 120,
+					"moedas": 120
+				},
+				{
+					"capacidade": 220,
+					"moedas": 320
+				},
+				{
+					"capacidade": 360,
+					"moedas": 750
+				},
+				{
+					"capacidade": 600,
+					"moedas": 1600
+				}
+			]
+		},
+		"niveis": {
+			"xp_base": 20,
+			"expoente": 1.5,
+			"nivel_maximo": 30
+		}
 	},
 	"acoes": {
-		"colocar_terra": { "nome": "Colocando terra", "duracao_s": 1.5 },
-		"plantar": { "nome": "Plantando", "duracao_s": 1.0 },
-		"colher": { "nome": "Colhendo", "duracao_s": 0.8 },
-		"mover": { "nome": "Movendo", "duracao_s": 1.2 },
-		"excluir": { "nome": "Excluindo", "duracao_s": 1.2 }
+		"colocar_terra": {
+			"nome": "Colocando terra",
+			"duracao_s": 1.5
+		},
+		"plantar": {
+			"nome": "Plantando",
+			"duracao_s": 1.0
+		},
+		"colher": {
+			"nome": "Colhendo",
+			"duracao_s": 0.8
+		},
+		"mover": {
+			"nome": "Movendo",
+			"duracao_s": 1.2
+		},
+		"excluir": {
+			"nome": "Excluindo",
+			"duracao_s": 1.2
+		}
 	},
 	"personagem": {
-		"velocidade_m_s": 3.0
+		"velocidade_m_s": 4.5
+	},
+	"expansao": {
+		"moedas_base": 150,
+		"fator_moedas": 1.8,
+		"nivel_base": 2,
+		"niveis_por_compra": 2,
+		"terrenos": [
+			{
+				"id": "leste",
+				"nome": "Terreno do leste",
+				"origem": [
+					6,
+					0
+				],
+				"colunas": 3,
+				"linhas": 6
+			},
+			{
+				"id": "sul",
+				"nome": "Terreno do sul",
+				"origem": [
+					0,
+					6
+				],
+				"colunas": 6,
+				"linhas": 3
+			},
+			{
+				"id": "oeste",
+				"nome": "Terreno do oeste",
+				"origem": [
+					-3,
+					0
+				],
+				"colunas": 3,
+				"linhas": 6
+			},
+			{
+				"id": "norte",
+				"nome": "Terreno do norte",
+				"origem": [
+					0,
+					-3
+				],
+				"colunas": 6,
+				"linhas": 3
+			}
+		]
 	}
 }

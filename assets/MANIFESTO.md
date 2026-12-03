@@ -4,21 +4,44 @@ Cada asset do jogo entra aqui com origem, parâmetros e pendências. Sem linha n
 
 ## Modelos 3D
 
-| Arquivo | O que é | Origem | Triângulos | Observações |
-| --- | --- | --- | --- | --- |
-| `assets/models/milho/milho_broto.glb` | Milho, fase broto | Imagem do Higgsfield (Seedream 4.5, geração `1689d5d0`) convertida no Tripo (tarefa `329aa852`) | 3.052 | Acima da meta de 1.500 |
-| `assets/models/milho/milho_jovem.glb` | Milho, fase jovem | Higgsfield `7bbecee5`, Tripo `fbd27e6f` | 3.294 | Acima da meta de 1.500 |
-| `assets/models/milho/milho_maduro.glb` | Milho maduro, pé alto com três espigas | Higgsfield `faa2c07f`, Tripo `89870eb3` | 2.753 | Acima da meta de 1.500 |
+| Arquivo | O que é | Origem | Triângulos | Status | Observações |
+| --- | --- | --- | --- | --- | --- |
+| `assets/models/milho/milho_broto.glb` | Milho, fase broto | Imagem do Higgsfield (Seedream 4.5, geração `1689d5d0`) convertida no Tripo (tarefa `329aa852`) | 3.052 | final | Final na forma. Acima da meta de 1.500 triângulos |
+| `assets/models/milho/milho_jovem.glb` | Milho, fase jovem | Higgsfield `7bbecee5`, Tripo `fbd27e6f` | 3.294 | final | Final na forma. Acima da meta de 1.500 triângulos |
+| `assets/models/milho/milho_maduro.glb` | Milho maduro, pé alto com três espigas | Higgsfield `faa2c07f`, Tripo `89870eb3` | 2.753 | final | Final na forma. Acima da meta de 1.500 triângulos |
+| `assets/models/cenoura/cenoura.glb` | Cenoura inteira com rama (as três fases usam o mesmo modelo, mais ou menos enterrado) | Higgsfield `29684525`, Tripo `9c889661` | 2.780 | final (madura) | Tripo v3.1 |
+| `assets/models/alface/alface.glb` | Alface em roseta aberta | Higgsfield `59ce73d2`, Tripo `760a6837` | 2.930 | final (madura) | Tripo v3.1. Veio inclinado ~37°; a rotação do nó no GLB deixa o miolo para cima |
+| `assets/models/tomate/tomate.glb` | Pé de tomate com tutor e três frutos | Higgsfield `137ceff4`, Tripo `6b446bcc` | 2.912 | final (madura) | Tripo v3.1 |
+| `assets/models/morango/morango.glb` | Pé de morango com dois frutos | Higgsfield `9b8ba915`, Tripo `fe8ba4dd` | 2.896 | final (madura) | Tripo v3.1 |
+| `assets/models/abobora/abobora.glb` | Abóbora com cabo e gavinha | Higgsfield `0cc49d95`, Tripo `8d4850b3` | 2.928 | final (madura) | Tripo v3.1 |
+| `assets/models/cenoura/cenoura_broto.glb` | Cenoura, fase broto | Tripo Studio, texto para modelo v3.1 (tarefa `01a23a42-58f4`), FBX convertido no Blender | 3.815 | final | Quads, `face_limit=1500`. Já vem com o montinho de terra |
+| `assets/models/cenoura/cenoura_jovem.glb` | Cenoura, fase jovem | Tripo Studio, v3.1 (tarefa `01a23a42-b004`), FBX convertido no Blender | 4.463 | final | Quads, `face_limit=1500` |
+| `assets/models/alface/alface_broto.glb` | Alface, fase broto | Tripo Studio, texto para modelo v3.1 (tarefa `01a23a42-b2c6`), FBX convertido no Blender | 3.144 | final | Quads, `face_limit=1500`. Já vem com o montinho de terra |
+| `assets/models/alface/alface_jovem.glb` | Alface, fase jovem | Tripo Studio, v3.1 (tarefa `01a23a42-b55a`), FBX convertido no Blender | 3.220 | final | Quads, `face_limit=1500` |
+| `assets/models/tomate/tomate_broto.glb` | Tomate, fase broto | Tripo Studio, texto para modelo v3.1 (tarefa `01a23a42-b804`), FBX convertido no Blender | 2.968 | final | Quads, `face_limit=1500`. Já vem com o montinho de terra |
+| `assets/models/tomate/tomate_jovem.glb` | Tomate, fase jovem | Tripo Studio, v3.1 (tarefa `01a23a43-19fa`), FBX convertido no Blender | 3.600 | final | Quads, `face_limit=1500` |
+| `assets/models/morango/morango_broto.glb` | Morango, fase broto | Tripo Studio, texto para modelo v3.1 (tarefa `01a23a43-1ca7`), FBX convertido no Blender | 4.455 | final | Quads, `face_limit=1500`. Já vem com o montinho de terra |
+| `assets/models/morango/morango_jovem.glb` | Morango, fase jovem | Tripo Studio, v3.1 (tarefa `01a23a43-1f6f`), FBX convertido no Blender | 4.110 | final | Quads, `face_limit=1500` |
+| `assets/models/abobora/abobora_broto.glb` | Abóbora, fase broto | Tripo Studio, texto para modelo v3.1 (tarefa `01a23a43-220f`), FBX convertido no Blender | 3.256 | final | Quads, `face_limit=1500`. Já vem com o montinho de terra |
+| `assets/models/abobora/abobora_jovem.glb` | Abóbora, fase jovem | Tripo Studio, v3.1 (tarefa `01a23a46-a4b3`), FBX convertido no Blender | 3.579 | final | Quads, `face_limit=1500` |
+| `assets/models/personagem/fazendeiro.glb` | Fazendeiro chibi com esqueleto mixamo (65 ossos) e seis animações: `parado`, `andar`, `enxada`, `plantar`, `colher`, `carregar` | Tripo Studio: modelo `01a23a63-966c`, rig `01a23a65-7f94`, animações por retarget dos presets idle, walk, dig, shovel, chop e lift_heavy. Juntado no Blender | 5.769 | final | Quads, `face_limit=3000`. O modelo olha para +x; `farmer.gd` gira para +z e tira o deslocamento do quadril |
+| `assets/models/celeiro/celeiro_1.glb` | Celeiro pequeno (depósito nível 1) | Tripo Studio, v3.1 (tarefa `01a23a63-c1cd`) | 5.093 | final | Quads, `face_limit=2000`. Porta para +x no arquivo |
+| `assets/models/celeiro/celeiro_2.glb` | Celeiro médio (níveis 2 e 3) | Tripo Studio, v3.1 (tarefa `01a23a63-c4d0`) | 5.455 | final | Idem |
+| `assets/models/celeiro/celeiro_3.glb` | Celeiro grande com silo (nível 4 em diante) | Tripo Studio, v3.1 (tarefa `01a23a63-c746`) | 6.214 | final | Idem |
+| `assets/models/cenario/arvore.glb` | Árvore de copa redonda | Tripo Studio, v3.1 (tarefa `01a23a63-c9d6`) | 1.420 | final | Quads, `face_limit=800` |
+| `assets/models/cenario/pinheiro.glb` | Pinheiro | Tripo Studio, v3.1 (tarefa `01a23a63-fadb`) | 1.610 | final | Saiu amarelo e laranja, não verde: fica como pinheiro de outono |
+| `assets/models/cenario/arbusto.glb` | Arbusto | Tripo Studio, v3.1 (tarefa `01a23a63-fd96`) | 1.268 | final | |
+| `assets/models/cenario/pedra.glb` | Grupo de pedras | Tripo Studio, v3.1 (tarefa `01a23a64-0041`) | 1.686 | final | Três pedras, não duas |
+| `assets/models/cenario/flores.glb` | Canteiro de flores | Tripo Studio, v3.1 (tarefa `01a23a64-0316`) | 2.596 | final | |
+| `assets/models/cenario/toco.glb` | Toco com cogumelo | Tripo Studio, v3.1 (tarefa `01a23a64-05cf`) | 1.898 | final | |
 
-| `assets/models/cenoura/cenoura.glb` | Cenoura inteira com rama (as três fases usam o mesmo modelo, mais ou menos enterrado) | Higgsfield `29684525`, Tripo `9c889661` | 2.780 | Tripo v3.1 |
-| `assets/models/alface/alface.glb` | Alface em roseta aberta | Higgsfield `59ce73d2`, Tripo `760a6837` | 2.930 | Tripo v3.1. Veio inclinado ~37°; a rotação do nó no GLB deixa o miolo para cima |
-| `assets/models/tomate/tomate.glb` | Pé de tomate com tutor e três frutos | Higgsfield `137ceff4`, Tripo `6b446bcc` | 2.912 | Tripo v3.1 |
-| `assets/models/morango/morango.glb` | Pé de morango com dois frutos | Higgsfield `9b8ba915`, Tripo `fe8ba4dd` | 2.896 | Tripo v3.1 |
-| `assets/models/abobora/abobora.glb` | Abóbora com cabo e gavinha | Higgsfield `0cc49d95`, Tripo `8d4850b3` | 2.928 | Tripo v3.1 |
+Status: "final" é o modelo que vale para o jogo. "placeholder" é o que vai ser trocado.
 
 Parâmetros do Tripo: `face_limit=3000`, textura sim, PBR não. O milho usou o modelo P2 (110 créditos cada); as culturas novas usaram o v3.1 (30 créditos cada), com qualidade parecida no estilo low-poly.
 
-As culturas novas só têm o modelo maduro. As fases broto e jovem reaproveitam o mesmo modelo menor, com dois campos de `data/culturas.json`: `enterrar` (fração do modelo abaixo do chão; o shader corta o que fica embaixo) e `fruto_verde` (pinta de verde o que a máscara marca como fruto).
+As culturas novas têm um modelo por fase. Os campos `enterrar` (fração do modelo abaixo do chão) e `fruto_verde` (pinta de verde o que a máscara marca como fruto) de `data/culturas.json` continuam valendo, mas as fases broto e jovem não usam mais: os modelos próprios já vêm com o montinho de terra e o fruto da cor certa.
+
+Os modelos em quads do Tripo Studio chegam em FBX. A conversão para GLB é feita no Blender sem interface (sem export pago do Tripo); os FBX originais ficam fora do repositório. Personagem, celeiros e cenário são desenhados com `shaders/toon_textura.gdshader` (a textura com a mesma luz em duas faixas), e `game/world/modelo_glb.gd` mede cada modelo ao carregar e leva a base para o chão.
 
 Ao importar, o Godot extrai a textura de cada GLB para um JPG ao lado dele (`*_Color_*.jpg`). Esses arquivos e os `.import` ficam no repositório.
 
@@ -41,16 +64,33 @@ Sem `--partes` vale só a automática. Um modelo sem máscara balança inteiro c
 
 Para as culturas novas, use `--fruto nao-verde`: tudo o que não é folha verde (raiz da cenoura, abóbora, tomate, morango) fica parado e marcado como fruto. Nenhuma delas tem segmentação do Tripo.
 
+## Feitos por código (placeholders)
+
+Não são arquivos de modelo: o código monta a malha. Todos são placeholders até os modelos de verdade chegarem.
+
+O cenário usa os modelos acima, um MultiMesh por modelo, com semente fixa e só fora do mapa: 30 canteiros de flores, 18 pedras, 26 arbustos, 7 árvores, 4 pinheiros e 5 tocos (cerca de 167 mil triângulos no total, em seis chamadas de desenho).
+
+| O que | Onde | Observações |
+| --- | --- | --- |
+| Ferramentas do personagem | `game/player/farmer.gd` | Enxada, foice e semente de formas simples, presas ao osso da mão direita do modelo |
+| Cerca | `game/world/cerca.gd` | Postes e tábuas, em dois MultiMesh. Segue o contorno da área do jogador |
+| Placas de terreno à venda | `game/testes/teste_inicio.gd` (`_atualizar_placas`) | Uma placa (ícone `placa` mais texto "À venda", moedas e nível) em cada terreno que dá para comprar |
+
 ## Ícones da interface
 
-`assets/ui/icones/*.png`: 22 ícones de 128 x 128 px com fundo transparente (ponteiro, pá, plantar, mover, excluir, loja, moeda, semente, milho, estrela, relógio, cadeado, gema, mais, menos, fechar, girar para os dois lados, inclinar para cima e para baixo, tela cheia e centralizar). Desenho próprio, em vetor, na paleta da loja Feirinha: contorno marrom escuro `#4a2e1a` e traço marrom `#7a4a2a` nos ícones de um traço só.
+`assets/ui/icones/*.png`: 25 ícones de 128 x 128 px com fundo transparente (ponteiro, pá, plantar, mover, excluir, loja, moeda, semente, milho, estrela, relógio, cadeado, gema, mais, menos, fechar, girar para os dois lados, inclinar para cima e para baixo, tela cheia, centralizar, foice, deposito e placa). Desenho próprio, em vetor, na paleta da loja Feirinha: contorno marrom escuro `#4a2e1a` e traço marrom `#7a4a2a` nos ícones de um traço só.
 
 - Arquivo de desenho: [Ícones e botões do jogo de fazenda](https://www.figma.com/design/NmlxujVq2xa6IXinZ6Jcs5), no Figma, com um componente `icone/<nome>` por ícone.
+- Os 4 ícones novos (foice, deposito e placa) ainda não estão no arquivo do Figma. Existem só como SVG no repositório.
 - Fonte no repositório: `assets/ui/icones/fonte/*.svg` (a pasta tem `.gdignore`, o Godot não importa). Os PNGs são esses SVGs renderizados a 2x.
 - Os botões não são imagem: o fundo creme com lábio e o verde da ferramenta em uso são feitos no Godot, em `ui/estilo.gd` e `ui/botao_de_icone.gd`.
 
 ## Pendências
 
-- Reduzir os três modelos para até 1.500 triângulos antes do export para Android.
+- Reduzir os três modelos do milho para até 1.500 triângulos antes do export para Android (hoje de 2.753 a 3.294; as culturas novas ficam perto de 2.900 e também estão acima da meta).
+- Fases broto e jovem: conferir no jogo a altura de cada uma e os desvios do Tripo (morango jovem já com fruto vermelho, abóbora jovem já laranja e sem montinho, tomates grandes no tomate jovem, folhas grandes na alface broto).
+- Cenário pesado para Android: reduzir os triângulos (flores e pedras primeiro) ou a quantidade de peças.
 - Trocar a textura embutida por um atlas compartilhado quando houver mais culturas.
+- Passar os 4 ícones novos (foice, deposito e placa) para o arquivo do Figma.
+- Trocar a cerca por modelo de verdade.
 - A interface usa a fonte padrão do Godot engrossada. O mockup da loja usa Fredoka e Nunito (licença OFL); para ficar igual, falta colocar os arquivos das fontes no repositório.
