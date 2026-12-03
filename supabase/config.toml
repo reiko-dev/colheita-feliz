@@ -1,0 +1,10 @@
+# Configuração do Supabase CLI para este repositório.
+# Nenhuma chave fica aqui: a URL e a chave pública do projeto entram no
+# cliente por configuração, e a service_role vive só nos secrets.
+project_id = "colheita-feliz"
+
+[auth]
+# Primeiro acesso em um toque, com conta anônima.
+enable_anonymous_sign_ins = true
+# Vincular e-mail ou Google à conta anônima, mantendo o mesmo jogador.
+enable_manual_linking = true

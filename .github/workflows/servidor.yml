@@ -1,0 +1,33 @@
+name: Servidor
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  testes-do-servidor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: A configuração de data/ está publicada nas migrações
+        run: python3 tools/publicar_config.py --conferir
+
+      - name: Migrações e testes de servidor (regras, idempotência, RLS, social, migração do save)
+        env:
+          TESTE_DB_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: supabase/tests/rodar.sh
