@@ -30,6 +30,7 @@ func _init() -> void:
 	_testar_expansao()
 	_testar_caminho()
 	_testar_dados_reais()
+	_testar_contorno_da_cerca()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -1416,3 +1417,25 @@ func _testar_dados_reais() -> void:
 	for custo: Dictionary in custos:
 		_conferir(int(custo["vigor"]) <= real.vigor_maximo(), "o Vigor de cada expansão cabe no máximo")
 	_conferir(simulada.limites_da_area() == simulada.limites_do_mapa(), "comprando tudo, a área é o mapa inteiro")
+
+
+func _testar_contorno_da_cerca() -> void:
+	# Um terreno de 2 x 3 casas: o contorno tem 2 + 2 + 3 + 3 lados de casa.
+	var um: Array[Rect2i] = [Rect2i(0, 0, 2, 3)]
+	_conferir(Cerca.contorno(um).size() == 10, "o contorno de um terreno 2 x 3 tem 10 lados de casa")
+	# Dois terrenos encostados: a divisa entre eles não tem cerca.
+	var dois: Array[Rect2i] = [Rect2i(0, 0, 2, 3), Rect2i(2, 0, 1, 3)]
+	var lados := Cerca.contorno(dois)
+	_conferir(lados.size() == 12, "dois terrenos encostados viram um contorno só (3 x 3)")
+	_conferir(not lados.has([Vector2i(2, 0), Vector2i(2, 1)]), "não tem cerca na divisa entre os dois terrenos")
+	_conferir(lados.has([Vector2i(3, 0), Vector2i(3, 1)]), "a cerca passa para a borda de fora do terreno novo")
+	# Terrenos em L: o canto de dentro também é cercado.
+	var em_l: Array[Rect2i] = [Rect2i(0, 0, 2, 2), Rect2i(2, 0, 2, 1)]
+	_conferir(Cerca.contorno(em_l).size() == 12, "o contorno em L tem 12 lados de casa")
+	_conferir(Cerca.contorno(em_l).has([Vector2i(2, 1), Vector2i(3, 1)]), "o L tem cerca embaixo do braço")
+	# Terrenos sobrepostos não contam a mesma casa duas vezes.
+	var repetidos: Array[Rect2i] = [Rect2i(0, 0, 2, 2), Rect2i(0, 0, 2, 2)]
+	_conferir(Cerca.contorno(repetidos).size() == 8, "terreno repetido não duplica a cerca")
+	# Coordenadas negativas (terrenos a oeste e ao norte).
+	var negativos: Array[Rect2i] = [Rect2i(-3, 0, 3, 2)]
+	_conferir(Cerca.contorno(negativos).size() == 10, "o contorno funciona com casas negativas")
