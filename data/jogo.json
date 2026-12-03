@@ -39,13 +39,33 @@
 				{
 					"capacidade": 600,
 					"moedas": 1600
+				},
+				{
+					"capacidade": 1000,
+					"moedas": 3500
+				},
+				{
+					"capacidade": 1600,
+					"moedas": 8000
+				},
+				{
+					"capacidade": 2600,
+					"moedas": 18000
+				},
+				{
+					"capacidade": 4000,
+					"moedas": 40000
+				},
+				{
+					"capacidade": 6500,
+					"moedas": 90000
 				}
 			]
 		},
 		"niveis": {
-			"xp_base": 20,
-			"expoente": 1.5,
-			"nivel_maximo": 30
+			"xp_base": 60,
+			"expoente": 1.8,
+			"nivel_maximo": 40
 		}
 	},
 	"acoes": {
@@ -74,10 +94,6 @@
 		"velocidade_m_s": 4.5
 	},
 	"expansao": {
-		"moedas_base": 150,
-		"fator_moedas": 1.8,
-		"nivel_base": 2,
-		"niveis_por_compra": 2,
 		"terrenos": [
 			{
 				"id": "leste",
@@ -118,7 +134,352 @@
 				],
 				"colunas": 6,
 				"linhas": 3
+			},
+			{
+				"id": "nordeste",
+				"nome": "Terreno do nordeste",
+				"origem": [
+					6,
+					-3
+				],
+				"colunas": 3,
+				"linhas": 3
+			},
+			{
+				"id": "sudeste",
+				"nome": "Terreno do sudeste",
+				"origem": [
+					6,
+					6
+				],
+				"colunas": 3,
+				"linhas": 3
+			},
+			{
+				"id": "sudoeste",
+				"nome": "Terreno do sudoeste",
+				"origem": [
+					-3,
+					6
+				],
+				"colunas": 3,
+				"linhas": 3
+			},
+			{
+				"id": "noroeste",
+				"nome": "Terreno do noroeste",
+				"origem": [
+					-3,
+					-3
+				],
+				"colunas": 3,
+				"linhas": 3
+			},
+			{
+				"id": "sitio_leste",
+				"nome": "Sítio do leste",
+				"origem": [
+					9,
+					-3
+				],
+				"colunas": 2,
+				"linhas": 12
+			},
+			{
+				"id": "sitio_sul",
+				"nome": "Sítio do sul",
+				"origem": [
+					-3,
+					9
+				],
+				"colunas": 12,
+				"linhas": 2
+			},
+			{
+				"id": "sitio_oeste",
+				"nome": "Sítio do oeste",
+				"origem": [
+					-5,
+					-3
+				],
+				"colunas": 2,
+				"linhas": 12
+			},
+			{
+				"id": "sitio_norte",
+				"nome": "Sítio do norte",
+				"origem": [
+					-3,
+					-5
+				],
+				"colunas": 12,
+				"linhas": 2
+			},
+			{
+				"id": "sitio_nordeste",
+				"nome": "Sítio do nordeste",
+				"origem": [
+					9,
+					-5
+				],
+				"colunas": 2,
+				"linhas": 2
+			},
+			{
+				"id": "sitio_sudeste",
+				"nome": "Sítio do sudeste",
+				"origem": [
+					9,
+					9
+				],
+				"colunas": 2,
+				"linhas": 2
+			},
+			{
+				"id": "sitio_sudoeste",
+				"nome": "Sítio do sudoeste",
+				"origem": [
+					-5,
+					9
+				],
+				"colunas": 2,
+				"linhas": 2
+			},
+			{
+				"id": "sitio_noroeste",
+				"nome": "Sítio do noroeste",
+				"origem": [
+					-5,
+					-5
+				],
+				"colunas": 2,
+				"linhas": 2
+			},
+			{
+				"id": "propriedade_leste",
+				"nome": "Propriedade do leste",
+				"origem": [
+					11,
+					-5
+				],
+				"colunas": 2,
+				"linhas": 16
+			},
+			{
+				"id": "propriedade_sul",
+				"nome": "Propriedade do sul",
+				"origem": [
+					-5,
+					11
+				],
+				"colunas": 16,
+				"linhas": 2
+			},
+			{
+				"id": "propriedade_oeste",
+				"nome": "Propriedade do oeste",
+				"origem": [
+					-7,
+					-5
+				],
+				"colunas": 2,
+				"linhas": 16
+			},
+			{
+				"id": "propriedade_norte",
+				"nome": "Propriedade do norte",
+				"origem": [
+					-5,
+					-7
+				],
+				"colunas": 16,
+				"linhas": 2
+			},
+			{
+				"id": "propriedade_nordeste",
+				"nome": "Propriedade do nordeste",
+				"origem": [
+					11,
+					-7
+				],
+				"colunas": 2,
+				"linhas": 2
+			},
+			{
+				"id": "propriedade_sudeste",
+				"nome": "Propriedade do sudeste",
+				"origem": [
+					11,
+					11
+				],
+				"colunas": 2,
+				"linhas": 2
+			},
+			{
+				"id": "propriedade_sudoeste",
+				"nome": "Propriedade do sudoeste",
+				"origem": [
+					-7,
+					11
+				],
+				"colunas": 2,
+				"linhas": 2
+			},
+			{
+				"id": "propriedade_noroeste",
+				"nome": "Propriedade do noroeste",
+				"origem": [
+					-7,
+					-7
+				],
+				"colunas": 2,
+				"linhas": 2
+			},
+			{
+				"id": "fazenda_leste",
+				"nome": "Fazenda do leste",
+				"origem": [
+					13,
+					-7
+				],
+				"colunas": 2,
+				"linhas": 20
+			},
+			{
+				"id": "fazenda_sul",
+				"nome": "Fazenda do sul",
+				"origem": [
+					-7,
+					13
+				],
+				"colunas": 20,
+				"linhas": 2
+			},
+			{
+				"id": "fazenda_oeste",
+				"nome": "Fazenda do oeste",
+				"origem": [
+					-9,
+					-7
+				],
+				"colunas": 2,
+				"linhas": 20
+			},
+			{
+				"id": "fazenda_norte",
+				"nome": "Fazenda do norte",
+				"origem": [
+					-7,
+					-9
+				],
+				"colunas": 20,
+				"linhas": 2
+			},
+			{
+				"id": "fazenda_nordeste",
+				"nome": "Fazenda do nordeste",
+				"origem": [
+					13,
+					-9
+				],
+				"colunas": 2,
+				"linhas": 2
+			},
+			{
+				"id": "fazenda_sudeste",
+				"nome": "Fazenda do sudeste",
+				"origem": [
+					13,
+					13
+				],
+				"colunas": 2,
+				"linhas": 2
+			},
+			{
+				"id": "fazenda_sudoeste",
+				"nome": "Fazenda do sudoeste",
+				"origem": [
+					-9,
+					13
+				],
+				"colunas": 2,
+				"linhas": 2
+			},
+			{
+				"id": "fazenda_noroeste",
+				"nome": "Fazenda do noroeste",
+				"origem": [
+					-9,
+					-9
+				],
+				"colunas": 2,
+				"linhas": 2
 			}
 		]
+	},
+	"territorio": {
+		"estagios": [
+			{
+				"id": "quintal",
+				"nome": "Fundo de quintal",
+				"limite": [
+					0,
+					0,
+					6,
+					6
+				],
+				"nivel_minimo": 1
+			},
+			{
+				"id": "vizinhos",
+				"nome": "Quintais vizinhos",
+				"limite": [
+					-3,
+					-3,
+					12,
+					12
+				],
+				"nivel_minimo": 2
+			},
+			{
+				"id": "sitio",
+				"nome": "Pequeno sítio",
+				"limite": [
+					-5,
+					-5,
+					16,
+					16
+				],
+				"nivel_minimo": 6
+			},
+			{
+				"id": "propriedade",
+				"nome": "Propriedade rural",
+				"limite": [
+					-7,
+					-7,
+					20,
+					20
+				],
+				"nivel_minimo": 12
+			},
+			{
+				"id": "fazenda",
+				"nome": "Grande fazenda",
+				"limite": [
+					-9,
+					-9,
+					24,
+					24
+				],
+				"nivel_minimo": 20
+			}
+		],
+		"casa": {
+			"moedas_base": 6,
+			"escala": 20,
+			"expoente": 2.2
+		},
+		"desconto_do_bloco_pct": 15
 	}
 }

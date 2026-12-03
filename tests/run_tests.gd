@@ -331,10 +331,6 @@ func _culturas_de_teste() -> Dictionary:
 ## só toca o inicial num canto.
 func _expansao_de_teste() -> Dictionary:
 	return {
-		"moedas_base": 20,
-		"fator_moedas": 1.58,
-		"nivel_base": 2,
-		"niveis_por_compra": 2,
 		"terrenos": [
 			{"id": "leste", "nome": "Terreno do leste", "origem": [6, 0], "colunas": 3, "linhas": 6},
 			{"id": "alem", "nome": "Terreno de além", "origem": [9, 0], "colunas": 3, "linhas": 3},
@@ -359,7 +355,33 @@ func _config_de_teste(economia: Dictionary = {}, com_expansao: bool = true) -> D
 		"area_jogavel": {"colunas": 6, "linhas": 6},
 		"economia": base,
 		"expansao": _expansao_de_teste() if com_expansao else {},
+		"territorio": _territorio_de_teste() if com_expansao else {},
 	}
+
+
+## Três estágios: o quintal, a vizinhança (nível 2) e o resto do mapa (nível
+## 4). A casa custa 2 moedas e sobe 1 a cada 9 compradas; o bloco tem 10% de
+## desconto.
+func _territorio_de_teste() -> Dictionary:
+	return {
+		"estagios": [
+			{"id": "quintal", "nome": "Quintal", "limite": [0, 0, 6, 6], "nivel_minimo": 1},
+			{"id": "vizinhos", "nome": "Vizinhança", "limite": [-3, -3, 12, 12], "nivel_minimo": 2},
+			{"id": "longe", "nome": "Longe", "limite": [-3, -3, 35, 35], "nivel_minimo": 4},
+		],
+		"casa": {"moedas_base": 2, "escala": 18, "expoente": 1.0},
+		"desconto_do_bloco_pct": 10,
+	}
+
+
+## Preço de `quantas` casas para quem já comprou `compradas`, pela regra do
+## território de teste, com o desconto do bloco.
+func _preco_do_bloco(compradas: int, quantas: int) -> int:
+	var soma := 0
+	for i in quantas:
+		soma += roundi(2.0 * (1.0 + float(compradas + i) / 18.0))
+	@warning_ignore("integer_division")
+	return (soma * 90 + 50) / 100
 
 
 func _nova(economia: Dictionary = {}, com_expansao: bool = true) -> Farm:
@@ -738,7 +760,7 @@ func _testar_historico() -> void:
 	_conferir(int(venda_geral["quantidade"]) == 9 and int(venda_geral["moedas"]) == 17, "vender tudo soma as moedas de tudo (5 x 1 + 4 x 3)")
 	_conferir(int(itens_vendidos.get("milho", 0)) == 5 and int(itens_vendidos.get("trigo", 0)) == 4, "vender tudo lista o que vendeu")
 	var expansao := fazenda.historico[10]
-	_conferir(String(expansao["terreno"]) == "leste" and int(expansao["moedas"]) == -20, "a expansão tem terreno e moedas negativas")
+	_conferir(String(expansao["terreno"]) == "leste" and int(expansao["moedas"]) == -_preco_do_bloco(0, 18), "a expansão tem terreno e moedas negativas")
 
 	# Estatísticas da vida da fazenda.
 	var totais := fazenda.estatisticas
@@ -1009,13 +1031,15 @@ func _testar_expansao() -> void:
 	var a_venda: Array[String] = ["leste", "alem", "oeste", "longe", "quina"]
 	_conferir(fazenda.terrenos_a_venda() == a_venda, "os terrenos a venda seguem a ordem da configuração")
 	_conferir(fazenda.limites_da_area() == inicial, "sem expansão, a área é o terreno inicial")
-	_conferir(fazenda.limites_do_mapa() == Rect2i(-3, -2, 35, 34), "o mapa cobre todos os terrenos, comprados ou não")
+	_conferir(fazenda.limites_do_mapa() == Rect2i(-3, -3, 35, 35), "o mapa é o limite do último estágio")
 	_conferir(not fazenda.dentro_da_area(Vector2i(7, 0)) and not fazenda.dentro_da_area(Vector2i(-1, 0)), "antes da compra, as casas do terreno novo estão fora da área")
 	_conferir(fazenda.colocar_terra(Vector2i(7, 0), 0.0)["motivo"] == Farm.RECUSA_FORA_DA_AREA, "não dava para colocar tile no terreno ainda não comprado")
 
-	# A curva de custo: moedas_base x fator^n arredondado, nível crescendo por compra.
-	var custo := fazenda.custo_da_expansao()
-	_conferir(int(custo["moedas"]) == 20 and int(custo["nivel"]) == 2, "primeira expansão: 20 moedas, nível 2")
+	# O custo: a soma das casas do bloco pela curva, com desconto, e o nível do estágio.
+	var custo := fazenda.custo_do_terreno("leste")
+	var preco_do_leste := _preco_do_bloco(0, 18)
+	_conferir(int(custo["moedas"]) == preco_do_leste and int(custo["nivel"]) == 2 and int(custo["casas"]) == 18, "o bloco do leste: 18 casas pela curva, com desconto, nível 2")
+	_conferir(fazenda.preco_da_casa() == 2 and fazenda.preco_da_casa(9) == 3 and fazenda.preco_da_casa(18) == 4, "a casa custa 2 e sobe com as compradas")
 	_conferir(not custo.has("vigor"), "o custo da expansão não tem a chave de energia")
 
 	# Recusas, na ordem em que as regras olham.
@@ -1029,47 +1053,48 @@ func _testar_expansao() -> void:
 	_conferir(baixo["motivo"] == Farm.RECUSA_NIVEL_BAIXO and int(baixo.get("nivel", 0)) == 2, "recusa por nível e diz qual nível pede")
 	_com_estado(fazenda, {"nivel": 2, "moedas": 10})
 	var pobre := fazenda.comprar_terreno("leste", 0.0)
-	_conferir(pobre["motivo"] == Farm.RECUSA_SEM_MOEDAS and int(pobre.get("falta", 0)) == 10, "recusa por moedas e diz quanto falta (20 - 10)")
+	_conferir(pobre["motivo"] == Farm.RECUSA_SEM_MOEDAS and int(pobre.get("falta", 0)) == preco_do_leste - 10, "recusa por moedas e diz quanto falta")
 	_com_estado(fazenda, {"moedas": 1000})
 	_conferir(fazenda.moedas == 1000 and fazenda.terrenos_do_jogador() == so_inicial, "nenhuma recusa gasta moedas nem entrega terreno")
 	_conferir(fazenda.historico.is_empty(), "nenhuma recusa entra no histórico")
 
 	# Primeira compra: o terreno do leste.
 	var compra := fazenda.comprar_terreno("leste", 0.0)
-	_conferir(compra["ok"] and int(compra["moedas"]) == 20, "compra o terreno do leste")
-	_conferir(fazenda.moedas == 980, "a compra desconta as moedas")
+	_conferir(compra["ok"] and int(compra["moedas"]) == preco_do_leste, "compra o terreno do leste")
+	_conferir(fazenda.moedas == 1000 - preco_do_leste, "a compra desconta as moedas")
 	var dois: Array[String] = ["inicial", "leste"]
 	_conferir(fazenda.terrenos_do_jogador() == dois, "o terreno comprado entra na lista do jogador")
 	var restantes: Array[String] = ["alem", "oeste", "longe", "quina"]
 	_conferir(fazenda.terrenos_a_venda() == restantes, "o terreno comprado sai da lista de venda")
 	_conferir(fazenda.pode_comprar_terreno("leste")["motivo"] == Farm.RECUSA_TERRENO_JA_COMPRADO, "recusa comprar o mesmo terreno duas vezes")
-	_conferir(fazenda.comprar_terreno("leste", 0.0)["motivo"] == Farm.RECUSA_TERRENO_JA_COMPRADO and fazenda.moedas == 980, "e a segunda tentativa não cobra")
+	_conferir(fazenda.comprar_terreno("leste", 0.0)["motivo"] == Farm.RECUSA_TERRENO_JA_COMPRADO and fazenda.moedas == 1000 - preco_do_leste, "e a segunda tentativa não cobra")
 	_conferir(fazenda.dentro_da_area(Vector2i(6, 0)) and fazenda.dentro_da_area(Vector2i(8, 5)), "a área cresce com o terreno do leste")
 	_conferir(not fazenda.dentro_da_area(Vector2i(9, 0)) and not fazenda.dentro_da_area(Vector2i(7, 6)), "e só com ele")
 	_conferir(fazenda.limites_da_area() == Rect2i(0, 0, 9, 6), "os limites da área incluem o terreno comprado")
-	_conferir(fazenda.limites_do_mapa() == Rect2i(-3, -2, 35, 34), "os limites do mapa não mudam com a compra")
+	_conferir(fazenda.limites_do_mapa() == Rect2i(-3, -3, 35, 35), "os limites do mapa não mudam com a compra")
 	_conferir(fazenda.colocar_terra(Vector2i(7, 0), 0.0)["ok"], "agora dá para colocar tile no terreno novo")
 	_conferir(fazenda.mover_tile(Vector2i(7, 0), Vector2i(8, 5))["ok"], "e mover tile para dentro dele")
 	_conferir(String(fazenda.historico[0]["tipo"]) == Farm.TIPO_EXPANSAO, "a compra entra no histórico")
+	_conferir(fazenda.casas_compradas() == 18 and fazenda.casas_da_area() == 54, "18 casas compradas, 54 na área")
 
-	# Segunda compra: o terreno de além só encosta no do leste.
-	custo = fazenda.custo_da_expansao()
-	_conferir(int(custo["moedas"]) == 32 and int(custo["nivel"]) == 4, "segunda expansão: 20 x 1,58 = 32 moedas, nível 4")
+	# Segunda compra: o terreno de além só encosta no do leste e fica noutro estágio.
+	custo = fazenda.custo_do_terreno("alem")
+	var preco_de_alem := _preco_do_bloco(18, 9)
+	_conferir(int(custo["moedas"]) == preco_de_alem and int(custo["nivel"]) == 4, "o segundo bloco continua a curva de onde parou e pede o nível do estágio dele")
 	_conferir(fazenda.pode_comprar_terreno("alem")["motivo"] == Farm.RECUSA_NIVEL_BAIXO, "depois de comprar o do leste, o de além é vizinho, mas pede nível 4")
 	_com_estado(fazenda, {"nivel": 4})
 	var alem := fazenda.comprar_terreno("alem", 0.0)
 	_conferir(alem["ok"], "com nível 4 compra o terreno de além, que encosta no do leste")
-	_conferir(fazenda.moedas == 948, "a segunda compra custou 32")
+	_conferir(fazenda.moedas == 1000 - preco_do_leste - preco_de_alem, "a segunda compra custou o preço do bloco")
 	_conferir(fazenda.dentro_da_area(Vector2i(10, 2)) and not fazenda.dentro_da_area(Vector2i(10, 3)), "a área de além tem 3 linhas")
+	_conferir(fazenda.estagio_atual() == 2, "com uma casa no terceiro estágio, o estágio atual é ele")
 
 	# Terceira compra, em coordenadas negativas.
-	custo = fazenda.custo_da_expansao()
-	_conferir(int(custo["moedas"]) == 50, "terceira expansão: 20 x 1,58^2 = 49,9 arredonda para 50 moedas")
-	_conferir(int(custo["nivel"]) == 6, "nível 6 na terceira")
-	_com_estado(fazenda, {"nivel": 6})
+	var antes_do_oeste := fazenda.moedas
 	_conferir(not fazenda.dentro_da_area(Vector2i(-1, 0)), "antes da compra, coordenada negativa está fora")
 	_conferir(fazenda.comprar_terreno("oeste", 240.0)["ok"], "compra o terreno do oeste")
-	_conferir(fazenda.moedas == 898, "a terceira gastou 50 moedas")
+	_conferir(fazenda.moedas == antes_do_oeste - _preco_do_bloco(27, 18), "a terceira gastou o preço do bloco, mais caro que o primeiro do mesmo tamanho")
+	_conferir(_preco_do_bloco(27, 18) > preco_do_leste, "a curva sobe: o mesmo tamanho custa mais depois")
 	_conferir(fazenda.dentro_da_area(Vector2i(-1, 0)) and fazenda.dentro_da_area(Vector2i(-3, 5)), "a área cresce para coordenadas negativas")
 	_conferir(not fazenda.dentro_da_area(Vector2i(-4, 0)) and not fazenda.dentro_da_area(Vector2i(-1, 6)), "e só até onde o terreno vai")
 	_conferir(fazenda.colocar_terra(Vector2i(-2, 3), 240.0)["ok"], "dá para colocar tile em coordenada negativa")
@@ -1086,14 +1111,7 @@ func _testar_expansao() -> void:
 	recarregada.carregar(_via_json(fazenda.para_dicionario()))
 	_conferir(recarregada.terrenos_do_jogador() == quatro and recarregada.dentro_da_area(Vector2i(-2, 3)), "o save carrega os terrenos e as casas deles")
 	_conferir(recarregada.estado_da_casa(Vector2i(-2, 3)) == Farm.Estado.TERRA, "e os tiles em coordenadas negativas")
-	_conferir(int(recarregada.custo_da_expansao()["moedas"]) == int(fazenda.custo_da_expansao()["moedas"]), "a curva de custo continua de onde parou")
-
-	# O arredondamento é para o mais próximo, não para baixo.
-	var curva := _nova({"moedas_iniciais": 1000})
-	_com_estado(curva, {"nivel": 10})
-	_conferir(int(curva.custo_da_expansao()["moedas"]) == 20, "sem compras, o custo é a base")
-	curva.comprar_terreno("leste", 0.0)
-	_conferir(int(curva.custo_da_expansao()["moedas"]) == 32, "20 x 1,58 = 31,6 arredonda para 32")
+	_conferir(recarregada.preco_da_casa() == fazenda.preco_da_casa(), "a curva de custo continua de onde parou")
 
 	# Sem bloco de expansão, nada está à venda.
 	var sem_expansao := _nova({}, false)
@@ -1340,15 +1358,17 @@ func _testar_dados_reais() -> void:
 		andou = false
 		for id in simulada.terrenos_a_venda():
 			agora += 100000.0
-			var custo_antes := simulada.custo_da_expansao()
+			var custo_antes := simulada.custo_do_terreno(id)
 			if simulada.comprar_terreno(id, agora)["ok"]:
 				custos.append(custo_antes)
 				andou = true
 	_conferir(simulada.terrenos_a_venda().is_empty(), "todos os terrenos da configuração podem ser comprados")
 	_conferir(custos.size() == terrenos.size(), "foram compradas todas as expansões")
 	if custos.size() >= 2:
-		_conferir(int(custos[1]["moedas"]) > int(custos[0]["moedas"]), "a segunda expansão custa mais moedas que a primeira")
-		_conferir(int(custos[1]["nivel"]) > int(custos[0]["nivel"]), "a segunda expansão pede mais nível")
+		var primeiro: Dictionary = custos[0]
+		var ultimo: Dictionary = custos[custos.size() - 1]
+		_conferir(float(ultimo["moedas"]) / float(ultimo["casas"]) > float(primeiro["moedas"]) / float(primeiro["casas"]), "a última expansão custa mais por casa que a primeira")
+		_conferir(int(ultimo["nivel"]) > int(primeiro["nivel"]), "a última expansão pede mais nível")
 	_conferir(simulada.limites_da_area() == simulada.limites_do_mapa(), "comprando tudo, a área é o mapa inteiro")
 
 

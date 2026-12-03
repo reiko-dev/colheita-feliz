@@ -34,6 +34,24 @@ Cada asset do jogo entra aqui com origem, parâmetros e pendências. Sem linha n
 | `assets/models/cenario/pedra.glb` | Grupo de pedras | Tripo Studio, v3.1 (tarefa `01a23a64-0041`) | 1.686 | final | Três pedras, não duas |
 | `assets/models/cenario/flores.glb` | Canteiro de flores | Tripo Studio, v3.1 (tarefa `01a23a64-0316`) | 2.596 | final | |
 | `assets/models/cenario/toco.glb` | Toco com cogumelo | Tripo Studio, v3.1 (tarefa `01a23a64-05cf`) | 1.898 | final | |
+| `assets/models/rabanete/rabanete_broto.glb` | Rabanete, fase broto (três folhinhas no montinho de terra) | Feito por código: `tools/gerar_placeholders.py` | 75 | placeholder | Trocar por modelo do Tripo. Máscara de vento em COLOR_0 (fruto em B) |
+| `assets/models/rabanete/rabanete_jovem.glb` | Rabanete, fase jovem (roseta de folhas, sem raiz à mostra) | Feito por código: `tools/gerar_placeholders.py` | 221 | placeholder | Trocar por modelo do Tripo. Máscara de vento em COLOR_0 (fruto em B) |
+| `assets/models/rabanete/rabanete.glb` | Rabanete maduro, raiz rosa-avermelhada saindo da terra com a roseta de folhas | Feito por código: `tools/gerar_placeholders.py` | 277 | placeholder | Trocar por modelo do Tripo. Máscara de vento em COLOR_0 (fruto em B) |
+| `assets/models/batata/batata_broto.glb` | Batata, fase broto (três folhas redondas no montinho de terra) | Feito por código: `tools/gerar_placeholders.py` | 61 | placeholder | Trocar por modelo do Tripo. Máscara de vento em COLOR_0 (fruto em B) |
+| `assets/models/batata/batata_jovem.glb` | Batata, fase jovem (moita de folhas verde-escuras) | Feito por código: `tools/gerar_placeholders.py` | 237 | placeholder | Trocar por modelo do Tripo. Máscara de vento em COLOR_0 (fruto em B) |
+| `assets/models/batata/batata.glb` | Batata madura, moita com flores brancas e lilás e três batatas na base | Feito por código: `tools/gerar_placeholders.py` | 498 | placeholder | Trocar por modelo do Tripo. Máscara de vento em COLOR_0 (fruto em B) |
+| `assets/models/trigo/trigo_broto.glb` | Trigo, fase broto (quatro folhas finas) | Feito por código: `tools/gerar_placeholders.py` | 81 | placeholder | Trocar por modelo do Tripo. Máscara de vento em COLOR_0 (fruto em B) |
+| `assets/models/trigo/trigo_jovem.glb` | Trigo, fase jovem (tufo verde de folhas finas) | Feito por código: `tools/gerar_placeholders.py` | 207 | placeholder | Trocar por modelo do Tripo. Máscara de vento em COLOR_0 (fruto em B) |
+| `assets/models/trigo/trigo.glb` | Trigo maduro, sete hastes douradas com espiga | Feito por código: `tools/gerar_placeholders.py` | 585 | placeholder | Trocar por modelo do Tripo. Máscara de vento em COLOR_0 (fruto em B) |
+| `assets/models/arroz/arroz_broto.glb` | Arroz, fase broto (quatro folhas finas) | Feito por código: `tools/gerar_placeholders.py` | 81 | placeholder | Trocar por modelo do Tripo. Máscara de vento em COLOR_0 (fruto em B) |
+| `assets/models/arroz/arroz_jovem.glb` | Arroz, fase jovem (tufo de folhas arqueadas verde-claro) | Feito por código: `tools/gerar_placeholders.py` | 259 | placeholder | Trocar por modelo do Tripo. Máscara de vento em COLOR_0 (fruto em B) |
+| `assets/models/arroz/arroz.glb` | Arroz maduro, folhas arqueadas e cinco panículas amarelo-palha pendentes | Feito por código: `tools/gerar_placeholders.py` | 565 | placeholder | Trocar por modelo do Tripo. Máscara de vento em COLOR_0 (fruto em B) |
+| `assets/models/objetos/poco.glb` | Poço de pedra com telhadinho, rolo, corda e balde | Feito por código: `tools/gerar_placeholders.py` | 242 | placeholder | Trocar por modelo do Tripo |
+| `assets/models/objetos/galinheiro.glb` | Galinheiro de madeira com telhado vermelho, rampa e uma galinha. Porta para +z | Feito por código: `tools/gerar_placeholders.py` | 442 | placeholder | Trocar por modelo do Tripo |
+| `assets/models/objetos/banca.glb` | Banca de feira com toldo listrado creme e coral e caixotes de legumes. Balcão para +z | Feito por código: `tools/gerar_placeholders.py` | 748 | placeholder | Trocar por modelo do Tripo |
+| `assets/models/objetos/lamparina.glb` | Lamparina: poste de madeira com lanterna amarela | Feito por código: `tools/gerar_placeholders.py` | 126 | placeholder | Trocar por modelo do Tripo |
+| `assets/models/objetos/banco.glb` | Banco de madeira de jardim. Frente para +z | Feito por código: `tools/gerar_placeholders.py` | 180 | placeholder | Trocar por modelo do Tripo |
+| `assets/models/objetos/espantalho.glb` | Espantalho com chapéu de palha. Frente para +z | Feito por código: `tools/gerar_placeholders.py` | 378 | placeholder | Trocar por modelo do Tripo |
 
 Status: "final" é o modelo que vale para o jogo. "placeholder" é o que vai ser trocado.
 

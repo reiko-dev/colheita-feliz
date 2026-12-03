@@ -1,0 +1,589 @@
+{
+	"deslocamento_do_dia_h": -3,
+	"periodos": {
+		"diaria": {
+			"quantidade": 3,
+			"modelos": [
+				{
+					"id": "colher",
+					"texto": "Colha %d canteiros",
+					"estatistica": "colheitas",
+					"alvo": [
+						10,
+						2
+					],
+					"moedas": [
+						20,
+						8
+					],
+					"xp": [
+						10,
+						4
+					]
+				},
+				{
+					"id": "vender",
+					"texto": "Venda %d produtos",
+					"estatistica": "unidades_vendidas",
+					"alvo": [
+						60,
+						20
+					],
+					"moedas": [
+						20,
+						8
+					],
+					"xp": [
+						10,
+						4
+					]
+				},
+				{
+					"id": "plantar",
+					"texto": "Plante %d canteiros",
+					"estatistica": "plantios",
+					"alvo": [
+						12,
+						2
+					],
+					"moedas": [
+						15,
+						6
+					],
+					"xp": [
+						8,
+						3
+					]
+				},
+				{
+					"id": "ganhar",
+					"texto": "Ganhe %d moedas com vendas",
+					"estatistica": "moedas_ganhas",
+					"alvo": [
+						80,
+						60
+					],
+					"moedas": [
+						25,
+						10
+					],
+					"xp": [
+						10,
+						4
+					]
+				},
+				{
+					"id": "sementes",
+					"texto": "Compre %d sementes",
+					"estatistica": "sementes_compradas",
+					"alvo": [
+						10,
+						2
+					],
+					"moedas": [
+						15,
+						6
+					],
+					"xp": [
+						8,
+						3
+					]
+				},
+				{
+					"id": "milho",
+					"texto": "Colha %d milhos",
+					"estatistica": "colhidas_milho",
+					"alvo": [
+						45,
+						9
+					],
+					"moedas": [
+						20,
+						8
+					],
+					"xp": [
+						10,
+						4
+					]
+				},
+				{
+					"id": "alface",
+					"texto": "Colha %d alfaces",
+					"estatistica": "colhidas_alface",
+					"alvo": [
+						36,
+						9
+					],
+					"moedas": [
+						22,
+						8
+					],
+					"xp": [
+						10,
+						4
+					]
+				},
+				{
+					"id": "rabanete",
+					"texto": "Colha %d rabanetes",
+					"estatistica": "colhidas_rabanete",
+					"alvo": [
+						27,
+						9
+					],
+					"moedas": [
+						25,
+						10
+					],
+					"xp": [
+						12,
+						4
+					],
+					"nivel_minimo": 2
+				},
+				{
+					"id": "cenoura",
+					"texto": "Colha %d cenouras",
+					"estatistica": "colhidas_cenoura",
+					"alvo": [
+						18,
+						9
+					],
+					"moedas": [
+						30,
+						10
+					],
+					"xp": [
+						14,
+						5
+					],
+					"nivel_minimo": 3
+				},
+				{
+					"id": "tomate",
+					"texto": "Colha %d tomates",
+					"estatistica": "colhidas_tomate",
+					"alvo": [
+						18,
+						9
+					],
+					"moedas": [
+						40,
+						12
+					],
+					"xp": [
+						18,
+						6
+					],
+					"nivel_minimo": 4
+				}
+			]
+		},
+		"semanal": {
+			"quantidade": 3,
+			"modelos": [
+				{
+					"id": "colher",
+					"texto": "Colha %d canteiros",
+					"estatistica": "colheitas",
+					"alvo": [
+						80,
+						15
+					],
+					"moedas": [
+						150,
+						50
+					],
+					"xp": [
+						60,
+						20
+					]
+				},
+				{
+					"id": "vender",
+					"texto": "Venda %d produtos",
+					"estatistica": "unidades_vendidas",
+					"alvo": [
+						500,
+						150
+					],
+					"moedas": [
+						150,
+						50
+					],
+					"xp": [
+						60,
+						20
+					]
+				},
+				{
+					"id": "ganhar",
+					"texto": "Ganhe %d moedas com vendas",
+					"estatistica": "moedas_ganhas",
+					"alvo": [
+						800,
+						500
+					],
+					"moedas": [
+						200,
+						60
+					],
+					"xp": [
+						70,
+						25
+					]
+				},
+				{
+					"id": "plantar",
+					"texto": "Plante %d canteiros",
+					"estatistica": "plantios",
+					"alvo": [
+						90,
+						15
+					],
+					"moedas": [
+						120,
+						40
+					],
+					"xp": [
+						50,
+						20
+					]
+				},
+				{
+					"id": "diarias",
+					"texto": "Resgate %d missões diárias",
+					"estatistica": "missoes_diarias_resgatadas",
+					"alvo": [
+						10,
+						0
+					],
+					"moedas": [
+						250,
+						60
+					],
+					"xp": [
+						90,
+						25
+					]
+				},
+				{
+					"id": "regar",
+					"texto": "Regue %d plantas de amigos",
+					"estatistica": "ajudas_dadas",
+					"alvo": [
+						10,
+						0
+					],
+					"moedas": [
+						180,
+						40
+					],
+					"xp": [
+						70,
+						20
+					],
+					"nivel_minimo": 2
+				}
+			]
+		},
+		"mensal": {
+			"quantidade": 2,
+			"modelos": [
+				{
+					"id": "colher",
+					"texto": "Colha %d canteiros",
+					"estatistica": "colheitas",
+					"alvo": [
+						400,
+						60
+					],
+					"moedas": [
+						800,
+						250
+					],
+					"xp": [
+						300,
+						90
+					]
+				},
+				{
+					"id": "ganhar",
+					"texto": "Ganhe %d moedas com vendas",
+					"estatistica": "moedas_ganhas",
+					"alvo": [
+						5000,
+						2500
+					],
+					"moedas": [
+						1000,
+						300
+					],
+					"xp": [
+						350,
+						100
+					]
+				},
+				{
+					"id": "semanais",
+					"texto": "Resgate %d missões semanais",
+					"estatistica": "missoes_semanais_resgatadas",
+					"alvo": [
+						6,
+						0
+					],
+					"moedas": [
+						1200,
+						300
+					],
+					"xp": [
+						400,
+						100
+					]
+				},
+				{
+					"id": "vender",
+					"texto": "Venda %d produtos",
+					"estatistica": "unidades_vendidas",
+					"alvo": [
+						2500,
+						600
+					],
+					"moedas": [
+						800,
+						250
+					],
+					"xp": [
+						300,
+						90
+					]
+				}
+			]
+		}
+	},
+	"conquistas": [
+		{
+			"id": "colheitas",
+			"nome": "Mãos na terra",
+			"texto": "Colha %d canteiros",
+			"estatistica": "colheitas",
+			"marcos": [
+				{
+					"alvo": 10,
+					"moedas": 20,
+					"xp": 10
+				},
+				{
+					"alvo": 100,
+					"moedas": 100,
+					"xp": 40
+				},
+				{
+					"alvo": 1000,
+					"moedas": 600,
+					"xp": 200
+				},
+				{
+					"alvo": 10000,
+					"moedas": 4000,
+					"xp": 1200
+				}
+			]
+		},
+		{
+			"id": "fortuna",
+			"nome": "Bom de feira",
+			"texto": "Ganhe %d moedas com vendas",
+			"estatistica": "moedas_ganhas",
+			"marcos": [
+				{
+					"alvo": 500,
+					"moedas": 30,
+					"xp": 10
+				},
+				{
+					"alvo": 10000,
+					"moedas": 200,
+					"xp": 60
+				},
+				{
+					"alvo": 200000,
+					"moedas": 1500,
+					"xp": 400
+				},
+				{
+					"alvo": 5000000,
+					"moedas": 12000,
+					"xp": 2500
+				}
+			]
+		},
+		{
+			"id": "nivel",
+			"nome": "Agricultor de carreira",
+			"texto": "Chegue ao nível %d",
+			"estatistica": "@nivel",
+			"marcos": [
+				{
+					"alvo": 5,
+					"moedas": 100,
+					"xp": 0
+				},
+				{
+					"alvo": 10,
+					"moedas": 400,
+					"xp": 0
+				},
+				{
+					"alvo": 20,
+					"moedas": 2000,
+					"xp": 0
+				},
+				{
+					"alvo": 30,
+					"moedas": 8000,
+					"xp": 0
+				}
+			]
+		},
+		{
+			"id": "terras",
+			"nome": "Dono da terra",
+			"texto": "Tenha %d casas de terreno",
+			"estatistica": "@casas",
+			"marcos": [
+				{
+					"alvo": 54,
+					"moedas": 80,
+					"xp": 30
+				},
+				{
+					"alvo": 144,
+					"moedas": 600,
+					"xp": 150
+				},
+				{
+					"alvo": 256,
+					"moedas": 3000,
+					"xp": 600
+				},
+				{
+					"alvo": 400,
+					"moedas": 12000,
+					"xp": 2000
+				},
+				{
+					"alvo": 576,
+					"moedas": 50000,
+					"xp": 6000
+				}
+			]
+		},
+		{
+			"id": "construtor",
+			"nome": "Mestre de obras",
+			"texto": "Compre %d construções ou decorações",
+			"estatistica": "objetos_comprados",
+			"marcos": [
+				{
+					"alvo": 1,
+					"moedas": 30,
+					"xp": 10
+				},
+				{
+					"alvo": 10,
+					"moedas": 300,
+					"xp": 80
+				},
+				{
+					"alvo": 40,
+					"moedas": 2000,
+					"xp": 400
+				}
+			]
+		},
+		{
+			"id": "vizinho",
+			"nome": "Bom vizinho",
+			"texto": "Regue %d plantas de amigos",
+			"estatistica": "ajudas_dadas",
+			"marcos": [
+				{
+					"alvo": 5,
+					"moedas": 40,
+					"xp": 15
+				},
+				{
+					"alvo": 50,
+					"moedas": 400,
+					"xp": 100
+				},
+				{
+					"alvo": 500,
+					"moedas": 3000,
+					"xp": 700
+				}
+			]
+		},
+		{
+			"id": "missoes",
+			"nome": "Sempre em dia",
+			"texto": "Resgate %d missões",
+			"estatistica": "missoes_resgatadas",
+			"marcos": [
+				{
+					"alvo": 5,
+					"moedas": 50,
+					"xp": 20
+				},
+				{
+					"alvo": 50,
+					"moedas": 500,
+					"xp": 150
+				},
+				{
+					"alvo": 300,
+					"moedas": 4000,
+					"xp": 900
+				}
+			]
+		},
+		{
+			"id": "granja",
+			"nome": "Dia de granja",
+			"texto": "Recolha %d ovos",
+			"estatistica": "producao_coletada",
+			"marcos": [
+				{
+					"alvo": 10,
+					"moedas": 60,
+					"xp": 20
+				},
+				{
+					"alvo": 200,
+					"moedas": 800,
+					"xp": 200
+				},
+				{
+					"alvo": 2000,
+					"moedas": 6000,
+					"xp": 1200
+				}
+			]
+		}
+	],
+	"meta_coletiva": {
+		"texto": "Colham %d produtos juntos nesta semana",
+		"alvo_por_participante": 600,
+		"maximo_de_participantes": 10,
+		"minimo_para_resgatar": 100,
+		"moedas": [
+			300,
+			60
+		],
+		"xp": [
+			80,
+			15
+		]
+	}
+}

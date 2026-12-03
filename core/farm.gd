@@ -37,6 +37,18 @@ const RECUSA_TERRENO_DESCONHECIDO := "terreno_desconhecido"
 const RECUSA_TERRENO_JA_COMPRADO := "terreno_ja_comprado"
 const RECUSA_TERRENO_DISTANTE := "terreno_distante"
 const RECUSA_DEPOSITO_NO_MAXIMO := "deposito_no_maximo"
+const RECUSA_FORA_DO_MAPA := "fora_do_mapa"
+const RECUSA_OBJETO_DESCONHECIDO := "objeto_desconhecido"
+const RECUSA_LIMITE_ATINGIDO := "limite_atingido"
+const RECUSA_SEM_OBJETO := "sem_objeto"
+const RECUSA_NADA_A_COLETAR := "nada_a_coletar"
+const RECUSA_FERRAMENTA_DESCONHECIDA := "ferramenta_desconhecida"
+const RECUSA_JA_TEM := "ja_tem"
+const RECUSA_MISSAO_DESCONHECIDA := "missao_desconhecida"
+const RECUSA_MISSAO_INCOMPLETA := "missao_incompleta"
+const RECUSA_JA_RESGATADA := "ja_resgatada"
+const RECUSA_CONQUISTA_DESCONHECIDA := "conquista_desconhecida"
+const RECUSA_CONQUISTA_COMPLETA := "conquista_completa"
 
 const TIPO_TILE := "tile"
 const TIPO_COMPRA := "compra_semente"
@@ -45,11 +57,19 @@ const TIPO_COLHEITA := "colheita"
 const TIPO_VENDA := "venda"
 const TIPO_EXPANSAO := "expansao"
 const TIPO_MELHORIA := "melhoria_do_deposito"
+const TIPO_OBJETO := "compra_objeto"
+const TIPO_FERRAMENTA := "compra_ferramenta"
+const TIPO_PRODUCAO := "producao"
+const TIPO_MISSAO := "missao"
+const TIPO_CONQUISTA := "conquista"
 
 ## Quantas transações e ids de operação ficam guardados.
 const LIMITE_DO_HISTORICO := 120
 const LIMITE_DE_OPERACOES := 400
 const ID_DO_TERRENO_INICIAL := "inicial"
+## Uma casa comprada sozinha entra na lista de terrenos como "casa:x:y".
+const PREFIXO_DA_CASA := "casa:"
+const SEM_CASA := Vector2i(-9999, -9999)
 
 ## Tamanho do terreno inicial, que começa na casa (0, 0).
 var colunas := 6
@@ -69,12 +89,32 @@ var nivel_do_deposito := 1
 ## Transações aplicadas, da mais antiga para a mais nova.
 var historico: Array[Dictionary] = []
 ## Totais da vida da fazenda: moedas_ganhas, colheitas, unidades_colhidas,
-## unidades_vendidas, sementes_compradas.
+## unidades_vendidas, sementes_compradas, plantios, colhidas_<cultura>,
+## casas_compradas, objetos_comprados, producao_coletada, missoes_resgatadas.
 var estatisticas: Dictionary = {}
+## Construções e decorações compradas que não estão no terreno: tipo -> quantas.
+var guardados: Dictionary = {}
+## Ids das ferramentas compradas (data/construcoes.json).
+var ferramentas: Array[String] = []
+## Missões do dia, da semana e do mês: tipo -> {"periodo", "fim", "lista"}.
+var missoes: Dictionary = {}
+## Quantos marcos de cada conquista já foram resgatados: id -> quantos.
+var conquistas: Dictionary = {}
 
 var _culturas: Dictionary = {}
 var _economia: Dictionary = {}
 var _expansao: Dictionary = {}
+var _territorio: Dictionary = {}
+var _construcoes: Dictionary = {}
+var _regras_das_missoes: Dictionary = {}
+# Todas as casas da área do jogador: Vector2i -> true. Refeito quando a lista
+# de terrenos muda.
+var _area: Dictionary = {}
+var _estagio_atual := 0
+# Construções e decorações no terreno: canto (Vector2i) -> {"tipo", "rot", "desde"}.
+var _objetos: Dictionary = {}
+# Casa -> canto do objeto que a ocupa.
+var _casas_dos_objetos: Dictionary = {}
 # Vector2i -> {"estado": Estado, "cultura": String, "plantado_em": float}
 var _casas: Dictionary = {}
 # Ids dos terrenos que o jogador tem, na ordem da compra. O primeiro é o inicial.
@@ -87,12 +127,18 @@ var _operacoes_vistas: Dictionary = {}
 
 
 ## `config` tem o formato de data/jogo.json e `culturas` o de data/culturas.json.
+## As chaves "construcoes" e "missoes" de `config` trazem data/construcoes.json
+## e data/missoes.json (ver Regras.carregar). Sem elas, a fazenda não tem
+## construções, ferramentas nem missões.
 func _init(config: Dictionary = {}, culturas: Dictionary = {}) -> void:
 	var area: Dictionary = config.get("area_jogavel", {})
 	colunas = int(area.get("colunas", 6))
 	linhas = int(area.get("linhas", 6))
 	_economia = config.get("economia", {})
 	_expansao = config.get("expansao", {})
+	_territorio = config.get("territorio", {})
+	_construcoes = config.get("construcoes", {})
+	_regras_das_missoes = config.get("missoes", {})
 	moedas = int(_economia.get("moedas_iniciais", 0))
 	gemas = int(_economia.get("gemas_iniciais", 0))
 	_culturas = culturas
@@ -101,21 +147,42 @@ func _init(config: Dictionary = {}, culturas: Dictionary = {}) -> void:
 		if _culturas.has(cultura):
 			sementes[cultura] = maxi(0, int(sementes_iniciais[cultura]))
 	_canto_do_deposito = _canto_inicial_do_deposito()
+	_refazer_area()
 
 
 # --- Área jogável e terrenos ---
 
 func dentro_da_area(casa: Vector2i) -> bool:
-	for id in _terrenos:
-		if retangulo_do_terreno(id).has_point(casa):
-			return true
-	return false
+	return _area.has(casa)
+
+
+## Quantas casas a área do jogador tem.
+func casas_da_area() -> int:
+	return _area.size()
+
+
+## Id de terreno de uma casa comprada sozinha.
+static func id_da_casa(casa: Vector2i) -> String:
+	return "%s%d:%d" % [PREFIXO_DA_CASA, casa.x, casa.y]
+
+
+## A casa de um id "casa:x:y", ou SEM_CASA se o id não é de casa.
+static func casa_do_id(id: String) -> Vector2i:
+	if not id.begins_with(PREFIXO_DA_CASA):
+		return SEM_CASA
+	var partes := id.trim_prefix(PREFIXO_DA_CASA).split(":")
+	if partes.size() != 2 or not partes[0].is_valid_int() or not partes[1].is_valid_int():
+		return SEM_CASA
+	return Vector2i(int(partes[0]), int(partes[1]))
 
 
 ## Casas do terreno: posição do canto e tamanho. Vazio se o id não existe.
 func retangulo_do_terreno(id: String) -> Rect2i:
 	if id == ID_DO_TERRENO_INICIAL:
 		return Rect2i(0, 0, colunas, linhas)
+	var sozinha := casa_do_id(id)
+	if sozinha != SEM_CASA:
+		return Rect2i(sozinha, Vector2i.ONE)
 	var definicao := _definicao_do_terreno(id)
 	if definicao.is_empty():
 		return Rect2i()
@@ -133,7 +200,7 @@ func terrenos_a_venda() -> Array[String]:
 	var definicoes: Array = _expansao.get("terrenos", [])
 	for definicao: Dictionary in definicoes:
 		var id := String(definicao.get("id", ""))
-		if id != "" and not _terrenos.has(id):
+		if id != "" and not _terrenos.has(id) and _casas_livres_do_terreno(id) > 0:
 			lista.append(id)
 	return lista
 
@@ -142,9 +209,13 @@ func nome_do_terreno(id: String) -> String:
 	return String(_definicao_do_terreno(id).get("nome", id))
 
 
-## Retângulo que cobre todos os terrenos, comprados ou não.
+## Retângulo que cobre todos os terrenos, comprados ou não: o limite do
+## último estágio, ou a união dos terrenos quando não há estágios.
 func limites_do_mapa() -> Rect2i:
 	var limites := retangulo_do_terreno(ID_DO_TERRENO_INICIAL)
+	var estagios := _estagios()
+	if not estagios.is_empty():
+		return limites.merge(_limite_do_estagio(estagios.size() - 1))
 	var definicoes: Array = _expansao.get("terrenos", [])
 	for definicao: Dictionary in definicoes:
 		limites = limites.merge(retangulo_do_terreno(String(definicao.get("id", ""))))
@@ -159,34 +230,154 @@ func limites_da_area() -> Rect2i:
 	return limites
 
 
-## Custo da próxima expansão: {"moedas", "nivel"}. A curva vem de
-## data/jogo.json e sobe a cada terreno comprado.
-func custo_da_expansao() -> Dictionary:
-	var compradas := _terrenos.size() - 1
-	var base_moedas := float(_expansao.get("moedas_base", 0))
-	var fator := float(_expansao.get("fator_moedas", 1.0))
-	return {
-		"moedas": roundi(base_moedas * pow(fator, compradas)),
-		"nivel": int(_expansao.get("nivel_base", 1)) + compradas * int(_expansao.get("niveis_por_compra", 0)),
-	}
+# --- Estágios do território ---
+
+## Os estágios de data/jogo.json, do quintal à grande fazenda. Cada um tem
+## "id", "nome", "limite" ([x, y, colunas, linhas]) e "nivel_minimo".
+func _estagios() -> Array:
+	var lista: Variant = _territorio.get("estagios", [])
+	return lista if typeof(lista) == TYPE_ARRAY else []
 
 
-func pode_comprar_terreno(id: String, agora: float = 0.0) -> Dictionary:
+func quantidade_de_estagios() -> int:
+	return _estagios().size()
+
+
+func _limite_do_estagio(indice: int) -> Rect2i:
+	var estagios := _estagios()
+	if indice < 0 or indice >= estagios.size():
+		return Rect2i()
+	var limite: Variant = (estagios[indice] as Dictionary).get("limite", [])
+	if typeof(limite) != TYPE_ARRAY or (limite as Array).size() < 4:
+		return Rect2i()
+	return Rect2i(int(limite[0]), int(limite[1]), int(limite[2]), int(limite[3]))
+
+
+## Índice (a partir de 0) do estágio a que a casa pertence: o primeiro cujo
+## limite a contém. -1 se a casa fica fora do mapa.
+func estagio_da_casa(casa: Vector2i) -> int:
+	var estagios := _estagios()
+	for i in estagios.size():
+		if _limite_do_estagio(i).has_point(casa):
+			return i
+	return -1
+
+
+func nome_do_estagio(indice: int) -> String:
+	var estagios := _estagios()
+	if indice < 0 or indice >= estagios.size():
+		return ""
+	return String((estagios[indice] as Dictionary).get("nome", ""))
+
+
+func nivel_do_estagio(indice: int) -> int:
+	var estagios := _estagios()
+	if indice < 0 or indice >= estagios.size():
+		return 1
+	return maxi(1, int((estagios[indice] as Dictionary).get("nivel_minimo", 1)))
+
+
+## O estágio mais avançado em que o jogador já tem alguma casa.
+func estagio_atual() -> int:
+	return _estagio_atual
+
+
+## Estágio de um terreno: o mais avançado entre os cantos dele.
+func estagio_do_terreno(id: String) -> int:
+	var casas := retangulo_do_terreno(id)
+	if casas.size.x <= 0 or casas.size.y <= 0:
+		return -1
+	return maxi(estagio_da_casa(casas.position), estagio_da_casa(casas.end - Vector2i.ONE))
+
+
+# --- Comprar território: casa a casa ou em bloco ---
+
+## Casas compradas além do terreno inicial. É o que faz o preço subir.
+func casas_compradas() -> int:
+	return maxi(0, _area.size() - colunas * linhas)
+
+
+## Preço da próxima casa para quem já comprou `ja_compradas`. A curva vem de
+## data/jogo.json ("territorio.casa") e não é linear.
+func preco_da_casa(ja_compradas: int = -1) -> int:
+	var regra: Dictionary = _territorio.get("casa", {})
+	var n := casas_compradas() if ja_compradas < 0 else ja_compradas
+	var base := float(regra.get("moedas_base", 0))
+	var escala := maxf(1.0, float(regra.get("escala", 1)))
+	var expoente := float(regra.get("expoente", 1.0))
+	return roundi(base * pow(1.0 + float(n) / escala, expoente))
+
+
+## Soma do preço de `quantas` casas compradas uma atrás da outra.
+func preco_de_casas(quantas: int) -> int:
+	var total := 0
+	var compradas := casas_compradas()
+	for i in quantas:
+		total += preco_da_casa(compradas + i)
+	return total
+
+
+## Custo de comprar o terreno inteiro: {"moedas", "nivel", "casas"}. Só as
+## casas que o jogador ainda não tem entram na conta, e o bloco sai com o
+## desconto de data/jogo.json ("territorio.desconto_do_bloco_pct").
+func custo_do_terreno(id: String) -> Dictionary:
+	var casas := _casas_livres_do_terreno(id)
+	var desconto := clampi(int(_territorio.get("desconto_do_bloco_pct", 0)), 0, 100)
+	@warning_ignore("integer_division")
+	var valor := (preco_de_casas(casas) * (100 - desconto) + 50) / 100
+	return {"moedas": valor, "nivel": nivel_do_estagio(estagio_do_terreno(id)), "casas": casas}
+
+
+func pode_comprar_casa(casa: Vector2i) -> Dictionary:
+	if dentro_da_area(casa):
+		return _recusa(RECUSA_TERRENO_JA_COMPRADO)
+	var estagio := estagio_da_casa(casa)
+	if estagio < 0:
+		return _recusa(RECUSA_FORA_DO_MAPA)
+	if not _casa_encosta_na_area(casa):
+		return _recusa(RECUSA_TERRENO_DISTANTE)
+	if nivel < nivel_do_estagio(estagio):
+		return _recusa(RECUSA_NIVEL_BAIXO, {"nivel": nivel_do_estagio(estagio)})
+	var preco := preco_da_casa()
+	if moedas < preco:
+		return _recusa(RECUSA_SEM_MOEDAS, {"falta": preco - moedas})
+	return _aceita({"moedas": preco})
+
+
+## Compra uma casa vizinha da área: ela passa a ser do jogador.
+func comprar_casa(casa: Vector2i, agora: float = 0.0, id_op: String = "") -> Dictionary:
+	if _ja_aplicada(id_op):
+		return _repetida()
+	var resultado := pode_comprar_casa(casa)
+	if not resultado["ok"]:
+		return resultado
+	moedas -= int(resultado["moedas"])
+	_terrenos.append(id_da_casa(casa))
+	_refazer_area()
+	_somar_estatistica("casas_compradas", 1)
+	_registrar(id_op, TIPO_EXPANSAO, agora, {"x": casa.x, "y": casa.y, "moedas": -int(resultado["moedas"])})
+	return resultado
+
+
+func pode_comprar_terreno(id: String, _agora: float = 0.0) -> Dictionary:
 	if _terrenos.has(id):
 		return _recusa(RECUSA_TERRENO_JA_COMPRADO)
 	if _definicao_do_terreno(id).is_empty():
 		return _recusa(RECUSA_TERRENO_DESCONHECIDO)
+	if _casas_livres_do_terreno(id) <= 0:
+		return _recusa(RECUSA_TERRENO_JA_COMPRADO)
 	if not _encosta_na_area(retangulo_do_terreno(id)):
 		return _recusa(RECUSA_TERRENO_DISTANTE)
-	var custo := custo_da_expansao()
+	var custo := custo_do_terreno(id)
 	if nivel < int(custo["nivel"]):
 		return _recusa(RECUSA_NIVEL_BAIXO, {"nivel": int(custo["nivel"])})
 	if moedas < int(custo["moedas"]):
 		return _recusa(RECUSA_SEM_MOEDAS, {"falta": int(custo["moedas"]) - moedas})
-	return _aceita({"terreno": id, "moedas": int(custo["moedas"])})
+	return _aceita({"terreno": id, "moedas": int(custo["moedas"]), "casas": int(custo["casas"])})
 
 
-## Compra o terreno: ele passa a fazer parte da área jogável.
+## Compra o terreno: ele passa a fazer parte da área jogável. As casas dele
+## que tinham sido compradas sozinhas saem da lista, porque o bloco as cobre.
 func comprar_terreno(id: String, agora: float = 0.0, id_op: String = "") -> Dictionary:
 	if _ja_aplicada(id_op):
 		return _repetida()
@@ -194,7 +385,16 @@ func comprar_terreno(id: String, agora: float = 0.0, id_op: String = "") -> Dict
 	if not resultado["ok"]:
 		return resultado
 	moedas -= int(resultado["moedas"])
-	_terrenos.append(id)
+	var casas := retangulo_do_terreno(id)
+	var restantes: Array[String] = []
+	for outro in _terrenos:
+		var sozinha := casa_do_id(outro)
+		if sozinha == SEM_CASA or not casas.has_point(sozinha):
+			restantes.append(outro)
+	restantes.append(id)
+	_terrenos = restantes
+	_refazer_area()
+	_somar_estatistica("casas_compradas", int(resultado["casas"]))
 	_registrar(id_op, TIPO_EXPANSAO, agora, {"terreno": id, "moedas": -int(resultado["moedas"])})
 	return resultado
 
@@ -307,12 +507,18 @@ func espaco_no_deposito() -> int:
 	return maxi(0, capacidade - ocupacao_do_deposito())
 
 
-## Quanto rende vender tudo o que está guardado.
+## Quanto rende vender tudo o que está guardado, já com o bônus da banca.
 func valor_do_deposito() -> int:
 	var total := 0
 	for cultura: String in colheita:
 		total += int(colheita[cultura]) * preco_de_venda(cultura)
-	return total
+	return _com_bonus_de_venda(total)
+
+
+## Valor de uma venda com o bônus das construções (a banca de venda).
+func _com_bonus_de_venda(valor: int) -> int:
+	@warning_ignore("integer_division")
+	return valor + valor * efeito_dos_objetos("bonus_de_venda_pct") / 100
 
 
 # --- Construção do depósito ---
@@ -420,7 +626,7 @@ func xp_para_subir(de_nivel: int = -1) -> int:
 func pode_colocar_terra(casa: Vector2i, agora: float = 0.0) -> Dictionary:
 	if not dentro_da_area(casa):
 		return _recusa(RECUSA_FORA_DA_AREA)
-	if estado_da_casa(casa) != Estado.LIVRE or casa_e_do_deposito(casa):
+	if estado_da_casa(casa) != Estado.LIVRE or casa_e_do_deposito(casa) or casa_tem_objeto(casa):
 		return _recusa(RECUSA_CASA_OCUPADA)
 	return _aceita()
 
@@ -445,7 +651,7 @@ func pode_mover_tile(de: Vector2i, para: Vector2i) -> Dictionary:
 		return _recusa(RECUSA_SEM_TERRA)
 	if not dentro_da_area(para):
 		return _recusa(RECUSA_FORA_DA_AREA)
-	if estado_da_casa(para) != Estado.LIVRE or casa_e_do_deposito(para):
+	if estado_da_casa(para) != Estado.LIVRE or casa_e_do_deposito(para) or casa_tem_objeto(para):
 		return _recusa(RECUSA_CASA_OCUPADA)
 	return _aceita({"cultura": cultura_da_casa(de)})
 
@@ -526,8 +732,12 @@ func plantar(casa: Vector2i, cultura: String, agora: float, id_op: String = "") 
 	if not resultado["ok"]:
 		return resultado
 	sementes[cultura] = quantidade_de_sementes(cultura) - 1
-	_casas[casa] = {"estado": Estado.PLANTADO, "cultura": cultura, "plantado_em": agora}
+	# Com o poço no terreno, a planta já nasce adiantada.
+	var quando := agora - _duracao(cultura) * float(efeito_dos_objetos("adianto_do_plantio_pct")) / 100.0
+	_casas[casa] = {"estado": Estado.PLANTADO, "cultura": cultura, "plantado_em": quando}
+	_somar_estatistica("plantios", 1)
 	_registrar(id_op, TIPO_PLANTIO, agora, {"cultura": cultura, "quantidade": 1})
+	resultado["plantado_em"] = quando
 	return resultado
 
 
@@ -563,6 +773,7 @@ func colher(casa: Vector2i, agora: float, id_op: String = "") -> Dictionary:
 	resultado["niveis_ganhos"] = _ganhar_xp(int(resultado["xp"]))
 	_somar_estatistica("colheitas", 1)
 	_somar_estatistica("unidades_colhidas", quantidade)
+	_somar_estatistica("colhidas_" + cultura, quantidade)
 	_registrar(id_op, TIPO_COLHEITA, agora, {"cultura": cultura, "quantidade": quantidade, "xp": int(resultado["xp"])})
 	return resultado
 
@@ -577,7 +788,7 @@ func pode_vender(cultura: String, quantidade: int) -> Dictionary:
 	var guardado := quantidade_colhida(cultura)
 	if guardado < quantidade:
 		return _recusa(RECUSA_SEM_COLHEITA, {"falta": quantidade - guardado})
-	return _aceita({"cultura": cultura, "quantidade": quantidade, "valor": preco_de_venda(cultura) * quantidade})
+	return _aceita({"cultura": cultura, "quantidade": quantidade, "valor": _com_bonus_de_venda(preco_de_venda(cultura) * quantidade)})
 
 
 ## Tira `quantidade` da colheita guardada e soma o valor nas moedas.
@@ -612,6 +823,7 @@ func vender_tudo(agora: float = 0.0, id_op: String = "") -> Dictionary:
 		valor += guardado * preco_de_venda(cultura)
 	if quantidade == 0:
 		return _recusa(RECUSA_SEM_COLHEITA)
+	valor = _com_bonus_de_venda(valor)
 	for cultura: String in itens:
 		colheita[cultura] = 0
 	moedas += valor
@@ -619,6 +831,487 @@ func vender_tudo(agora: float = 0.0, id_op: String = "") -> Dictionary:
 	_somar_estatistica("moedas_ganhas", valor)
 	_registrar(id_op, TIPO_VENDA, agora, {"cultura": "", "quantidade": quantidade, "moedas": valor, "itens": itens})
 	return _aceita({"quantidade": quantidade, "valor": valor, "itens": itens})
+
+
+# --- Construções e decorações ---
+
+## Dados de um item de data/construcoes.json ("objetos"), ou vazio.
+func dados_do_objeto(tipo: String) -> Dictionary:
+	var itens: Dictionary = _construcoes.get("objetos", {})
+	var dados: Variant = itens.get(tipo, {})
+	return dados if typeof(dados) == TYPE_DICTIONARY else {}
+
+
+## Ids dos itens que existem, na ordem de data/construcoes.json.
+func tipos_de_objeto() -> Array:
+	var itens: Dictionary = _construcoes.get("objetos", {})
+	return itens.keys()
+
+
+## Casas que o item ocupa. `rot` conta quartos de volta: nos ímpares, largura
+## e fundo trocam de lugar.
+func tamanho_do_objeto(tipo: String, rot: int = 0) -> Vector2i:
+	var tamanho: Variant = dados_do_objeto(tipo).get("tamanho", [1, 1])
+	var lados := Vector2i.ONE
+	if typeof(tamanho) == TYPE_ARRAY and (tamanho as Array).size() >= 2:
+		lados = Vector2i(maxi(1, int(tamanho[0])), maxi(1, int(tamanho[1])))
+	return Vector2i(lados.y, lados.x) if posmod(rot, 2) == 1 else lados
+
+
+## O que está no terreno: [{"tipo", "x", "y", "rot", "desde"}], em ordem.
+func objetos() -> Array:
+	var lista: Array = []
+	for canto: Vector2i in _objetos:
+		var dados: Dictionary = _objetos[canto]
+		lista.append({"tipo": String(dados["tipo"]), "x": canto.x, "y": canto.y, "rot": int(dados["rot"]), "desde": float(dados["desde"])})
+	lista.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a["y"] < b["y"] or (a["y"] == b["y"] and a["x"] < b["x"]))
+	return lista
+
+
+func casa_tem_objeto(casa: Vector2i) -> bool:
+	return _casas_dos_objetos.has(casa)
+
+
+## Canto do objeto que ocupa a casa, ou SEM_CASA.
+func canto_do_objeto_em(casa: Vector2i) -> Vector2i:
+	return _casas_dos_objetos.get(casa, SEM_CASA)
+
+
+## Tipo, giro e casas do objeto com o canto dado. Vazio se não há.
+func objeto_em(canto: Vector2i) -> Dictionary:
+	if not _objetos.has(canto):
+		return {}
+	var dados: Dictionary = _objetos[canto]
+	return {
+		"tipo": String(dados["tipo"]), "rot": int(dados["rot"]), "desde": float(dados["desde"]),
+		"casas": Rect2i(canto, tamanho_do_objeto(String(dados["tipo"]), int(dados["rot"]))),
+	}
+
+
+func quantos_guardados(tipo: String) -> int:
+	return int(guardados.get(tipo, 0))
+
+
+## Quantos o jogador tem do item, no terreno e guardados.
+func quantos_tem(tipo: String) -> int:
+	var total := quantos_guardados(tipo)
+	for canto: Vector2i in _objetos:
+		if String(_objetos[canto]["tipo"]) == tipo:
+			total += 1
+	return total
+
+
+## Soma do efeito `nome` dos itens que estão no terreno. Cada tipo conta uma
+## vez só, mesmo com mais de um colocado.
+func efeito_dos_objetos(nome: String) -> int:
+	var vistos := {}
+	var total := 0
+	for canto: Vector2i in _objetos:
+		var tipo := String(_objetos[canto]["tipo"])
+		if vistos.has(tipo):
+			continue
+		vistos[tipo] = true
+		var efeito: Variant = dados_do_objeto(tipo).get("efeito", {})
+		if typeof(efeito) == TYPE_DICTIONARY:
+			total += int((efeito as Dictionary).get(nome, 0))
+	return total
+
+
+func pode_comprar_objeto(tipo: String) -> Dictionary:
+	var dados := dados_do_objeto(tipo)
+	if dados.is_empty():
+		return _recusa(RECUSA_OBJETO_DESCONHECIDO)
+	var minimo := maxi(1, int(dados.get("nivel_minimo", 1)))
+	if nivel < minimo:
+		return _recusa(RECUSA_NIVEL_BAIXO, {"nivel": minimo})
+	var limite := int(dados.get("limite", 0))
+	if limite > 0 and quantos_tem(tipo) >= limite:
+		return _recusa(RECUSA_LIMITE_ATINGIDO, {"limite": limite})
+	var preco := maxi(0, int(dados.get("moedas", 0)))
+	if moedas < preco:
+		return _recusa(RECUSA_SEM_MOEDAS, {"falta": preco - moedas})
+	return _aceita({"objeto": tipo, "moedas": preco})
+
+
+## Compra o item. Ele vai para os guardados, e o jogador escolhe onde pôr.
+func comprar_objeto(tipo: String, agora: float = 0.0, id_op: String = "") -> Dictionary:
+	if _ja_aplicada(id_op):
+		return _repetida()
+	var resultado := pode_comprar_objeto(tipo)
+	if not resultado["ok"]:
+		return resultado
+	moedas -= int(resultado["moedas"])
+	guardados[tipo] = quantos_guardados(tipo) + 1
+	_somar_estatistica("objetos_comprados", 1)
+	_registrar(id_op, TIPO_OBJETO, agora, {"objeto": tipo, "moedas": -int(resultado["moedas"])})
+	return resultado
+
+
+## '' se o item cabe com o canto em `canto`, ou o motivo. `ignorar` é o canto
+## de um objeto que não conta como ocupação (o próprio, ao mover).
+func _objeto_cabe_em(tipo: String, canto: Vector2i, rot: int, ignorar: Vector2i = SEM_CASA) -> String:
+	var casas := Rect2i(canto, tamanho_do_objeto(tipo, rot))
+	var ocupada := false
+	for x in range(casas.position.x, casas.end.x):
+		for y in range(casas.position.y, casas.end.y):
+			var casa := Vector2i(x, y)
+			if not dentro_da_area(casa):
+				return RECUSA_FORA_DA_AREA
+			if estado_da_casa(casa) != Estado.LIVRE or casa_e_do_deposito(casa) \
+					or (casa_tem_objeto(casa) and canto_do_objeto_em(casa) != ignorar):
+				ocupada = true
+	return RECUSA_CASA_OCUPADA if ocupada else ""
+
+
+func pode_colocar_objeto(tipo: String, canto: Vector2i, rot: int = 0) -> Dictionary:
+	if dados_do_objeto(tipo).is_empty():
+		return _recusa(RECUSA_OBJETO_DESCONHECIDO)
+	if quantos_guardados(tipo) <= 0:
+		return _recusa(RECUSA_SEM_OBJETO)
+	var motivo := _objeto_cabe_em(tipo, canto, rot)
+	if motivo != "":
+		return _recusa(motivo)
+	return _aceita()
+
+
+## Tira o item dos guardados e põe no terreno, com o canto em `canto`.
+func colocar_objeto(tipo: String, canto: Vector2i, rot: int = 0, agora: float = 0.0) -> Dictionary:
+	var resultado := pode_colocar_objeto(tipo, canto, rot)
+	if not resultado["ok"]:
+		return resultado
+	guardados[tipo] = quantos_guardados(tipo) - 1
+	_objetos[canto] = {"tipo": tipo, "rot": posmod(rot, 4), "desde": agora}
+	_refazer_casas_dos_objetos()
+	return resultado
+
+
+func pode_mover_objeto(de: Vector2i, para: Vector2i, rot: int = 0) -> Dictionary:
+	if not _objetos.has(de):
+		return _recusa(RECUSA_SEM_OBJETO)
+	var motivo := _objeto_cabe_em(String(_objetos[de]["tipo"]), para, rot, de)
+	if motivo != "":
+		return _recusa(motivo)
+	return _aceita()
+
+
+## Muda o item de lugar ou de giro. Não custa nada e a produção continua.
+func mover_objeto(de: Vector2i, para: Vector2i, rot: int = 0) -> Dictionary:
+	var resultado := pode_mover_objeto(de, para, rot)
+	if not resultado["ok"]:
+		return resultado
+	var dados: Dictionary = _objetos[de]
+	_objetos.erase(de)
+	dados["rot"] = posmod(rot, 4)
+	_objetos[para] = dados
+	_refazer_casas_dos_objetos()
+	return resultado
+
+
+## Tira o item do terreno e guarda. O que ele estava produzindo se perde.
+func guardar_objeto(canto: Vector2i) -> Dictionary:
+	if not _objetos.has(canto):
+		return _recusa(RECUSA_SEM_OBJETO)
+	var tipo := String(_objetos[canto]["tipo"])
+	_objetos.erase(canto)
+	guardados[tipo] = quantos_guardados(tipo) + 1
+	_refazer_casas_dos_objetos()
+	return _aceita({"objeto": tipo})
+
+
+## Quantas unidades a construção já produziu e ainda não foram recolhidas.
+func producao_pronta(canto: Vector2i, agora: float) -> int:
+	if not _objetos.has(canto):
+		return 0
+	var producao: Variant = dados_do_objeto(String(_objetos[canto]["tipo"])).get("producao", {})
+	if typeof(producao) != TYPE_DICTIONARY or (producao as Dictionary).is_empty():
+		return 0
+	var intervalo := maxf(1.0, float(producao.get("intervalo_s", 1.0)))
+	var prontas := floori((agora - float(_objetos[canto]["desde"])) / intervalo)
+	return clampi(prontas, 0, maxi(1, int(producao.get("maximo", 1))))
+
+
+func pode_coletar_producao(canto: Vector2i, agora: float) -> Dictionary:
+	if not _objetos.has(canto):
+		return _recusa(RECUSA_SEM_OBJETO)
+	var tipo := String(_objetos[canto]["tipo"])
+	var producao: Variant = dados_do_objeto(tipo).get("producao", {})
+	if typeof(producao) != TYPE_DICTIONARY or (producao as Dictionary).is_empty():
+		return _recusa(RECUSA_NADA_A_COLETAR)
+	var quantidade := producao_pronta(canto, agora)
+	if quantidade <= 0:
+		var intervalo := maxf(1.0, float(producao.get("intervalo_s", 1.0)))
+		return _recusa(RECUSA_NADA_A_COLETAR, {"falta": maxf(0.0, float(_objetos[canto]["desde"]) + intervalo - agora)})
+	return _aceita({
+		"objeto": tipo, "quantidade": quantidade,
+		"moedas": quantidade * maxi(0, int(producao.get("moedas", 0))),
+		"xp": quantidade * maxi(0, int(producao.get("xp", 0))),
+	})
+
+
+## Recolhe o que a construção produziu: as moedas e o XP entram na hora.
+func coletar_producao(canto: Vector2i, agora: float, id_op: String = "") -> Dictionary:
+	if _ja_aplicada(id_op):
+		return _repetida()
+	var resultado := pode_coletar_producao(canto, agora)
+	if not resultado["ok"]:
+		return resultado
+	var producao: Dictionary = dados_do_objeto(String(resultado["objeto"])).get("producao", {})
+	var quantidade := int(resultado["quantidade"])
+	# Cheia, a contagem recomeça agora. Senão, o tempo que sobrou continua valendo.
+	if quantidade >= maxi(1, int(producao.get("maximo", 1))):
+		_objetos[canto]["desde"] = agora
+	else:
+		_objetos[canto]["desde"] = float(_objetos[canto]["desde"]) + quantidade * maxf(1.0, float(producao.get("intervalo_s", 1.0)))
+	moedas += int(resultado["moedas"])
+	resultado["niveis_ganhos"] = _ganhar_xp(int(resultado["xp"]))
+	_somar_estatistica("producao_coletada", quantidade)
+	_somar_estatistica("moedas_ganhas", int(resultado["moedas"]))
+	_registrar(id_op, TIPO_PRODUCAO, agora, {
+		"objeto": String(resultado["objeto"]), "quantidade": quantidade,
+		"moedas": int(resultado["moedas"]), "xp": int(resultado["xp"]),
+	})
+	return resultado
+
+
+# --- Ferramentas ---
+
+func dados_da_ferramenta(id: String) -> Dictionary:
+	var itens: Dictionary = _construcoes.get("ferramentas", {})
+	var dados: Variant = itens.get(id, {})
+	return dados if typeof(dados) == TYPE_DICTIONARY else {}
+
+
+func ids_das_ferramentas() -> Array:
+	var itens: Dictionary = _construcoes.get("ferramentas", {})
+	return itens.keys()
+
+
+func tem_ferramenta(id: String) -> bool:
+	return ferramentas.has(id)
+
+
+func pode_comprar_ferramenta(id: String) -> Dictionary:
+	var dados := dados_da_ferramenta(id)
+	if dados.is_empty():
+		return _recusa(RECUSA_FERRAMENTA_DESCONHECIDA)
+	if tem_ferramenta(id):
+		return _recusa(RECUSA_JA_TEM)
+	var minimo := maxi(1, int(dados.get("nivel_minimo", 1)))
+	if nivel < minimo:
+		return _recusa(RECUSA_NIVEL_BAIXO, {"nivel": minimo})
+	var preco := maxi(0, int(dados.get("moedas", 0)))
+	if moedas < preco:
+		return _recusa(RECUSA_SEM_MOEDAS, {"falta": preco - moedas})
+	return _aceita({"ferramenta": id, "moedas": preco})
+
+
+## Compra a ferramenta. Ela vale para sempre, a partir da hora da compra.
+func comprar_ferramenta(id: String, agora: float = 0.0, id_op: String = "") -> Dictionary:
+	if _ja_aplicada(id_op):
+		return _repetida()
+	var resultado := pode_comprar_ferramenta(id)
+	if not resultado["ok"]:
+		return resultado
+	moedas -= int(resultado["moedas"])
+	ferramentas.append(id)
+	_registrar(id_op, TIPO_FERRAMENTA, agora, {"ferramenta": id, "moedas": -int(resultado["moedas"])})
+	return resultado
+
+
+## Por quanto multiplicar a duração de uma ação (data/jogo.json, "acoes"),
+## somando as ferramentas compradas. 1.0 sem ferramenta.
+func fator_da_acao(acao: String) -> float:
+	var fator := 1.0
+	for id in ferramentas:
+		var efeito: Dictionary = dados_da_ferramenta(id).get("efeito", {})
+		if String(efeito.get("acao", "")) == acao:
+			fator *= clampf(float(efeito.get("duracao_pct", 100)) / 100.0, 0.05, 1.0)
+	return fator
+
+
+## Por quanto multiplicar a velocidade do personagem.
+func fator_de_velocidade() -> float:
+	var fator := 1.0
+	for id in ferramentas:
+		var efeito: Dictionary = dados_da_ferramenta(id).get("efeito", {})
+		if efeito.has("velocidade_pct"):
+			fator *= maxf(1.0, float(efeito.get("velocidade_pct", 100)) / 100.0)
+	return fator
+
+
+# --- Missões e conquistas ---
+
+## Nome da estatística que conta as missões resgatadas de cada período.
+const ESTATISTICA_DO_PERIODO := {
+	"diaria": "missoes_diarias_resgatadas",
+	"semanal": "missoes_semanais_resgatadas",
+	"mensal": "missoes_mensais_resgatadas",
+}
+
+
+## Valor atual de uma estatística. As que começam com "@" não são totais
+## guardados: "@nivel" é o nível e "@casas" o tamanho da área.
+func valor_da_estatistica(nome: String) -> int:
+	match nome:
+		"@nivel":
+			return nivel
+		"@casas":
+			return casas_da_area()
+	return int(estatisticas.get(nome, 0))
+
+
+## Troca as missões dos períodos que viraram. Devolve se alguma mudou.
+## Quem chama informa o instante atual; no jogo online é a hora do servidor.
+func renovar_missoes(agora: float) -> bool:
+	var periodos: Variant = _regras_das_missoes.get("periodos", {})
+	if typeof(periodos) != TYPE_DICTIONARY:
+		return false
+	var deslocamento := int(_regras_das_missoes.get("deslocamento_do_dia_h", 0))
+	var mudou := false
+	for tipo in Missoes.TIPOS:
+		if not (periodos as Dictionary).has(tipo):
+			continue
+		var periodo := Missoes.periodo(tipo, agora, deslocamento)
+		var atual: Dictionary = missoes.get(tipo, {})
+		if not atual.is_empty() and int(atual.get("periodo", -1)) == int(periodo["numero"]):
+			continue
+		missoes[tipo] = {
+			"periodo": int(periodo["numero"]),
+			"fim": float(periodo["fim"]),
+			"lista": Missoes.gerar(periodos[tipo], int(periodo["numero"]), nivel, valor_da_estatistica),
+		}
+		mudou = true
+	return mudou
+
+
+## As missões de um período, com o progresso de agora:
+## [{"id", "estatistica", "alvo", "progresso", "moedas", "xp", "resgatada", "completa"}].
+func missoes_do_periodo(tipo: String) -> Array:
+	var lista: Array = []
+	var atual: Dictionary = missoes.get(tipo, {})
+	for missao: Variant in atual.get("lista", []):
+		if typeof(missao) != TYPE_DICTIONARY:
+			continue
+		var item: Dictionary = (missao as Dictionary).duplicate()
+		var alvo := maxi(1, int(item.get("alvo", 1)))
+		var progresso := clampi(valor_da_estatistica(String(item.get("estatistica", ""))) - int(item.get("inicio", 0)), 0, alvo)
+		item["progresso"] = progresso
+		item["completa"] = progresso >= alvo
+		lista.append(item)
+	return lista
+
+
+## Instante em que o período atual acaba (0 se ainda não há missões).
+func fim_do_periodo(tipo: String) -> float:
+	var atual: Dictionary = missoes.get(tipo, {})
+	return float(atual.get("fim", 0.0))
+
+
+func pode_resgatar_missao(tipo: String, id: String, agora: float) -> Dictionary:
+	var atual: Dictionary = missoes.get(tipo, {})
+	# Período que já virou: a missão não vale mais.
+	if atual.is_empty() or agora >= float(atual.get("fim", 0.0)):
+		return _recusa(RECUSA_MISSAO_DESCONHECIDA)
+	for missao: Dictionary in missoes_do_periodo(tipo):
+		if String(missao.get("id", "")) != id:
+			continue
+		if bool(missao.get("resgatada", false)):
+			return _recusa(RECUSA_JA_RESGATADA)
+		if not bool(missao["completa"]):
+			return _recusa(RECUSA_MISSAO_INCOMPLETA, {"falta": int(missao["alvo"]) - int(missao["progresso"])})
+		return _aceita({"periodo": tipo, "missao": id, "moedas": int(missao.get("moedas", 0)), "xp": int(missao.get("xp", 0))})
+	return _recusa(RECUSA_MISSAO_DESCONHECIDA)
+
+
+## Entrega a recompensa de uma missão completa. Cada missão vale uma vez.
+func resgatar_missao(tipo: String, id: String, agora: float, id_op: String = "") -> Dictionary:
+	if _ja_aplicada(id_op):
+		return _repetida()
+	var resultado := pode_resgatar_missao(tipo, id, agora)
+	if not resultado["ok"]:
+		return resultado
+	for missao: Dictionary in missoes[tipo]["lista"]:
+		if String(missao.get("id", "")) == id:
+			missao["resgatada"] = true
+	moedas += int(resultado["moedas"])
+	resultado["niveis_ganhos"] = _ganhar_xp(int(resultado["xp"]))
+	_somar_estatistica("missoes_resgatadas", 1)
+	_somar_estatistica(String(ESTATISTICA_DO_PERIODO.get(tipo, "missoes_resgatadas_outras")), 1)
+	_registrar(id_op, TIPO_MISSAO, agora, {"periodo": tipo, "missao": id, "moedas": int(resultado["moedas"]), "xp": int(resultado["xp"])})
+	return resultado
+
+
+## As conquistas de data/missoes.json com a situação de agora:
+## [{"id", "nome", "texto", "valor", "marco", "marcos", "alvo", "moedas", "xp", "completa", "pode_resgatar"}].
+## "marco" é quantos marcos já foram resgatados; "alvo", "moedas" e "xp" são
+## os do próximo marco.
+func situacao_das_conquistas() -> Array:
+	var lista: Array = []
+	var definicoes: Variant = _regras_das_missoes.get("conquistas", [])
+	if typeof(definicoes) != TYPE_ARRAY:
+		return lista
+	for definicao: Variant in definicoes:
+		if typeof(definicao) != TYPE_DICTIONARY:
+			continue
+		var id := String(definicao.get("id", ""))
+		var marcos: Array = definicao.get("marcos", [])
+		var feito := clampi(int(conquistas.get(id, 0)), 0, marcos.size())
+		var valor := valor_da_estatistica(String(definicao.get("estatistica", "")))
+		var item := {
+			"id": id, "nome": String(definicao.get("nome", id)), "texto": String(definicao.get("texto", "")),
+			"valor": valor, "marco": feito, "marcos": marcos.size(), "completa": feito >= marcos.size(),
+			"alvo": 0, "moedas": 0, "xp": 0, "pode_resgatar": false,
+		}
+		if feito < marcos.size():
+			var proximo: Dictionary = marcos[feito]
+			item["alvo"] = int(proximo.get("alvo", 0))
+			item["moedas"] = int(proximo.get("moedas", 0))
+			item["xp"] = int(proximo.get("xp", 0))
+			item["pode_resgatar"] = valor >= int(item["alvo"])
+		lista.append(item)
+	return lista
+
+
+func pode_resgatar_conquista(id: String) -> Dictionary:
+	for item: Dictionary in situacao_das_conquistas():
+		if String(item["id"]) != id:
+			continue
+		if bool(item["completa"]):
+			return _recusa(RECUSA_CONQUISTA_COMPLETA)
+		if not bool(item["pode_resgatar"]):
+			return _recusa(RECUSA_MISSAO_INCOMPLETA, {"falta": int(item["alvo"]) - int(item["valor"])})
+		return _aceita({"conquista": id, "marco": int(item["marco"]) + 1, "moedas": int(item["moedas"]), "xp": int(item["xp"])})
+	return _recusa(RECUSA_CONQUISTA_DESCONHECIDA)
+
+
+## Entrega a recompensa do próximo marco da conquista.
+func resgatar_conquista(id: String, agora: float = 0.0, id_op: String = "") -> Dictionary:
+	if _ja_aplicada(id_op):
+		return _repetida()
+	var resultado := pode_resgatar_conquista(id)
+	if not resultado["ok"]:
+		return resultado
+	conquistas[id] = int(resultado["marco"])
+	moedas += int(resultado["moedas"])
+	resultado["niveis_ganhos"] = _ganhar_xp(int(resultado["xp"]))
+	_registrar(id_op, TIPO_CONQUISTA, agora, {"conquista": id, "marco": int(resultado["marco"]), "moedas": int(resultado["moedas"]), "xp": int(resultado["xp"])})
+	return resultado
+
+
+## Quantas recompensas estão prontas para resgatar, de missões e conquistas.
+func recompensas_prontas(agora: float) -> int:
+	var total := 0
+	for tipo in Missoes.TIPOS:
+		if agora >= fim_do_periodo(tipo):
+			continue
+		for missao: Dictionary in missoes_do_periodo(tipo):
+			if bool(missao["completa"]) and not bool(missao.get("resgatada", false)):
+				total += 1
+	for item: Dictionary in situacao_das_conquistas():
+		if bool(item["pode_resgatar"]):
+			total += 1
+	return total
 
 
 # --- Salvar e carregar ---
@@ -648,6 +1341,11 @@ func para_dicionario() -> Dictionary:
 		"historico": historico.duplicate(true),
 		"estatisticas": estatisticas.duplicate(),
 		"operacoes": _operacoes.duplicate(),
+		"objetos": objetos(),
+		"guardados": guardados.duplicate(),
+		"ferramentas": ferramentas.duplicate(),
+		"missoes": missoes.duplicate(true),
+		"conquistas": conquistas.duplicate(),
 	}
 
 
@@ -668,8 +1366,12 @@ func carregar(dados: Dictionary) -> void:
 	var terrenos: Array = dados.get("terrenos", [])
 	for id: Variant in terrenos:
 		var texto := String(id)
-		if not _terrenos.has(texto) and not _definicao_do_terreno(texto).is_empty():
+		if _terrenos.has(texto):
+			continue
+		var sozinha := casa_do_id(texto)
+		if not _definicao_do_terreno(texto).is_empty() or (sozinha != SEM_CASA and estagio_da_casa(sozinha) >= 0):
 			_terrenos.append(texto)
+	_refazer_area()
 
 	var guardado: Variant = dados.get("deposito", {})
 	var deposito: Dictionary = guardado if typeof(guardado) == TYPE_DICTIONARY else {}
@@ -691,7 +1393,11 @@ func carregar(dados: Dictionary) -> void:
 		else:
 			_casas[casa] = {"estado": Estado.TERRA, "cultura": "", "plantado_em": 0.0}
 	tiles_colocados = maxi(tiles_colocados, _casas.size())
+	_objetos.clear()
+	_casas_dos_objetos.clear()
 	_acomodar_deposito()
+	_carregar_objetos(dados)
+	_carregar_missoes(dados)
 
 	historico.clear()
 	var transacoes: Array = dados.get("historico", [])
@@ -710,6 +1416,93 @@ func carregar(dados: Dictionary) -> void:
 
 
 # --- Apoio ---
+
+## Refaz o conjunto de casas da área e o estágio atual a partir dos terrenos.
+func _refazer_area() -> void:
+	_area.clear()
+	_estagio_atual = 0
+	for id in _terrenos:
+		var casas := retangulo_do_terreno(id)
+		for x in range(casas.position.x, casas.end.x):
+			for y in range(casas.position.y, casas.end.y):
+				_area[Vector2i(x, y)] = true
+		_estagio_atual = maxi(_estagio_atual, estagio_do_terreno(id))
+
+
+## Quantas casas do terreno ainda não são do jogador.
+func _casas_livres_do_terreno(id: String) -> int:
+	var casas := retangulo_do_terreno(id)
+	var livres := 0
+	for x in range(casas.position.x, casas.end.x):
+		for y in range(casas.position.y, casas.end.y):
+			if not _area.has(Vector2i(x, y)):
+				livres += 1
+	return livres
+
+
+## Verdadeiro se a casa divide um lado com alguma casa da área.
+func _casa_encosta_na_area(casa: Vector2i) -> bool:
+	for lado: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
+		if _area.has(casa + lado):
+			return true
+	return false
+
+
+func _refazer_casas_dos_objetos() -> void:
+	_casas_dos_objetos.clear()
+	for canto: Vector2i in _objetos:
+		var casas := Rect2i(canto, tamanho_do_objeto(String(_objetos[canto]["tipo"]), int(_objetos[canto]["rot"])))
+		for x in range(casas.position.x, casas.end.x):
+			for y in range(casas.position.y, casas.end.y):
+				_casas_dos_objetos[Vector2i(x, y)] = canto
+
+
+## Lê do save as construções, os guardados e as ferramentas. Item que não
+## existe mais sai. Objeto que não cabe onde estava volta para os guardados.
+func _carregar_objetos(dados: Dictionary) -> void:
+	guardados = {}
+	var guardado: Variant = dados.get("guardados", {})
+	if typeof(guardado) == TYPE_DICTIONARY:
+		for tipo: Variant in (guardado as Dictionary):
+			if not dados_do_objeto(String(tipo)).is_empty() and int(guardado[tipo]) > 0:
+				guardados[String(tipo)] = int(guardado[tipo])
+	var lista: Variant = dados.get("objetos", [])
+	if typeof(lista) == TYPE_ARRAY:
+		for item: Variant in lista:
+			if typeof(item) != TYPE_DICTIONARY:
+				continue
+			var tipo := String(item.get("tipo", ""))
+			if dados_do_objeto(tipo).is_empty():
+				continue
+			var canto := Vector2i(int(item.get("x", 0)), int(item.get("y", 0)))
+			var rot := posmod(int(item.get("rot", 0)), 4)
+			if _objeto_cabe_em(tipo, canto, rot) == "":
+				_objetos[canto] = {"tipo": tipo, "rot": rot, "desde": float(item.get("desde", 0.0))}
+				_refazer_casas_dos_objetos()
+			else:
+				guardados[tipo] = quantos_guardados(tipo) + 1
+	ferramentas = []
+	var compradas: Variant = dados.get("ferramentas", [])
+	if typeof(compradas) == TYPE_ARRAY:
+		for id: Variant in compradas:
+			if not dados_da_ferramenta(String(id)).is_empty() and not ferramentas.has(String(id)):
+				ferramentas.append(String(id))
+
+
+func _carregar_missoes(dados: Dictionary) -> void:
+	missoes = {}
+	var guardadas: Variant = dados.get("missoes", {})
+	if typeof(guardadas) == TYPE_DICTIONARY:
+		for tipo in Missoes.TIPOS:
+			var periodo: Variant = (guardadas as Dictionary).get(tipo)
+			if typeof(periodo) == TYPE_DICTIONARY and typeof(periodo.get("lista")) == TYPE_ARRAY:
+				missoes[tipo] = (periodo as Dictionary).duplicate(true)
+	conquistas = {}
+	var feitas: Variant = dados.get("conquistas", {})
+	if typeof(feitas) == TYPE_DICTIONARY:
+		for id: Variant in (feitas as Dictionary):
+			if int(feitas[id]) > 0:
+				conquistas[String(id)] = int(feitas[id])
 
 func _duracao(cultura: String) -> float:
 	var dados: Dictionary = _culturas.get(cultura, {})
@@ -745,7 +1538,7 @@ func _deposito_cabe_em(canto: Vector2i) -> bool:
 	for x in range(retangulo.position.x, retangulo.end.x):
 		for y in range(retangulo.position.y, retangulo.end.y):
 			var casa := Vector2i(x, y)
-			if not dentro_da_area(casa) or estado_da_casa(casa) != Estado.LIVRE:
+			if not dentro_da_area(casa) or estado_da_casa(casa) != Estado.LIVRE or casa_tem_objeto(casa):
 				return false
 	return true
 

@@ -415,7 +415,7 @@ func _ao_receber_estado(estado: Dictionary, houve_recusa: bool) -> void:
 ## Verdadeiro se as duas fazendas têm os mesmos terrenos, o mesmo celeiro e os
 ## mesmos tiles com as mesmas culturas (os três últimos campos do resumo).
 func _mesmo_terreno(a: Dictionary, b: Dictionary) -> bool:
-	return Operacoes.resumo(a).split("|").slice(-3) == Operacoes.resumo(b).split("|").slice(-3)
+	return Operacoes.resumo_do_terreno(a) == Operacoes.resumo_do_terreno(b)
 
 
 func _adotar_sessao(sessao: Variant) -> void:
