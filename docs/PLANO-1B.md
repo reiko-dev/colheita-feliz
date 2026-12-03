@@ -177,11 +177,25 @@ O jogo roda só no aparelho na demonstração, nos testes de cena, com `--sem-sa
 
 Testes: `tests/sincronia.gd` (a fila contra um servidor de mentira) e `tests/cena_online.gd` (a cena inteira contra o mesmo servidor de mentira). O servidor de mentira fica em `tests/apoio/servidor_falso.gd` e usa as regras de `core/`. O teste contra o Supabase de verdade ainda não foi feito: precisa do acesso anônimo ligado no painel.
 
+### Feito: apelido, amigos, presentes, visita e rega
+
+| Arquivo | O que faz |
+| --- | --- |
+| `ui/janela_amigos.gd` | A janela: apelido e código do jogador, adicionar amigo, caixa de presentes, pedidos, lista de amigos com Visitar, Presentear e Remover |
+| `ui/farm_hud.gd` | Botão Amigos com o número de novidades, e a faixa do modo visita com as regas que restam e o botão de voltar |
+| `game/testes/teste_inicio.gd` | As chamadas ao servidor e o modo visita |
+
+- **Tudo isto só existe com rede.** As chamadas vão direto ao servidor, sem fila. Sem rede a janela avisa e o resto do jogo segue.
+- **Presentear** manda sementes da cultura escolhida no seletor (ou da primeira liberada). Receber põe as sementes na fazenda na hora.
+- **Visitar** troca a tela pela fazenda do amigo. Lá não há ferramentas, loja nem depósito: o toque numa planta crescendo manda o personagem regar. O servidor decide se a rega valeu, e a planta adianta na tela com a resposta. Os recursos no alto continuam sendo os do jogador.
+- **Novidades**: o botão Amigos mostra quantos presentes, pedidos e ajudas há por ver. As ajudas contam como vistas quando a janela abre.
+
+Teste: `tests/cena_amigos.gd`, com três contas de mentira no mesmo servidor (`tests/apoio/mundo_falso.gd`).
+
 ### Falta
 
-1. **Conta.** Tela para escolher o apelido e vincular e-mail ou Google.
-2. **Social.** Lista de amigos, modo visita (a cena sem ferramentas, só o regador), caixa de presentes e o resumo de novidades ao voltar.
-3. **Teste entre duas contas reais** no projeto do Supabase.
+1. **Vincular e-mail ou Google** à conta, e entrar com eles num aparelho novo. Depende do acesso anônimo ligado e de testar contra o Supabase de verdade.
+2. **Teste entre duas contas reais** no projeto do Supabase.
 
 ### O que muda para o jogador sem rede
 

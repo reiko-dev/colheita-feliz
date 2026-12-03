@@ -126,6 +126,14 @@ func conferir_agora() -> void:
 	_desde_a_conferencia = intervalo_de_conferencia
 
 
+## Chamada direta ao servidor, para o que só existe com rede: amigos, visita,
+## ajuda e presentes. Corrotina. Devolve o mesmo que `Servidor.chamar`.
+func pedir(funcao: String, parametros: Dictionary = {}) -> Dictionary:
+	if servidor == null or not entrou:
+		return {"ok": false, "erro": "sem_conexao"}
+	return await servidor.chamar(funcao, parametros)
+
+
 # --- Passos ---
 
 func _entrar() -> void:

@@ -56,6 +56,9 @@ jobs:
       - name: Teste da cena jogando online
         run: ~/godot/godot --headless --path . -s tests/cena_online.gd
 
+      - name: Teste de amigos, presentes, visita e rega
+        run: ~/godot/godot --headless --path . -s tests/cena_amigos.gd
+
       - name: Build Web
         run: |
           mkdir -p build/web

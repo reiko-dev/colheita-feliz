@@ -121,9 +121,8 @@ func _testar_jogo_online() -> void:
 	_conferir(await _tudo_enviado(), "os plantios chegam ao servidor")
 	_conferir(_servidor.aplicadas.size() == 4, "o servidor aplicou as quatro ações")
 	_conferir(_iguais(), "aparelho e servidor iguais depois de plantar")
-	await _esperar(0.1)
 	var no_servidor := _servidor.fazenda.plantado_em(casas[0])
-	_conferir(is_equal_approx(_fazenda().plantado_em(casas[0]), no_servidor), "o instante do plantio passa a ser o do servidor")
+	_conferir(await _ate(func() -> bool: return absf(_fazenda().plantado_em(casas[0]) - no_servidor) < 0.001, 3.0), "o instante do plantio passa a ser o do servidor")
 	_conferir((_cena.get("_fazendeiro") as Node3D) != null and _fazenda().estado_da_casa(casas[0]) == Farm.Estado.PLANTADO, "a planta continua lá depois do acerto")
 
 	# 2. Loja e depósito: compra sobe com o mesmo id.

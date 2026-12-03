@@ -4,6 +4,13 @@ extends Servidor
 ## mesmas regras de core/ e responde no formato das funções do banco. Sabe
 ## fingir os defeitos da rede.
 
+## Id, apelido e código de amigo deste jogador.
+var id := "jogador-de-teste"
+var apelido := ""
+var codigo_de_amigo := "ABC123"
+## Os outros jogadores (MundoFalso). Sem mundo, a parte social recusa tudo.
+var mundo: MundoFalso
+
 var fazenda: Farm
 var revisao := 0
 var save_local_migrado := false
@@ -52,7 +59,7 @@ func estado() -> Dictionary:
 		"salvo_em": agora(),
 		"agora": agora(),
 		"revisao": revisao,
-		"jogador": {"id": "jogador-de-teste", "apelido": "", "codigo_de_amigo": "ABC123", "save_local_migrado": save_local_migrado},
+		"jogador": {"id": id, "apelido": apelido, "codigo_de_amigo": codigo_de_amigo, "save_local_migrado": save_local_migrado},
 		"sessao": sessao.duplicate(true),
 		"fazenda": fazenda.para_dicionario(),
 	}
@@ -81,18 +88,50 @@ func _atender(funcao: String, parametros: Dictionary) -> Variant:
 		"salvar_sessao":
 			sessao = parametros.get("p_dados", {})
 			return {"ok": true}
+		"aplicar_operacao":
+			var um := _aplicar(String(parametros.get("p_id", "")), String(parametros.get("p_tipo", "")), parametros.get("p_dados", {}))
+			return um
+		"definir_apelido":
+			var novo := String(parametros.get("p_apelido", "")).strip_edges()
+			if novo.length() < 3 or novo.length() > 16:
+				return {"ok": false, "motivo": "apelido_invalido", "minimo": 3, "maximo": 16}
+			if mundo != null and mundo.apelido_em_uso(novo, id):
+				return {"ok": false, "motivo": "apelido_em_uso"}
+			apelido = novo
+			return {"ok": true, "apelido": novo}
+	if mundo == null:
+		return {"ok": false, "motivo": "funcao_desconhecida"}
+	match funcao:
+		"pedir_amizade":
+			return mundo.pedir_amizade(id, String(parametros.get("p_quem", "")))
+		"responder_amizade":
+			return mundo.responder_amizade(id, String(parametros.get("p_amizade", "")), bool(parametros.get("p_aceitar", false)))
+		"remover_amigo":
+			return mundo.remover_amigo(id, String(parametros.get("p_jogador", "")))
+		"amigos":
+			return mundo.amigos(id)
+		"visitar":
+			return mundo.visitar(id, String(parametros.get("p_dono", "")))
+		"novidades":
+			return mundo.novidades(id)
+		"marcar_ajudas_vistas":
+			return mundo.marcar_ajudas_vistas(id)
 	return {"ok": false, "motivo": "funcao_desconhecida"}
 
 
-func _aplicar(id: String, tipo: String, dados: Dictionary) -> Dictionary:
-	if _resultados.has(id):
-		var repetido: Dictionary = (_resultados[id] as Dictionary).duplicate(true)
+func _aplicar(id_op: String, tipo: String, dados: Dictionary) -> Dictionary:
+	if _resultados.has(id_op):
+		var repetido: Dictionary = (_resultados[id_op] as Dictionary).duplicate(true)
 		repetido["repetida"] = true
 		return repetido
 	# O id vai vazio para as regras: quem cuida de repetição aqui é o livro.
-	var resultado := Operacoes.aplicar(fazenda, tipo, dados, agora())
+	var resultado: Dictionary
+	if tipo in ["ajudar", "enviar_presente", "receber_presente"]:
+		resultado = mundo.operacao(self.id, tipo, dados) if mundo != null else {"ok": false, "motivo": "operacao_desconhecida"}
+	else:
+		resultado = Operacoes.aplicar(fazenda, tipo, dados, agora())
 	if bool(resultado.get("ok", false)):
-		_resultados[id] = resultado
-		aplicadas.append(id)
+		_resultados[id_op] = resultado
+		aplicadas.append(id_op)
 		revisao += 1
 	return resultado
