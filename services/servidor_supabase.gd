@@ -266,6 +266,11 @@ func _trocar_codigo(codigo: String, segredo: String) -> Dictionary:
 	var resposta := await _pedir("/auth/v1/token?grant_type=pkce", {"auth_code": codigo, "code_verifier": segredo}, false)
 	if int(resposta["codigo"]) != 200:
 		return _erro_da_conta(resposta)
+	# O Supabase cria uma conta na hora para um Google que nunca entrou. Quem
+	# escolheu "Já tenho conta" não quer uma fazenda zerada: recusa e mantém a
+	# sessão deste aparelho. A conta vazia fica sem uso no servidor.
+	if _conta_recem_criada(resposta["corpo"]):
+		return {"ok": false, "erro": "google_sem_conta"}
 	var antes := usuario()
 	if not _sessao_lida:
 		_sessao_lida = true
@@ -276,6 +281,20 @@ func _trocar_codigo(codigo: String, segredo: String) -> Dictionary:
 	if usuario() != antes:
 		conta_trocada.emit()
 	return {"ok": true}
+
+
+## A conta desta resposta nasceu neste mesmo login (criada e usada pela
+## primeira vez no mesmo instante).
+func _conta_recem_criada(corpo: Variant) -> bool:
+	if typeof(corpo) != TYPE_DICTIONARY or typeof(corpo.get("user")) != TYPE_DICTIONARY:
+		return false
+	var usuario_do_corpo: Dictionary = corpo["user"]
+	var criada := String(usuario_do_corpo.get("created_at", "")).left(19)
+	var entrou := String(usuario_do_corpo.get("last_sign_in_at", "")).left(19)
+	if criada.length() < 19 or entrou.length() < 19:
+		return false
+	var diferenca := Time.get_unix_time_from_datetime_string(entrou) - Time.get_unix_time_from_datetime_string(criada)
+	return absf(float(diferenca)) <= 10.0
 
 
 ## Na Web: se a página abriu com "?code=" e há um segredo guardado, conclui a
