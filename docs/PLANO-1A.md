@@ -30,7 +30,7 @@ Situação conferida no código em 2026-12-03, depois do commit da Fase 1A. A re
 | 15 | Metas medidas em `docs/PERFORMANCE.md` | Parcial | Contagens de desenho e build Web medidos (21,7 MB com gzip). Falta fps em aparelho |
 | 16 | `assets/MANIFESTO.md` com final e placeholder | Pronto | Coluna Status e seção dos itens feitos por código |
 
-Fora dos critérios, mas pedido no prompt: XP e níveis com celebração, Gemas no HUD, dicas da primeira sessão no cenário, cenário vivo (flores, pedras, arbustos, árvores, vizinhos dessaturados), `docs/DECISOES.md` e `docs/SIMULADO.md` estão feitos. Export Web e CI também. Faltam os textos num arquivo só e gerar o build Android.
+Fora dos critérios, mas pedido no prompt: XP e níveis com celebração, Gemas no HUD, dicas da primeira sessão no cenário, cenário vivo (flores, pedras, arbustos, árvores, vizinhos dessaturados), `docs/DECISOES.md` e `docs/SIMULADO.md` estão feitos. Export Web e CI também. Os textos num arquivo só e o build Android de debug também.
 
 ## Entregas, na ordem
 
@@ -70,7 +70,7 @@ Cada entrega termina com os testes de `tests/run_tests.gd` passando e, quando me
 
 ### 6. Primeira sessão e textos
 - [x] Dicas curtas no próprio cenário (colocar terra, plantar, colher, vender) no lugar do painel "Primeiros passos".
-- [ ] Textos do jogo num arquivo só (`data/textos.json`).
+- [x] Textos do jogo num arquivo só (`data/textos.json`, lido por `core/textos.gd`).
 
 ### 7. Personagem e cenário
 - [x] Animações distintas de parado, andar, preparar solo, plantar e colher, com ferramenta na mão (personagem ainda procedural, marcado como placeholder).
@@ -81,9 +81,19 @@ Cada entrega termina com os testes de `tests/run_tests.gd` passando e, quando me
 - [x] `docs/PERFORMANCE.md` com as medidas.
 - [x] `assets/MANIFESTO.md` com status final ou placeholder.
 - [x] `docs/DECISOES.md` e `docs/SIMULADO.md`.
-- [x] Export Web e Android configurados e workflow de CI. O export Web foi gerado e medido; o Android está configurado, mas não foi gerado (falta SDK e keystore).
+- [x] Export Web e Android configurados e workflow de CI. O export Web foi gerado e medido. O APK de debug do Android foi gerado no Mac do Vitor (39,9 MB) e ainda não foi instalado num aparelho.
 
 As caixas são marcadas conforme cada entrega entra no branch. Os critérios 1 a 14 são cobertos na cena por `tests/cena_quintal.gd`.
+
+## Segunda rodada (2026-12-03, pedidos do Vitor)
+
+- [x] Depósito como construção: ocupa 2 x 2 casas, abre com o toque, muda de lugar com o Mover e sobe de nível com moedas (cinco níveis em `data/jogo.json`). O celeiro é feito por código, provisório.
+- [x] Chave `economia.vigor.ativo`. Está em `false`: nada gasta Vigor e ele não aparece no HUD. Falta o Vitor decidir se o Vigor sai de vez.
+- [x] Arrastar a semente do seletor até os tiles.
+- [x] Textos num arquivo só.
+- [x] APK de debug do Android.
+- [ ] Modelos por fase das culturas novas.
+- [ ] Personagem e cenário com modelos de verdade.
 
 ## Modelos por fase das culturas novas
 
@@ -95,10 +105,8 @@ Todos em `data/`, escolhidos pelo Claude e ainda não confirmados pelo Vitor: ve
 
 ## Pendências
 
-- Textos do jogo num arquivo só (`data/textos.json`).
-- Arrastar a semente até o tile.
 - Modelos por fase das culturas novas (depende de créditos e do ok do Vitor).
 - Medir fps em aparelho.
-- Gerar o build Android (precisa do SDK e de uma keystore).
+- Instalar o APK de debug num aparelho e gerar o de release (precisa de uma keystore de release).
 - Reduzir as chamadas de desenho das plantas (ver `docs/PERFORMANCE.md`).
 - Renomear a cena principal (`game/testes/teste_inicio.tscn`).

@@ -54,6 +54,10 @@ O que o navegador baixa, com gzip, fica em 21,7 MB, dentro da meta. Sem compress
 - As texturas das plantas são importadas com no máximo 1024 px (`process/size_limit=1024` nos `.import`). Com os 2048 px originais a pasta dava 66 MB.
 - Para baixar mais: compilar um template de export sem os módulos que o jogo não usa (física 3D avançada, navegação, XR) e reduzir as texturas para 512 px.
 
+## Build Android
+
+APK de debug gerado em 2026-12-03 no Mac do Vitor (Godot 4.7.2, só arm64-v8a, sem Gradle): 39,9 MB. Ainda não foi instalado num aparelho, então não há medida de fps.
+
 ## Alvos de toque
 
 Mínimo de 44 px. Em `ui/farm_hud.gd`:

@@ -68,6 +68,31 @@ Consequência conhecida: mudar o relógio do aparelho adianta o crescimento. Iss
 
 Se a colheita de um tile não cabe no depósito, `pode_colher` recusa com `deposito_cheio`. A planta continua madura no tile e nada se perde. Não existe colheita parcial. Capacidade 0 em `data/jogo.json` quer dizer sem limite.
 
+## Depósito como construção
+
+Pedido do Vitor em 2026-12-03. O depósito deixou de ser só um número e virou uma construção no quintal.
+
+- Ocupa `tamanho` casas (2 x 2) a partir de `canto_inicial`, em `economia.deposito` de `data/jogo.json`. Nessas casas não entra tile e o personagem desvia.
+- O jogador muda a construção de lugar com a ferramenta Mover: toca no celeiro e depois na casa de destino. Ela muda na hora, sem custo. Precisa de casas da área sem terra.
+- Tocar no celeiro com qualquer outra ferramenta abre a janela do depósito. O botão do HUD continua abrindo também.
+- Cada nível tem `capacidade` e `moedas`. Melhorar gasta as moedas do nível seguinte, é idempotente (`id_op`) e entra no histórico como `melhoria_do_deposito`.
+- Save antigo, sem o depósito: ele entra no canto inicial ou, se ali tem tile, na primeira posição livre. Sem nenhuma posição livre, fica no canto inicial e os tiles debaixo dele saem.
+- Sem `tamanho` na configuração, o depósito não ocupa casa nenhuma e vale a `capacidade` antiga. Os testes das regras usam isso.
+
+O celeiro (`game/world/celeiro.gd`) é feito por código e ganha um anexo por nível. É placeholder até o modelo chegar.
+
+## Vigor com chave
+
+`economia.vigor.ativo` em `data/jogo.json`. Com `false`, colocar tile e expandir não gastam Vigor e o HUD não mostra o Vigor. As regras e os testes do Vigor continuam no código. Está em `false` desde 2026-12-03, porque o Vitor lembrava de ter deixado o Vigor de lado; a decisão final é dele.
+
+## Arrastar a semente
+
+No seletor de sementes, apertar e arrastar leva a semente até os tiles. Ela planta em cada tile vazio por onde passa, com a mesma regra do toque, então a fila e a quantidade de sementes são respeitadas. Arrasto curto (menos de 14 px) continua valendo como toque no botão.
+
+## Textos num arquivo só
+
+Tudo o que o jogador lê está em `data/textos.json`, por seção. `Textos.t("secao.chave", valores)` devolve o texto e aplica os valores com `%`. Singular e plural são chaves separadas e a escolha fica no código. Nomes de cultura, de ação e de terreno continuam em `data/culturas.json` e `data/jogo.json`.
+
 ## Personagem e cenário procedurais
 
 O personagem (`game/player/farmer.gd`) e o cenário (`game/world/cenario.gd`) são feitos por código, com formas simples. São placeholders até os modelos chegarem. A lista está em `assets/MANIFESTO.md` e em `docs/SIMULADO.md`.
@@ -89,7 +114,13 @@ Todos os números abaixo foram escolhidos pelo Claude e ainda não foram confirm
 | Economia | Moedinhas iniciais | 40 |
 | Economia | sementes iniciais | 4 de milho |
 | Economia | Gemas iniciais | 0 |
-| Depósito | capacidade | 60 unidades |
+| Depósito | tamanho | 2 x 2 casas, canto inicial em (4, 0) |
+| Depósito | nível 1 | cabe 60, grátis |
+| Depósito | nível 2 | cabe 120, custa 120 |
+| Depósito | nível 3 | cabe 220, custa 320 |
+| Depósito | nível 4 | cabe 360, custa 750 |
+| Depósito | nível 5 | cabe 600, custa 1600 |
+| Vigor | ativo | não |
 | Vigor | máximo | 20 |
 | Vigor | segundos por ponto | 30 |
 | Vigor | custo do tile | 2 |
