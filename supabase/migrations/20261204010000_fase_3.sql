@@ -1458,7 +1458,11 @@ begin
 		'restantes', greatest(0, v_por_dia - privado.giros_de_hoje(v_eu, 'roleta')),
 		'proximo_em', privado.proximo_giro(v_eu, 'roleta'),
 		'premios', coalesce((
-			select jsonb_agg(jsonb_build_object('id', p ->> 'id', 'nome', p ->> 'nome', 'itens', p -> 'itens') order by ordem)
+			-- O jogador vê a chance de cada prêmio, em porcentagem.
+			select jsonb_agg(jsonb_build_object('id', p ->> 'id', 'nome', p ->> 'nome', 'itens', p -> 'itens',
+				'chance_pct', round(100.0 * greatest(0, privado.numero(p, '{peso}', 0))
+					/ greatest(1, (select sum(greatest(0, privado.numero(q, '{peso}', 0)))
+						from jsonb_array_elements(v_cfg -> 'premios') as u(q))), 1)) order by ordem)
 			from jsonb_array_elements(case when jsonb_typeof(v_cfg -> 'premios') = 'array' then v_cfg -> 'premios' else '[]'::jsonb end)
 				with ordinality as t(p, ordem)), '[]'::jsonb),
 		-- Giro já confirmado e ainda não entregue (o jogo fechou no meio).

@@ -154,6 +154,13 @@ func pedir(funcao: String, parametros: Dictionary = {}) -> Dictionary:
 	return await servidor.chamar(funcao, parametros)
 
 
+## Chamada a uma função de borda (pagamentos). Corrotina.
+func pedir_funcao(nome: String, corpo: Dictionary = {}) -> Dictionary:
+	if servidor == null or not entrou:
+		return {"ok": false, "erro": "sem_conexao"}
+	return await servidor.chamar_funcao(nome, corpo)
+
+
 # --- Passos ---
 
 func _entrar() -> void:

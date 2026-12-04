@@ -32,7 +32,8 @@ begin
 	perform teste.igual(r ->> 'restantes', '5', 'a roleta começa com 5 giros no dia');
 	perform teste.igual(jsonb_array_length(r -> 'premios')::text, '8', 'a roleta mostra os 8 prêmios');
 	perform teste.igual(r ->> 'proximo_em', '0', 'o primeiro giro está liberado');
-	perform teste.confere(not (r -> 'premios' -> 0) ? 'peso', 'o peso de cada prêmio não vai para o cliente');
+	perform teste.igual((select sum((p ->> 'chance_pct')::numeric)::text from jsonb_array_elements(r -> 'premios') p), '100.0', 'as chances mostradas ao jogador somam 100%');
+	perform teste.igual(r #>> '{premios,0,chance_pct}', '26.0', 'e a do primeiro prêmio é a de data/');
 	perform teste.igual(public.pedir_anuncio('bau') ->> 'motivo', 'ponto_desconhecido', 'ponto de oferta que não existe é recusado');
 
 	r := public.pedir_anuncio('roleta');

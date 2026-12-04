@@ -76,6 +76,11 @@ var colunas := 6
 var linhas := 6
 var moedas := 0
 var gemas := 0
+## Bônus da assinatura, em porcentagem, como o servidor manda no estado:
+## deposito_pct, xp_pct, colheita_pct e producao_velocidade_pct. Quem decide
+## se o jogador tem bônus é o servidor; aqui eles só entram nas contas, para o
+## aparelho prever o mesmo resultado. Nenhum deles conta na Season.
+var bonus: Dictionary = {}
 var nivel := 1
 ## XP acumulado dentro do nível atual.
 var xp := 0
@@ -493,7 +498,25 @@ func capacidade_do_deposito() -> int:
 	if niveis.is_empty():
 		return maxi(0, int(_config_do_deposito().get("capacidade", 0)))
 	var dados: Dictionary = niveis[clampi(nivel_do_deposito, 1, niveis.size()) - 1]
-	return maxi(0, int(dados.get("capacidade", 0)))
+	var base := maxi(0, int(dados.get("capacidade", 0)))
+	@warning_ignore("integer_division")
+	return base + base * bonus_pct("deposito_pct") / 100
+
+
+## Um bônus da assinatura, em porcentagem (0 se o jogador não tem).
+func bonus_pct(chave: String) -> int:
+	return maxi(0, int(bonus.get(chave, 0)))
+
+
+## `valor` mais `pct` por cento, arredondado. A mesma conta do servidor.
+static func com_pct(valor: int, pct: int) -> int:
+	@warning_ignore("integer_division")
+	return valor + (valor * pct + 50) / 100
+
+
+## Segundos entre uma unidade e outra de uma construção, já com o bônus.
+func intervalo_da_producao(producao: Dictionary) -> float:
+	return maxf(1.0, float(producao.get("intervalo_s", 1.0)) * (100 - mini(90, bonus_pct("producao_velocidade_pct"))) / 100.0)
 
 
 ## Unidades guardadas, somando todas as culturas.
@@ -756,11 +779,11 @@ func pode_colher(casa: Vector2i, agora: float) -> Dictionary:
 	if falta > 0.0:
 		return _recusa(RECUSA_AINDA_CRESCENDO, {"falta": falta, "cultura": cultura})
 	var dados: Dictionary = _culturas.get(cultura, {})
-	var quantidade := int(dados.get("colheita_por_tile", 1))
+	var quantidade := com_pct(int(dados.get("colheita_por_tile", 1)), bonus_pct("colheita_pct"))
 	# A colheita entra inteira ou não entra: nada se perde.
 	if quantidade > espaco_no_deposito():
 		return _recusa(RECUSA_DEPOSITO_CHEIO, {"cultura": cultura, "quantidade": quantidade, "espaco": espaco_no_deposito()})
-	return _aceita({"cultura": cultura, "quantidade": quantidade, "xp": xp_da_colheita(cultura)})
+	return _aceita({"cultura": cultura, "quantidade": quantidade, "xp": com_pct(xp_da_colheita(cultura), bonus_pct("xp_pct"))})
 
 
 ## Colhe a casa madura: a colheita vai para o depósito, o XP entra e a casa
@@ -1031,7 +1054,7 @@ func producao_pronta(canto: Vector2i, agora: float) -> int:
 	var producao: Variant = dados_do_objeto(String(_objetos[canto]["tipo"])).get("producao", {})
 	if typeof(producao) != TYPE_DICTIONARY or (producao as Dictionary).is_empty():
 		return 0
-	var intervalo := maxf(1.0, float(producao.get("intervalo_s", 1.0)))
+	var intervalo := intervalo_da_producao(producao)
 	var prontas := floori((agora - float(_objetos[canto]["desde"])) / intervalo)
 	return clampi(prontas, 0, maxi(1, int(producao.get("maximo", 1))))
 
@@ -1045,7 +1068,7 @@ func pode_coletar_producao(canto: Vector2i, agora: float) -> Dictionary:
 		return _recusa(RECUSA_NADA_A_COLETAR)
 	var quantidade := producao_pronta(canto, agora)
 	if quantidade <= 0:
-		var intervalo := maxf(1.0, float(producao.get("intervalo_s", 1.0)))
+		var intervalo := intervalo_da_producao(producao)
 		return _recusa(RECUSA_NADA_A_COLETAR, {"falta": maxf(0.0, float(_objetos[canto]["desde"]) + intervalo - agora)})
 	return _aceita({
 		"objeto": tipo, "quantidade": quantidade,
@@ -1067,7 +1090,7 @@ func coletar_producao(canto: Vector2i, agora: float, id_op: String = "") -> Dict
 	if quantidade >= maxi(1, int(producao.get("maximo", 1))):
 		_objetos[canto]["desde"] = agora
 	else:
-		_objetos[canto]["desde"] = float(_objetos[canto]["desde"]) + quantidade * maxf(1.0, float(producao.get("intervalo_s", 1.0)))
+		_objetos[canto]["desde"] = float(_objetos[canto]["desde"]) + quantidade * intervalo_da_producao(producao)
 	moedas += int(resultado["moedas"])
 	resultado["niveis_ganhos"] = _ganhar_xp(int(resultado["xp"]))
 	_somar_estatistica("producao_coletada", quantidade)
@@ -1335,6 +1358,7 @@ func para_dicionario() -> Dictionary:
 	return {
 		"moedas": moedas,
 		"gemas": gemas,
+		"bonus": bonus.duplicate(),
 		"nivel": nivel,
 		"xp": xp,
 		"sementes": sementes.duplicate(),
@@ -1360,6 +1384,8 @@ func para_dicionario() -> Dictionary:
 func carregar(dados: Dictionary) -> void:
 	moedas = maxi(0, int(dados.get("moedas", moedas)))
 	gemas = maxi(0, int(dados.get("gemas", gemas)))
+	var bonus_guardado: Variant = dados.get("bonus", {})
+	bonus = (bonus_guardado as Dictionary).duplicate() if typeof(bonus_guardado) == TYPE_DICTIONARY else {}
 	nivel = clampi(int(dados.get("nivel", 1)), 1, nivel_maximo())
 	xp = maxi(0, int(dados.get("xp", 0)))
 	tiles_colocados = maxi(0, int(dados.get("tiles_colocados", 0)))

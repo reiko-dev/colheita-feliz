@@ -10,6 +10,12 @@ var apelido := ""
 var codigo_de_amigo := "ABC123"
 ## Os outros jogadores (MundoFalso). Sem mundo, a parte social recusa tudo.
 var mundo: MundoFalso
+## A Fase 3 (roleta, rankings, Season, loja de Gemas). Sem ela, o servidor
+## não conhece essas funções.
+var premium: PremiumFalso
+## Funções de borda chamadas, na ordem, e o que cada uma responde.
+var funcoes_chamadas: Array[String] = []
+var respostas_das_funcoes: Dictionary = {}
 
 var fazenda: Farm
 var revisao := 0
@@ -86,7 +92,19 @@ func estado() -> Dictionary:
 	}
 
 
+func chamar_funcao(nome: String, _corpo: Dictionary = {}) -> Dictionary:
+	await get_tree().process_frame
+	if fora_do_ar:
+		return {"ok": false, "erro": "sem_rede"}
+	funcoes_chamadas.append(nome)
+	return {"ok": true, "dados": respostas_das_funcoes.get(nome, {"ok": false, "motivo": "stripe_nao_configurado"})}
+
+
 func _atender(funcao: String, parametros: Dictionary) -> Variant:
+	if premium != null:
+		var da_fase_3: Variant = premium.atender(funcao, parametros)
+		if da_fase_3 != null:
+			return da_fase_3
 	match funcao:
 		"entrar", "estado_da_fazenda":
 			return estado()
@@ -149,7 +167,10 @@ func _aplicar(id_op: String, tipo: String, dados: Dictionary) -> Dictionary:
 		return repetido
 	# O id vai vazio para as regras: quem cuida de repetição aqui é o livro.
 	var resultado: Dictionary
-	if tipo == "resgatar_meta":
+	var da_fase_3: Variant = premium.operar(tipo, dados) if premium != null else null
+	if da_fase_3 != null:
+		resultado = da_fase_3
+	elif tipo == "resgatar_meta":
 		resultado = _resgatar_meta()
 	elif tipo in ["ajudar", "enviar_presente", "receber_presente"]:
 		resultado = mundo.operacao(self.id, tipo, dados) if mundo != null else {"ok": false, "motivo": "operacao_desconhecida"}
