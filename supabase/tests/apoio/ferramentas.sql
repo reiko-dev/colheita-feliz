@@ -140,6 +140,7 @@ as $$
 		(select string_agg(to_jsonb(t)::text, ',' order by t.jogador_id, t.semana) from public.contribuicoes t),
 		(select string_agg(to_jsonb(t)::text, ',' order by t.id) from public.gemas_movimentos t),
 		(select string_agg(to_jsonb(t)::text, ',' order by t.id) from public.anuncios t),
+		(select string_agg(to_jsonb(t)::text, ',' order by t.id) from public.giros_da_roleta t),
 		(select string_agg(to_jsonb(t)::text, ',' order by t.id) from public.direitos t),
 		(select string_agg(to_jsonb(t)::text, ',' order by t.canal, t.evento) from public.eventos_de_pagamento t),
 		(select string_agg(to_jsonb(t)::text, ',' order by t.metrica, t.periodo, t.jogador_id) from public.placares t),

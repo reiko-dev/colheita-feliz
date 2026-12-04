@@ -160,6 +160,17 @@ Gemas, prêmios, pontos de Season, posições e direitos (assinatura, pacote) n�
 
 As fatias da roleta têm o mesmo tamanho, mas os prêmios não têm a mesma chance. Para não enganar, a janela lista a chance de cada prêmio ao lado da roda. O servidor manda a porcentagem; o peso bruto fica só nele.
 
+## Fase 3: duas roletas (Vitor, 2026-12-04)
+
+O Vitor pediu a roleta de anúncio com limite por hora e por dia (exemplo dele: 10 por hora, 100 por dia) e uma segunda roleta, paga em Gemas, com custo crescente no dia (exemplo dele: três giros a 5, depois 7, 10, 25, 50), mais um giro grátis por dia em cada uma. Ficou assim, com os números dele em `data/monetizacao.json`.
+
+- Com até 100 anúncios por dia, os prêmios da roleta de anúncio ficaram bem menores que antes (em média 0,16 Gema por giro), para 100 giros não valerem mais que um pacote pago.
+- O limite por hora é uma janela móvel de 60 minutos, não a hora do relógio: assim não dá para girar 10 vezes às 13h59 e mais 10 às 14h00.
+- O giro grátis da roleta de anúncio não conta nos limites nem no intervalo.
+- Na roleta de Gemas o jogo manda o preço que o botão mostrava. Se o servidor tem outro preço (o jogador girou em outro aparelho, virou o dia), recusa sem cobrar.
+- A roleta de Gemas devolve em média menos Gemas do que o giro mais barato custa; um teste dos dados confere isso.
+- Os prêmios da roleta de Gemas incluem Moedinhas e XP,. Moedinhas de prêmio não entram no ranking de Fortuna, que só conta venda e produção, mas o XP conta para o ranking de Nível. É uma vantagem pequena que dá para comprar; fica registrada aqui porque encosta na regra de não pagar para ganhar. Pontos de Season não saem de roleta nenhuma.
+
 ## Fase 3: Season sem tarefa agendada
 
 A Season abre e fecha quando alguém pede o estado dela depois da hora, com uma trava para dois pedidos ao mesmo tempo não fecharem duas vezes. O calendário vem de uma âncora fixa (`data/season.json`), então o número da Season de uma data é sempre o mesmo. Uma tarefa agendada pode chamar `encerrar_seasons()` para fechar na hora exata, mas o jogo não depende dela.

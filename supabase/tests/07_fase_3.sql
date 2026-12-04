@@ -28,12 +28,22 @@ begin
 	perform teste.sou('f3_ana');
 	perform public.entrar();
 
+	-- Este bloco confere o limite do dia e o intervalo: 5 giros, sem limite por
+	-- hora e sem giro grátis. Os dois últimos têm o bloco deles no fim do arquivo.
+	perform teste.config('monetizacao', '{anuncios,roleta,por_dia}', '5');
+	perform teste.config('monetizacao', '{anuncios,roleta,por_hora}', '0');
+	perform teste.config('monetizacao', '{anuncios,roleta,gratis_por_dia}', '0');
+	perform teste.config('monetizacao', '{anuncios,roleta,intervalo_s}', '60');
+
 	r := public.roleta();
 	perform teste.igual(r ->> 'restantes', '5', 'a roleta começa com 5 giros no dia');
 	perform teste.igual(jsonb_array_length(r -> 'premios')::text, '8', 'a roleta mostra os 8 prêmios');
 	perform teste.igual(r ->> 'proximo_em', '0', 'o primeiro giro está liberado');
 	perform teste.igual((select sum((p ->> 'chance_pct')::numeric)::text from jsonb_array_elements(r -> 'premios') p), '100.0', 'as chances mostradas ao jogador somam 100%');
-	perform teste.igual(r #>> '{premios,0,chance_pct}', '26.0', 'e a do primeiro prêmio é a de data/');
+	perform teste.igual(r #>> '{premios,0,chance_pct}',
+		round(100.0 * privado.numero(privado.mon('{anuncios,roleta,premios,0}'), '{peso}', 0)
+			/ (select sum((p ->> 'peso')::numeric) from jsonb_array_elements(privado.mon('{anuncios,roleta,premios}')) as t(p)), 1)::text,
+		'e a do primeiro prêmio é a de data/');
 	perform teste.igual(public.pedir_anuncio('bau') ->> 'motivo', 'ponto_desconhecido', 'ponto de oferta que não existe é recusado');
 
 	r := public.pedir_anuncio('roleta');
@@ -566,5 +576,150 @@ begin
 	perform teste.igual(teste.op('comprar_passe') ->> 'motivo', 'sem_season', 'nem passe');
 	perform teste.plantar_e_colher('f3_ana', 'milho', 1);
 	perform teste.confere(not exists (select 1 from public.season_jogadores), 'e colher continua funcionando, sem pontuar');
+end;
+$$;
+
+-- Roleta de anúncio: giro grátis do dia e limite por hora. Roleta de Gemas.
+do $$
+declare
+	r jsonb;
+	r2 jsonb;
+	a uuid;
+	f public.fazendas;
+	g public.fazendas;
+	v_foto text;
+	v_op text;
+	v_custos int[] := array[5, 5, 5, 7, 10, 25, 50, 100, 200];
+	i int;
+begin
+	perform teste.novo_jogador('f3_ivo');
+	perform teste.sou('f3_ivo');
+	perform public.entrar();
+	perform teste.config('monetizacao', '{anuncios,roleta,por_dia}', '6');
+	perform teste.config('monetizacao', '{anuncios,roleta,por_hora}', '3');
+	perform teste.config('monetizacao', '{anuncios,roleta,gratis_por_dia}', '1');
+	perform teste.config('monetizacao', '{anuncios,roleta,intervalo_s}', '60');
+
+	-- O giro grátis do dia sai sem anúncio e não gasta os giros com anúncio.
+	r := public.roleta();
+	perform teste.igual(r ->> 'gratis_restantes', '1', 'a roleta de anúncio começa o dia com 1 giro grátis');
+	perform teste.igual(r ->> 'restantes_na_hora', '3', 'e mostra os giros que cabem na hora');
+	r := public.pedir_anuncio('roleta');
+	perform teste.igual(r ->> 'gratis', 'true', 'o primeiro pedido do dia é o giro grátis');
+	a := (r ->> 'anuncio')::uuid;
+	perform teste.igual(public.roleta() ->> 'pendente', a::text, 'o giro grátis já nasce confirmado, esperando o prêmio');
+	perform teste.igual(public.receber_premio(a) ->> 'ok', 'true', 'e entrega o prêmio sem anúncio');
+	r := public.roleta();
+	perform teste.igual(r ->> 'gratis_restantes', '0', 'o giro grátis é um por dia');
+	perform teste.igual(r ->> 'restantes', '6', 'e não conta no limite do dia');
+	perform teste.igual(r ->> 'restantes_na_hora', '3', 'nem no limite da hora');
+	perform teste.igual(r ->> 'proximo_em', '0', 'nem faz esperar o intervalo');
+
+	-- Limite por hora: 3 giros com anúncio em 60 minutos.
+	for i in 1 .. 3 loop
+		r := public.pedir_anuncio('roleta');
+		perform teste.confere(r ->> 'gratis' is null and (r ->> 'ok')::boolean, 'giro ' || i || ' da hora pede anúncio');
+		a := (r ->> 'anuncio')::uuid;
+		perform teste.envelhecer_anuncios('f3_ivo');
+		perform public.concluir_anuncio(a);
+		perform teste.igual(public.receber_premio(a) ->> 'ok', 'true', 'giro ' || i || ' da hora entrega o prêmio');
+		perform teste.envelhecer_anuncios('f3_ivo');
+	end loop;
+	r := public.roleta();
+	perform teste.igual(r ->> 'restantes_na_hora', '0', 'acabaram os giros desta hora');
+	perform teste.igual(r ->> 'restantes', '3', 'mas ainda sobram giros no dia');
+	perform teste.confere((r ->> 'proximo_em')::numeric > (r ->> 'agora')::numeric + 60, 'a roleta diz quando a hora libera');
+	r := public.pedir_anuncio('roleta');
+	perform teste.igual(r ->> 'motivo', 'limite_por_hora', 'o quarto giro da hora é recusado');
+	perform teste.confere((r ->> 'falta')::numeric between 60 and 3600, 'e diz quanto falta');
+	-- Um pedido aberto antes de a hora encher também não é confirmado.
+	insert into public.anuncios (jogador_id, ponto, dia, pedido_em)
+	values (teste.id('f3_ivo'), 'roleta', privado.dia_de_hoje(), now() - interval '1 minute') returning id into a;
+	perform teste.igual(public.concluir_anuncio(a) ->> 'motivo', 'limite_por_hora', 'nem a confirmação fura o limite da hora');
+	delete from public.anuncios where id = a;
+	-- Uma hora depois os giros voltam, até o limite do dia.
+	update public.anuncios set confirmado_em = confirmado_em - interval '1 hour', entregue_em = entregue_em - interval '1 hour'
+	where jogador_id = teste.id('f3_ivo');
+	perform teste.igual(public.roleta() ->> 'restantes_na_hora', '3', 'passada a hora, os giros voltam');
+	for i in 1 .. 3 loop
+		a := (public.pedir_anuncio('roleta') ->> 'anuncio')::uuid;
+		perform teste.envelhecer_anuncios('f3_ivo');
+		perform public.concluir_anuncio(a);
+		perform public.receber_premio(a);
+		perform teste.envelhecer_anuncios('f3_ivo');
+	end loop;
+	update public.anuncios set confirmado_em = confirmado_em - interval '1 hour', entregue_em = entregue_em - interval '1 hour'
+	where jogador_id = teste.id('f3_ivo');
+	perform teste.igual(public.pedir_anuncio('roleta') ->> 'motivo', 'limite_diario', 'o limite do dia continua valendo acima do da hora');
+	-- No dia seguinte volta o giro grátis.
+	update public.anuncios set dia = dia - 1 where jogador_id = teste.id('f3_ivo');
+	perform teste.igual(public.pedir_anuncio('roleta') ->> 'gratis', 'true', 'no dia seguinte o giro grátis volta');
+
+	-- Roleta de Gemas: 1 giro grátis por dia, depois custo crescente.
+	perform teste.novo_jogador('f3_lia');
+	perform teste.sou('f3_lia');
+	perform public.entrar();
+	-- Nenhum prêmio devolve Gemas aqui, para a conta do saldo ser exata.
+	perform teste.config('monetizacao', '{roleta_gemas,premios}', '[{"id": "a", "nome": "A", "peso": 1, "itens": {"moedas": 100}}, {"id": "b", "nome": "B", "peso": 0, "itens": {"gemas": 999}}, {"id": "c", "nome": "C", "peso": 1, "itens": {"xp": 1}}]');
+	perform teste.config('monetizacao', '{roleta_gemas,custo_maximo}', '150');
+	r := public.roleta() -> 'gemas';
+	perform teste.igual(r ->> 'ligada', 'true', 'a roleta de Gemas está ligada');
+	perform teste.igual(r ->> 'gratis_restantes', '1', 'e começa o dia com 1 giro grátis');
+	perform teste.igual(r ->> 'custo', '0', 'que custa zero');
+	perform teste.igual((r -> 'proximos_custos')::text, '[5, 5, 5, 7, 10, 25]', 'a escada de custos aparece antes de gastar');
+	perform teste.igual(r #>> '{premios,1,chance_pct}', '0.0', 'prêmio sem peso aparece com chance zero');
+	f := teste.fazenda('f3_lia');
+	r := teste.op('girar_roleta', '{"custo": 0}');
+	g := teste.fazenda('f3_lia');
+	perform teste.igual(r ->> 'ok', 'true', 'o giro grátis da roleta de Gemas sai sem Gemas');
+	perform teste.igual(r ->> 'gratis', 'true', 'e vem marcado como grátis');
+	perform teste.confere((r #>> '{premio,indice}') in ('0', '2'), 'o prêmio nunca é o de peso zero');
+	perform teste.igual((g.moedas - f.moedas)::text, r #>> '{premio,itens,moedas}', 'as moedas do prêmio entram');
+	perform teste.igual(g.gemas::text, f.gemas::text, 'e o saldo de Gemas não muda');
+	perform teste.igual(r #>> '{roleta,custo}', '5', 'o giro seguinte já é pago');
+
+	perform teste.igual(teste.op('girar_roleta', '{"custo": 5}') ->> 'motivo', 'sem_gemas', 'sem Gemas não há giro pago');
+	perform privado.mexer_gemas(teste.id('f3_lia'), 1000, 'servidor', 'teste');
+	v_foto := teste.foto();
+	r := teste.op('girar_roleta', '{"custo": 0}');
+	perform teste.igual(r ->> 'motivo', 'preco_mudou', 'o preço que a tela mostrava tem de ser o de agora');
+	perform teste.igual(r ->> 'custo', '5', 'e a recusa diz o preço certo');
+	perform teste.igual(teste.foto(), v_foto, 'sem cobrar nada');
+
+	for i in 1 .. array_length(v_custos, 1) loop
+		f := teste.fazenda('f3_lia');
+		r := teste.op('girar_roleta', jsonb_build_object('custo', least(150, v_custos[i])));
+		g := teste.fazenda('f3_lia');
+		perform teste.igual((f.gemas - g.gemas)::text, least(150, v_custos[i])::text, 'giro pago ' || i || ' do dia custa ' || least(150, v_custos[i]) || ' Gemas');
+	end loop;
+	perform teste.igual(public.roleta() #>> '{gemas,custo}', '150', 'o custo para de subir no teto');
+	perform teste.igual((select count(*) from public.giros_da_roleta where jogador_id = teste.id('f3_lia'))::text, '10', 'cada giro fica registrado');
+	perform teste.igual((select coalesce(sum(-quantidade), 0) from public.gemas_movimentos where jogador_id = teste.id('f3_lia') and origem = 'roleta')::text,
+		(select sum(custo) from public.giros_da_roleta where jogador_id = teste.id('f3_lia'))::text, 'o histórico de Gemas mostra o gasto na roleta');
+
+	-- O mesmo pedido repetido não cobra nem sorteia de novo.
+	v_op := gen_random_uuid()::text;
+	r := public.aplicar_operacao(v_op, 'girar_roleta', '{"custo": 150}');
+	v_foto := teste.foto();
+	r2 := public.aplicar_operacao(v_op, 'girar_roleta', '{"custo": 150}');
+	perform teste.igual((r2 -> 'premio')::text, (r -> 'premio')::text, 'o giro repetido devolve o mesmo prêmio');
+	perform teste.igual(teste.foto(), v_foto, 'sem cobrar outra vez');
+
+	-- No dia seguinte a escada recomeça.
+	update public.giros_da_roleta set dia = dia - 1 where jogador_id = teste.id('f3_lia');
+	r := public.roleta() -> 'gemas';
+	perform teste.igual(r ->> 'gratis_restantes', '1', 'no dia seguinte o giro grátis volta');
+	perform teste.igual((r -> 'proximos_custos')::text, '[5, 5, 5, 7, 10, 25]', 'e o custo recomeça do início');
+
+	-- Outro jogador não vê os meus giros, e ninguém escreve na tabela.
+	perform teste.sou('f3_ivo');
+	set local role authenticated;
+	perform teste.igual((select count(*) from public.giros_da_roleta)::text, '0', 'os giros de outro jogador não aparecem');
+	reset role;
+
+	-- Desligada na configuração, a roleta de Gemas some e não cobra.
+	perform teste.config('monetizacao', '{roleta_gemas,ligada}', 'false');
+	perform teste.igual(public.roleta() #>> '{gemas,ligada}', 'false', 'desligada, a roleta de Gemas não aparece');
+	perform teste.igual(teste.op('girar_roleta', '{"custo": 0}') ->> 'motivo', 'roleta_desligada', 'nem gira');
 end;
 $$;

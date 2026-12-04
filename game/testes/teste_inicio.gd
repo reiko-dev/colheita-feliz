@@ -2245,7 +2245,7 @@ func _historico_com_texto() -> Array:
 				item["texto"] = Textos.t("historico.conquista")
 			"meta_coletiva":
 				item["texto"] = Textos.t("historico.meta")
-			"recompensa", "diaria_do_assinante", "passe", "passe_premium", "missao_da_season":
+			"recompensa", "diaria_do_assinante", "passe", "passe_premium", "missao_da_season", "roleta_de_gemas":
 				item["texto"] = Textos.t("historico." + String(transacao.get("tipo", "")))
 			_:
 				item["texto"] = String(transacao.get("tipo", ""))

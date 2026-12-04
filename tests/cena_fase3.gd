@@ -136,6 +136,12 @@ func _rodar() -> void:
 	_servidor = ServidorFalso.new(_config, _culturas)
 	root.add_child(_servidor)
 	_premium = PremiumFalso.new(_servidor)
+	# Os primeiros passos conferem o limite do dia sozinho: 5 giros, sem giro
+	# grátis e sem limite por hora. Os dois voltam no passo 5b.
+	var cfg_da_roleta: Dictionary = _premium.monetizacao["anuncios"]["roleta"]
+	cfg_da_roleta["por_dia"] = 5
+	cfg_da_roleta["por_hora"] = 0
+	cfg_da_roleta["gratis_por_dia"] = 0
 	_servidor.premium = _premium
 	var inicial := _servidor.fazenda.para_dicionario()
 	inicial["nivel"] = 4
@@ -210,6 +216,75 @@ func _rodar() -> void:
 	_conferir(_entregues() == 5, "mesmo forçando o pedido, o servidor não passa do limite do dia")
 	_conferir(await _em_dia(), "aparelho e servidor iguais depois dos giros")
 	await _foto("04-limite-do-dia")
+	roleta.fechar()
+
+	# 5b. Giro grátis do dia e limite por hora.
+	_premium.anuncios.clear()
+	cfg_da_roleta["por_dia"] = 50
+	cfg_da_roleta["por_hora"] = 2
+	cfg_da_roleta["gratis_por_dia"] = 1
+	_botao(hud, "BotaoDaRoleta").pressed.emit()
+	_conferir(await _ate(func() -> bool: return roleta.pode_girar()), "num dia novo a roleta volta")
+	_conferir(roleta.texto_do_botao() == Textos.t("roleta.girar_gratis"), "o primeiro giro do dia é grátis")
+	var confirmacoes := _servidor.chamadas.count("concluir_anuncio")
+	_premium.proximo_premio = 0
+	_conferir(await _girar(), "o giro grátis entrega o prêmio")
+	_conferir(not roleta.anuncio_na_tela() and _servidor.chamadas.count("concluir_anuncio") == confirmacoes, "sem mostrar anúncio")
+	_conferir(await _ate(func() -> bool: return roleta.texto_do_botao() == Textos.t("roleta.assistir")), "depois do grátis, o giro é com anúncio")
+	_conferir(roleta.texto_dos_giros().contains(Textos.t("roleta.giros_na_hora", [2, 2])), "a roleta mostra quantos giros cabem na hora")
+	for i in 2:
+		await _ate(func() -> bool: return roleta.pode_girar())
+		_conferir(await _girar(), "giro %d da hora" % (i + 1))
+	_conferir(await _ate(func() -> bool: return roleta.texto_do_botao().begins_with("Limite da hora")), "cheio o limite da hora, o botão diz quando volta")
+	_conferir(not roleta.pode_girar() and roleta.texto_dos_giros().contains(Textos.t("roleta.giros_na_hora", [0, 2])), "e não dá para girar até lá")
+	await _esperar(3.0)
+	await _foto("04b-limite-da-hora")
+	pedidos = _servidor.chamadas.count("pedir_anuncio")
+	var entregues := _entregues()
+	(_cena.get("_premium") as Premium).call("_ao_pedir_giro")
+	await _esperar(0.5)
+	_conferir(_servidor.chamadas.count("pedir_anuncio") == pedidos + 1 and _entregues() == entregues, "mesmo forçando o pedido, o servidor não passa do limite da hora")
+
+	# 5c. Roleta de Gemas: um giro grátis por dia, depois custo crescente.
+	_conferir(_botao(roleta, "Aba_gemas") != null, "a janela tem a aba da roleta de Gemas")
+	_botao(roleta, "Aba_gemas").pressed.emit()
+	_conferir(roleta.aba_atual() == JanelaRoleta.GEMAS, "tocar na aba troca de roleta")
+	_conferir((roleta.find_child("Legenda", true, false) as Control).get_child_count() == 8, "a roleta de Gemas mostra os 8 prêmios com a chance de cada um")
+	_conferir(not roleta.modo_de_teste_visivel(), "o aviso de anúncio de teste fica só na aba de anúncio")
+	_conferir(roleta.texto_do_botao() == Textos.t("roleta.girar_gratis"), "o primeiro giro do dia na roleta de Gemas é grátis")
+	_conferir(roleta.texto_da_escada().contains("5, 5, 5, 7, 10, 25"), "a escada de preços aparece antes de gastar")
+	gemas = _servidor.fazenda.gemas
+	var moedas_antes := _servidor.fazenda.moedas
+	_premium.proximo_premio_de_gemas = 0
+	roleta.girar()
+	_conferir(await _ate(func() -> bool: return roleta.texto_do_resultado() != ""), "o giro grátis da roleta de Gemas entrega o prêmio")
+	_conferir(_servidor.fazenda.gemas == gemas and _servidor.fazenda.moedas == moedas_antes + 150, "sem gastar Gemas")
+	_conferir(not _servidor.chamadas.has("pedir_anuncio") or _servidor.chamadas.count("pedir_anuncio") == pedidos + 1, "e sem pedir anúncio")
+	_conferir(await _ate(func() -> bool: return roleta.texto_do_botao().begins_with("Custa 5 Gemas") or roleta.texto_do_botao() == Textos.t("roleta.girar_por", "5")), "o giro seguinte custa 5 Gemas")
+	# Com 20 Gemas dá para três giros de 5; o quarto custa 7 e não cabe.
+	_premium.entregar({"gemas": 20 - _servidor.fazenda.gemas})
+	roleta.fechar()
+	_botao(hud, "BotaoDaRoleta").pressed.emit()
+	await _ate(func() -> bool: return roleta.pode_girar())
+	_conferir(roleta.aba_atual() == JanelaRoleta.GEMAS and roleta.texto_do_botao() == Textos.t("roleta.girar_por", "5"), "com Gemas, o botão mostra o preço do giro")
+	for i in 3:
+		_premium.proximo_premio_de_gemas = 3
+		gemas = _servidor.fazenda.gemas
+		await _ate(func() -> bool: return roleta.pode_girar())
+		roleta.girar()
+		_conferir(await _ate(func() -> bool: return _servidor.fazenda.gemas == gemas - 5 and roleta.texto_do_resultado() != ""), "giro pago %d custa 5 Gemas" % (i + 1))
+	_conferir(await _ate(func() -> bool: return roleta.texto_do_botao() == Textos.t("roleta.faltam_gemas", ["7", "2"])), "o quarto giro pago custa 7 e o botão diz quanto falta")
+	_conferir(not roleta.pode_girar(), "sem Gemas o botão fica apagado")
+	await _esperar(3.0)
+	await _foto("04c-roleta-de-gemas")
+	gemas = _servidor.fazenda.gemas
+	(_cena.get("_premium") as Premium).call("_ao_pedir_giro_de_gemas", 5)
+	await _esperar(0.5)
+	_conferir(_servidor.fazenda.gemas == gemas, "pedir pelo preço antigo não cobra nada")
+	_conferir(await _ate(func() -> bool: return _fazenda().gemas == _servidor.fazenda.gemas), "o saldo de Gemas do aparelho acompanha o servidor")
+	_conferir(await _em_dia(), "aparelho e servidor iguais depois da roleta de Gemas")
+	_botao(roleta, "Aba_anuncio").pressed.emit()
+	_conferir(roleta.aba_atual() == JanelaRoleta.ANUNCIO, "a aba de anúncio volta")
 	roleta.fechar()
 
 	# 6. Rankings.

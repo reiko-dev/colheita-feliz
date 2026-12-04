@@ -21,76 +21,159 @@
 		"duracao_do_simulado_s": 5,
 		"validade_do_pedido_s": 900,
 		"roleta": {
-			"por_dia": 5,
-			"intervalo_s": 60,
+			"gratis_por_dia": 1,
+			"por_dia": 100,
+			"por_hora": 10,
+			"intervalo_s": 30,
 			"minimo_assistido_s": 4,
 			"premios": [
 				{
-					"id": "moedas_20",
-					"nome": "20 Moedinhas",
-					"peso": 26,
+					"id": "moedas_10",
+					"nome": "10 Moedinhas",
+					"peso": 30,
 					"itens": {
-						"moedas": 20
+						"moedas": 10
 					}
 				},
 				{
 					"id": "gema_1",
 					"nome": "1 Gema",
-					"peso": 22,
+					"peso": 9,
 					"itens": {
 						"gemas": 1
 					}
 				},
 				{
-					"id": "sementes_3",
-					"nome": "3 sementes",
-					"peso": 14,
+					"id": "semente_1",
+					"nome": "1 semente",
+					"peso": 16,
 					"itens": {
-						"sementes_da_melhor": 3
+						"sementes_da_melhor": 1
 					}
 				},
 				{
-					"id": "moedas_50",
-					"nome": "50 Moedinhas",
-					"peso": 14,
+					"id": "moedas_25",
+					"nome": "25 Moedinhas",
+					"peso": 22,
 					"itens": {
-						"moedas": 50
+						"moedas": 25
 					}
 				},
 				{
 					"id": "gemas_2",
 					"nome": "2 Gemas",
-					"peso": 10,
+					"peso": 2,
 					"itens": {
 						"gemas": 2
 					}
 				},
 				{
-					"id": "xp_20",
-					"nome": "20 XP",
+					"id": "xp_5",
+					"nome": "5 XP",
+					"peso": 12,
+					"itens": {
+						"xp": 5
+					}
+				},
+				{
+					"id": "moedas_60",
+					"nome": "60 Moedinhas",
 					"peso": 8,
 					"itens": {
-						"xp": 20
+						"moedas": 60
 					}
 				},
 				{
-					"id": "moedas_120",
-					"nome": "120 Moedinhas",
-					"peso": 4,
+					"id": "gemas_3",
+					"nome": "3 Gemas",
+					"peso": 1,
 					"itens": {
-						"moedas": 120
-					}
-				},
-				{
-					"id": "gemas_5",
-					"nome": "5 Gemas",
-					"peso": 2,
-					"itens": {
-						"gemas": 5
+						"gemas": 3
 					}
 				}
 			]
 		}
+	},
+	"roleta_gemas": {
+		"ligada": true,
+		"gratis_por_dia": 1,
+		"custos": [
+			5,
+			5,
+			5,
+			7,
+			10,
+			25,
+			50
+		],
+		"crescimento_depois_pct": 100,
+		"custo_maximo": 5000,
+		"premios": [
+			{
+				"id": "moedas_150",
+				"nome": "150 Moedinhas",
+				"peso": 26,
+				"itens": {
+					"moedas": 150
+				}
+			},
+			{
+				"id": "gemas_3",
+				"nome": "3 Gemas",
+				"peso": 10,
+				"itens": {
+					"gemas": 3
+				}
+			},
+			{
+				"id": "sementes_5",
+				"nome": "5 sementes",
+				"peso": 20,
+				"itens": {
+					"sementes_da_melhor": 5
+				}
+			},
+			{
+				"id": "moedas_400",
+				"nome": "400 Moedinhas",
+				"peso": 16,
+				"itens": {
+					"moedas": 400
+				}
+			},
+			{
+				"id": "gemas_10",
+				"nome": "10 Gemas",
+				"peso": 6,
+				"itens": {
+					"gemas": 10
+				}
+			},
+			{
+				"id": "xp_40",
+				"nome": "40 XP",
+				"peso": 12,
+				"itens": {
+					"xp": 40
+				}
+			},
+			{
+				"id": "moedas_1000",
+				"nome": "1.000 Moedinhas",
+				"peso": 8,
+				"itens": {
+					"moedas": 1000
+				}
+			},
+			{
+				"id": "gemas_50",
+				"nome": "50 Gemas",
+				"peso": 2,
+				"itens": {
+					"gemas": 50
+				}
+			}
+		]
 	},
 	"pagamentos": {
 		"moeda": "brl",

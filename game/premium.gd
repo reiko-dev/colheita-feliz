@@ -52,6 +52,7 @@ func configurar(hud: FarmHud, chamar: Callable, operar: Callable, funcao: Callab
 	hud.pediu_season.connect(abrir_season)
 	hud.pediu_gemas.connect(abrir_loja)
 	hud.roleta.pediu_giro.connect(_ao_pedir_giro)
+	hud.roleta.pediu_giro_de_gemas.connect(_ao_pedir_giro_de_gemas)
 	hud.rankings.pediu.connect(_ao_pedir_ranking)
 	hud.season.pediu_nivel.connect(_ao_pedir_nivel)
 	hud.season.pediu_passe.connect(_ao_pedir_passe)
@@ -138,6 +139,7 @@ func _acertar_espera(resposta: Dictionary) -> void:
 	var proximo := float(resposta.get("proximo_em", 0.0))
 	_roleta["falta_s"] = maxf(0.0, proximo - float(resposta.get("agora", 0.0))) if proximo > 0.0 else 0.0
 	_roleta["restantes"] = int(resposta.get("restantes", _roleta.get("restantes", 0)))
+	_roleta["gratis_restantes"] = int(resposta.get("gratis_restantes", _roleta.get("gratis_restantes", 0)))
 	_relogio_da_roleta = 0.0
 
 
@@ -158,7 +160,10 @@ func _ao_pedir_giro() -> void:
 			_terminar_giro(_texto_da_recusa(pedido))
 			return
 		anuncio = String(pedido.get("anuncio", ""))
-		var visto: Dictionary = await anuncios.mostrar(anuncio, String(_jogador.call()), _hud.roleta)
+		# O giro grátis do dia já vem confirmado pelo servidor: não tem anúncio.
+		var visto: Dictionary = {"ok": true}
+		if not bool(pedido.get("gratis", false)):
+			visto = await anuncios.mostrar(anuncio, String(_jogador.call()), _hud.roleta)
 		if not bool(visto.get("ok", false)):
 			_terminar_giro(_texto_da_recusa(visto))
 			return
@@ -180,8 +185,38 @@ func _ao_pedir_giro() -> void:
 		return
 	var dados: Dictionary = premio.get("premio", {}) if typeof(premio.get("premio")) == TYPE_DICTIONARY else {}
 	await _hud.roleta.girar_ate(int(dados.get("indice", 0)))
-	_roleta["pendente"] = false
-	_acertar_espera(premio)
+	# Os limites do dia e da hora mudaram: a situação inteira vem do servidor.
+	var situacao: Dictionary = await _chamar.call("roleta", {})
+	_girando = false
+	if bool(situacao.get("ok", false)):
+		_mostrar_roleta(situacao)
+	else:
+		_roleta["pendente"] = false
+		_acertar_espera(premio)
+		_hud.roleta.definir(_roleta)
+	_hud.roleta.definir_ocupada(false)
+	var ganhou := JanelaBase.itens_por_extenso(dados.get("itens", {}))
+	_hud.roleta.mostrar_resultado(Textos.t("roleta.ganhou", ganhou))
+	_hud.mostrar_aviso(Textos.t("roleta.ganhou", ganhou))
+	_mudou.call()
+
+
+## O jogador tocou no botão da roleta de Gemas, que mostrava `custo`. O
+## servidor cobra, sorteia e recusa se o preço não for mais esse.
+func _ao_pedir_giro_de_gemas(custo: int) -> void:
+	if _girando:
+		return
+	_girando = true
+	_hud.roleta.definir_ocupada(true)
+	var resultado: Dictionary = await _operar.call("girar_roleta", {"custo": custo})
+	if not bool(resultado.get("ok", false)):
+		_terminar_giro(_texto_da_recusa(resultado))
+		return
+	var dados: Dictionary = resultado.get("premio", {}) if typeof(resultado.get("premio")) == TYPE_DICTIONARY else {}
+	await _hud.roleta.girar_ate(int(dados.get("indice", 0)))
+	if typeof(resultado.get("roleta")) == TYPE_DICTIONARY:
+		_roleta["gemas"] = resultado["roleta"]
+	_roleta["saldo_de_gemas"] = int(resultado.get("saldo_de_gemas", _roleta.get("saldo_de_gemas", 0)))
 	_girando = false
 	_hud.roleta.definir(_roleta)
 	_hud.roleta.definir_ocupada(false)

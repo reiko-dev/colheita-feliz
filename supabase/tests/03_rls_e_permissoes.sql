@@ -280,7 +280,7 @@ begin
 		'toda tabela de public tem RLS ligada');
 	perform teste.igual((
 		select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
-		where n.nspname = 'public' and c.relkind in ('r', 'p'))::text, '17', 'public tem as 17 tabelas do jogo');
+		where n.nspname = 'public' and c.relkind in ('r', 'p'))::text, '18', 'public tem as 18 tabelas do jogo');
 	perform teste.igual((
 		select coalesce(string_agg(c.relname || ':' || priv, ',' order by c.relname, priv), '')
 		from pg_class c join pg_namespace n on n.oid = c.relnamespace,
