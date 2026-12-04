@@ -1,0 +1,66 @@
+name: Monitor de produção
+
+# A cada hora confere o site, o Supabase e os erros do cliente da última hora.
+# Se algo estiver errado abre (ou atualiza) uma issue com o rótulo
+# "alerta-producao", que chega ao Vitor por e-mail e pelo app do GitHub.
+# Quando volta ao normal, comenta e fecha a issue. Uma vez por dia também
+# apaga eventos e erros velhos.
+
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: monitor
+  cancel-in-progress: true
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: operacao
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir
+        id: conferir
+        env:
+          WEB_URL: ${{ vars.WEB_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_CHAVE_PUBLICA: ${{ vars.SUPABASE_CHAVE_PUBLICA }}
+          SUPABASE_CHAVE_SECRETA: ${{ secrets.SUPABASE_CHAVE_SECRETA }}
+          LIMITE_ERROS: ${{ vars.LIMITE_ERROS }}
+          LIMITE_JOGADORES_COM_ERRO: ${{ vars.LIMITE_JOGADORES_COM_ERRO }}
+        run: |
+          limpar=""
+          if [ "$(date -u +%H)" = "06" ]; then limpar="--limpar"; fi
+          python3 tools/monitor.py --horas 1 $limpar
+
+      - name: Abrir ou fechar o alerta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERTA: ${{ steps.conferir.outputs.alerta }}
+          RELATORIO: ${{ steps.conferir.outputs.relatorio }}
+        run: |
+          gh label create alerta-producao --color B60205 --description "Aberta pelo monitor de produção" --force >/dev/null
+          aberta=$(gh issue list --label alerta-producao --state open --json number --jq '.[0].number // empty')
+          if [ -n "$ALERTA" ]; then
+            if [ -n "$aberta" ]; then
+              gh issue comment "$aberta" --body "$RELATORIO"
+            else
+              gh issue create --title "Alerta de produção: $(echo "$ALERTA" | head -1)" --label alerta-producao --body "$RELATORIO
+
+          Execução: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          O que fazer: docs/OPERACAO.md"
+            fi
+            exit 1
+          elif [ -n "$aberta" ]; then
+            gh issue comment "$aberta" --body "Voltou ao normal.
+
+          $RELATORIO"
+            gh issue close "$aberta"
+          fi

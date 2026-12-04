@@ -66,6 +66,7 @@ func chamar(funcao: String, parametros: Dictionary = {}) -> Dictionary:
 		if not await _garantir_sessao():
 			return {"ok": false, "erro": "sem_sessao"}
 		resposta = await _pedir("/rest/v1/rpc/" + funcao, parametros, true)
+	_avisar_falha_do_servidor(funcao, resposta)
 	if int(resposta["codigo"]) == 200:
 		return {"ok": true, "dados": resposta["corpo"]}
 	return {"ok": false, "erro": "http_%d" % int(resposta["codigo"]), "detalhe": resposta["corpo"]}
@@ -446,3 +447,16 @@ func _pedir(caminho: String, corpo: Dictionary, com_token: bool, metodo: int = H
 	var json := JSON.new()
 	var lido: Variant = json.data if json.parse(texto) == OK else null
 	return {"codigo": int(resposta[1]), "corpo": lido}
+
+
+## Falha do lado do servidor (4xx fora a sessão vencida, 5xx) vira erro na
+## telemetria: é o monitor do servidor visto do jogo. Sem rede (código 0) não
+## conta. As chamadas da própria telemetria ficam de fora, para não dar volta.
+func _avisar_falha_do_servidor(funcao: String, resposta: Dictionary) -> void:
+	var codigo := int(resposta["codigo"])
+	if codigo < 400 or codigo == 401 or funcao.begins_with("registrar_"):
+		return
+	var telemetria := get_node_or_null("/root/Telemetria")
+	if telemetria != null:
+		var detalhe := JSON.stringify(resposta["corpo"]).left(300)
+		telemetria.erro("rpc %s devolveu HTTP %d: %s" % [funcao, codigo, detalhe], "servidor:" + funcao, "rede")
