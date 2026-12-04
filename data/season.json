@@ -1,0 +1,291 @@
+{
+	"ancora": 1796094000,
+	"dias": 30,
+	"pontos": {
+		"por_xp_de_colheita": 1,
+		"bonus_da_cultura_pct": 50,
+		"por_missao": {
+			"diaria": 15000,
+			"semanal": 60000,
+			"mensal": 150000
+		}
+	},
+	"passe": {
+		"pontos_por_nivel": 200000,
+		"preco_premium_gemas": 150,
+		"niveis": [
+			{
+				"gratis": {
+					"moedas": 500
+				},
+				"premium": {
+					"gemas": 10
+				}
+			},
+			{
+				"gratis": {
+					"sementes_da_melhor": 10
+				},
+				"premium": {
+					"moedas": 5000
+				}
+			},
+			{
+				"gratis": {
+					"gemas": 2
+				},
+				"premium": {
+					"objetos": {
+						"canteiro": 2
+					}
+				}
+			},
+			{
+				"gratis": {
+					"moedas": 2000
+				},
+				"premium": {
+					"gemas": 10
+				}
+			},
+			{
+				"gratis": {
+					"objetos": {
+						"canteiro": 1
+					}
+				},
+				"premium": {
+					"sementes_da_melhor": 30
+				}
+			},
+			{
+				"gratis": {
+					"sementes_da_melhor": 20
+				},
+				"premium": {
+					"objetos": {
+						"banco": 1
+					}
+				}
+			},
+			{
+				"gratis": {
+					"gemas": 3
+				},
+				"premium": {
+					"gemas": 15
+				}
+			},
+			{
+				"gratis": {
+					"moedas": 5000
+				},
+				"premium": {
+					"moedas": 15000
+				}
+			},
+			{
+				"gratis": {
+					"xp": 500
+				},
+				"premium": {
+					"objetos": {
+						"lamparina": 1
+					}
+				}
+			},
+			{
+				"gratis": {
+					"objetos": {
+						"arbusto": 1
+					},
+					"gemas": 5
+				},
+				"premium": {
+					"gemas": 15,
+					"titulo": "Mão Verde"
+				}
+			},
+			{
+				"gratis": {
+					"moedas": 10000
+				},
+				"premium": {
+					"sementes_da_melhor": 60
+				}
+			},
+			{
+				"gratis": {
+					"sementes_da_melhor": 30
+				},
+				"premium": {
+					"objetos": {
+						"arbusto": 2
+					}
+				}
+			},
+			{
+				"gratis": {
+					"gemas": 4
+				},
+				"premium": {
+					"gemas": 10
+				}
+			},
+			{
+				"gratis": {
+					"moedas": 20000
+				},
+				"premium": {
+					"moedas": 40000
+				}
+			},
+			{
+				"gratis": {
+					"objetos": {
+						"lamparina": 1
+					}
+				},
+				"premium": {
+					"objetos": {
+						"espantalho": 1
+					}
+				}
+			},
+			{
+				"gratis": {
+					"sementes_da_melhor": 50
+				},
+				"premium": {
+					"gemas": 15
+				}
+			},
+			{
+				"gratis": {
+					"gemas": 6
+				},
+				"premium": {
+					"sementes_da_melhor": 100
+				}
+			},
+			{
+				"gratis": {
+					"moedas": 40000
+				},
+				"premium": {
+					"objetos": {
+						"lamparina": 2
+					}
+				}
+			},
+			{
+				"gratis": {
+					"xp": 2000
+				},
+				"premium": {
+					"gemas": 10
+				}
+			},
+			{
+				"gratis": {
+					"gemas": 10,
+					"titulo": "Veterano da Season"
+				},
+				"premium": {
+					"gemas": 15,
+					"titulo": "Lenda da Season"
+				}
+			}
+		]
+	},
+	"missoes": [
+		{
+			"id": "colher",
+			"texto": "Colha %d canteiros nesta Season",
+			"estatistica": "colheitas",
+			"alvo": 1000,
+			"pontos": 200000
+		},
+		{
+			"id": "tematica",
+			"texto": "Colha %d unidades da cultura da Season",
+			"estatistica": "colhidas_@cultura",
+			"alvo": 1800,
+			"pontos": 300000
+		},
+		{
+			"id": "vender",
+			"texto": "Venda %d produtos nesta Season",
+			"estatistica": "unidades_vendidas",
+			"alvo": 15000,
+			"pontos": 200000
+		},
+		{
+			"id": "regar",
+			"texto": "Regue %d plantas de amigos nesta Season",
+			"estatistica": "ajudas_dadas",
+			"alvo": 30,
+			"pontos": 200000
+		},
+		{
+			"id": "diarias",
+			"texto": "Resgate %d missões diárias nesta Season",
+			"estatistica": "missoes_diarias_resgatadas",
+			"alvo": 20,
+			"pontos": 300000
+		}
+	],
+	"fim": {
+		"posicoes": [
+			{
+				"ate": 1,
+				"itens": {
+					"gemas": 200,
+					"titulo": "Campeão de %s"
+				}
+			},
+			{
+				"ate": 10,
+				"itens": {
+					"gemas": 80,
+					"titulo": "Top 10 de %s"
+				}
+			},
+			{
+				"ate": 100,
+				"itens": {
+					"gemas": 30
+				}
+			}
+		],
+		"participacao": {
+			"pontos_minimos": 200000,
+			"itens": {
+				"gemas": 5
+			}
+		},
+		"conclusao_do_passe": {
+			"itens": {
+				"gemas": 10,
+				"titulo": "Passe completo: %s"
+			}
+		}
+	},
+	"temas": [
+		{
+			"id": "milho",
+			"nome": "Festa do Milho",
+			"cultura": "milho"
+		},
+		{
+			"id": "horta",
+			"nome": "Feira das Hortaliças",
+			"cultura": "alface"
+		},
+		{
+			"id": "raizes",
+			"nome": "Colheita das Raízes",
+			"cultura": "rabanete"
+		}
+	]
+}

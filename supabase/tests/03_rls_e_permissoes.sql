@@ -118,7 +118,7 @@ begin
 	perform teste.igual(teste.linhas('select 1 from public.amizades')::text, '2', 'vê a amizade e o pedido que recebeu');
 	perform teste.igual(teste.linhas('select 1 from public.ajudas where dono = ' || v_eu)::text, '1', 'vê a ajuda que recebeu');
 	perform teste.igual(teste.linhas('select 1 from public.presentes where remetente = ' || v_eu)::text, '1', 'vê o presente que enviou');
-	perform teste.igual(teste.linhas('select 1 from public.config_jogo')::text, '3', 'vê a configuração do jogo');
+	perform teste.igual(teste.linhas('select 1 from public.config_jogo')::text, '7', 'vê a configuração do jogo');
 	perform teste.igual(teste.linhas('select 1 from public.jogadores')::text, '3', 'vê a si, a amiga e quem pediu amizade');
 end;
 $$;
@@ -211,7 +211,7 @@ declare
 begin
 	perform teste.sou('');
 	set local role anon;
-	foreach v_tabela in array array['config_jogo', 'jogadores', 'fazendas', 'casas', 'operacoes', 'sessoes', 'amizades', 'ajudas', 'presentes'] loop
+	foreach v_tabela in array array['config_jogo', 'jogadores', 'fazendas', 'casas', 'operacoes', 'sessoes', 'amizades', 'ajudas', 'presentes', 'contribuicoes'] loop
 		perform teste.barrado('select 1 from public.' || v_tabela, 'anon não lê ' || v_tabela);
 		perform teste.barrado('delete from public.' || v_tabela, 'anon não apaga ' || v_tabela);
 	end loop;
@@ -230,6 +230,7 @@ begin
 		'public.visitar(gen_random_uuid())',
 		'public.novidades()',
 		'public.marcar_ajudas_vistas()',
+		'public.meta_coletiva()',
 		'public.conceder_recompensa(gen_random_uuid(), ''x'', ''x'', ''{}'')'
 	] loop
 		perform teste.barrado('select ' || v_chamada, 'anon não chama ' || split_part(v_chamada, '(', 1));
@@ -249,9 +250,17 @@ begin
 		select string_agg(p.proname, ',' order by p.proname)
 		from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 		where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')),
-		'amigos,aplicar_operacao,aplicar_operacoes,definir_apelido,entrar,estado_da_fazenda,marcar_ajudas_vistas,migrar_save_local,'
-		|| 'novidades,pedir_amizade,registrar_erros,registrar_eventos,remover_amigo,responder_amizade,salvar_sessao,visitar',
-		'authenticated executa exatamente as 16 funções liberadas de public');
+		'amigos,aplicar_operacao,aplicar_operacoes,compra_simulada,concluir_anuncio,definir_apelido,definir_titulo,entrar,estado_da_fazenda,excluir_conta,gemas,'
+		|| 'loja_premium,marcar_ajudas_vistas,marcar_resultado_da_season_visto,meta_coletiva,migrar_save_local,novidades,pedir_amizade,'
+		|| 'pedir_anuncio,ranking,receber_premio,registrar_erros,registrar_eventos,remover_amigo,responder_amizade,roleta,salvar_sessao,season,visitar',
+		'authenticated executa exatamente as 29 funções liberadas de public');
+	perform teste.igual((
+		select string_agg(p.proname, ',' order by p.proname)
+		from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+		where n.nspname = 'public' and has_function_privilege('service_role', p.oid, 'execute')
+			and not has_function_privilege('authenticated', p.oid, 'execute')),
+		'conceder_recompensa,confirmar_anuncio,encerrar_seasons,excluir_contas_anonimas_inativas,limpar_operacao_antiga,pagamento_de_assinatura,pagamento_de_pacote,pagamento_desfeito,produto_a_venda,resumo_da_operacao',
+		'só o service_role executa as funções de pagamento, de anúncio validado, de fechamento da Season, de limpeza de contas anônimas e de operação');
 	perform teste.igual((
 		select string_agg(p.proname, ',' order by p.proname)
 		from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -271,7 +280,7 @@ begin
 		'toda tabela de public tem RLS ligada');
 	perform teste.igual((
 		select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
-		where n.nspname = 'public' and c.relkind in ('r', 'p'))::text, '9', 'public tem as 9 tabelas do jogo');
+		where n.nspname = 'public' and c.relkind in ('r', 'p'))::text, '18', 'public tem as 18 tabelas do jogo');
 	perform teste.igual((
 		select coalesce(string_agg(c.relname || ':' || priv, ',' order by c.relname, priv), '')
 		from pg_class c join pg_namespace n on n.oid = c.relnamespace,

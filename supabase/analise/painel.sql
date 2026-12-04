@@ -1,5 +1,5 @@
 -- O painel do dia, para colar no SQL Editor do Supabase (produção).
--- As views ficam no esquema `analise` (migração 20261204020000_operacao).
+-- As views ficam no esquema `analise` (migração 20261204020001_operacao).
 
 -- Funil da primeira sessão dos últimos 14 dias.
 select * from analise.funil_primeira_sessao where dia > current_date - 14 order by dia desc;

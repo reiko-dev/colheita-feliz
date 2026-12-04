@@ -33,6 +33,15 @@ func _init() -> void:
 	_testar_contorno_da_cerca()
 	_testar_construcao_do_deposito()
 	_testar_textos()
+	_testar_casas_avulsas()
+	_testar_objetos()
+	_testar_ferramentas()
+	_testar_missoes()
+	_testar_conquistas()
+	_testar_operacoes_da_fase_2()
+	_testar_planilha_da_economia()
+	_testar_bonus_da_assinatura()
+	_testar_dados_da_fase_3()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -331,10 +340,6 @@ func _culturas_de_teste() -> Dictionary:
 ## só toca o inicial num canto.
 func _expansao_de_teste() -> Dictionary:
 	return {
-		"moedas_base": 20,
-		"fator_moedas": 1.58,
-		"nivel_base": 2,
-		"niveis_por_compra": 2,
 		"terrenos": [
 			{"id": "leste", "nome": "Terreno do leste", "origem": [6, 0], "colunas": 3, "linhas": 6},
 			{"id": "alem", "nome": "Terreno de além", "origem": [9, 0], "colunas": 3, "linhas": 3},
@@ -359,7 +364,33 @@ func _config_de_teste(economia: Dictionary = {}, com_expansao: bool = true) -> D
 		"area_jogavel": {"colunas": 6, "linhas": 6},
 		"economia": base,
 		"expansao": _expansao_de_teste() if com_expansao else {},
+		"territorio": _territorio_de_teste() if com_expansao else {},
 	}
+
+
+## Três estágios: o quintal, a vizinhança (nível 2) e o resto do mapa (nível
+## 4). A casa custa 2 moedas e sobe 1 a cada 9 compradas; o bloco tem 10% de
+## desconto.
+func _territorio_de_teste() -> Dictionary:
+	return {
+		"estagios": [
+			{"id": "quintal", "nome": "Quintal", "limite": [0, 0, 6, 6], "nivel_minimo": 1},
+			{"id": "vizinhos", "nome": "Vizinhança", "limite": [-3, -3, 12, 12], "nivel_minimo": 2},
+			{"id": "longe", "nome": "Longe", "limite": [-3, -3, 35, 35], "nivel_minimo": 4},
+		],
+		"casa": {"moedas_base": 2, "escala": 18, "expoente": 1.0},
+		"desconto_do_bloco_pct": 10,
+	}
+
+
+## Preço de `quantas` casas para quem já comprou `compradas`, pela regra do
+## território de teste, com o desconto do bloco.
+func _preco_do_bloco(compradas: int, quantas: int) -> int:
+	var soma := 0
+	for i in quantas:
+		soma += roundi(2.0 * (1.0 + float(compradas + i) / 18.0))
+	@warning_ignore("integer_division")
+	return (soma * 90 + 50) / 100
 
 
 func _nova(economia: Dictionary = {}, com_expansao: bool = true) -> Farm:
@@ -738,7 +769,7 @@ func _testar_historico() -> void:
 	_conferir(int(venda_geral["quantidade"]) == 9 and int(venda_geral["moedas"]) == 17, "vender tudo soma as moedas de tudo (5 x 1 + 4 x 3)")
 	_conferir(int(itens_vendidos.get("milho", 0)) == 5 and int(itens_vendidos.get("trigo", 0)) == 4, "vender tudo lista o que vendeu")
 	var expansao := fazenda.historico[10]
-	_conferir(String(expansao["terreno"]) == "leste" and int(expansao["moedas"]) == -20, "a expansão tem terreno e moedas negativas")
+	_conferir(String(expansao["terreno"]) == "leste" and int(expansao["moedas"]) == -_preco_do_bloco(0, 18), "a expansão tem terreno e moedas negativas")
 
 	# Estatísticas da vida da fazenda.
 	var totais := fazenda.estatisticas
@@ -1009,13 +1040,15 @@ func _testar_expansao() -> void:
 	var a_venda: Array[String] = ["leste", "alem", "oeste", "longe", "quina"]
 	_conferir(fazenda.terrenos_a_venda() == a_venda, "os terrenos a venda seguem a ordem da configuração")
 	_conferir(fazenda.limites_da_area() == inicial, "sem expansão, a área é o terreno inicial")
-	_conferir(fazenda.limites_do_mapa() == Rect2i(-3, -2, 35, 34), "o mapa cobre todos os terrenos, comprados ou não")
+	_conferir(fazenda.limites_do_mapa() == Rect2i(-3, -3, 35, 35), "o mapa é o limite do último estágio")
 	_conferir(not fazenda.dentro_da_area(Vector2i(7, 0)) and not fazenda.dentro_da_area(Vector2i(-1, 0)), "antes da compra, as casas do terreno novo estão fora da área")
 	_conferir(fazenda.colocar_terra(Vector2i(7, 0), 0.0)["motivo"] == Farm.RECUSA_FORA_DA_AREA, "não dava para colocar tile no terreno ainda não comprado")
 
-	# A curva de custo: moedas_base x fator^n arredondado, nível crescendo por compra.
-	var custo := fazenda.custo_da_expansao()
-	_conferir(int(custo["moedas"]) == 20 and int(custo["nivel"]) == 2, "primeira expansão: 20 moedas, nível 2")
+	# O custo: a soma das casas do bloco pela curva, com desconto, e o nível do estágio.
+	var custo := fazenda.custo_do_terreno("leste")
+	var preco_do_leste := _preco_do_bloco(0, 18)
+	_conferir(int(custo["moedas"]) == preco_do_leste and int(custo["nivel"]) == 2 and int(custo["casas"]) == 18, "o bloco do leste: 18 casas pela curva, com desconto, nível 2")
+	_conferir(fazenda.preco_da_casa() == 2 and fazenda.preco_da_casa(9) == 3 and fazenda.preco_da_casa(18) == 4, "a casa custa 2 e sobe com as compradas")
 	_conferir(not custo.has("vigor"), "o custo da expansão não tem a chave de energia")
 
 	# Recusas, na ordem em que as regras olham.
@@ -1029,47 +1062,48 @@ func _testar_expansao() -> void:
 	_conferir(baixo["motivo"] == Farm.RECUSA_NIVEL_BAIXO and int(baixo.get("nivel", 0)) == 2, "recusa por nível e diz qual nível pede")
 	_com_estado(fazenda, {"nivel": 2, "moedas": 10})
 	var pobre := fazenda.comprar_terreno("leste", 0.0)
-	_conferir(pobre["motivo"] == Farm.RECUSA_SEM_MOEDAS and int(pobre.get("falta", 0)) == 10, "recusa por moedas e diz quanto falta (20 - 10)")
+	_conferir(pobre["motivo"] == Farm.RECUSA_SEM_MOEDAS and int(pobre.get("falta", 0)) == preco_do_leste - 10, "recusa por moedas e diz quanto falta")
 	_com_estado(fazenda, {"moedas": 1000})
 	_conferir(fazenda.moedas == 1000 and fazenda.terrenos_do_jogador() == so_inicial, "nenhuma recusa gasta moedas nem entrega terreno")
 	_conferir(fazenda.historico.is_empty(), "nenhuma recusa entra no histórico")
 
 	# Primeira compra: o terreno do leste.
 	var compra := fazenda.comprar_terreno("leste", 0.0)
-	_conferir(compra["ok"] and int(compra["moedas"]) == 20, "compra o terreno do leste")
-	_conferir(fazenda.moedas == 980, "a compra desconta as moedas")
+	_conferir(compra["ok"] and int(compra["moedas"]) == preco_do_leste, "compra o terreno do leste")
+	_conferir(fazenda.moedas == 1000 - preco_do_leste, "a compra desconta as moedas")
 	var dois: Array[String] = ["inicial", "leste"]
 	_conferir(fazenda.terrenos_do_jogador() == dois, "o terreno comprado entra na lista do jogador")
 	var restantes: Array[String] = ["alem", "oeste", "longe", "quina"]
 	_conferir(fazenda.terrenos_a_venda() == restantes, "o terreno comprado sai da lista de venda")
 	_conferir(fazenda.pode_comprar_terreno("leste")["motivo"] == Farm.RECUSA_TERRENO_JA_COMPRADO, "recusa comprar o mesmo terreno duas vezes")
-	_conferir(fazenda.comprar_terreno("leste", 0.0)["motivo"] == Farm.RECUSA_TERRENO_JA_COMPRADO and fazenda.moedas == 980, "e a segunda tentativa não cobra")
+	_conferir(fazenda.comprar_terreno("leste", 0.0)["motivo"] == Farm.RECUSA_TERRENO_JA_COMPRADO and fazenda.moedas == 1000 - preco_do_leste, "e a segunda tentativa não cobra")
 	_conferir(fazenda.dentro_da_area(Vector2i(6, 0)) and fazenda.dentro_da_area(Vector2i(8, 5)), "a área cresce com o terreno do leste")
 	_conferir(not fazenda.dentro_da_area(Vector2i(9, 0)) and not fazenda.dentro_da_area(Vector2i(7, 6)), "e só com ele")
 	_conferir(fazenda.limites_da_area() == Rect2i(0, 0, 9, 6), "os limites da área incluem o terreno comprado")
-	_conferir(fazenda.limites_do_mapa() == Rect2i(-3, -2, 35, 34), "os limites do mapa não mudam com a compra")
+	_conferir(fazenda.limites_do_mapa() == Rect2i(-3, -3, 35, 35), "os limites do mapa não mudam com a compra")
 	_conferir(fazenda.colocar_terra(Vector2i(7, 0), 0.0)["ok"], "agora dá para colocar tile no terreno novo")
 	_conferir(fazenda.mover_tile(Vector2i(7, 0), Vector2i(8, 5))["ok"], "e mover tile para dentro dele")
 	_conferir(String(fazenda.historico[0]["tipo"]) == Farm.TIPO_EXPANSAO, "a compra entra no histórico")
+	_conferir(fazenda.casas_compradas() == 18 and fazenda.casas_da_area() == 54, "18 casas compradas, 54 na área")
 
-	# Segunda compra: o terreno de além só encosta no do leste.
-	custo = fazenda.custo_da_expansao()
-	_conferir(int(custo["moedas"]) == 32 and int(custo["nivel"]) == 4, "segunda expansão: 20 x 1,58 = 32 moedas, nível 4")
+	# Segunda compra: o terreno de além só encosta no do leste e fica noutro estágio.
+	custo = fazenda.custo_do_terreno("alem")
+	var preco_de_alem := _preco_do_bloco(18, 9)
+	_conferir(int(custo["moedas"]) == preco_de_alem and int(custo["nivel"]) == 4, "o segundo bloco continua a curva de onde parou e pede o nível do estágio dele")
 	_conferir(fazenda.pode_comprar_terreno("alem")["motivo"] == Farm.RECUSA_NIVEL_BAIXO, "depois de comprar o do leste, o de além é vizinho, mas pede nível 4")
 	_com_estado(fazenda, {"nivel": 4})
 	var alem := fazenda.comprar_terreno("alem", 0.0)
 	_conferir(alem["ok"], "com nível 4 compra o terreno de além, que encosta no do leste")
-	_conferir(fazenda.moedas == 948, "a segunda compra custou 32")
+	_conferir(fazenda.moedas == 1000 - preco_do_leste - preco_de_alem, "a segunda compra custou o preço do bloco")
 	_conferir(fazenda.dentro_da_area(Vector2i(10, 2)) and not fazenda.dentro_da_area(Vector2i(10, 3)), "a área de além tem 3 linhas")
+	_conferir(fazenda.estagio_atual() == 2, "com uma casa no terceiro estágio, o estágio atual é ele")
 
 	# Terceira compra, em coordenadas negativas.
-	custo = fazenda.custo_da_expansao()
-	_conferir(int(custo["moedas"]) == 50, "terceira expansão: 20 x 1,58^2 = 49,9 arredonda para 50 moedas")
-	_conferir(int(custo["nivel"]) == 6, "nível 6 na terceira")
-	_com_estado(fazenda, {"nivel": 6})
+	var antes_do_oeste := fazenda.moedas
 	_conferir(not fazenda.dentro_da_area(Vector2i(-1, 0)), "antes da compra, coordenada negativa está fora")
 	_conferir(fazenda.comprar_terreno("oeste", 240.0)["ok"], "compra o terreno do oeste")
-	_conferir(fazenda.moedas == 898, "a terceira gastou 50 moedas")
+	_conferir(fazenda.moedas == antes_do_oeste - _preco_do_bloco(27, 18), "a terceira gastou o preço do bloco, mais caro que o primeiro do mesmo tamanho")
+	_conferir(_preco_do_bloco(27, 18) > preco_do_leste, "a curva sobe: o mesmo tamanho custa mais depois")
 	_conferir(fazenda.dentro_da_area(Vector2i(-1, 0)) and fazenda.dentro_da_area(Vector2i(-3, 5)), "a área cresce para coordenadas negativas")
 	_conferir(not fazenda.dentro_da_area(Vector2i(-4, 0)) and not fazenda.dentro_da_area(Vector2i(-1, 6)), "e só até onde o terreno vai")
 	_conferir(fazenda.colocar_terra(Vector2i(-2, 3), 240.0)["ok"], "dá para colocar tile em coordenada negativa")
@@ -1086,14 +1120,7 @@ func _testar_expansao() -> void:
 	recarregada.carregar(_via_json(fazenda.para_dicionario()))
 	_conferir(recarregada.terrenos_do_jogador() == quatro and recarregada.dentro_da_area(Vector2i(-2, 3)), "o save carrega os terrenos e as casas deles")
 	_conferir(recarregada.estado_da_casa(Vector2i(-2, 3)) == Farm.Estado.TERRA, "e os tiles em coordenadas negativas")
-	_conferir(int(recarregada.custo_da_expansao()["moedas"]) == int(fazenda.custo_da_expansao()["moedas"]), "a curva de custo continua de onde parou")
-
-	# O arredondamento é para o mais próximo, não para baixo.
-	var curva := _nova({"moedas_iniciais": 1000})
-	_com_estado(curva, {"nivel": 10})
-	_conferir(int(curva.custo_da_expansao()["moedas"]) == 20, "sem compras, o custo é a base")
-	curva.comprar_terreno("leste", 0.0)
-	_conferir(int(curva.custo_da_expansao()["moedas"]) == 32, "20 x 1,58 = 31,6 arredonda para 32")
+	_conferir(recarregada.preco_da_casa() == fazenda.preco_da_casa(), "a curva de custo continua de onde parou")
 
 	# Sem bloco de expansão, nada está à venda.
 	var sem_expansao := _nova({}, false)
@@ -1340,15 +1367,17 @@ func _testar_dados_reais() -> void:
 		andou = false
 		for id in simulada.terrenos_a_venda():
 			agora += 100000.0
-			var custo_antes := simulada.custo_da_expansao()
+			var custo_antes := simulada.custo_do_terreno(id)
 			if simulada.comprar_terreno(id, agora)["ok"]:
 				custos.append(custo_antes)
 				andou = true
 	_conferir(simulada.terrenos_a_venda().is_empty(), "todos os terrenos da configuração podem ser comprados")
 	_conferir(custos.size() == terrenos.size(), "foram compradas todas as expansões")
 	if custos.size() >= 2:
-		_conferir(int(custos[1]["moedas"]) > int(custos[0]["moedas"]), "a segunda expansão custa mais moedas que a primeira")
-		_conferir(int(custos[1]["nivel"]) > int(custos[0]["nivel"]), "a segunda expansão pede mais nível")
+		var primeiro: Dictionary = custos[0]
+		var ultimo: Dictionary = custos[custos.size() - 1]
+		_conferir(float(ultimo["moedas"]) / float(ultimo["casas"]) > float(primeiro["moedas"]) / float(primeiro["casas"]), "a última expansão custa mais por casa que a primeira")
+		_conferir(int(ultimo["nivel"]) > int(primeiro["nivel"]), "a última expansão pede mais nível")
 	_conferir(simulada.limites_da_area() == simulada.limites_do_mapa(), "comprando tudo, a área é o mapa inteiro")
 
 
@@ -1467,3 +1496,550 @@ func _testar_textos() -> void:
 	_conferir(Textos.t("formas.moeda_varias", 3) == "3 moedas", "Textos.t aplica um valor")
 	_conferir(Textos.t("avisos.vendeu", [2, "1 moeda"]) == "Vendeu 2 por 1 moeda.", "Textos.t aplica vários valores")
 	_conferir(Textos.t("nao.existe") == "nao.existe", "chave inexistente devolve a própria chave")
+
+
+# --- Fase 2: casas avulsas, construções, ferramentas, missões e conquistas ---
+
+func _construcoes_de_teste() -> Dictionary:
+	return {
+		"objetos": {
+			"banca": {"tipo": "construcao", "tamanho": [2, 1], "moedas": 50, "nivel_minimo": 2, "limite": 1, "efeito": {"bonus_de_venda_pct": 10}},
+			"poco": {"tipo": "construcao", "tamanho": [1, 1], "moedas": 30, "nivel_minimo": 1, "limite": 1, "efeito": {"adianto_do_plantio_pct": 50}},
+			"galinheiro": {"tipo": "construcao", "tamanho": [2, 2], "moedas": 40, "nivel_minimo": 1, "limite": 2, "producao": {"intervalo_s": 100, "maximo": 3, "moedas": 6, "xp": 2}},
+			"pedra": {"tipo": "decoracao", "tamanho": [1, 1], "moedas": 5},
+		},
+		"ferramentas": {
+			"enxada": {"moedas": 20, "nivel_minimo": 1, "efeito": {"acao": "preparar", "duracao_pct": 50}},
+			"botas": {"moedas": 30, "nivel_minimo": 3, "efeito": {"velocidade_pct": 130}},
+		},
+	}
+
+
+func _missoes_de_teste() -> Dictionary:
+	return {
+		"deslocamento_do_dia_h": -3,
+		"periodos": {
+			"diaria": {"quantidade": 2, "modelos": [
+				{"id": "colher", "estatistica": "colheitas", "alvo": [2, 1], "moedas": [10, 5], "xp": [4, 1]},
+				{"id": "plantar", "estatistica": "plantios", "alvo": [3, 0], "moedas": [8, 0], "xp": [2, 0]},
+				{"id": "vender", "estatistica": "unidades_vendidas", "alvo": [9, 0], "moedas": [6, 0], "xp": [1, 0]},
+				{"id": "raro", "estatistica": "colhidas_raro", "alvo": [1, 0], "moedas": [50, 0], "xp": [5, 0], "nivel_minimo": 3},
+			]},
+			"semanal": {"quantidade": 1, "modelos": [
+				{"id": "diarias", "estatistica": "missoes_diarias_resgatadas", "alvo": [1, 0], "moedas": [100, 0], "xp": [0, 0]},
+			]},
+			"mensal": {"quantidade": 1, "modelos": [
+				{"id": "colher", "estatistica": "colheitas", "alvo": [50, 0], "moedas": [500, 0], "xp": [0, 0]},
+			]},
+		},
+		"conquistas": [
+			{"id": "colhedor", "nome": "Colhedor", "estatistica": "colheitas", "marcos": [
+				{"alvo": 1, "moedas": 5, "xp": 1}, {"alvo": 3, "moedas": 15, "xp": 2},
+			]},
+			{"id": "dono", "nome": "Dono de terras", "estatistica": "@casas", "marcos": [{"alvo": 37, "moedas": 9, "xp": 0}]},
+		],
+	}
+
+
+func _nova_da_fase_2(economia: Dictionary = {}) -> Farm:
+	var config := _config_de_teste(economia)
+	config["construcoes"] = _construcoes_de_teste()
+	config["missoes"] = _missoes_de_teste()
+	return Farm.new(config, _culturas_de_teste())
+
+
+func _testar_casas_avulsas() -> void:
+	var fazenda := _nova_da_fase_2({"moedas_iniciais": 1000})
+	_conferir(fazenda.casas_da_area() == 36 and fazenda.casas_compradas() == 0, "começa com 36 casas e nenhuma comprada")
+	_conferir(fazenda.pode_comprar_casa(Vector2i(2, 2))["motivo"] == Farm.RECUSA_TERRENO_JA_COMPRADO, "casa que já é do jogador não está à venda")
+	_conferir(fazenda.pode_comprar_casa(Vector2i(8, 0))["motivo"] == Farm.RECUSA_TERRENO_DISTANTE, "casa que não encosta na área é recusada")
+	_conferir(fazenda.pode_comprar_casa(Vector2i(6, 6))["motivo"] == Farm.RECUSA_TERRENO_DISTANTE, "encostar só no canto não basta")
+	_conferir(fazenda.pode_comprar_casa(Vector2i(40, 0))["motivo"] == Farm.RECUSA_FORA_DO_MAPA, "casa fora do último estágio é fora do mapa")
+	var baixo := fazenda.pode_comprar_casa(Vector2i(6, 0))
+	_conferir(baixo["motivo"] == Farm.RECUSA_NIVEL_BAIXO and int(baixo["nivel"]) == 2, "a casa pede o nível do estágio dela")
+	_com_estado(fazenda, {"nivel": 2, "moedas": 1})
+	var pobre := fazenda.pode_comprar_casa(Vector2i(6, 0))
+	_conferir(pobre["motivo"] == Farm.RECUSA_SEM_MOEDAS and int(pobre["falta"]) == 1, "sem moedas, diz quanto falta")
+	_com_estado(fazenda, {"moedas": 1000})
+	var compra := fazenda.comprar_casa(Vector2i(6, 0), 5.0, "c1")
+	_conferir(compra["ok"] and int(compra["moedas"]) == 2 and fazenda.moedas == 998, "compra a casa pelo preço da curva")
+	_conferir(fazenda.dentro_da_area(Vector2i(6, 0)) and fazenda.casas_da_area() == 37, "a casa entra na área")
+	_conferir(fazenda.terrenos_do_jogador().has("casa:6:0"), "a casa avulsa fica na lista de terrenos")
+	_conferir(fazenda.comprar_casa(Vector2i(6, 0), 5.0, "c1")["ok"] and fazenda.moedas == 998, "repetir a mesma operação não cobra de novo")
+	_conferir(fazenda.comprar_casa(Vector2i(6, 0), 6.0, "c2")["motivo"] == Farm.RECUSA_TERRENO_JA_COMPRADO, "nem dá para comprar a mesma casa outra vez")
+	_conferir(fazenda.comprar_casa(Vector2i(7, 0), 6.0)["ok"], "a casa vizinha da comprada passa a estar à venda")
+	_conferir(fazenda.colocar_terra(Vector2i(7, 0), 6.0)["ok"], "e aceita tile")
+	_conferir(int(fazenda.estatisticas.get("casas_compradas", 0)) == 2, "a estatística conta as casas")
+	# O bloco só cobra as casas que faltam e absorve as avulsas.
+	var custo := fazenda.custo_do_terreno("leste")
+	_conferir(int(custo["casas"]) == 16 and int(custo["moedas"]) == _preco_do_bloco(2, 16), "o bloco desconta as casas que o jogador já tem")
+	var antes := fazenda.moedas
+	_conferir(fazenda.comprar_terreno("leste", 7.0)["ok"] and fazenda.moedas == antes - _preco_do_bloco(2, 16), "compra o resto do bloco")
+	var esperado: Array[String] = ["inicial", "leste"]
+	_conferir(fazenda.terrenos_do_jogador() == esperado, "as casas avulsas do bloco saem da lista")
+	_conferir(fazenda.casas_da_area() == 54 and fazenda.estado_da_casa(Vector2i(7, 0)) == Farm.Estado.TERRA, "a área é a do bloco e o tile continua lá")
+	# Casa avulsa em coordenada negativa sobrevive ao save.
+	_conferir(fazenda.comprar_casa(Vector2i(-1, 3), 8.0)["ok"], "compra casa em coordenada negativa")
+	var outra := _nova_da_fase_2()
+	outra.carregar(_via_json(fazenda.para_dicionario()))
+	_conferir(outra.dentro_da_area(Vector2i(-1, 3)) and outra.casas_da_area() == 55, "o save guarda a casa avulsa")
+	_conferir(Farm.casa_do_id("casa:-1:3") == Vector2i(-1, 3) and Farm.casa_do_id("leste") == Farm.SEM_CASA, "o id da casa vai e volta")
+	# Comprar todas as casas de um bloco uma a uma deixa o bloco sem nada à venda.
+	var cheia := _nova_da_fase_2({"moedas_iniciais": 100000})
+	_com_estado(cheia, {"nivel": 4})
+	for x in range(6, 9):
+		for y in range(0, 6):
+			cheia.comprar_casa(Vector2i(x, y))
+	_conferir(cheia.pode_comprar_terreno("leste")["motivo"] == Farm.RECUSA_TERRENO_JA_COMPRADO, "bloco com todas as casas compradas não está mais à venda")
+	_conferir(not cheia.terrenos_a_venda().has("leste"), "e sai da lista de venda")
+
+
+func _testar_objetos() -> void:
+	var fazenda := _nova_da_fase_2({"moedas_iniciais": 500, "deposito": {"capacidade": 0, "tamanho": [2, 2], "canto_inicial": [4, 4]}})
+	_conferir(fazenda.pode_comprar_objeto("nada")["motivo"] == Farm.RECUSA_OBJETO_DESCONHECIDO, "recusa objeto que não existe")
+	var baixo := fazenda.pode_comprar_objeto("banca")
+	_conferir(baixo["motivo"] == Farm.RECUSA_NIVEL_BAIXO and int(baixo["nivel"]) == 2, "a banca pede nível 2")
+	_conferir(fazenda.pode_colocar_objeto("poco", Vector2i(0, 0))["motivo"] == Farm.RECUSA_SEM_OBJETO, "não dá para colocar o que não foi comprado")
+	_conferir(fazenda.comprar_objeto("poco", 1.0, "o1")["ok"] and fazenda.moedas == 470, "compra o poço")
+	_conferir(fazenda.comprar_objeto("poco", 1.0, "o1")["ok"] and fazenda.moedas == 470, "a mesma operação não cobra duas vezes")
+	_conferir(fazenda.quantos_guardados("poco") == 1 and fazenda.quantos_tem("poco") == 1, "o comprado vai para os guardados")
+	_conferir(fazenda.pode_comprar_objeto("poco")["motivo"] == Farm.RECUSA_LIMITE_ATINGIDO, "o limite conta o guardado")
+	fazenda.colocar_terra(Vector2i(1, 0), 1.0)
+	_conferir(fazenda.pode_colocar_objeto("poco", Vector2i(1, 0))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "não coloca em cima de tile")
+	_conferir(fazenda.pode_colocar_objeto("poco", Vector2i(6, 0))["motivo"] == Farm.RECUSA_FORA_DA_AREA, "nem fora da área")
+	if fazenda.deposito_ocupa_casas():
+		_conferir(fazenda.pode_colocar_objeto("poco", fazenda.retangulo_do_deposito().position)["motivo"] == Farm.RECUSA_CASA_OCUPADA, "nem em cima do celeiro")
+	_conferir(fazenda.colocar_objeto("poco", Vector2i(0, 0), 0, 2.0)["ok"], "coloca o poço onde o jogador escolheu")
+	_conferir(fazenda.quantos_guardados("poco") == 0 and fazenda.quantos_tem("poco") == 1, "sai dos guardados e continua contando")
+	_conferir(fazenda.casa_tem_objeto(Vector2i(0, 0)) and fazenda.canto_do_objeto_em(Vector2i(0, 0)) == Vector2i(0, 0), "a casa fica ocupada")
+	_conferir(fazenda.colocar_terra(Vector2i(0, 0), 2.0)["motivo"] == Farm.RECUSA_CASA_OCUPADA, "tile não entra na casa do objeto")
+	_conferir(fazenda.mover_tile(Vector2i(1, 0), Vector2i(0, 0))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "nem movendo")
+
+	# O poço adianta o plantio pela metade (50% no teste).
+	fazenda.plantar(Vector2i(1, 0), "milho", 100.0)
+	_conferir(not fazenda.esta_madura(Vector2i(1, 0), 104.0) and fazenda.esta_madura(Vector2i(1, 0), 105.0), "com o poço, o milho de 10 s amadurece em 5")
+	fazenda.colher(Vector2i(1, 0), 105.0)
+
+	# Galinheiro: 2x2, gira, produz.
+	fazenda.comprar_objeto("galinheiro", 3.0)
+	fazenda.comprar_objeto("galinheiro", 3.0)
+	_conferir(fazenda.pode_comprar_objeto("galinheiro")["motivo"] == Farm.RECUSA_LIMITE_ATINGIDO, "o limite de dois galinheiros vale")
+	_conferir(fazenda.pode_colocar_objeto("galinheiro", Vector2i(0, 0))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "o galinheiro não cabe em cima do poço")
+	_conferir(fazenda.pode_colocar_objeto("galinheiro", Vector2i(5, 0))["motivo"] == Farm.RECUSA_FORA_DA_AREA, "nem saindo da área")
+	_conferir(fazenda.colocar_objeto("galinheiro", Vector2i(2, 2), 0, 1000.0)["ok"], "coloca o galinheiro")
+	_conferir(fazenda.casa_tem_objeto(Vector2i(3, 3)) and fazenda.canto_do_objeto_em(Vector2i(3, 3)) == Vector2i(2, 2), "ele ocupa as quatro casas")
+	_conferir(fazenda.producao_pronta(Vector2i(2, 2), 1099.0) == 0, "antes do intervalo não há ovo")
+	var cedo := fazenda.coletar_producao(Vector2i(2, 2), 1040.0)
+	_conferir(cedo["motivo"] == Farm.RECUSA_NADA_A_COLETAR and _perto(float(cedo["falta"]), 60.0), "recusa e diz quanto falta")
+	_conferir(fazenda.producao_pronta(Vector2i(2, 2), 1250.0) == 2, "dois intervalos, dois ovos")
+	var moedas_antes := fazenda.moedas
+	var coleta := fazenda.coletar_producao(Vector2i(2, 2), 1250.0, "p1")
+	_conferir(coleta["ok"] and int(coleta["quantidade"]) == 2 and fazenda.moedas == moedas_antes + 12, "recolher paga 6 por ovo")
+	_conferir(fazenda.coletar_producao(Vector2i(2, 2), 1250.0, "p1")["ok"] and fazenda.moedas == moedas_antes + 12, "a mesma coleta não paga duas vezes")
+	_conferir(fazenda.producao_pronta(Vector2i(2, 2), 1300.0) == 1, "o tempo que sobrou continua valendo")
+	_conferir(fazenda.producao_pronta(Vector2i(2, 2), 99999.0) == 3, "a produção para no máximo")
+	fazenda.coletar_producao(Vector2i(2, 2), 99999.0)
+	_conferir(fazenda.producao_pronta(Vector2i(2, 2), 99999.0 + 99.0) == 0, "depois de recolher cheio, a contagem recomeça")
+	_conferir(fazenda.coletar_producao(Vector2i(0, 0), 99999.0)["motivo"] == Farm.RECUSA_NADA_A_COLETAR, "o poço não produz")
+	_conferir(fazenda.coletar_producao(Vector2i(5, 5), 99999.0)["motivo"] == Farm.RECUSA_SEM_OBJETO, "casa sem objeto não tem o que recolher")
+
+	# Mover, girar e guardar.
+	_conferir(fazenda.mover_objeto(Vector2i(2, 2), Vector2i(3, 2), 1)["ok"], "move e gira o galinheiro; as casas dele mesmo não atrapalham")
+	_conferir(not fazenda.casa_tem_objeto(Vector2i(2, 2)) and fazenda.casa_tem_objeto(Vector2i(4, 3)), "as casas acompanham")
+	_conferir(int(fazenda.objeto_em(Vector2i(3, 2))["rot"]) == 1, "o giro fica guardado")
+	_conferir(fazenda.mover_objeto(Vector2i(3, 2), Vector2i(0, 0), 0)["motivo"] == Farm.RECUSA_CASA_OCUPADA, "não move para cima de outro objeto")
+	_conferir(fazenda.mover_objeto(Vector2i(1, 1), Vector2i(2, 2), 0)["motivo"] == Farm.RECUSA_SEM_OBJETO, "não move o que não existe")
+	_com_estado(fazenda, {"nivel": 2})
+	fazenda.comprar_objeto("banca", 4.0)
+	_conferir(fazenda.tamanho_do_objeto("banca", 1) == Vector2i(1, 2), "girada, a banca troca largura e fundo")
+	_conferir(fazenda.colocar_objeto("banca", Vector2i(0, 2), 1, 4.0)["ok"], "coloca a banca girada")
+	_conferir(fazenda.casa_tem_objeto(Vector2i(0, 3)) and not fazenda.casa_tem_objeto(Vector2i(1, 2)), "ela ocupa 1x2")
+
+	# A banca dá 10% a mais na venda.
+	fazenda.colheita["milho"] = 20
+	var antes_da_venda := fazenda.moedas
+	_conferir(fazenda.valor_do_deposito() == 22, "o valor do depósito já mostra o bônus")
+	fazenda.vender("milho", 10, 5.0)
+	_conferir(fazenda.moedas == antes_da_venda + 11, "10 milhos de 1 moeda rendem 11 com a banca")
+	fazenda.vender_tudo(5.0)
+	_conferir(fazenda.moedas == antes_da_venda + 22, "vender tudo também leva o bônus")
+	_conferir(fazenda.guardar_objeto(Vector2i(0, 2))["ok"] and fazenda.quantos_guardados("banca") == 1, "guardar devolve aos guardados")
+	fazenda.colheita["milho"] = 10
+	_conferir(fazenda.valor_do_deposito() == 10, "guardada, a banca não dá bônus")
+	_conferir(fazenda.guardar_objeto(Vector2i(0, 2))["motivo"] == Farm.RECUSA_SEM_OBJETO, "não guarda o que não está no terreno")
+
+	# Save.
+	var outra := _nova_da_fase_2({"deposito": {"capacidade": 0, "tamanho": [2, 2], "canto_inicial": [4, 4]}})
+	outra.carregar(_via_json(fazenda.para_dicionario()))
+	_conferir(outra.objetos().size() == 2 and outra.quantos_guardados("banca") == 1 and outra.quantos_guardados("galinheiro") == 1, "o save guarda objetos e guardados")
+	_conferir(outra.casa_tem_objeto(Vector2i(4, 3)) and int(outra.objeto_em(Vector2i(3, 2))["rot"]) == 1, "com lugar e giro")
+	_conferir(Operacoes.resumo(outra.para_dicionario()) == Operacoes.resumo(fazenda.para_dicionario()), "o resumo das duas é igual")
+	# Save com objeto fora da área ou sobreposto: volta para os guardados.
+	var torto := fazenda.para_dicionario()
+	torto["objetos"] = [{"tipo": "poco", "x": 50, "y": 50, "rot": 0, "desde": 0.0}, {"tipo": "fantasma", "x": 1, "y": 1, "rot": 0, "desde": 0.0}]
+	torto["guardados"] = {}
+	outra.carregar(_via_json(torto))
+	_conferir(outra.objetos().is_empty() and outra.quantos_guardados("poco") == 1 and outra.quantos_tem("fantasma") == 0, "objeto fora da área volta para os guardados e tipo desconhecido some")
+
+
+func _testar_ferramentas() -> void:
+	var fazenda := _nova_da_fase_2({"moedas_iniciais": 100})
+	_conferir(_perto(fazenda.fator_da_acao("preparar"), 1.0) and _perto(fazenda.fator_de_velocidade(), 1.0), "sem ferramenta, nada muda")
+	_conferir(fazenda.pode_comprar_ferramenta("laser")["motivo"] == Farm.RECUSA_FERRAMENTA_DESCONHECIDA, "recusa ferramenta que não existe")
+	_conferir(fazenda.pode_comprar_ferramenta("botas")["motivo"] == Farm.RECUSA_NIVEL_BAIXO, "as botas pedem nível")
+	_conferir(fazenda.comprar_ferramenta("enxada", 1.0, "f1")["ok"] and fazenda.moedas == 80, "compra a enxada")
+	_conferir(fazenda.comprar_ferramenta("enxada", 1.0, "f1")["ok"] and fazenda.moedas == 80, "a mesma operação não cobra de novo")
+	_conferir(fazenda.comprar_ferramenta("enxada", 2.0, "f2")["motivo"] == Farm.RECUSA_JA_TEM, "não compra a mesma ferramenta duas vezes")
+	_conferir(_perto(fazenda.fator_da_acao("preparar"), 0.5) and _perto(fazenda.fator_da_acao("colher"), 1.0), "a enxada corta o preparo pela metade e só ele")
+	_com_estado(fazenda, {"nivel": 3})
+	_conferir(fazenda.tem_ferramenta("enxada"), "a ferramenta sobrevive ao save")
+	_com_estado(fazenda, {"moedas": 10})
+	_conferir(fazenda.pode_comprar_ferramenta("botas")["motivo"] == Farm.RECUSA_SEM_MOEDAS, "sem moedas não compra")
+	_com_estado(fazenda, {"moedas": 30})
+	_conferir(fazenda.comprar_ferramenta("botas")["ok"] and _perto(fazenda.fator_de_velocidade(), 1.3), "as botas deixam 30% mais rápido")
+	var torto := fazenda.para_dicionario()
+	torto["ferramentas"] = ["enxada", "enxada", "laser"]
+	fazenda.carregar(_via_json(torto))
+	_conferir(fazenda.ferramentas.size() == 1, "o save ignora ferramenta repetida ou desconhecida")
+
+
+func _testar_missoes() -> void:
+	# Períodos: o dia vira às 3h UTC (meia-noite de Brasília).
+	var dia := Missoes.periodo("diaria", 0.0, -3)
+	_conferir(int(dia["numero"]) == -1 and _perto(float(dia["fim"]), 3.0 * 3600.0), "0h UTC ainda é o dia anterior no fuso do jogo")
+	_conferir(int(Missoes.periodo("diaria", 3.0 * 3600.0, -3)["numero"]) == 0, "às 3h UTC o dia vira")
+	# 2026-12-03 é quinta. Segunda 2026-11-30 03:00 UTC = 1796007600.
+	var segunda := 1796007600.0
+	var antes := Missoes.periodo("semanal", segunda - 1.0, -3)
+	var depois := Missoes.periodo("semanal", segunda, -3)
+	_conferir(int(depois["numero"]) == int(antes["numero"]) + 1 and _perto(float(antes["fim"]), segunda), "a semana vira de domingo para segunda")
+	_conferir(_perto(float(depois["fim"]), segunda + 7.0 * 86400.0), "e dura sete dias")
+	# 2026-12-01 03:00 UTC = 1796094000.
+	var virada := 1796094000.0
+	var novembro := Missoes.periodo("mensal", virada - 1.0, -3)
+	var dezembro := Missoes.periodo("mensal", virada, -3)
+	_conferir(int(novembro["numero"]) == 2026 * 12 + 10 and int(dezembro["numero"]) == 2026 * 12 + 11, "o mês vira no dia 1 do fuso do jogo")
+	_conferir(_perto(float(novembro["fim"]), virada) and _perto(float(dezembro["fim"]), virada + 31.0 * 86400.0), "o fim do mês é o começo do seguinte, inclusive em dezembro")
+	_conferir(Missoes.valor([10, 2], 4) == 16 and Missoes.valor([5], 9) == 5 and Missoes.valor(null, 3) == 0, "o valor cresce com o nível")
+
+	var fazenda := _nova_da_fase_2({"moedas_iniciais": 0})
+	var t0 := 1796094000.0 + 3600.0
+	_conferir(fazenda.missoes_do_periodo("diaria").is_empty(), "antes de renovar não há missões")
+	_conferir(fazenda.renovar_missoes(t0), "a primeira renovação cria as missões")
+	_conferir(not fazenda.renovar_missoes(t0 + 60.0), "no mesmo período nada muda")
+	var diarias := fazenda.missoes_do_periodo("diaria")
+	_conferir(diarias.size() == 2, "duas diárias, como a configuração pede")
+	var ids := {}
+	for m: Dictionary in diarias:
+		ids[String(m["id"])] = true
+	_conferir(ids.size() == 2 and not ids.has("raro"), "sem repetir e sem a que pede nível maior")
+	var numero := int(Missoes.periodo("diaria", t0, -3)["numero"])
+	var esperada: String = ["colher", "plantar", "vender"][posmod(numero * 2, 3)]
+	_conferir(String(diarias[0]["id"]) == esperada, "a escolha depende só do número do período")
+	_conferir(fazenda.missoes_do_periodo("semanal").size() == 1 and fazenda.missoes_do_periodo("mensal").size() == 1, "semanal e mensal também")
+
+	# Progresso conta a partir do início do período.
+	fazenda.estatisticas["colheitas"] = 7
+	fazenda.estatisticas["plantios"] = 7
+	fazenda.estatisticas["unidades_vendidas"] = 70
+	var amanha := t0 + 86400.0
+	_conferir(fazenda.renovar_missoes(amanha), "no dia seguinte as diárias trocam")
+	diarias = fazenda.missoes_do_periodo("diaria")
+	_conferir(int(diarias[0]["progresso"]) == 0 and not bool(diarias[0]["completa"]), "o que foi feito antes não conta")
+	var alvo: Dictionary = diarias[0]
+	var id := String(alvo["id"])
+	var incompleta := fazenda.resgatar_missao("diaria", id, amanha + 1.0)
+	_conferir(incompleta["motivo"] == Farm.RECUSA_MISSAO_INCOMPLETA and int(incompleta["falta"]) == int(alvo["alvo"]), "não resgata missão incompleta")
+	var prontas_antes := fazenda.recompensas_prontas(amanha + 2.0)
+	fazenda.estatisticas[String(alvo["estatistica"])] = int(fazenda.estatisticas[String(alvo["estatistica"])]) + int(alvo["alvo"]) + 5
+	_conferir(fazenda.recompensas_prontas(amanha + 2.0) >= prontas_antes + 1, "a missão completa conta como recompensa pronta")
+	var progresso: Dictionary = fazenda.missoes_do_periodo("diaria")[0]
+	_conferir(int(progresso["progresso"]) == int(alvo["alvo"]) and bool(progresso["completa"]), "o progresso para no alvo")
+	var resgate := fazenda.resgatar_missao("diaria", id, amanha + 2.0, "m1")
+	_conferir(resgate["ok"] and fazenda.moedas == int(alvo["moedas"]) and int(resgate["xp"]) == int(alvo["xp"]), "resgatar entrega moedas e XP")
+	_conferir(fazenda.resgatar_missao("diaria", id, amanha + 2.0, "m1")["ok"] and fazenda.moedas == int(alvo["moedas"]), "a mesma operação não paga duas vezes")
+	_conferir(fazenda.resgatar_missao("diaria", id, amanha + 3.0, "m2")["motivo"] == Farm.RECUSA_JA_RESGATADA and fazenda.moedas == int(alvo["moedas"]), "nem uma operação nova: cada missão vale uma vez")
+	_conferir(fazenda.resgatar_missao("diaria", "fantasma", amanha + 3.0)["motivo"] == Farm.RECUSA_MISSAO_DESCONHECIDA, "recusa missão que não está no período")
+	_conferir(fazenda.resgatar_missao("anual", id, amanha + 3.0)["motivo"] == Farm.RECUSA_MISSAO_DESCONHECIDA, "e período que não existe")
+	_conferir(int(fazenda.estatisticas.get("missoes_diarias_resgatadas", 0)) == 1 and int(fazenda.estatisticas.get("missoes_resgatadas", 0)) == 1, "as estatísticas contam o resgate")
+	# A semanal de resgatar diárias ficou pronta.
+	var semanal: Dictionary = fazenda.missoes_do_periodo("semanal")[0]
+	_conferir(bool(semanal["completa"]) and fazenda.resgatar_missao("semanal", "diarias", amanha + 4.0)["ok"], "resgatar diária conta para a semanal")
+	# O save guarda missões e resgates.
+	var outra := _nova_da_fase_2()
+	outra.carregar(_via_json(fazenda.para_dicionario()))
+	_conferir(outra.resgatar_missao("diaria", id, amanha + 5.0)["motivo"] == Farm.RECUSA_JA_RESGATADA, "depois de carregar, a missão continua resgatada")
+	_conferir(Operacoes.resumo(outra.para_dicionario()) == Operacoes.resumo(fazenda.para_dicionario()), "o resumo inclui as missões")
+	# Período vencido: não resgata sem renovar, e renovar troca a lista.
+	var segunda_missao: Dictionary = fazenda.missoes_do_periodo("diaria")[1]
+	fazenda.estatisticas[String(segunda_missao["estatistica"])] = int(fazenda.estatisticas.get(String(segunda_missao["estatistica"]), 0)) + 1000
+	var fim := fazenda.fim_do_periodo("diaria")
+	_conferir(fazenda.pode_resgatar_missao("diaria", String(segunda_missao["id"]), fim - 1.0)["ok"], "até o último segundo vale")
+	_conferir(fazenda.pode_resgatar_missao("diaria", String(segunda_missao["id"]), fim)["motivo"] == Farm.RECUSA_MISSAO_DESCONHECIDA, "depois da virada, a missão antiga não vale mais")
+	_conferir(fazenda.recompensas_prontas(fim) == 0 or fazenda.recompensas_prontas(fim) < fazenda.recompensas_prontas(fim - 1.0), "e deixa de contar como pronta")
+	# Sem configuração de missões nada quebra.
+	var simples := _nova()
+	_conferir(not simples.renovar_missoes(t0) and simples.missoes_do_periodo("diaria").is_empty() and simples.situacao_das_conquistas().is_empty(), "sem missões na configuração, nada acontece")
+
+
+func _testar_conquistas() -> void:
+	var fazenda := _nova_da_fase_2({"moedas_iniciais": 1000})
+	var lista := fazenda.situacao_das_conquistas()
+	_conferir(lista.size() == 2 and int(lista[0]["marcos"]) == 2 and int(lista[0]["alvo"]) == 1, "as conquistas vêm da configuração, no primeiro marco")
+	_conferir(fazenda.resgatar_conquista("colhedor")["motivo"] == Farm.RECUSA_MISSAO_INCOMPLETA, "não resgata antes de chegar no alvo")
+	_conferir(fazenda.resgatar_conquista("nada")["motivo"] == Farm.RECUSA_CONQUISTA_DESCONHECIDA, "recusa conquista que não existe")
+	fazenda.estatisticas["colheitas"] = 3
+	_conferir(fazenda.recompensas_prontas(0.0) == 1, "uma conquista pronta")
+	var primeiro := fazenda.resgatar_conquista("colhedor", 1.0, "q1")
+	_conferir(primeiro["ok"] and int(primeiro["marco"]) == 1 and fazenda.moedas == 1005, "resgata o primeiro marco")
+	_conferir(fazenda.resgatar_conquista("colhedor", 1.0, "q1")["ok"] and fazenda.moedas == 1005, "a mesma operação não paga duas vezes")
+	var segundo := fazenda.resgatar_conquista("colhedor", 2.0, "q2")
+	_conferir(segundo["ok"] and int(segundo["marco"]) == 2 and fazenda.moedas == 1020, "o segundo marco já estava alcançado e sai em seguida")
+	_conferir(fazenda.resgatar_conquista("colhedor", 3.0, "q3")["motivo"] == Farm.RECUSA_CONQUISTA_COMPLETA and fazenda.moedas == 1020, "conquista completa não paga mais")
+	# "@casas" olha o tamanho da área.
+	_conferir(fazenda.resgatar_conquista("dono")["motivo"] == Farm.RECUSA_MISSAO_INCOMPLETA, "com 36 casas ainda não")
+	_com_estado(fazenda, {"nivel": 2})
+	fazenda.comprar_casa(Vector2i(6, 0))
+	_conferir(fazenda.resgatar_conquista("dono")["ok"], "com 37 casas resgata")
+	var outra := _nova_da_fase_2()
+	outra.carregar(_via_json(fazenda.para_dicionario()))
+	_conferir(outra.resgatar_conquista("colhedor")["motivo"] == Farm.RECUSA_CONQUISTA_COMPLETA, "o save guarda os marcos resgatados")
+
+
+func _testar_operacoes_da_fase_2() -> void:
+	var fazenda := _nova_da_fase_2({"moedas_iniciais": 1000})
+	_com_estado(fazenda, {"nivel": 2})
+	var t := 1796100000.0
+	_conferir(Operacoes.aplicar(fazenda, Operacoes.COMPRAR_CASA, {"x": 6, "y": 0}, t, "a")["ok"], "operação: comprar casa")
+	_conferir(not fazenda.missoes_do_periodo("diaria").is_empty(), "aplicar uma operação renova as missões pelo relógio de quem aplica")
+	_conferir(Operacoes.aplicar(fazenda, Operacoes.COMPRAR_OBJETO, {"objeto": "galinheiro"}, t, "b")["ok"], "operação: comprar objeto")
+	_conferir(Operacoes.aplicar(fazenda, Operacoes.COLOCAR_OBJETO, {"objeto": "galinheiro", "x": 0, "y": 0, "rot": 0}, t, "c")["ok"], "operação: colocar objeto")
+	_conferir(Operacoes.aplicar(fazenda, Operacoes.MOVER_OBJETO, {"x": 0, "y": 0, "para_x": 1, "para_y": 1, "rot": 2}, t, "d")["ok"], "operação: mover objeto")
+	_conferir(Operacoes.aplicar(fazenda, Operacoes.COLETAR_PRODUCAO, {"x": 1, "y": 1}, t + 100.0, "e")["ok"], "operação: recolher produção")
+	_conferir(Operacoes.aplicar(fazenda, Operacoes.GUARDAR_OBJETO, {"x": 1, "y": 1}, t, "f")["ok"], "operação: guardar objeto")
+	_conferir(Operacoes.aplicar(fazenda, Operacoes.COMPRAR_FERRAMENTA, {"ferramenta": "enxada"}, t, "g")["ok"], "operação: comprar ferramenta")
+	fazenda.estatisticas["colheitas"] = 500
+	fazenda.estatisticas["plantios"] = 500
+	fazenda.estatisticas["unidades_vendidas"] = 500
+	var missao: Dictionary = fazenda.missoes_do_periodo("diaria")[0]
+	_conferir(Operacoes.aplicar(fazenda, Operacoes.RESGATAR_MISSAO, {"periodo": "diaria", "missao": String(missao["id"])}, t + 200.0, "h")["ok"], "operação: resgatar missão")
+	_conferir(Operacoes.aplicar(fazenda, Operacoes.RESGATAR_CONQUISTA, {"conquista": "colhedor"}, t + 200.0, "i")["ok"], "operação: resgatar conquista")
+	# No dia seguinte, a operação já encontra as missões novas.
+	var antiga := String(missao["id"])
+	var tarde := Operacoes.aplicar(fazenda, Operacoes.RESGATAR_MISSAO, {"periodo": "diaria", "missao": antiga}, t + 86400.0 * 3.0, "j")
+	_conferir(not tarde["ok"], "resgate que chega depois da virada é recusado")
+	var resumo := Operacoes.resumo(fazenda.para_dicionario())
+	_conferir(resumo.split("|").size() == 14 and Operacoes.resumo_do_terreno(fazenda.para_dicionario()).split("|").size() == 4, "o resumo tem os campos da fase 2")
+
+
+# --- docs/ECONOMIA.md confere com data/ ---
+
+## Linhas da primeira tabela depois do título `secao`, cada uma como lista de
+## células sem espaços em volta. Pula o cabeçalho e a linha de traços.
+func _tabela_do_documento(texto: String, secao: String, cabecalho_com: String = "") -> Array:
+	var linhas: Array = []
+	var dentro := false
+	var na_tabela := false
+	for linha in texto.split("\n"):
+		if linha.begins_with("## "):
+			dentro = linha.strip_edges() == secao
+			na_tabela = false
+			continue
+		if not dentro:
+			continue
+		if not linha.begins_with("|"):
+			if na_tabela and not linhas.is_empty():
+				break
+			na_tabela = false
+			continue
+		var celulas: Array = []
+		for celula in linha.trim_prefix("|").trim_suffix("|").split("|"):
+			celulas.append(celula.strip_edges())
+		if not na_tabela:
+			# Cabeçalho: só entra na tabela pedida.
+			na_tabela = cabecalho_com == "" or celulas.has(cabecalho_com)
+			continue
+		if String(celulas[0]).begins_with("---"):
+			continue
+		linhas.append(celulas)
+	return linhas
+
+
+func _inteiro_da_planilha(celula: String) -> int:
+	return int(celula.replace(".", ""))
+
+
+func _testar_planilha_da_economia() -> void:
+	var arquivo := FileAccess.open("res://docs/ECONOMIA.md", FileAccess.READ)
+	_conferir(arquivo != null, "docs/ECONOMIA.md existe")
+	if arquivo == null:
+		return
+	var texto := arquivo.get_as_text()
+	var jogo := Regras.jogo()
+	var culturas := Regras.culturas()
+	var fazenda := Farm.new(jogo, culturas)
+
+	var linhas := _tabela_do_documento(texto, "## Culturas")
+	_conferir(linhas.size() == culturas.size(), "a planilha tem uma linha por cultura")
+	for linha: Array in linhas:
+		var id := String(linha[0])
+		_conferir(culturas.has(id), "a cultura %s da planilha existe nos dados" % id)
+		if not culturas.has(id):
+			continue
+		var dados: Dictionary = culturas[id]
+		var rende := int(dados["colheita_por_tile"])
+		var venda := rende * int(dados["preco_venda"])
+		var lucro := venda - int(dados["preco_semente"])
+		var horas := float(dados["tempo_crescimento_s"]) / 3600.0
+		_conferir(_inteiro_da_planilha(linha[2]) == int(dados["nivel_minimo"]) and _inteiro_da_planilha(linha[4]) == int(dados["preco_semente"]), "planilha: nível e semente de %s" % id)
+		_conferir(_inteiro_da_planilha(linha[5]) == rende and _inteiro_da_planilha(linha[6]) == int(dados["preco_venda"]), "planilha: colheita e venda de %s" % id)
+		_conferir(_inteiro_da_planilha(linha[7]) == venda and _inteiro_da_planilha(linha[8]) == lucro, "planilha: receita e lucro de %s" % id)
+		_conferir(absi(_inteiro_da_planilha(linha[9]) - roundi(float(lucro) / horas)) <= 1, "planilha: lucro por hora de %s" % id)
+		_conferir(_inteiro_da_planilha(linha[10]) == int(dados["xp"]) and absi(_inteiro_da_planilha(linha[11]) - roundi(float(dados["xp"]) / horas)) <= 1, "planilha: XP de %s" % id)
+
+	# Culturas longas: mais por plantio, menos por hora.
+	var por_tempo := culturas.keys()
+	por_tempo.sort_custom(func(a: String, b: String) -> bool:
+		return float(culturas[a]["tempo_crescimento_s"]) < float(culturas[b]["tempo_crescimento_s"]))
+	_conferir(por_tempo.size() == 10, "são 10 culturas")
+	_conferir(float(culturas[por_tempo[0]]["tempo_crescimento_s"]) < 60.0 and float(culturas[por_tempo[-1]]["tempo_crescimento_s"]) >= 4.0 * 3600.0, "os tempos vão de segundos a várias horas")
+	for i in range(1, por_tempo.size()):
+		var curta: Dictionary = culturas[por_tempo[i - 1]]
+		var longa: Dictionary = culturas[por_tempo[i]]
+		var lucro_curta := int(curta["colheita_por_tile"]) * int(curta["preco_venda"]) - int(curta["preco_semente"])
+		var lucro_longa := int(longa["colheita_por_tile"]) * int(longa["preco_venda"]) - int(longa["preco_semente"])
+		_conferir(lucro_longa > lucro_curta, "%s rende mais por plantio que %s" % [por_tempo[i], por_tempo[i - 1]])
+		_conferir(float(lucro_longa) / float(longa["tempo_crescimento_s"]) < float(lucro_curta) / float(curta["tempo_crescimento_s"]), "%s rende menos por hora que %s" % [por_tempo[i], por_tempo[i - 1]])
+		_conferir(int(longa["xp"]) > int(curta["xp"]) and int(longa["nivel_minimo"]) >= int(curta["nivel_minimo"]), "%s dá mais XP e não libera antes de %s" % [por_tempo[i], por_tempo[i - 1]])
+
+	# Níveis.
+	linhas = _tabela_do_documento(texto, "## Níveis")
+	_conferir(linhas.size() >= 10, "a planilha tem a tabela de níveis")
+	for i in linhas.size():
+		_conferir(_inteiro_da_planilha(linhas[i][1]) == fazenda.xp_para_subir(i + 1), "planilha: XP do nível %d" % (i + 1))
+
+	# Celeiro.
+	linhas = _tabela_do_documento(texto, "## Celeiro")
+	var niveis_do_celeiro: Array = jogo["economia"]["deposito"]["niveis"]
+	_conferir(linhas.size() == niveis_do_celeiro.size(), "a planilha tem todos os níveis do celeiro")
+	for i in mini(linhas.size(), niveis_do_celeiro.size()):
+		_conferir(_inteiro_da_planilha(linhas[i][1]) == int(niveis_do_celeiro[i]["capacidade"]) and _inteiro_da_planilha(linhas[i][2]) == int(niveis_do_celeiro[i]["moedas"]), "planilha: celeiro nível %d" % (i + 1))
+
+	# Blocos, comprados na ordem dos dados: a conta é a do jogo.
+	linhas = _tabela_do_documento(texto, "## Território", "Bloco")
+	var blocos: Array = jogo["expansao"]["terrenos"]
+	_conferir(linhas.size() == blocos.size(), "a planilha tem todos os blocos")
+	var rica := Farm.new(jogo, culturas)
+	var estado := rica.para_dicionario()
+	estado["moedas"] = 1000000000
+	estado["nivel"] = rica.nivel_maximo()
+	rica.carregar(estado)
+	for i in mini(linhas.size(), blocos.size()):
+		var id := String(blocos[i]["id"])
+		var custo := rica.custo_do_terreno(id)
+		_conferir(String(linhas[i][0]) == id and _inteiro_da_planilha(linhas[i][5]) == int(custo["moedas"]) and _inteiro_da_planilha(linhas[i][4]) == int(custo["casas"]), "planilha: preço do bloco %s" % id)
+		_conferir(_inteiro_da_planilha(linhas[i][3]) == int(custo["nivel"]), "planilha: nível do bloco %s" % id)
+		_conferir(rica.comprar_terreno(id)["ok"], "os blocos podem ser comprados na ordem dos dados (%s)" % id)
+	_conferir(rica.casas_da_area() == rica.limites_do_mapa().get_area(), "com todos os blocos, a área é o mapa inteiro")
+
+	# O jogador novo chega ao nível 5 em cerca de 30 minutos (a simulação escreve o resultado).
+	var achou := false
+	for linha in texto.split("\n"):
+		if linha.begins_with("Resultado: nível 5 em "):
+			achou = true
+			var minutos := int(linha.trim_prefix("Resultado: nível 5 em ").split(" ")[0])
+			_conferir(minutos >= 20 and minutos <= 35, "a simulação chega ao nível 5 entre 20 e 35 minutos (%d)" % minutos)
+	_conferir(achou, "a planilha traz o resultado da simulação")
+
+
+## Fase 3: os bônus da assinatura entram nas contas do aparelho do mesmo jeito
+## que no servidor (supabase/migrations/20261204010000_fase_3.sql).
+func _testar_bonus_da_assinatura() -> void:
+	var fazenda := _fazenda_de_teste(40, 2)
+	_conferir(fazenda.bonus.is_empty() and fazenda.bonus_pct("xp_pct") == 0, "fazenda nova não tem bônus")
+	_conferir(Farm.com_pct(9, 10) == 10 and Farm.com_pct(8, 10) == 9 and Farm.com_pct(8, 5) == 8, "com_pct arredonda como o servidor")
+	_conferir(Farm.com_pct(100, 0) == 100 and Farm.com_pct(0, 35) == 0, "sem bônus ou sem valor, nada muda")
+	fazenda.colocar_terra(Vector2i(0, 0), 0.0)
+	fazenda.colocar_terra(Vector2i(1, 0), 0.0)
+	fazenda.plantar(Vector2i(0, 0), "milho", 0.0)
+	fazenda.plantar(Vector2i(1, 0), "milho", 0.0)
+	var sem := fazenda.colher(Vector2i(0, 0), 100.0)
+	_conferir(int(sem["quantidade"]) == 9, "sem bônus, o milho rende 9")
+	fazenda.bonus = {"colheita_pct": 10, "xp_pct": 10, "deposito_pct": 35, "producao_velocidade_pct": 15}
+	var com := fazenda.colher(Vector2i(1, 0), 100.0)
+	_conferir(int(com["quantidade"]) == 10, "com 10% de colheita, o milho rende 10")
+	_conferir(int(com["xp"]) == Farm.com_pct(int(sem["xp"]), 10), "o XP da colheita leva o bônus de XP")
+	_conferir(fazenda.intervalo_da_producao({"intervalo_s": 100}) == 85.0, "construção 15% mais rápida produz a cada 85 s")
+	fazenda.bonus = {"producao_velocidade_pct": 500}
+	_conferir(fazenda.intervalo_da_producao({"intervalo_s": 100}) == 10.0, "o bônus de velocidade para em 90%")
+	# Capacidade do celeiro com os dados de verdade: 60 vira 81 com 35%.
+	var real := Farm.new(Regras.jogo(), Regras.culturas())
+	var base := real.capacidade_do_deposito()
+	real.bonus = {"deposito_pct": 35}
+	@warning_ignore("integer_division")
+	_conferir(real.capacidade_do_deposito() == base + base * 35 / 100 and base == 60, "o celeiro de 60 guarda 81 com 35%")
+	# O bônus vai e volta no estado, e some quando o servidor para de mandar.
+	var copia := Farm.new(Regras.jogo(), Regras.culturas())
+	copia.carregar(real.para_dicionario())
+	_conferir(copia.bonus_pct("deposito_pct") == 35, "o bônus vai e volta no estado")
+	var estado := real.para_dicionario()
+	estado.erase("bonus")
+	copia.carregar(estado)
+	_conferir(copia.bonus.is_empty() and copia.capacidade_do_deposito() == base, "estado sem bônus tira o bônus")
+	# Dois aparelhos com bônus diferentes têm o mesmo resumo: bônus não é da fazenda.
+	_conferir(Operacoes.resumo(real.para_dicionario()) == Operacoes.resumo(copia.para_dicionario()), "o bônus não entra no resumo da fazenda")
+
+
+## Fase 3: os arquivos de data/ fazem sentido (o servidor confia neles).
+func _testar_dados_da_fase_3() -> void:
+	var mon := Regras.ler("res://data/monetizacao.json")
+	var season := Regras.ler("res://data/season.json")
+	var culturas := Regras.culturas()
+	var objetos: Dictionary = Regras.jogo()["construcoes"]["objetos"]
+	var roleta: Dictionary = mon["anuncios"]["roleta"]
+	_conferir(int(roleta["por_dia"]) >= 1 and float(roleta["intervalo_s"]) >= 0.0, "a roleta tem limite por dia e intervalo")
+	var pesos := 0.0
+	for premio: Dictionary in roleta["premios"]:
+		pesos += float(premio["peso"])
+		_conferir(float(premio["peso"]) > 0.0 and not (premio["itens"] as Dictionary).is_empty(), "prêmio %s tem peso e itens" % premio["id"])
+		_conferir(int((premio["itens"] as Dictionary).get("gemas", 0)) <= 5, "prêmio %s dá poucas Gemas" % premio["id"])
+	_conferir(pesos > 0.0, "os pesos da roleta somam mais que zero")
+	_conferir(int(roleta.get("por_hora", 0)) <= int(roleta["por_dia"]) and int(roleta.get("gratis_por_dia", 0)) >= 0, "o limite por hora da roleta cabe no do dia")
+	_conferir((roleta["premios"] as Array).size() == 8, "a roleta de anúncio tem 8 prêmios")
+	var de_gemas: Dictionary = mon["roleta_gemas"]
+	var custos: Array = de_gemas["custos"]
+	var crescente := not custos.is_empty()
+	for i in custos.size():
+		crescente = crescente and int(custos[i]) >= 1 and (i == 0 or int(custos[i]) >= int(custos[i - 1]))
+	_conferir(crescente, "os custos da roleta de Gemas nunca diminuem ao longo do dia")
+	_conferir(int(de_gemas["custo_maximo"]) >= int(custos[-1]) and int(de_gemas["crescimento_depois_pct"]) >= 0, "depois da lista o custo continua subindo até o teto")
+	_conferir((de_gemas["premios"] as Array).size() == 8, "a roleta de Gemas tem 8 prêmios")
+	var retorno := 0.0
+	var pesos_de_gemas := 0.0
+	for premio: Dictionary in de_gemas["premios"]:
+		pesos_de_gemas += float(premio["peso"])
+		retorno += float(premio["peso"]) * float((premio["itens"] as Dictionary).get("gemas", 0))
+	_conferir(pesos_de_gemas > 0.0 and retorno / pesos_de_gemas < float(custos[0]), "a roleta de Gemas devolve em média menos Gemas do que o giro mais barato custa")
+	for id: String in mon["pagamentos"]["pacotes"]:
+		var pacote: Dictionary = mon["pagamentos"]["pacotes"][id]
+		_conferir(int(pacote["gemas"]) > 0 and int(pacote["preco_centavos"]) > 0, "pacote %s tem Gemas e preço" % id)
+	for id: String in mon["assinaturas"]["planos"]:
+		var plano: Dictionary = mon["assinaturas"]["planos"][id]
+		for periodo: String in mon["assinaturas"]["periodos"]:
+			_conferir(int((plano["precos_centavos"] as Dictionary).get(periodo, 0)) > 0, "plano %s tem preço %s" % [id, periodo])
+		for chave: String in plano["bonus"]:
+			_conferir(chave in LojaPremium.BONUS, "o bônus %s do plano %s é um que o jogo conhece" % [chave, id])
+	for metrica: String in mon["rankings"]["metricas"]:
+		_conferir(JanelaRankings.PERIODOS.get(metrica, []) == mon["rankings"]["metricas"][metrica]["periodos"], "a janela mostra os períodos do ranking %s" % metrica)
+	_conferir(int(season["dias"]) == 30, "a Season dura 30 dias")
+	var niveis: Array = season["passe"]["niveis"]
+	_conferir(niveis.size() >= 10 and int(season["passe"]["pontos_por_nivel"]) > 0, "o passe tem níveis e pontos por nível")
+	for i in niveis.size():
+		for trilha: String in ["gratis", "premium"]:
+			var itens: Dictionary = niveis[i][trilha]
+			_conferir(not itens.is_empty(), "nível %d do passe tem recompensa %s" % [i + 1, trilha])
+			for objeto: String in itens.get("objetos", {}):
+				_conferir(objetos.has(objeto), "o objeto %s do passe existe" % objeto)
+	for tema: Dictionary in season["temas"]:
+		_conferir(String(tema.get("cultura", "")) == "" or culturas.has(String(tema["cultura"])), "a cultura do tema %s existe" % tema["id"])
+	_conferir(not (season["temas"] as Array).is_empty(), "há pelo menos um tema de Season")

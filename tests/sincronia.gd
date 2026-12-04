@@ -18,7 +18,7 @@ var _recebidos: Array = []
 
 
 func _init() -> void:
-	_config = JSON.parse_string(FileAccess.get_file_as_string("res://data/jogo.json"))
+	_config = Regras.jogo()
 	_culturas = JSON.parse_string(FileAccess.get_file_as_string("res://data/culturas.json"))
 	_rodar()
 

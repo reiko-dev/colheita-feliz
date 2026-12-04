@@ -18,6 +18,15 @@ const VENDER := "vender"
 const VENDER_TUDO := "vender_tudo"
 const COMPRAR_TERRENO := "comprar_terreno"
 const MELHORAR_DEPOSITO := "melhorar_deposito"
+const COMPRAR_CASA := "comprar_casa"
+const COMPRAR_OBJETO := "comprar_objeto"
+const COLOCAR_OBJETO := "colocar_objeto"
+const MOVER_OBJETO := "mover_objeto"
+const GUARDAR_OBJETO := "guardar_objeto"
+const COLETAR_PRODUCAO := "coletar_producao"
+const COMPRAR_FERRAMENTA := "comprar_ferramenta"
+const RESGATAR_MISSAO := "resgatar_missao"
+const RESGATAR_CONQUISTA := "resgatar_conquista"
 
 
 ## {"x", "y"} de uma casa, para o campo "dados".
@@ -28,11 +37,14 @@ static func casa(c: Vector2i) -> Dictionary:
 static func aplicar(fazenda: Farm, tipo: String, dados: Dictionary, agora: float, id_op: String = "") -> Dictionary:
 	var c := Vector2i(int(dados.get("x", 0)), int(dados.get("y", 0)))
 	var cultura := String(dados.get("cultura", ""))
+	var para := Vector2i(int(dados.get("para_x", 0)), int(dados.get("para_y", 0)))
+	# As missões viram pelo relógio de quem aplica (no jogo online, o do servidor).
+	fazenda.renovar_missoes(agora)
 	match tipo:
 		COLOCAR_TERRA:
 			return fazenda.colocar_terra(c, agora, id_op)
 		MOVER_TILE:
-			return fazenda.mover_tile(c, Vector2i(int(dados.get("para_x", 0)), int(dados.get("para_y", 0))))
+			return fazenda.mover_tile(c, para)
 		REMOVER_TILE:
 			return fazenda.remover_tile(c)
 		MOVER_DEPOSITO:
@@ -51,6 +63,24 @@ static func aplicar(fazenda: Farm, tipo: String, dados: Dictionary, agora: float
 			return fazenda.comprar_terreno(String(dados.get("terreno", "")), agora, id_op)
 		MELHORAR_DEPOSITO:
 			return fazenda.melhorar_deposito(agora, id_op)
+		COMPRAR_CASA:
+			return fazenda.comprar_casa(c, agora, id_op)
+		COMPRAR_OBJETO:
+			return fazenda.comprar_objeto(String(dados.get("objeto", "")), agora, id_op)
+		COLOCAR_OBJETO:
+			return fazenda.colocar_objeto(String(dados.get("objeto", "")), c, int(dados.get("rot", 0)), agora)
+		MOVER_OBJETO:
+			return fazenda.mover_objeto(c, para, int(dados.get("rot", 0)))
+		GUARDAR_OBJETO:
+			return fazenda.guardar_objeto(c)
+		COLETAR_PRODUCAO:
+			return fazenda.coletar_producao(c, agora, id_op)
+		COMPRAR_FERRAMENTA:
+			return fazenda.comprar_ferramenta(String(dados.get("ferramenta", "")), agora, id_op)
+		RESGATAR_MISSAO:
+			return fazenda.resgatar_missao(String(dados.get("periodo", "")), String(dados.get("missao", "")), agora, id_op)
+		RESGATAR_CONQUISTA:
+			return fazenda.resgatar_conquista(String(dados.get("conquista", "")), agora, id_op)
 	return {"ok": false, "motivo": "operacao_desconhecida"}
 
 
@@ -81,10 +111,63 @@ static func resumo(fazenda: Dictionary) -> String:
 		str(int(fazenda.get("xp", 0))),
 		_quantidades(fazenda.get("sementes", {})),
 		_quantidades(fazenda.get("colheita", {})),
+		_quantidades(fazenda.get("guardados", {})),
+		_lista(fazenda.get("ferramentas", [])),
+		_missoes(fazenda.get("missoes", {})),
+		_quantidades(fazenda.get("conquistas", {})),
 		",".join(terrenos),
 		"%d,%d,%d" % [int(deposito.get("nivel", 1)), int(deposito.get("x", 0)), int(deposito.get("y", 0))],
+		_objetos(fazenda.get("objetos", [])),
 		";".join(casas),
 	])
+
+
+## Quantos campos do fim do resumo descrevem o que está no chão: terrenos,
+## celeiro, construções e tiles.
+const CAMPOS_DO_TERRENO := 4
+
+
+## Só a parte do resumo que descreve o que está no chão.
+static func resumo_do_terreno(fazenda: Dictionary) -> String:
+	return "|".join(resumo(fazenda).split("|").slice(-CAMPOS_DO_TERRENO))
+
+
+static func _lista(origem: Variant) -> String:
+	var partes: Array = []
+	if typeof(origem) == TYPE_ARRAY:
+		for item: Variant in origem:
+			partes.append(String(item))
+	partes.sort()
+	return ",".join(partes)
+
+
+## Cada construção como "tipo,x,y,rot". O instante da produção fica de fora,
+## como o do plantio.
+static func _objetos(origem: Variant) -> String:
+	var partes: Array = []
+	if typeof(origem) == TYPE_ARRAY:
+		for item: Variant in origem:
+			if typeof(item) == TYPE_DICTIONARY:
+				partes.append("%s,%d,%d,%d" % [String(item.get("tipo", "")), int(item.get("x", 0)), int(item.get("y", 0)), int(item.get("rot", 0))])
+	partes.sort()
+	return ";".join(partes)
+
+
+## Cada período como "tipo:numero:id=alvo/inicio/resgatada,...".
+static func _missoes(origem: Variant) -> String:
+	var partes: Array = []
+	if typeof(origem) != TYPE_DICTIONARY:
+		return ""
+	for tipo in Missoes.TIPOS:
+		var periodo: Variant = (origem as Dictionary).get(tipo)
+		if typeof(periodo) != TYPE_DICTIONARY:
+			continue
+		var itens: Array = []
+		for missao: Variant in periodo.get("lista", []):
+			if typeof(missao) == TYPE_DICTIONARY:
+				itens.append("%s=%d/%d/%d" % [String(missao.get("id", "")), int(missao.get("alvo", 0)), int(missao.get("inicio", 0)), int(bool(missao.get("resgatada", false)))])
+		partes.append("%s:%d:%s" % [tipo, int(periodo.get("periodo", 0)), ",".join(itens)])
+	return ";".join(partes)
 
 
 ## "alface=2,milho=4", só com o que é maior que zero, em ordem.

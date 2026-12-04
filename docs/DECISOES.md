@@ -106,79 +106,80 @@ Gerados no Tripo em 2026-12-03 a partir de texto, com aprovação do Vitor. A li
 
 A cena principal continua em `game/testes/teste_inicio.tscn` (`run/main_scene` em `project.godot`). Renomear fica para depois, para não misturar com esta entrega.
 
-## Números provisórios
+## Números
 
-Todos os números abaixo foram escolhidos pelo Claude e ainda não foram confirmados pelo Vitor. Mudam só em `data/`.
+Os números do jogo estão em `data/` e a planilha que os explica é `docs/ECONOMIA.md`, gerada por `tools/economia.py`. O porquê dos números e a simulação de cada tipo de jogador estão em `docs/BALANCEAMENTO.md`, gerado por `tools/balanceamento.py`. Este arquivo não repete tabelas de balanceamento: elas ficavam velhas.
 
-### `data/jogo.json`
+## Fase 2: território por casa
 
-| Grupo | Chave | Valor |
-| --- | --- | --- |
-| Área inicial | colunas x linhas | 6 x 6 |
-| Área inicial | tamanho da casa | 2,0 m |
-| Economia | Moedinhas iniciais | 40 |
-| Economia | sementes iniciais | 4 de milho |
-| Economia | Gemas iniciais | 0 |
-| Depósito | tamanho | 2 x 2 casas, canto inicial em (4, 0) |
-| Depósito | nível 1 | cabe 60, grátis |
-| Depósito | nível 2 | cabe 120, custa 120 |
-| Depósito | nível 3 | cabe 220, custa 320 |
-| Depósito | nível 4 | cabe 360, custa 750 |
-| Depósito | nível 5 | cabe 600, custa 1600 |
-| Níveis | xp_base | 20 |
-| Níveis | expoente | 1,5 |
-| Níveis | nível máximo | 30 |
-| Ações | colocar terra | 1,5 s |
-| Ações | plantar | 1,0 s |
-| Ações | colher | 0,8 s |
-| Ações | mover | 1,2 s |
-| Ações | excluir | 1,2 s |
-| Personagem | velocidade | 4,5 m/s |
-| Expansão | moedas_base | 150 |
-| Expansão | fator_moedas | 1,8 |
-| Expansão | nivel_base | 2 |
-| Expansão | niveis_por_compra | 2 |
-| Terrenos | leste | origem (6, 0), 3 x 6 |
-| Terrenos | sul | origem (0, 6), 6 x 3 |
-| Terrenos | oeste | origem (-3, 0), 3 x 6 |
-| Terrenos | norte | origem (0, -3), 6 x 3 |
+A área do jogador é um conjunto de casas, não mais uma lista de retângulos. Um bloco é só um jeito de comprar várias casas de uma vez, com desconto. O preço da casa sobe com o total de casas compradas, não com a posição, então não existe casa "cara" e casa "barata": o jogador cresce para onde quiser.
 
-A ordem de compra dos terrenos não é fixa: o jogador compra o que quiser, desde que encoste na área dele. O custo depende de quantos já foram comprados, não de qual.
+Um estágio é liberado por nível. Dentro do estágio liberado, a casa precisa encostar na área.
 
-### `data/culturas.json`
+## Fase 2: construções e decorações são a mesma coisa
 
-| Cultura | Tempo | Semente | Colheita por tile | Venda (por unidade) | XP | Nível mínimo |
-| --- | --- | --- | --- | --- | --- | --- |
-| Milho | 15 s | 5 | 9 | 1 | 3 | 1 |
-| Cenoura | 25 s | 10 | 9 | 2 | 5 | 2 |
-| Alface | 20 s | 4 | 9 | 1 | 4 | 1 |
-| Tomate | 40 s | 14 | 9 | 3 | 8 | 3 |
-| Morango | 60 s | 24 | 9 | 5 | 12 | 4 |
-| Abóbora | 90 s | 30 | 4 | 15 | 18 | 5 |
+Para a regra, banca, poço, galinheiro e enfeite são todos "objetos": têm tamanho em casas, giro em quartos de volta, preço, nível e limite. O que muda é o campo `efeito` ou `producao` em `data/construcoes.json`. Comprar põe nos guardados; colocar, mover e guardar não custam nada. Assim o modo de edição é um só.
 
-As alturas, o início de cada fase e os fatores `enterrar` e `fruto_verde` de cada fase também estão em `data/culturas.json`. Não entram aqui por serem de apresentação, não de balanceamento.
+O efeito só vale com o objeto no terreno. Guardado, não rende.
 
-### Curva resultante
+## Fase 2: missões
 
-Fórmula de `Farm.xp_para_subir`: `round(xp_base * nivel ^ expoente)`.
+- Não há sorteio: o número do período escolhe as missões, em rodízio entre as que o nível do jogador libera. O mesmo período dá as mesmas missões no aparelho e no servidor. O alvo e o prêmio são fixados com o nível do começo do período; subir de nível no meio do dia não muda a missão.
+- O progresso é a diferença de uma estatística da fazenda desde o começo do período. Não há contador separado para burlar.
+- O dia vira à meia-noite de Brasília, pelo relógio do servidor.
+- Missão não resgatada some quando o período vira.
 
-| Subir do nível | XP necessário |
-| --- | --- |
-| 1 para 2 | 20 |
-| 2 para 3 | 57 |
-| 3 para 4 | 104 |
-| 4 para 5 | 160 |
-| 5 para 6 | 224 |
+## Fase 2: meta coletiva
 
-Fórmula de `Farm.custo_da_expansao`, com `n` terrenos já comprados: moedas `round(150 * 1,8 ^ n)`, nível `2 + 2n`.
+Conta o que cada um colheu na semana. O alvo cresce com o número de participantes, para o grupo grande não ganhar de graça. Só resgata quem colheu um mínimo. O prêmio cresce um pouco por amigo que participou.
 
-| Expansão | Moedas | Nível mínimo |
-| --- | --- | --- |
-| 1ª | 150 | 2 |
-| 2ª | 270 | 4 |
-| 3ª | 486 | 6 |
-| 4ª | 875 | 8 |
+## Fase 2: o mato some quando a terra é comprada
 
-### Velocidade do personagem
+As peças baixas do cenário (flores, pedras, arbustos, tocos) cobrem toda a terra que não é do jogador, inclusive a que está à venda. As posições saem de uma semente fixa por estágio; a compra só deixa de desenhar o que está em cima da terra comprada. As árvores ficam fora do retângulo do próximo estágio.
 
-A velocidade é 4,5 m/s e o quintal inicial tem 12 m de lado (6 casas de 2 m). Atravessar leva cerca de 2,7 s. A meta de 1,5 s do plano era para um quintal de 2 x 2 tiles.
+## Fase 2: plantas paradas em lote
+
+Uma planta que não está animando (crescendo dentro da mesma fase, ou madura) é desenhada por um MultiMesh do modelo dela no bloco de 16 m. Quando vai animar (nascer, trocar de fase, ser colhida) volta a ser um nó sozinho. O brilho de madura e o vento são feitos no shader, com a base e o brilho nos dados da instância. As casas com tudo parado são atualizadas no máximo duas vezes por segundo.
+
+## Fase 2: saves antigos
+
+O save local e a fazenda do servidor da Fase 1 continuam abrindo. Os campos novos nascem vazios. Os quatro terrenos antigos (leste, sul, oeste e norte) têm as mesmas casas na Fase 2. Os tempos e preços das culturas mudaram: o que já estava plantado passa a valer pelo tempo novo.
+
+## Fase 3: o que é premium vive só no servidor
+
+Gemas, prêmios, pontos de Season, posições e direitos (assinatura, pacote) não são previstos no aparelho. Cada toque vira uma chamada, e a tela mostra a resposta. A exceção são os bônus da assinatura: o servidor manda as porcentagens no estado (`fazenda.bonus`) e `Farm` usa as mesmas contas, para a colheita prevista no aparelho bater com a do servidor. Quem decide se o jogador tem bônus é sempre o servidor.
+
+## Fase 3: sem pagar para ganhar
+
+- Pontos de Season saem de valores de tabela, sem nenhum bônus de assinatura.
+- O passe premium é comprado com Gemas, que também se ganham sem pagar, e só dá recompensas.
+- O bônus de velocidade da assinatura vale para as construções, não para as plantas.
+- Os canais de pagamento vendem só duas coisas: pacotes de Gemas e assinaturas.
+
+## Fase 3: a roleta mostra as chances
+
+As fatias da roleta têm o mesmo tamanho, mas os prêmios não têm a mesma chance. Para não enganar, a janela lista a chance de cada prêmio ao lado da roda. O servidor manda a porcentagem; o peso bruto fica só nele.
+
+## Fase 3: duas roletas (Vitor, 2026-12-04)
+
+O Vitor pediu a roleta de anúncio com limite por hora e por dia (exemplo dele: 10 por hora, 100 por dia) e uma segunda roleta, paga em Gemas, com custo crescente no dia (exemplo dele: três giros a 5, depois 7, 10, 25, 50), mais um giro grátis por dia em cada uma. Ficou assim, com os números dele em `data/monetizacao.json`.
+
+- Com até 100 anúncios por dia, os prêmios da roleta de anúncio ficaram bem menores que antes (em média 0,16 Gema por giro), para 100 giros não valerem mais que um pacote pago.
+- O limite por hora é uma janela móvel de 60 minutos, não a hora do relógio: assim não dá para girar 10 vezes às 13h59 e mais 10 às 14h00.
+- O giro grátis da roleta de anúncio não conta nos limites nem no intervalo.
+- Na roleta de Gemas o jogo manda o preço que o botão mostrava. Se o servidor tem outro preço (o jogador girou em outro aparelho, virou o dia), recusa sem cobrar.
+- A roleta de Gemas devolve em média menos Gemas do que o giro mais barato custa; um teste dos dados confere isso.
+- Os prêmios da roleta de Gemas incluem Moedinhas e XP,. Moedinhas de prêmio não entram no ranking de Fortuna, que só conta venda e produção, mas o XP conta para o ranking de Nível. É uma vantagem pequena que dá para comprar; fica registrada aqui porque encosta na regra de não pagar para ganhar. Pontos de Season não saem de roleta nenhuma.
+
+## Fase 3: Season sem tarefa agendada
+
+A Season abre e fecha quando alguém pede o estado dela depois da hora, com uma trava para dois pedidos ao mesmo tempo não fecharem duas vezes. O calendário vem de uma âncora fixa (`data/season.json`), então o número da Season de uma data é sempre o mesmo. Uma tarefa agendada pode chamar `encerrar_seasons()` para fechar na hora exata, mas o jogo não depende dela.
+
+## Fase 3: um direito por pagamento
+
+Cada pagamento vira uma linha em `direitos`, única por canal e referência (o id do pagamento, da assinatura ou do recibo). É isso que impede o crédito em dobro quando o canal manda dois avisos diferentes sobre o mesmo pagamento. O id do aviso, em `eventos_de_pagamento`, cuida do aviso repetido.
+
+## Fase 3: funções de borda só para falar com serviço de fora
+
+As regras continuam no banco. As funções de `supabase/functions/` conferem quem está chamando (assinatura do Stripe, assinatura do Google no AdMob, API do Google Play) e repassam para uma função do banco que só o papel de serviço pode chamar. A parte pura de cada uma roda igual no Deno e no Node, e é testada no Node.
+

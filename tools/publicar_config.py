@@ -4,7 +4,8 @@
 O cliente lê data/*.json direto. O servidor lê a tabela public.config_jogo.
 Este script garante que os dois usam a mesma fonte: ele gera uma migração em
 supabase/migrations/ com o conteúdo atual de data/jogo.json,
-data/culturas.json e data/social.json.
+data/culturas.json, data/social.json, data/construcoes.json,
+data/missoes.json, data/monetizacao.json e data/season.json.
 
 Uso:
     python3 tools/publicar_config.py             # gera a migração se data/ mudou
@@ -27,6 +28,10 @@ FONTES = {
     "jogo": RAIZ / "data" / "jogo.json",
     "culturas": RAIZ / "data" / "culturas.json",
     "social": RAIZ / "data" / "social.json",
+    "construcoes": RAIZ / "data" / "construcoes.json",
+    "missoes": RAIZ / "data" / "missoes.json",
+    "monetizacao": RAIZ / "data" / "monetizacao.json",
+    "season": RAIZ / "data" / "season.json",
 }
 MARCA = "-- hash-da-config: "
 
@@ -34,6 +39,7 @@ MARCA = "-- hash-da-config: "
 # Campos das culturas que são só de apresentação (modelos e alturas de cada
 # fase). O servidor não usa, e sem eles trocar um modelo não pede publicação.
 SO_DO_CLIENTE = ("fases",)
+SO_DO_CLIENTE_NOS_OBJETOS = ("modelo", "altura", "placeholder", "icone")
 
 
 def carregar() -> dict:
@@ -42,6 +48,12 @@ def carregar() -> dict:
         cultura: {campo: valor for campo, valor in dados.items() if campo not in SO_DO_CLIENTE}
         for cultura, dados in config["culturas"].items()
     }
+    # Nas construções, modelo, altura e a marca de provisório também são só do cliente.
+    for grupo in ("objetos", "ferramentas"):
+        config["construcoes"][grupo] = {
+            item: {campo: valor for campo, valor in dados.items() if campo not in SO_DO_CLIENTE_NOS_OBJETOS}
+            for item, dados in config["construcoes"].get(grupo, {}).items()
+        }
     return config
 
 

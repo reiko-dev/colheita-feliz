@@ -33,7 +33,7 @@ begin
 	perform teste.passar_tempo('idem_ana', 15);
 	perform teste.duas_vezes('idem-colher', 'colher', '{"x": 0, "y": 0}', 'colher');
 	perform teste.igual((teste.fazenda('idem_ana')).colheita ->> 'milho', '9', 'colher repetido guarda a colheita uma vez só');
-	perform teste.igual((teste.fazenda('idem_ana')).xp::text, '3', 'colher repetido dá o XP uma vez só');
+	perform teste.igual((teste.fazenda('idem_ana')).xp::text, '2', 'colher repetido dá o XP uma vez só');
 
 	perform teste.duas_vezes('idem-vender', 'vender', '{"cultura": "milho", "quantidade": 2}', 'vender');
 	perform teste.igual((teste.fazenda('idem_ana')).moedas::text, '37', 'vender repetido paga uma vez só');
@@ -43,11 +43,11 @@ begin
 
 	update public.fazendas set nivel = 2, moedas = 1000 where jogador_id = teste.id('idem_ana');
 	perform teste.duas_vezes('idem-terreno', 'comprar_terreno', '{"terreno": "leste"}', 'comprar_terreno');
-	perform teste.igual((teste.fazenda('idem_ana')).moedas::text, '850', 'comprar_terreno repetido cobra uma vez só');
+	perform teste.igual((teste.fazenda('idem_ana')).moedas::text, '789', 'comprar_terreno repetido cobra uma vez só');
 
 	perform teste.duas_vezes('idem-deposito', 'melhorar_deposito', '{}', 'melhorar_deposito');
 	perform teste.igual((teste.fazenda('idem_ana')).deposito_nivel::text || '/' || (teste.fazenda('idem_ana')).moedas::text,
-		'2/730', 'melhorar_deposito repetido sobe um nível e cobra uma vez só');
+		'2/669', 'melhorar_deposito repetido sobe um nível e cobra uma vez só');
 
 	perform teste.duas_vezes('idem-mover', 'mover_tile', '{"x": 0, "y": 0, "para_x": 1, "para_y": 1}', 'mover_tile');
 	perform teste.confere(exists (select 1 from public.casas where jogador_id = teste.id('idem_ana') and x = 1 and y = 1),

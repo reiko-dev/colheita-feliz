@@ -21,7 +21,7 @@ var _servidor: ServidorFalso
 
 
 func _init() -> void:
-	_config = JSON.parse_string(FileAccess.get_file_as_string("res://data/jogo.json"))
+	_config = Regras.jogo()
 	_culturas = JSON.parse_string(FileAccess.get_file_as_string("res://data/culturas.json"))
 	_rodar()
 
@@ -90,6 +90,7 @@ func _rodar() -> void:
 	await _testar_vinculo_do_email()
 	await _testar_vinculo_do_google()
 	await _testar_entrada_em_outra_conta()
+	await _testar_exclusao_da_conta()
 
 	_cena.queue_free()
 	await _esperar(0.2)
@@ -174,3 +175,50 @@ func _testar_entrada_em_outra_conta() -> void:
 	_servidor.google = false
 	await _cena.call("_ao_pedir_google", Servidor.MODO_ENTRAR)
 	_conferir(await _ate(func() -> bool: return _sinc().entrou and _sinc().jogador.get("id", "") == "zefa-google"), "entra com Google na conta que já existe")
+
+
+func _hud() -> FarmHud:
+	return _cena.get("_hud")
+
+
+func _testar_exclusao_da_conta() -> void:
+	var janela := _janela()
+	_cena.call("_abrir_amigos")
+	await _esperar(0.1)
+	var botao := janela.find_child("ExcluirConta", true, false) as Button
+	_conferir(botao != null and botao.is_visible_in_tree(), "a janela mostra o botão Excluir conta")
+	_conferir(janela.find_child("Privacidade", true, false) != null, "a janela tem o link da política de privacidade")
+	_conferir(janela.find_child("Termos", true, false) != null, "a janela tem o link dos termos de uso")
+
+	# Documento sem endereço publicado: avisa em vez de abrir.
+	_cena.call("_ao_pedir_documento", "privacidade")
+	_conferir(janela.mensagem() == Textos.t("conta.documento_indisponivel"), "sem endereço, o link avisa que ainda não está publicado")
+
+	# Desistir na confirmação não apaga nada.
+	_servidor.chamadas.clear()
+	botao.pressed.emit()
+	_conferir(_hud().confirmacao_aberta(), "excluir pede confirmação")
+	_hud().responder_confirmacao(false)
+	await _esperar(0.1)
+	_conferir(not _servidor.chamadas.has("excluir_conta"), "desistir não chama o servidor")
+
+	# Assinatura que renova: recusa com explicação.
+	_servidor.assinatura_ativa = true
+	botao.pressed.emit()
+	_hud().responder_confirmacao(true)
+	_conferir(await _ate(func() -> bool: return janela.mensagem() == Textos.t("conta.erros_da_exclusao.assinatura_ativa")), "com assinatura ativa a exclusão é recusada com explicação")
+	_servidor.assinatura_ativa = false
+
+	# A exclusão de verdade.
+	var excluida := [false]
+	_cena.connect("conta_excluida", func() -> void: excluida[0] = true)
+	_cena.call("_salvar")
+	_conferir(FileAccess.file_exists(SAVE), "há um save no aparelho antes da exclusão")
+	botao.pressed.emit()
+	_hud().responder_confirmacao(true)
+	_conferir(await _ate(func() -> bool: return excluida[0]), "a conta é excluída")
+	_conferir(_servidor.chamadas.has("excluir_conta"), "o servidor recebe o pedido")
+	_conferir(_servidor.sessoes_esquecidas == 1, "a sessão guardada no aparelho é esquecida")
+	_conferir(not FileAccess.file_exists(SAVE), "o save do aparelho é apagado")
+	_conferir(not janela.aberta(), "a janela fecha")
+	_conferir(await _ate(func() -> bool: return _sinc().entrou and _sinc().jogador.get("id", "") == "conta-nova"), "o jogo recomeça numa conta nova")

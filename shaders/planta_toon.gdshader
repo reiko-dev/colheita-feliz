@@ -8,6 +8,10 @@ uniform sampler2D textura_albedo : source_color, filter_linear_mipmap, repeat_di
 
 // Posição da base da planta no mundo. Define a altura de cada vértice e a fase do vento.
 uniform vec3 base_mundo = vec3(0.0);
+// Desenho em lote (MultiMesh, ver CampoDePlantas): a base e o brilho de cada
+// planta vêm nos dados da instância (x, z da base e brilho), e o pulso do
+// brilho é feito aqui.
+uniform bool em_lote = false;
 
 group_uniforms cor;
 uniform float saturacao : hint_range(0.0, 2.0) = 1.3;
@@ -44,13 +48,22 @@ uniform float folha_vertical : hint_range(0.0, 0.2) = 0.05;
 // Altura do ponto no mundo, para cortar o que fica abaixo do chão.
 varying float altura_no_mundo;
 varying float peso_fruto;
+varying float altura_da_base;
+varying float brilho_da_planta;
 
 void vertex() {
 	// Com world_vertex_coords, VERTEX já está em coordenadas de mundo.
 	// A cor do vértice é a máscara gravada por tools/gerar_mascara_vento.py:
 	// R = flexibilidade (0 caule e espiga, 1 ponta de folha), G = fase da folha.
-	float altura = max(VERTEX.y - base_mundo.y, 0.0);
-	float fase = base_mundo.x * 0.9 + base_mundo.z * 1.3;
+	vec3 base = base_mundo;
+	brilho_da_planta = brilho_maduro;
+	if (em_lote) {
+		base = vec3(INSTANCE_CUSTOM.x, 0.0, INSTANCE_CUSTOM.y);
+		brilho_da_planta = INSTANCE_CUSTOM.z * (0.75 + 0.25 * sin(TIME * 2.6 + base.x * 1.7 + base.z * 2.3 + 0.8));
+	}
+	altura_da_base = base.y;
+	float altura = max(VERTEX.y - base.y, 0.0);
+	float fase = base.x * 0.9 + base.z * 1.3;
 	float t = TIME * vento_velocidade;
 	vec2 direcao = normalize(vento_direcao);
 	vec2 de_lado = vec2(-direcao.y, direcao.x);
@@ -85,7 +98,7 @@ void vertex() {
 void fragment() {
 	// Parte enterrada (broto que só mostra as folhas, raiz da cenoura) não aparece,
 	// nem na foto da loja, que não tem chão.
-	if (altura_no_mundo < base_mundo.y - 0.002) {
+	if (altura_no_mundo < altura_da_base - 0.002) {
 		discard;
 	}
 	vec3 cor = texture(textura_albedo, UV).rgb;
@@ -99,7 +112,7 @@ void fragment() {
 	SPECULAR = 0.0;
 
 	float borda = pow(1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 3.0);
-	EMISSION = cor_brilho * borda * intensidade_brilho * brilho_maduro;
+	EMISSION = cor_brilho * borda * intensidade_brilho * brilho_da_planta;
 }
 
 void light() {

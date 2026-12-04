@@ -10,6 +10,12 @@ var apelido := ""
 var codigo_de_amigo := "ABC123"
 ## Os outros jogadores (MundoFalso). Sem mundo, a parte social recusa tudo.
 var mundo: MundoFalso
+## A Fase 3 (roleta, rankings, Season, loja de Gemas). Sem ela, o servidor
+## não conhece essas funções.
+var premium: PremiumFalso
+## Funções de borda chamadas, na ordem, e o que cada uma responde.
+var funcoes_chamadas: Array[String] = []
+var respostas_das_funcoes: Dictionary = {}
 
 var fazenda: Farm
 var revisao := 0
@@ -34,6 +40,17 @@ var contas_por_email: Dictionary = {}
 ## A conta que o Google devolve em "entrar" (mesmo formato), ou vazio.
 var conta_do_google: Dictionary = {}
 var _codigo_pedido: Dictionary = {}
+## Finge uma assinatura que ainda renova: a exclusão da conta é recusada.
+var assinatura_ativa := false
+## Quantas vezes a sessão do aparelho foi esquecida.
+var sessoes_esquecidas := 0
+
+## A meta da semana, no formato de `meta_coletiva` no banco. Os testes mudam
+## "total" para fingir o que os amigos colheram.
+var meta := {
+	"semana": 1, "fim": 0, "agora": 0, "alvo": 600, "total": 0, "minha": 0, "minimo": 100,
+	"participantes": 1, "amigos": [], "moedas": 300, "xp": 80, "resgatada": false,
+}
 
 ## Nome de cada função chamada, na ordem.
 var chamadas: Array[String] = []
@@ -42,7 +59,13 @@ var aplicadas: Array[String] = []
 var _resultados: Dictionary = {}
 
 
+var _config: Dictionary
+var _culturas: Dictionary
+
+
 func _init(config: Dictionary, culturas: Dictionary) -> void:
+	_config = config
+	_culturas = culturas
 	fazenda = Farm.new(config, culturas)
 
 
@@ -66,6 +89,8 @@ func chamar(funcao: String, parametros: Dictionary = {}) -> Dictionary:
 
 
 func estado() -> Dictionary:
+	# Como no banco: quem pede o estado já recebe as missões do período.
+	fazenda.renovar_missoes(agora())
 	return {
 		"versao": 1,
 		"salvo_em": agora(),
@@ -77,7 +102,19 @@ func estado() -> Dictionary:
 	}
 
 
+func chamar_funcao(nome: String, _corpo: Dictionary = {}) -> Dictionary:
+	await get_tree().process_frame
+	if fora_do_ar:
+		return {"ok": false, "erro": "sem_rede"}
+	funcoes_chamadas.append(nome)
+	return {"ok": true, "dados": respostas_das_funcoes.get(nome, {"ok": false, "motivo": "stripe_nao_configurado"})}
+
+
 func _atender(funcao: String, parametros: Dictionary) -> Variant:
+	if premium != null:
+		var da_fase_3: Variant = premium.atender(funcao, parametros)
+		if da_fase_3 != null:
+			return da_fase_3
 	match funcao:
 		"entrar", "estado_da_fazenda":
 			return estado()
@@ -97,6 +134,8 @@ func _atender(funcao: String, parametros: Dictionary) -> Variant:
 			save_local_migrado = true
 			revisao += 1
 			return {"ok": true, "estado": estado()}
+		"meta_coletiva":
+			return _situacao_da_meta()
 		"salvar_sessao":
 			sessao = parametros.get("p_dados", {})
 			return {"ok": true}
@@ -111,6 +150,15 @@ func _atender(funcao: String, parametros: Dictionary) -> Variant:
 				return {"ok": false, "motivo": "apelido_em_uso"}
 			apelido = novo
 			return {"ok": true, "apelido": novo}
+		"excluir_conta":
+			if String(parametros.get("p_confirmacao", "")) != "EXCLUIR":
+				return {"ok": false, "motivo": "confirmacao_invalida"}
+			if assinatura_ativa:
+				return {"ok": false, "motivo": "assinatura_ativa"}
+			# A conta some; quem chamar depois ganha uma conta nova, vazia.
+			_virar({"id": "conta-nova", "codigo_de_amigo": "NOVA01", "fazenda": Farm.new(_config, _culturas).para_dicionario(), "revisao": 0}, false)
+			save_local_migrado = false
+			return {"ok": true}
 	if mundo == null:
 		return {"ok": false, "motivo": "funcao_desconhecida"}
 	match funcao:
@@ -138,7 +186,12 @@ func _aplicar(id_op: String, tipo: String, dados: Dictionary) -> Dictionary:
 		return repetido
 	# O id vai vazio para as regras: quem cuida de repetição aqui é o livro.
 	var resultado: Dictionary
-	if tipo in ["ajudar", "enviar_presente", "receber_presente"]:
+	var da_fase_3: Variant = premium.operar(tipo, dados) if premium != null else null
+	if da_fase_3 != null:
+		resultado = da_fase_3
+	elif tipo == "resgatar_meta":
+		resultado = _resgatar_meta()
+	elif tipo in ["ajudar", "enviar_presente", "receber_presente"]:
 		resultado = mundo.operacao(self.id, tipo, dados) if mundo != null else {"ok": false, "motivo": "operacao_desconhecida"}
 	else:
 		resultado = Operacoes.aplicar(fazenda, tipo, dados, agora())
@@ -147,6 +200,29 @@ func _aplicar(id_op: String, tipo: String, dados: Dictionary) -> Dictionary:
 		aplicadas.append(id_op)
 		revisao += 1
 	return resultado
+
+
+func _situacao_da_meta() -> Dictionary:
+	var situacao := meta.duplicate(true)
+	situacao["ok"] = true
+	situacao["agora"] = agora()
+	situacao["fim"] = agora() + 86400.0
+	situacao["pode_resgatar"] = not bool(meta["resgatada"]) and int(meta["total"]) >= int(meta["alvo"]) and int(meta["minha"]) >= int(meta["minimo"])
+	return situacao
+
+
+func _resgatar_meta() -> Dictionary:
+	if bool(meta["resgatada"]):
+		return {"ok": false, "motivo": "ja_resgatada"}
+	if int(meta["total"]) < int(meta["alvo"]):
+		return {"ok": false, "motivo": "missao_incompleta"}
+	if int(meta["minha"]) < int(meta["minimo"]):
+		return {"ok": false, "motivo": "contribuicao_baixa"}
+	meta["resgatada"] = true
+	var estado_atual := fazenda.para_dicionario()
+	estado_atual["moedas"] = int(estado_atual["moedas"]) + int(meta["moedas"])
+	fazenda.carregar(estado_atual)
+	return {"ok": true, "moedas": int(meta["moedas"]), "xp": int(meta["xp"]), "niveis_ganhos": 0}
 
 
 # --- Conta ---
@@ -202,8 +278,12 @@ func usar_google(modo: String) -> Dictionary:
 	return {"ok": true}
 
 
+func esquecer_sessao() -> void:
+	sessoes_esquecidas += 1
+
+
 ## Este servidor passa a atender outra conta, como depois de um login.
-func _virar(outra: Dictionary) -> void:
+func _virar(outra: Dictionary, avisar: bool = true) -> void:
 	id = String(outra.get("id", "outra-conta"))
 	apelido = String(outra.get("apelido", ""))
 	codigo_de_amigo = String(outra.get("codigo_de_amigo", "OUTRA1"))
@@ -214,4 +294,5 @@ func _virar(outra: Dictionary) -> void:
 	google = false
 	_resultados.clear()
 	aplicadas.clear()
-	conta_trocada.emit()
+	if avisar:
+		conta_trocada.emit()

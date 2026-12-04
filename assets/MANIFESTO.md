@@ -34,6 +34,24 @@ Cada asset do jogo entra aqui com origem, parâmetros e pendências. Sem linha n
 | `assets/models/cenario/pedra.glb` | Grupo de pedras | Tripo Studio, v3.1 (tarefa `01a23a64-0041`) | 1.686 | final | Três pedras, não duas |
 | `assets/models/cenario/flores.glb` | Canteiro de flores | Tripo Studio, v3.1 (tarefa `01a23a64-0316`) | 2.596 | final | |
 | `assets/models/cenario/toco.glb` | Toco com cogumelo | Tripo Studio, v3.1 (tarefa `01a23a64-05cf`) | 1.898 | final | |
+| `assets/models/rabanete/rabanete_broto.glb` | Rabanete, fase broto | Tripo, texto para 3D (HD v3.1), tarefa `01a23e7e`; reduzido de 6 a 11 mil para 3.000 triângulos no Blender | 3.000 | final | Dois botões rosados no topo, não pedidos. Máscara de vento em COLOR_0 (`--fruto nao-verde`) |
+| `assets/models/rabanete/rabanete_jovem.glb` | Rabanete, fase jovem (roseta de folhas) | Tripo, texto para 3D (HD v3.1), tarefa `01a23e7f-008f`; reduzido de 6 a 11 mil para 3.000 triângulos no Blender | 3.000 | final | Máscara de vento em COLOR_0 (`--fruto nao-verde`) |
+| `assets/models/rabanete/rabanete.glb` | Rabanete maduro, raiz vermelha meio enterrada | Tripo, texto para 3D (HD v3.1), tarefa `01a23e7f-0461`; reduzido de 6 a 11 mil para 3.000 triângulos no Blender | 3.000 | final | Máscara de vento em COLOR_0 (`--fruto nao-verde`) |
+| `assets/models/batata/batata_broto.glb` | Batata, fase broto | Tripo, texto para 3D (HD v3.1), tarefa `01a23e7f-0728`; reduzido de 6 a 11 mil para 3.000 triângulos no Blender | 3.000 | final | Monte verde em vez de marrom. Máscara de vento em COLOR_0 (`--fruto nao-verde`) |
+| `assets/models/batata/batata_jovem.glb` | Batata, fase jovem | Tripo, texto para 3D (HD v3.1), tarefa `01a23e7f-8859`; reduzido de 6 a 11 mil para 3.000 triângulos no Blender | 3.000 | final | Parece uma arvorezinha. Máscara de vento em COLOR_0 (`--fruto nao-verde`) |
+| `assets/models/batata/batata.glb` | Batata madura, moita com flores e batatas na base | Tripo, texto para 3D (HD v3.1), tarefa `01a23e81-5ac3`; reduzido de 6 a 11 mil para 3.000 triângulos no Blender | 3.000 | final | Máscara de vento em COLOR_0 (`--fruto nao-verde`) |
+| `assets/models/trigo/trigo_broto.glb` | Trigo, fase broto | Tripo, texto para 3D (HD v3.1), tarefa `01a23e81-5d77`; reduzido de 6 a 11 mil para 3.000 triângulos no Blender | 3.000 | final | Máscara de vento em COLOR_0 (`--fruto nao-verde`) |
+| `assets/models/trigo/trigo_jovem.glb` | Trigo, fase jovem | Tripo, texto para 3D (HD v3.1), tarefa `01a23e81-6001`; reduzido de 6 a 11 mil para 3.000 triângulos no Blender | 3.000 | final | Já tem espigas verdes. Máscara de vento em COLOR_0 (`--fruto nao-verde`) |
+| `assets/models/trigo/trigo.glb` | Trigo maduro, espigas douradas | Tripo, texto para 3D (HD v3.1), tarefa `01a23e81-62c1`; reduzido de 6 a 11 mil para 3.000 triângulos no Blender | 3.000 | final | Cerca de 3 hastes. Máscara de vento em COLOR_0 (`--fruto nao-verde`) |
+| `assets/models/arroz/arroz_broto.glb` | Arroz, fase broto | Tripo, texto para 3D (HD v3.1), tarefa `01a23e82-584d`; reduzido de 6 a 11 mil para 3.000 triângulos no Blender | 3.000 | final | Máscara de vento em COLOR_0 (`--fruto nao-verde`) |
+| `assets/models/arroz/arroz_jovem.glb` | Arroz, fase jovem | Tripo, texto para 3D (HD v3.1), tarefa `01a23e82-5b01`; reduzido de 6 a 11 mil para 3.000 triângulos no Blender | 3.000 | final | Máscara de vento em COLOR_0 (`--fruto nao-verde`) |
+| `assets/models/arroz/arroz.glb` | Arroz maduro, panículas pendentes | Tripo, texto para 3D (HD v3.1), tarefa `01a23e82-5dbf`; reduzido de 6 a 11 mil para 3.000 triângulos no Blender | 3.000 | final | 3 panículas, mais alaranjadas. Máscara de vento em COLOR_0 (`--fruto nao-verde`) |
+| `assets/models/objetos/poco.glb` | Poço de pedra com telhadinho e balde | Tripo, texto para 3D (HD v3.1), tarefa `01a23e83-bb4a`; reduzido de 6 a 11 mil para 3.000 triângulos no Blender | 3.000 | final | Sem manivela nem corda. |
+| `assets/models/objetos/galinheiro.glb` | Galinheiro de telhado vermelho com uma galinha | Tripo, texto para 3D (HD v3.1), tarefa `01a23e83-be04`; reduzido de 6 a 11 mil para 3.000 triângulos no Blender | 3.000 | final | Sem rampa. |
+| `assets/models/objetos/banca.glb` | Banca de feira com toldo listrado e caixotes | Tripo, texto para 3D (HD v3.1), tarefa `01a23e83-c086`; reduzido de 6 a 11 mil para 3.000 triângulos no Blender | 3.000 | final |  |
+| `assets/models/objetos/lamparina.glb` | Poste de madeira com lanterna | Tripo, texto para 3D (HD v3.1), tarefa `01a23e84-6aab`; reduzido de 6 a 11 mil para 3.000 triângulos no Blender | 3.000 | final |  |
+| `assets/models/objetos/banco.glb` | Banco de jardim de madeira | Tripo, texto para 3D (HD v3.1), tarefa `01a23e84-6d2b`; reduzido de 6 a 11 mil para 3.000 triângulos no Blender | 3.000 | final |  |
+| `assets/models/objetos/espantalho.glb` | Espantalho com chapéu de palha | Tripo, texto para 3D (HD v3.1), tarefa `01a23e84-7016`; reduzido de 6 a 11 mil para 3.000 triângulos no Blender | 3.000 | final |  |
 
 Status: "final" é o modelo que vale para o jogo. "placeholder" é o que vai ser trocado.
 
@@ -68,11 +86,12 @@ Para as culturas novas, use `--fruto nao-verde`: tudo o que não é folha verde 
 
 Não são arquivos de modelo: o código monta a malha. Todos são placeholders até os modelos de verdade chegarem.
 
-O cenário usa os modelos acima, um MultiMesh por modelo, com semente fixa e só fora do mapa: 30 canteiros de flores, 18 pedras, 26 arbustos, 7 árvores, 4 pinheiros e 5 tocos (cerca de 167 mil triângulos no total, em seis chamadas de desenho).
+O cenário usa os modelos acima, em blocos de 16 m com um MultiMesh por modelo em cada bloco, e semente fixa por estágio. As peças baixas cobrem a terra que não é do jogador; as árvores ficam fora do retângulo do próximo estágio. A quantidade de cada peça por 100 m² está em `game/world/cenario.gd` (`MISTURAS`).
 
 | O que | Onde | Observações |
 | --- | --- | --- |
-| Ferramentas do personagem | `game/player/farmer.gd` | Enxada, foice e semente de formas simples, presas ao osso da mão direita do modelo |
+| Ferramentas do personagem | `game/player/ferramentas_do_fazendeiro.gd` | Enxada (cabo com corda na pega, virola e lâmina em trapézio com fio claro), foice (lâmina em meia-lua), saquinho de sementes de juta e regador com água saindo do crivo. Presas ao osso da mão direita do modelo (`farmer.gd`). Finais, não placeholders |
+| Golpe de enxada e pose de regar | `game/player/golpe_de_enxada.gd`, `game/player/pose_de_regar.gd` | Animações feitas no Godot por cima do clipe `parado` (SkeletonModifier3D que aponta os ossos dos braços e curva a coluna). O clipe `enxada` do Tripo continua sem uso |
 | Cerca | `game/world/cerca.gd` | Postes e tábuas, em dois MultiMesh. Segue o contorno da área do jogador |
 | Placas de terreno à venda | `game/testes/teste_inicio.gd` (`_atualizar_placas`) | Uma placa (ícone `placa` mais texto "À venda", moedas e nível) em cada terreno que dá para comprar |
 
@@ -82,8 +101,22 @@ O cenário usa os modelos acima, um MultiMesh por modelo, com semente fixa e só
 
 - Arquivo de desenho: [Ícones e botões do jogo de fazenda](https://www.figma.com/design/NmlxujVq2xa6IXinZ6Jcs5), no Figma, com um componente `icone/<nome>` por ícone.
 - Os 4 ícones novos (foice, deposito e placa) ainda não estão no arquivo do Figma. Existem só como SVG no repositório.
+- Fase 3: 5 ícones novos (roleta, trofeu, passe, coroa e video), no mesmo traço. Existem só como SVG no repositório.
+- Polimento: ícone `opcoes` (engrenagem amarela), no mesmo traço. Existe só como SVG no repositório.
 - Fonte no repositório: `assets/ui/icones/fonte/*.svg` (a pasta tem `.gdignore`, o Godot não importa). Os PNGs são esses SVGs renderizados a 2x.
 - Os botões não são imagem: o fundo creme com lábio e o verde da ferramenta em uso são feitos no Godot, em `ui/estilo.gd` e `ui/botao_de_icone.gd`.
+
+## Som e música
+
+Tudo gerado por código em `tools/gerar_sons.py` (senos, ruído e envelopes, com semente fixa): nada foi baixado nem gravado. São obra própria do projeto, liberados como CC0. Lista completa e licença em `assets/audio/LICENCAS.md`.
+
+| Arquivo | O que é |
+| --- | --- |
+| `assets/audio/efeitos/*.wav` | 17 efeitos curtos (mono, 22.050 Hz): clique, abrir, fechar, enxada, plantar, colher, moedas, comprar, nível, tique e prêmio da roleta, erro, expansão, colocar, recompensa, dica do tutorial e regar |
+| `assets/audio/musica/quintal.ogg` | Música do quintal: laço de 91 s em dó maior, 84 bpm, com pad, baixo, arpejo de marimba e melodia de kalimba |
+| `assets/audio/musica/ambiente.ogg` | Sons do campo: laço de 48 s com vento leve e passarinhos |
+
+Para mudar um som, mexa na função dele em `tools/gerar_sons.py`, rode o script e reimporte o projeto.
 
 ## Pendências
 

@@ -10,7 +10,7 @@ Como o Colheita Feliz é publicado, monitorado e recuperado. Tudo roda no GitHub
 | Aplicar migrações e funções no Supabase | GitHub Actions, à mão, com aprovação em produção | `.github/workflows/publicar-banco.yml` |
 | Backup diário do banco | GitHub Actions, criptografado com age | `.github/workflows/backup-banco.yml` |
 | Monitor de hora em hora | GitHub Actions, abre issue `alerta-producao` | `.github/workflows/monitor.yml`, `tools/monitor.py` |
-| Erros e eventos do cliente | Jogo → `registrar_erros` / `registrar_eventos` → esquema `operacao` | `services/telemetria.gd`, `supabase/migrations/20261204020000_operacao.sql` |
+| Erros e eventos do cliente | Jogo → `registrar_erros` / `registrar_eventos` → esquema `operacao` | `services/telemetria.gd`, `supabase/migrations/20261204020001_operacao.sql` |
 | Funil, retenção e painel | Views do esquema `analise`, lidas no SQL Editor | `supabase/analise/painel.sql`, `supabase/analise/roleta_e_compras.sql` |
 
 ## Ambientes

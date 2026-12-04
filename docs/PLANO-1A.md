@@ -101,7 +101,7 @@ Cenoura, alface, tomate, morango e abóbora têm só o modelo maduro. Broto e jo
 
 ## Números provisórios
 
-Todos em `data/`, escolhidos pelo Claude e ainda não confirmados pelo Vitor: ver a seção "Números provisórios" de `docs/DECISOES.md`.
+Todos em `data/`, escolhidos pelo Claude e ainda não confirmados pelo Vitor: ver `docs/ECONOMIA.md`.
 
 ## Pendências
 
