@@ -2,13 +2,19 @@ class_name Farmer
 extends Node3D
 ## O fazendeiro: o modelo do Tripo (assets/models/personagem/fazendeiro.glb),
 ## com esqueleto mixamo e seis animações (parado, andar, enxada, plantar,
-## colher e carregar). As ferramentas (enxada, foice e a semente) ficam presas
-## à mão direita e só aparecem na ação que as usa.
+## colher e carregar). As ferramentas (enxada, foice, saquinho de sementes e
+## regador, de FerramentasDoFazendeiro) ficam presas à mão direita e só
+## aparecem na ação que as usa.
+##
+## Preparar a terra tem animação própria, feita no Godot (GolpeDeEnxada): o
+## golpe de enxada por cima do clipe "parado". Regar também (PoseDeRegar).
 ##
 ## Segue um caminho de pontos e avisa quando chega, ou anda na direção que o
 ## teclado manda.
 
 signal chegou
+## A lâmina da enxada bateu no chão (para o som e a terra espirrando).
+signal golpe_de_enxada
 
 const MODELO: PackedScene = preload("res://assets/models/personagem/fazendeiro.glb")
 const SHADER_COR: Shader = preload("res://shaders/toon_cor.gdshader")
@@ -24,12 +30,16 @@ const OSSO_DA_MAO := "mixamorig_RightHand"
 ## para -y; o osso aponta +y para fora da mão (a mão do modelo não tem dedos
 ## separados), então a ferramenta sai da mão como continuação do braço.
 const GIRO_DA_FERRAMENTA := Vector3(PI, 0.0, 0.0)
+## Giro de cada ferramenta em volta do próprio cabo, para a lâmina da enxada
+## ficar virada para o chão no golpe e a da foice para a frente.
+const GIRO_NA_MAO := {"enxada": PI * 0.5, "foice": 0.0, "semente": 0.0, "regador": PI}
+## A semente e o regador são pequenos perto do resto: crescem um pouco na mão
+## para a câmera do jogo, que fica longe, conseguir mostrar.
+const ESCALA_NA_MAO := {"semente": 1.4, "regador": 1.8}
+## O regador vai inclinado para a frente, com o bico para baixo.
+const INCLINACAO_NA_MAO := {"regador": 1.55}
 ## As ferramentas no tamanho do personagem chibi.
 const TAMANHO_DA_FERRAMENTA := 0.85
-
-const COR_CABO := Color(0.62, 0.42, 0.25)
-const COR_METAL := Color(0.80, 0.84, 0.87)
-const COR_SEMENTE := Color(0.93, 0.80, 0.45)
 
 ## Ação de cada tipo de ordem da cena -> animação.
 const ANIMACOES := {
@@ -38,12 +48,14 @@ const ANIMACOES := {
 	"colher": "foice",
 	"mover": "carregar",
 	"excluir": "carregar",
+	"ajudar": "regar",
 }
 ## Nome da animação do jogo -> clipe do modelo.
 const CLIPES := {
 	"parado": "parado",
 	"andando": "andar",
-	"enxada": "plantar",
+	"enxada": "parado",
+	"regar": "parado",
 	"plantar": "plantar",
 	"foice": "colher",
 	"carregar": "carregar",
@@ -51,8 +63,9 @@ const CLIPES := {
 ## Segundo do clipe em que cada animação do jogo começa. As ações duram até
 ## 1,5 s e os clipes do modelo têm de 6 a 20 s, então cada ação mostra só o
 ## trecho que combina com ela. O clipe "enxada" do modelo fica sem uso: nele
-## o personagem trabalha deitado no chão.
-const INICIO := {"enxada": 3.9, "carregar": 5.0}
+## o personagem trabalha deitado no chão. A enxada e o regador tocam o
+## "parado" por baixo da pose feita no Godot.
+const INICIO := {"carregar": 5.0}
 ## Velocidade de cada clipe. O andar acompanha os 3 m/s do movimento.
 const RITMO := {"andar": 1.6, "enxada": 1.3, "plantar": 1.2, "colher": 1.2, "carregar": 1.2}
 
@@ -74,6 +87,7 @@ var trabalhando: bool:
 		if not valor:
 			_animacao = ""
 			_mostrar_ferramenta("")
+			_ligar_poses()
 		elif _animacao == "":
 			trabalhar("")
 
@@ -84,6 +98,8 @@ var _modelo: Node3D
 var _tocador: AnimationPlayer
 var _clipe_atual := ""
 var _ferramentas: Dictionary = {}
+var _golpe: GolpeDeEnxada
+var _rega: PoseDeRegar
 
 
 func _init() -> void:
@@ -102,6 +118,7 @@ func _init() -> void:
 	_tocador = _modelo.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	_preparar_clipes()
 	_montar_ferramentas()
+	_montar_poses()
 
 
 func _ready() -> void:
@@ -159,13 +176,16 @@ func trabalhar(tipo: String) -> void:
 			_mostrar_ferramenta("foice")
 		"plantar":
 			_mostrar_ferramenta("semente")
+		"regar":
+			_mostrar_ferramenta("regador")
 		_:
 			_mostrar_ferramenta("")
+	_ligar_poses()
 	_tocar(_animacao, true)
 
 
 ## Nome da animação em curso: "parado", "andando", "enxada", "plantar",
-## "foice" ou "carregar".
+## "foice", "regar" ou "carregar".
 func animacao_atual() -> String:
 	if _animacao != "":
 		return _animacao
@@ -261,6 +281,10 @@ func _tocar(nome: String, do_inicio: bool = false) -> void:
 func _mostrar_ferramenta(nome: String) -> void:
 	for chave: String in _ferramentas:
 		(_ferramentas[chave] as Node3D).visible = chave == nome
+	if _ferramentas.has("regador"):
+		var agua := (_ferramentas["regador"] as Node3D).find_child("Agua", true, false) as CPUParticles3D
+		if agua != null:
+			agua.emitting = nome == "regador"
 
 
 # --- Montagem ---
@@ -280,56 +304,31 @@ func _montar_ferramentas() -> void:
 	suporte.scale = Vector3.ONE * TAMANHO_DA_FERRAMENTA / ALTURA
 	suporte.rotation = GIRO_DA_FERRAMENTA
 	mao.add_child(suporte)
-
-	var enxada := Node3D.new()
-	enxada.name = "Enxada"
-	suporte.add_child(enxada)
-	var cabo := CylinderMesh.new()
-	cabo.top_radius = 0.022
-	cabo.bottom_radius = 0.022
-	cabo.height = 0.85
-	_adicionar(cabo, Vector3(0.0, -0.22, 0.0), COR_CABO, enxada)
-	var lamina := BoxMesh.new()
-	lamina.size = Vector3(0.2, 0.04, 0.17)
-	_adicionar(lamina, Vector3(0.0, -0.64, 0.08), COR_METAL, enxada)
-	_ferramentas["enxada"] = enxada
-
-	var foice := Node3D.new()
-	foice.name = "Foice"
-	suporte.add_child(foice)
-	var punho := CylinderMesh.new()
-	punho.top_radius = 0.025
-	punho.bottom_radius = 0.025
-	punho.height = 0.26
-	_adicionar(punho, Vector3(0.0, -0.08, 0.0), COR_CABO, foice)
-	# A lâmina curva é feita de três pedaços retos, em arco.
-	var pedaco := BoxMesh.new()
-	pedaco.size = Vector3(0.17, 0.06, 0.02)
-	for i in 3:
-		var angulo := deg_to_rad(20.0 + 42.0 * i)
-		var peca := _adicionar(pedaco, Vector3(-0.08 - sin(angulo) * 0.14 + 0.04, -0.24 - (1.0 - cos(angulo)) * 0.14, 0.0), COR_METAL, foice)
-		peca.rotation.z = angulo
-	_ferramentas["foice"] = foice
-
-	var semente := Node3D.new()
-	semente.name = "Semente"
-	suporte.add_child(semente)
-	var grao := SphereMesh.new()
-	grao.radius = 0.05
-	grao.height = 0.1
-	_adicionar(grao, Vector3(0.0, -0.04, 0.0), COR_SEMENTE, semente)
-	_ferramentas["semente"] = semente
-
+	for nome: String in ["enxada", "foice", "semente", "regador"]:
+		var ferramenta := FerramentasDoFazendeiro.criar(nome)
+		ferramenta.rotation = Vector3(float(INCLINACAO_NA_MAO.get(nome, 0.0)), float(GIRO_NA_MAO.get(nome, 0.0)), 0.0)
+		ferramenta.scale = Vector3.ONE * float(ESCALA_NA_MAO.get(nome, 1.0))
+		suporte.add_child(ferramenta)
+		_ferramentas[nome] = ferramenta
 	_mostrar_ferramenta("")
 
 
-func _adicionar(malha: Mesh, posicao: Vector3, cor: Color, pai: Node3D) -> MeshInstance3D:
-	var material := ShaderMaterial.new()
-	material.shader = SHADER_COR
-	material.set_shader_parameter("cor", cor)
-	var peca := MeshInstance3D.new()
-	peca.mesh = malha
-	peca.position = posicao
-	peca.material_override = material
-	pai.add_child(peca)
-	return peca
+## As poses feitas no Godot, aplicadas por cima do clipe que estiver tocando.
+func _montar_poses() -> void:
+	var esqueleto := _modelo.find_child("Skeleton3D", true, false) as Skeleton3D
+	if esqueleto == null:
+		return
+	_golpe = GolpeDeEnxada.new()
+	_golpe.name = "GolpeDeEnxada"
+	_golpe.golpeou.connect(func() -> void: golpe_de_enxada.emit())
+	esqueleto.add_child(_golpe)
+	_rega = PoseDeRegar.new()
+	_rega.name = "PoseDeRegar"
+	esqueleto.add_child(_rega)
+
+
+func _ligar_poses() -> void:
+	if _golpe != null:
+		_golpe.ativo = _animacao == "enxada"
+	if _rega != null:
+		_rega.ativo = _animacao == "regar"

@@ -191,6 +191,7 @@ func girar_ate(indice: int) -> void:
 	var tween := create_tween()
 	tween.tween_method(_definir_angulo, _angulo, destino, 3.2).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	await tween.finished
+	Som.tocar("roleta_premio")
 
 
 ## O anúncio simulado: um aviso com contagem, sem botão de pular. Devolve
@@ -348,6 +349,11 @@ func _porcentagem(valor: float) -> String:
 
 
 func _definir_angulo(valor: float) -> void:
+	# Um tique a cada fatia que passa pelo ponteiro.
+	var quantos := maxi(1, (_dados.get("premios", []) as Array).size())
+	var fatia := TAU / quantos
+	if floori(valor / fatia) != floori(_angulo / fatia):
+		Som.tocar("roleta_tique")
 	_angulo = valor
 	_roda.queue_redraw()
 
