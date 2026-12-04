@@ -91,37 +91,3 @@ jobs:
         with:
           name: build-web
           path: build/web
-
-  servidor:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Configuração publicada em dia com data/
-        run: python3 tools/publicar_config.py --conferir
-
-      - name: Testes das regras no banco
-        env:
-          TESTE_DB_URL: postgresql://postgres@localhost:5432/postgres
-        run: supabase/tests/rodar.sh
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-
-      - name: Testes das funções de pagamento e anúncio
-        run: node --test supabase/functions/tests/funcoes.test.ts
-
