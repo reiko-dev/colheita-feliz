@@ -73,6 +73,7 @@ Ferramentas da barra: Terra (pá), Plantar, Colher (foice), Mover e Excluir. Cad
 - `shaders/planta_toon.gdshader`: luz em duas faixas, saturação e vento no vértice. O caule e as espigas ficam quase parados e só as folhas batem, guiadas por uma máscara gravada em cada modelo.
 - `tools/gerar_mascara_vento.py`: grava essa máscara no GLB (precisa de Python com numpy e Pillow).
 - `shaders/solo_e_grama.gdshader`: chão único com grama e terra. Os tiles ficam no nível do chão e se unem aos vizinhos, sem borda entre eles. Fora dos terrenos do jogador o chão fica sem cor.
+- Operação em produção (publicar a Web, aplicar migrações, backup, monitor, erros e analytics): `docs/OPERACAO.md`.
 - `docs/`: o plano da fase, as decisões técnicas, o que ainda é simulado e as medições de performance.
 
 ## Estrutura

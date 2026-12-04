@@ -1,0 +1,118 @@
+name: Publicar Web
+
+# main  -> ambiente "dev" (prévia)
+# tag v* -> ambiente "producao" (o GitHub pede a aprovação do Vitor antes)
+# Manual: Actions > Publicar Web > Run workflow, escolhendo o ambiente.
+#
+# Onde publica vem da variável WEB_HOSPEDAGEM do ambiente: "github" publica
+# no GitHub Pages (um site por repositório, então só um ambiente pode ter
+# "github"); vazia só gera o build, como artefato. O Cloudflare Pages não
+# serve: o index.wasm do Godot tem ~40 MB e o limite dele é 25 MiB por
+# arquivo. Ver docs/OPERACAO.md.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      ambiente:
+        description: Ambiente
+        type: choice
+        options: [dev, producao]
+        default: dev
+
+concurrency:
+  group: publicar-web-${{ github.event.inputs.ambiente || (startsWith(github.ref, 'refs/tags/') && 'producao' || 'dev') }}
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: 4.7.2
+  GODOT_RELEASE: 4.7.2-stable
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ github.event.inputs.ambiente || (startsWith(github.ref, 'refs/tags/') && 'producao' || 'dev') }}
+    permissions:
+      contents: read
+    outputs:
+      hospedagem: ${{ vars.WEB_HOSPEDAGEM }}
+    env:
+      AMBIENTE: ${{ github.event.inputs.ambiente || (startsWith(github.ref, 'refs/tags/') && 'producao' || 'dev') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache do Godot e dos modelos de export
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_RELEASE }}-web
+
+      - name: Baixar o Godot e os modelos de export
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          base=https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}
+          curl -sSL -o godot.zip ${base}/Godot_v${GODOT_RELEASE}_linux.x86_64.zip
+          unzip -q godot.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_RELEASE}_linux.x86_64 ~/godot/godot
+          curl -sSL -o modelos.tpz ${base}/Godot_v${GODOT_RELEASE}_export_templates.tpz
+          unzip -q -j modelos.tpz 'templates/web_*' 'templates/version.txt' \
+            -d ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          rm godot.zip modelos.tpz
+
+      - name: Configuração do ambiente (servidor, versão e commit)
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_CHAVE_PUBLICA: ${{ vars.SUPABASE_CHAVE_PUBLICA }}
+        run: python3 tools/configurar_build.py --ambiente "$AMBIENTE"
+
+      - name: Importar o projeto
+        run: ~/godot/godot --headless --path . --import
+
+      - name: Testes das regras e da telemetria
+        run: |
+          ~/godot/godot --headless --path . -s tests/run_tests.gd
+          ~/godot/godot --headless --path . -s tests/telemetria.gd
+
+      - name: Build Web
+        run: |
+          mkdir -p build/web
+          ~/godot/godot --headless --path . --export-release "Web" build/web/index.html
+          cp data/build.json build/web/versao.json
+          du -sh build/web
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-${{ env.AMBIENTE }}
+          path: build/web
+          retention-days: 14
+
+      - name: Preparar o GitHub Pages
+        if: vars.WEB_HOSPEDAGEM == 'github'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  github-pages:
+    # O GitHub Pages tem um site só por repositório: ligue WEB_HOSPEDAGEM=github
+    # em produção (ou em dev, enquanto não há produção).
+    needs: build
+    if: needs.build.outputs.hospedagem == 'github'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - id: publicar
+        uses: actions/deploy-pages@v4

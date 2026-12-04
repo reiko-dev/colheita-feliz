@@ -340,6 +340,9 @@ func _abrir_servidor(argumentos: PackedStringArray) -> void:
 		servidor = ServidorSupabase.new(config)
 		servidor.name = "Servidor"
 		add_child(servidor)
+		var telemetria := get_node_or_null("/root/Telemetria")
+		if telemetria != null:
+			telemetria.conectar(servidor)
 	_sinc = Sincronizador.new()
 	_sinc.name = "Sincronizador"
 	_sinc.servidor = servidor

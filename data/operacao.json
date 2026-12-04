@@ -1,0 +1,5 @@
+{
+	"analytics": true,
+	"erros": true,
+	"envio_a_cada_s": 30
+}

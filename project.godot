@@ -12,8 +12,13 @@ config_version=5
 
 config/name="Colheita Feliz"
 config/description="Fazenda casual 3D para Web e Android."
+config/version="0.1.0"
 run/main_scene="res://game/testes/teste_inicio.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[autoload]
+
+Telemetria="*res://services/telemetria.gd"
 
 [display]
 

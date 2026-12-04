@@ -1,0 +1,88 @@
+name: Publicar banco
+
+# Aplica as migrações de supabase/migrations (e publica as funções de borda,
+# quando existirem) no Supabase de um ambiente. Só roda à mão:
+# Actions > Publicar banco > Run workflow.
+#
+# - "simular" (padrão) mostra o que seria aplicado, sem mudar nada.
+# - Em produção, o GitHub pede a aprovação do Vitor (ambiente "producao") e
+#   um backup criptografado é feito antes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ambiente:
+        description: Ambiente
+        type: choice
+        options: [dev, producao]
+        default: dev
+      simular:
+        description: Só mostrar o que seria aplicado
+        type: boolean
+        default: true
+
+concurrency:
+  group: publicar-banco-${{ inputs.ambiente }}
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: inputs.ambiente == 'producao' && !inputs.simular
+    uses: ./.github/workflows/backup-banco.yml
+    with:
+      motivo: antes-da-migracao
+    secrets: inherit
+
+  publicar:
+    needs: backup
+    # Roda também quando o backup foi pulado (dev ou simulação), mas não
+    # quando ele falhou.
+    if: always() && (needs.backup.result == 'success' || needs.backup.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.ambiente }}
+    permissions:
+      contents: read
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir a configuração
+        run: |
+          for nome in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF; do
+            if [ -z "${!nome}" ]; then
+              echo "Falta $nome no ambiente '${{ inputs.ambiente }}'. Ver docs/OPERACAO.md."
+              exit 1
+            fi
+          done
+
+      - name: A configuração de data/ está publicada nas migrações
+        run: python3 tools/publicar_config.py --conferir
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Ligar ao projeto
+        run: supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+
+      - name: O que falta aplicar
+        run: |
+          supabase migration list --password "$SUPABASE_DB_PASSWORD" | tee -a "$GITHUB_STEP_SUMMARY"
+          supabase db push --dry-run --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Aplicar as migrações
+        if: ${{ !inputs.simular }}
+        run: supabase db push --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Publicar as funções de borda
+        if: ${{ !inputs.simular && hashFiles('supabase/functions/*/index.ts') != '' }}
+        run: |
+          for pasta in supabase/functions/*/; do
+            nome=$(basename "$pasta")
+            case "$nome" in _shared|tests) continue ;; esac
+            supabase functions deploy "$nome" --project-ref "$SUPABASE_PROJECT_REF"
+          done

@@ -1,0 +1,84 @@
+name: Backup do banco
+
+# Backup diário do Supabase de produção, criptografado. O plano grátis do
+# Supabase não guarda backup que dê para baixar, então este é o backup.
+#
+# - Formato oficial do Supabase CLI: roles.sql, schema.sql e data.sql, que
+#   restauram num projeto novo (docs/OPERACAO.md, "Restaurar um backup").
+# - Criptografado com age para a chave pública BACKUP_AGE_DESTINATARIO: o
+#   repositório é público e qualquer pessoa logada baixa artefatos. Só quem tem
+#   a chave privada (o Vitor, fora do GitHub) abre o arquivo.
+# - Fica 30 dias como artefato do workflow. Também roda antes de cada
+#   migração em produção (Publicar banco).
+
+on:
+  schedule:
+    - cron: '17 6 * * *'   # 03:17 em Brasília
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      motivo:
+        type: string
+        default: antes-da-migracao
+
+concurrency:
+  group: backup-banco
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: operacao
+    permissions:
+      contents: read
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_AGE_DESTINATARIO: ${{ vars.BACKUP_AGE_DESTINATARIO }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir a configuração
+        id: conf
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_AGE_DESTINATARIO" ]; then
+            echo "Backup não configurado (SUPABASE_DB_URL e BACKUP_AGE_DESTINATARIO no ambiente 'operacao'). Ver docs/OPERACAO.md." >> "$GITHUB_STEP_SUMMARY"
+            echo "pular=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: supabase/setup-cli@v1
+        if: steps.conf.outputs.pular != '1'
+        with:
+          version: latest
+
+      - name: Gerar o dump
+        if: steps.conf.outputs.pular != '1'
+        run: |
+          mkdir -p dump
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f dump/roles.sql --role-only
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f dump/schema.sql
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f dump/data.sql --use-copy --data-only
+          git rev-parse HEAD > dump/commit.txt
+          ls supabase/migrations > dump/migracoes.txt
+
+      - name: Conferir o dump
+        if: steps.conf.outputs.pular != '1'
+        run: bash tools/conferir_backup.sh dump
+
+      - name: Criptografar
+        if: steps.conf.outputs.pular != '1'
+        run: |
+          sudo apt-get install -y -qq age >/dev/null
+          nome="colheita-feliz-$(date -u +%Y%m%d-%H%M%S)-${{ inputs.motivo || 'diario' }}"
+          tar -C dump -czf - . | age -r "$BACKUP_AGE_DESTINATARIO" -o "${nome}.tar.gz.age"
+          rm -rf dump
+          echo "NOME=${nome}" >> "$GITHUB_ENV"
+          ls -la "${nome}.tar.gz.age" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.conf.outputs.pular != '1'
+        with:
+          name: ${{ env.NOME }}
+          path: ${{ env.NOME }}.tar.gz.age
+          retention-days: 30
+          if-no-files-found: error
