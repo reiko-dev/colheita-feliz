@@ -69,6 +69,49 @@ func fotografar(cultura: Dictionary, progressos: Array, lado_px: int = 256) -> A
 	return fotos
 
 
+## Foto de uma construção ou decoração (item de data/construcoes.json), ou
+## nulo se o item não tem modelo.
+func fotografar_objeto(dados: Dictionary, lado_px: int = 256) -> Texture2D:
+	var caminho := String(dados.get("modelo", ""))
+	if caminho == "" or not ResourceLoader.exists(caminho):
+		return null
+	var palco := SubViewport.new()
+	palco.own_world_3d = true
+	palco.transparent_bg = true
+	palco.size = Vector2i(lado_px, lado_px)
+	palco.msaa_3d = Viewport.MSAA_4X
+	palco.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(palco)
+
+	var ambiente := Environment.new()
+	ambiente.background_mode = Environment.BG_CLEAR_COLOR
+	ambiente.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	ambiente.ambient_light_color = Color(0.62, 0.68, 0.92)
+	ambiente.ambient_light_energy = 0.5
+	var sol := DirectionalLight3D.new()
+	sol.light_color = Color(1.0, 0.92, 0.78)
+	sol.light_energy = 1.15
+	sol.rotation_degrees = Vector3(-42.0, 25.0, 0.0)
+	palco.add_child(sol)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.environment = ambiente
+	camera.near = 0.1
+	camera.far = 50.0
+	palco.add_child(camera)
+
+	var tamanho: Vector3 = ModeloGlb.carregar(caminho)["tamanho"]
+	palco.add_child(ModeloGlb.instanciar(caminho, 1.0))
+	var alvo := Vector3(0.0, 0.5, 0.0)
+	camera.size = maxf(1.0, maxf(tamanho.x, tamanho.z) * 0.9) * 1.3
+	camera.look_at_from_position(alvo + DIRECAO_DA_CAMERA.normalized() * 10.0, alvo, Vector3.UP)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var foto := ImageTexture.create_from_image(palco.get_texture().get_image())
+	palco.queue_free()
+	return foto
+
+
 func _largura(cultura: Dictionary, progresso: float) -> float:
 	var fases: Array = cultura.get("fases", [])
 	if fases.is_empty():

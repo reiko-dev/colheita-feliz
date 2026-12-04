@@ -12,7 +12,8 @@
 		"semente_varias": "%d sementes",
 		"segundos": "%d s",
 		"minutos_curto": "%d min",
-		"horas": "%d h"
+		"horas": "%d h",
+		"dias": "%d dias"
 	},
 	"ferramentas": {
 		"andar": "Andar",
@@ -28,7 +29,8 @@
 		"colher_tudo": "Colher tudo",
 		"colher_tudo_contagem": "Colher tudo (%d)",
 		"colher_tudo_dica": "Colhe todos os tiles prontos, um depois do outro",
-		"amigos": "Amigos"
+		"amigos": "Amigos",
+		"missoes": "Missões"
 	},
 	"camera": {
 		"aproximar": "Aproximar",
@@ -53,7 +55,8 @@
 	"nivel": {
 		"titulo": "Nível %d!",
 		"novidade_semente": "Novo na loja: semente de %s",
-		"novidade_terreno": "Agora dá para comprar um terreno vizinho"
+		"novidade_estagio": "Agora dá para comprar terra do estágio %s",
+		"novidade_item": "Novo na loja: %s"
 	},
 	"confirmacao": {
 		"cancelar": "Cancelar",
@@ -63,7 +66,10 @@
 		"excluir_texto_plantado": "O tile e %s que está nele somem de vez. Você não recebe nada de volta, e a casa fica livre.",
 		"terreno_titulo": "Comprar o %s?",
 		"terreno_texto": "Custa %s. Sua área cresce %d x %d casas e a cerca passa a contornar o terreno novo.",
-		"terreno_sim": "Comprar"
+		"terreno_sim": "Comprar",
+		"guardar_titulo": "Guardar %s?",
+		"guardar_texto": "O item sai do terreno e fica guardado. Para pôr de novo, abra a loja e toque em \"Pôr no terreno\". O que ele produziu e não foi recolhido se perde.",
+		"guardar_sim": "Guardar"
 	},
 	"avisos": {
 		"mover_sem_tile": "Toque num tile de terra para mover.",
@@ -83,7 +89,12 @@
 		"vendeu": "Vendeu %d por %s.",
 		"terreno_consulta": "%s: %s, nível %d. %s",
 		"terreno_comprado": "O %s agora é seu. Já dá para preparar terra nele.",
-		"so_com_conexao": "Isto precisa de conexão."
+		"so_com_conexao": "Isto precisa de conexão.",
+		"objeto_tocado": "%s. Use o Mover para mudar de lugar ou o Excluir para guardar.",
+		"objeto_guardado": "%s foi para os guardados.",
+		"producao_recolhida": "Recolheu %d %s: +%s e +%d XP.",
+		"ferramenta_comprada": "%s comprada. Já está valendo.",
+		"premio": "Recompensa: +%s e +%d XP."
 	},
 	"recusas": {
 		"fila_no_lugar": "Tem uma casa da fila nesse lugar.",
@@ -109,7 +120,21 @@
 		"nivel_baixo": "Isso libera no nível %d.",
 		"ainda_crescendo": "%s ainda está crescendo. Faltam %d s.",
 		"a_planta": "A planta",
-		"generica": "Não deu para fazer isso agora."
+		"generica": "Não deu para fazer isso agora.",
+		"objeto_nessa_casa": "Tem uma construção nessa casa.",
+		"objeto_sem_espaco": "Aqui não cabe: as casas precisam estar livres, sem terra e sem outra construção.",
+		"objeto_nao_cabe": "Isso só pode ficar dentro da sua área.",
+		"terreno_distante": "Só dá para comprar o que encosta na sua área.",
+		"terreno_ja_comprado": "Essa terra já é sua.",
+		"fora_do_mapa": "Aqui não tem terra à venda.",
+		"limite_atingido": "Você já tem o máximo desse item (%d).",
+		"sem_objeto": "Você não tem esse item guardado.",
+		"nada_a_coletar": "Não tem nada para recolher aqui.",
+		"nada_a_coletar_falta": "Ainda não tem nada para recolher. Falta %s.",
+		"ja_tem": "Você já tem essa ferramenta.",
+		"missao_incompleta": "Essa missão ainda não foi cumprida.",
+		"ja_resgatada": "Essa recompensa já foi resgatada.",
+		"missao_vencida": "Essa missão já saiu da lista."
 	},
 	"dicas": {
 		"terra": "Toque numa casa livre para preparar a terra.",
@@ -134,7 +159,14 @@
 		"venda_tudo": "Vendeu tudo do depósito (%d)",
 		"tile": "Preparou um tile de terra",
 		"melhoria": "Melhorou o depósito para o nível %d",
-		"expansao": "Comprou o %s"
+		"expansao": "Comprou o %s",
+		"casa": "Comprou uma casa de terreno",
+		"objeto": "Comprou %s",
+		"ferramenta": "Comprou %s",
+		"producao": "Recolheu %d do %s",
+		"missao": "Recompensa de missão",
+		"conquista": "Recompensa de conquista",
+		"meta": "Recompensa da meta da semana"
 	},
 	"terreno": {
 		"placa": "À venda\n%d moedas · nível %d"
@@ -164,7 +196,6 @@
 	},
 	"loja": {
 		"titulo": "Feirinha",
-		"aba_sem_itens": "Esta aba usa a mesma grade. Os itens chegam nas próximas fases.",
 		"filtro_vazio": "Ainda não tem semente de %s.",
 		"nivel_minimo": "Nível %d",
 		"colhe": "Colhe %d",
@@ -181,7 +212,31 @@
 		"atalho": "×%d",
 		"libera_no_nivel": "Libera no nível %d",
 		"faltam": "Faltam %s",
-		"comprar_por": "Comprar por %d"
+		"comprar_por": "Comprar por %d",
+		"aba_vazia": "Nada por aqui ainda.",
+		"escolha_item": "Escolha um item para ver os detalhes.",
+		"categoria_construcao": "Construção",
+		"categoria_decoracao": "Decoração",
+		"categoria_ferramenta": "Ferramenta",
+		"categoria_casa": "Casa por casa",
+		"descricao_decoracao": "Enfeita o terreno. Dá para mover, girar e guardar quando quiser.",
+		"ocupa": "Ocupa",
+		"casas_lado": "%d x %d casas",
+		"voce_tem": "Você tem",
+		"de_limite": "%d de %d",
+		"selo_tem": "Você tem %d",
+		"selo_comprada": "Você já tem",
+		"por_no_terreno": "Pôr no terreno (%d guardados)",
+		"limite": "Máximo de %d",
+		"casa_nome": "Uma casa de terreno",
+		"casa_descricao": "Compre casa por casa, sempre encostada na sua área. O preço sobe um pouco a cada casa comprada.",
+		"casa_botao": "Escolher no terreno",
+		"sua_area": "Sua área",
+		"casas": "%d casas",
+		"estagio": "Estágio",
+		"tamanho": "Tamanho",
+		"casas_novas": "Casas novas",
+		"bloco_descricao": "O bloco inteiro de uma vez, %d%% mais barato que casa por casa."
 	},
 	"amigos": {
 		"titulo": "Amigos",
@@ -260,7 +315,10 @@
 		"presente_desconhecido": "Esse presente não existe mais.",
 		"presente_ja_recebido": "Você já recebeu esse presente.",
 		"cultura_desconhecida": "Essa semente não existe.",
-		"outro": "O servidor não aceitou. Tente de novo."
+		"outro": "O servidor não aceitou. Tente de novo.",
+		"contribuicao_baixa": "Você ainda não colheu o mínimo da semana para resgatar.",
+		"missao_incompleta": "A meta ainda não foi alcançada.",
+		"ja_resgatada": "Você já resgatou a meta desta semana."
 	},
 	"conta": {
 		"sem_vinculo": "Conta só deste aparelho. Vincule para não perder a fazenda.",
@@ -307,5 +365,40 @@
 			"outro": "Não deu certo. Tente de novo.",
 			"google_sem_conta": "Esse Google ainda não tem fazenda. Volte e use \"Vincular Google\" para guardar a fazenda deste aparelho nele."
 		}
+	},
+	"edicao": {
+		"por": "Toque onde %s vai ficar.",
+		"casa": "Toque numa casa vizinha da sua área para comprar. A próxima custa %s.",
+		"girar": "Girar",
+		"girar_dica": "Gira um quarto de volta (tecla R)",
+		"guardar": "Guardar",
+		"guardar_dica": "Tira do terreno e deixa guardado",
+		"sair": "Pronto"
+	},
+	"missoes": {
+		"titulo": "Missões",
+		"aba_diaria": "Diárias",
+		"aba_semanal": "Semanais",
+		"aba_mensal": "Mensais",
+		"aba_conquistas": "Conquistas",
+		"aba_meta": "Meta da semana",
+		"renova_em": "Novas missões em %s.",
+		"sub_conquistas": "As conquistas não vencem. Cada marco dá uma recompensa.",
+		"sub_meta": "Você e seus amigos somam o que colhem na semana.",
+		"vazio": "Nenhuma missão por aqui agora.",
+		"resgatar": "Resgatar",
+		"resgatada": "Resgatada",
+		"em_andamento": "Em andamento",
+		"xp": "+%d XP",
+		"conquista_titulo": "%s (%d de %d)",
+		"conquista_completa": "Todos os marcos resgatados.",
+		"meta_carregando": "Buscando a meta da semana...",
+		"meta_sem_conexao": "A meta da semana precisa de conexão.",
+		"meta_detalhe": "Participantes: %d. Você colheu %d (mínimo para resgatar: %d).",
+		"meta_sem_amigos": "Nenhum amigo colheu nesta semana ainda. Cada amigo que colhe aumenta a meta e a recompensa.",
+		"meta_quem_ajudou": "Quem já colheu nesta semana",
+		"meta_voce": "Você",
+		"meta_sem_apelido": "Amigo sem apelido",
+		"meta_unidades": "%d colhidos"
 	}
 }

@@ -136,7 +136,8 @@ as $$
 		(select string_agg(to_jsonb(t)::text, ',' order by t.jogador_id) from public.sessoes t),
 		(select string_agg(to_jsonb(t)::text, ',' order by t.id) from public.amizades t),
 		(select string_agg(to_jsonb(t)::text, ',' order by t.id) from public.ajudas t),
-		(select string_agg(to_jsonb(t)::text, ',' order by t.id) from public.presentes t)
+		(select string_agg(to_jsonb(t)::text, ',' order by t.id) from public.presentes t),
+		(select string_agg(to_jsonb(t)::text, ',' order by t.jogador_id, t.semana) from public.contribuicoes t)
 	));
 $$;
 

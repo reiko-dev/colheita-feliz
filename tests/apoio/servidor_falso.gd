@@ -35,6 +35,13 @@ var contas_por_email: Dictionary = {}
 var conta_do_google: Dictionary = {}
 var _codigo_pedido: Dictionary = {}
 
+## A meta da semana, no formato de `meta_coletiva` no banco. Os testes mudam
+## "total" para fingir o que os amigos colheram.
+var meta := {
+	"semana": 1, "fim": 0, "agora": 0, "alvo": 600, "total": 0, "minha": 0, "minimo": 100,
+	"participantes": 1, "amigos": [], "moedas": 300, "xp": 80, "resgatada": false,
+}
+
 ## Nome de cada função chamada, na ordem.
 var chamadas: Array[String] = []
 ## Ids de operação aplicados de verdade (sem contar as repetições).
@@ -66,6 +73,8 @@ func chamar(funcao: String, parametros: Dictionary = {}) -> Dictionary:
 
 
 func estado() -> Dictionary:
+	# Como no banco: quem pede o estado já recebe as missões do período.
+	fazenda.renovar_missoes(agora())
 	return {
 		"versao": 1,
 		"salvo_em": agora(),
@@ -97,6 +106,8 @@ func _atender(funcao: String, parametros: Dictionary) -> Variant:
 			save_local_migrado = true
 			revisao += 1
 			return {"ok": true, "estado": estado()}
+		"meta_coletiva":
+			return _situacao_da_meta()
 		"salvar_sessao":
 			sessao = parametros.get("p_dados", {})
 			return {"ok": true}
@@ -138,7 +149,9 @@ func _aplicar(id_op: String, tipo: String, dados: Dictionary) -> Dictionary:
 		return repetido
 	# O id vai vazio para as regras: quem cuida de repetição aqui é o livro.
 	var resultado: Dictionary
-	if tipo in ["ajudar", "enviar_presente", "receber_presente"]:
+	if tipo == "resgatar_meta":
+		resultado = _resgatar_meta()
+	elif tipo in ["ajudar", "enviar_presente", "receber_presente"]:
 		resultado = mundo.operacao(self.id, tipo, dados) if mundo != null else {"ok": false, "motivo": "operacao_desconhecida"}
 	else:
 		resultado = Operacoes.aplicar(fazenda, tipo, dados, agora())
@@ -147,6 +160,29 @@ func _aplicar(id_op: String, tipo: String, dados: Dictionary) -> Dictionary:
 		aplicadas.append(id_op)
 		revisao += 1
 	return resultado
+
+
+func _situacao_da_meta() -> Dictionary:
+	var situacao := meta.duplicate(true)
+	situacao["ok"] = true
+	situacao["agora"] = agora()
+	situacao["fim"] = agora() + 86400.0
+	situacao["pode_resgatar"] = not bool(meta["resgatada"]) and int(meta["total"]) >= int(meta["alvo"]) and int(meta["minha"]) >= int(meta["minimo"])
+	return situacao
+
+
+func _resgatar_meta() -> Dictionary:
+	if bool(meta["resgatada"]):
+		return {"ok": false, "motivo": "ja_resgatada"}
+	if int(meta["total"]) < int(meta["alvo"]):
+		return {"ok": false, "motivo": "missao_incompleta"}
+	if int(meta["minha"]) < int(meta["minimo"]):
+		return {"ok": false, "motivo": "contribuicao_baixa"}
+	meta["resgatada"] = true
+	var estado_atual := fazenda.para_dicionario()
+	estado_atual["moedas"] = int(estado_atual["moedas"]) + int(meta["moedas"])
+	fazenda.carregar(estado_atual)
+	return {"ok": true, "moedas": int(meta["moedas"]), "xp": int(meta["xp"]), "niveis_ganhos": 0}
 
 
 # --- Conta ---

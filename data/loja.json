@@ -1,13 +1,68 @@
 {
-	"abas": ["Destaques", "Sementes", "Animais", "Árvores", "Construções", "Decoração", "Veículos", "Melhorias"],
+	"abas": [
+		"Sementes",
+		"Construções",
+		"Decoração",
+		"Expansões",
+		"Ferramentas"
+	],
 	"aba_inicial": "Sementes",
-	"filtros": ["Todas", "Frutas", "Hortaliças", "Grãos", "Flores"],
+	"filtros": [
+		"Todas",
+		"Frutas",
+		"Hortaliças",
+		"Grãos"
+	],
 	"sementes": [
-		{ "id": "milho", "nome": "Milho", "categoria": "Grãos" },
-		{ "id": "cenoura", "nome": "Cenoura", "categoria": "Hortaliças" },
-		{ "id": "alface", "nome": "Alface", "categoria": "Hortaliças" },
-		{ "id": "morango", "nome": "Morango", "categoria": "Frutas" },
-		{ "id": "tomate", "nome": "Tomate", "categoria": "Hortaliças" },
-		{ "id": "abobora", "nome": "Abóbora", "categoria": "Hortaliças" }
+		{
+			"id": "milho",
+			"nome": "Milho",
+			"categoria": "Grãos"
+		},
+		{
+			"id": "alface",
+			"nome": "Alface",
+			"categoria": "Hortaliças"
+		},
+		{
+			"id": "rabanete",
+			"nome": "Rabanete",
+			"categoria": "Hortaliças"
+		},
+		{
+			"id": "cenoura",
+			"nome": "Cenoura",
+			"categoria": "Hortaliças"
+		},
+		{
+			"id": "tomate",
+			"nome": "Tomate",
+			"categoria": "Hortaliças"
+		},
+		{
+			"id": "batata",
+			"nome": "Batata",
+			"categoria": "Hortaliças"
+		},
+		{
+			"id": "morango",
+			"nome": "Morango",
+			"categoria": "Frutas"
+		},
+		{
+			"id": "trigo",
+			"nome": "Trigo",
+			"categoria": "Grãos"
+		},
+		{
+			"id": "abobora",
+			"nome": "Abóbora",
+			"categoria": "Hortaliças"
+		},
+		{
+			"id": "arroz",
+			"nome": "Arroz",
+			"categoria": "Grãos"
+		}
 	]
 }

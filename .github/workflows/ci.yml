@@ -62,6 +62,9 @@ jobs:
       - name: Teste da conta (e-mail e Google)
         run: ~/godot/godot --headless --path . -s tests/cena_conta.gd
 
+      - name: Teste da fase 2 (loja, construções, território e missões)
+        run: ~/godot/godot --headless --path . -s tests/cena_fase2.gd
+
       - name: Build Web
         run: |
           mkdir -p build/web

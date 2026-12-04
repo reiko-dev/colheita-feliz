@@ -118,7 +118,7 @@ begin
 	perform teste.igual(teste.linhas('select 1 from public.amizades')::text, '2', 'vê a amizade e o pedido que recebeu');
 	perform teste.igual(teste.linhas('select 1 from public.ajudas where dono = ' || v_eu)::text, '1', 'vê a ajuda que recebeu');
 	perform teste.igual(teste.linhas('select 1 from public.presentes where remetente = ' || v_eu)::text, '1', 'vê o presente que enviou');
-	perform teste.igual(teste.linhas('select 1 from public.config_jogo')::text, '3', 'vê a configuração do jogo');
+	perform teste.igual(teste.linhas('select 1 from public.config_jogo')::text, '5', 'vê a configuração do jogo');
 	perform teste.igual(teste.linhas('select 1 from public.jogadores')::text, '3', 'vê a si, a amiga e quem pediu amizade');
 end;
 $$;
@@ -211,7 +211,7 @@ declare
 begin
 	perform teste.sou('');
 	set local role anon;
-	foreach v_tabela in array array['config_jogo', 'jogadores', 'fazendas', 'casas', 'operacoes', 'sessoes', 'amizades', 'ajudas', 'presentes'] loop
+	foreach v_tabela in array array['config_jogo', 'jogadores', 'fazendas', 'casas', 'operacoes', 'sessoes', 'amizades', 'ajudas', 'presentes', 'contribuicoes'] loop
 		perform teste.barrado('select 1 from public.' || v_tabela, 'anon não lê ' || v_tabela);
 		perform teste.barrado('delete from public.' || v_tabela, 'anon não apaga ' || v_tabela);
 	end loop;
@@ -230,6 +230,7 @@ begin
 		'public.visitar(gen_random_uuid())',
 		'public.novidades()',
 		'public.marcar_ajudas_vistas()',
+		'public.meta_coletiva()',
 		'public.conceder_recompensa(gen_random_uuid(), ''x'', ''x'', ''{}'')'
 	] loop
 		perform teste.barrado('select ' || v_chamada, 'anon não chama ' || split_part(v_chamada, '(', 1));
@@ -249,9 +250,9 @@ begin
 		select string_agg(p.proname, ',' order by p.proname)
 		from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 		where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')),
-		'amigos,aplicar_operacao,aplicar_operacoes,definir_apelido,entrar,estado_da_fazenda,marcar_ajudas_vistas,migrar_save_local,'
+		'amigos,aplicar_operacao,aplicar_operacoes,definir_apelido,entrar,estado_da_fazenda,marcar_ajudas_vistas,meta_coletiva,migrar_save_local,'
 		|| 'novidades,pedir_amizade,remover_amigo,responder_amizade,salvar_sessao,visitar',
-		'authenticated executa exatamente as 14 funções liberadas de public');
+		'authenticated executa exatamente as 15 funções liberadas de public');
 	perform teste.igual((
 		select string_agg(p.proname, ',' order by p.proname)
 		from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -271,7 +272,7 @@ begin
 		'toda tabela de public tem RLS ligada');
 	perform teste.igual((
 		select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
-		where n.nspname = 'public' and c.relkind in ('r', 'p'))::text, '9', 'public tem as 9 tabelas do jogo');
+		where n.nspname = 'public' and c.relkind in ('r', 'p'))::text, '10', 'public tem as 10 tabelas do jogo');
 	perform teste.igual((
 		select coalesce(string_agg(c.relname || ':' || priv, ',' order by c.relname, priv), '')
 		from pg_class c join pg_namespace n on n.oid = c.relnamespace,

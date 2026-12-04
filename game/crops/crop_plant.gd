@@ -24,6 +24,14 @@ static var _malha_particula: QuadMesh
 static var _curva_particula: Curve
 
 var estado: Estado = Estado.VAZIA
+## Desligado, toda planta se desenha sozinha. Só para medir a diferença
+## (tests/medir_desempenho.gd).
+static var desenhar_em_lote := true
+
+## Quem desenha em lote as plantas paradas. Sem ele, cada planta se desenha.
+var campo: CampoDePlantas
+
+var _no_lote := false
 
 var _fases: Array = []
 var _inicios: Array = []
@@ -88,6 +96,7 @@ func plantar(plantado_em: float) -> void:
 	if _fases.is_empty():
 		return
 	_parar_tween()
+	_sair_do_lote()
 	_plantado_em = plantado_em
 	_progresso = 0.0
 	_fase_logica = -1
@@ -109,6 +118,7 @@ func acertar_plantio(plantado_em: float) -> void:
 ## Serve para quando o relógio volta para antes do plantio.
 func limpar() -> void:
 	_parar_tween()
+	_sair_do_lote()
 	_definir_brilho(0.0, 0.0)
 	estado = Estado.VAZIA
 	_pivo.visible = false
@@ -146,6 +156,7 @@ func colher() -> bool:
 		return false
 	estado = Estado.COLHENDO
 	_parar_tween()
+	_sair_do_lote()
 	_definir_brilho(0.0, 0.2)
 	_tween = create_tween()
 	_tween.tween_property(self, "_deformacao", Vector3(1.14, 0.84, 1.14), 0.10) \
@@ -247,6 +258,47 @@ func _aplicar_forma() -> void:
 	_pivo.scale = Vector3.ONE * altura * _deformacao
 	_pivo.position.y = _erguer - altura * _deformacao.y * _enterrar_atual()
 	_material.set_shader_parameter("brilho_maduro", _brilho * pulso)
+	_acertar_lote()
+
+
+## Verdadeiro enquanto a planta é desenhada pelo lote, e não por ela mesma.
+func em_lote() -> bool:
+	return _no_lote
+
+
+## Parada (sem animação em curso), a planta passa para o desenho em lote.
+## Quando volta a animar, sai dele.
+func _acertar_lote() -> void:
+	var parada := desenhar_em_lote and campo != null and is_inside_tree() and _fase_visual >= 0 and _fase_visual == _fase_logica \
+			and (estado == Estado.CRESCENDO or estado == Estado.MADURA) \
+			and (_tween == null or not _tween.is_valid()) \
+			and (_tween_brilho == null or not _tween_brilho.is_valid())
+	if not parada:
+		_sair_do_lote()
+		return
+	var forma := global_transform * _pivo.transform * _malha.transform
+	if _no_lote:
+		if estado == Estado.CRESCENDO:
+			campo.mover(self, forma)
+		return
+	var fase: Dictionary = _fases[_fase_visual]
+	var caminho := String(fase.get("modelo", ""))
+	_no_lote = true
+	_pivo.visible = false
+	campo.por(self, caminho, _carregar_modelo(caminho), clampf(float(fase.get("fruto_verde", 0.0)), 0.0, 1.0), forma, global_position, _brilho)
+
+
+func _sair_do_lote() -> void:
+	if not _no_lote:
+		return
+	_no_lote = false
+	if campo != null and is_instance_valid(campo):
+		campo.tirar(self)
+	_pivo.visible = _fase_visual >= 0
+
+
+func _exit_tree() -> void:
+	_sair_do_lote()
 
 
 func _definir_brilho(valor: float, duracao: float) -> void:

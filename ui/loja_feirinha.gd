@@ -8,8 +8,17 @@ extends Control
 ##   id, nome, categoria, disponivel (bool), preco, tempo_s, colheita,
 ##   fases (nomes, na ordem).
 ## Item que não está disponível aparece trancado, como "Em breve".
+##
+## As outras abas recebem itens genéricos por `definir_itens`:
+##   id, nome, categoria, descricao, preco, nivel_minimo, foto (Texture2D ou
+##   nulo), numeros ([[título, valor], ...]), botao ({"texto", "ativo"}) e,
+##   se houver, segundo_botao ({"texto"}).
 
 signal pediu_compra(cultura: String, quantidade: int)
+## Compra de um item que não é semente (construção, decoração, expansão, ferramenta).
+signal pediu_item(aba: String, id: String)
+## Segundo botão do item: pôr no terreno o que está guardado.
+signal pediu_colocar(id: String)
 signal fechou
 
 const LARGURA := 1140.0
@@ -23,6 +32,10 @@ const ATALHOS_DE_QUANTIDADE: Array[int] = [1, 5, 10]
 var _abas: Array = ["Sementes"]
 var _filtros: Array = ["Todas"]
 var _itens: Array = []
+## Itens das outras abas: nome da aba -> Array.
+var _itens_por_aba: Dictionary = {}
+## Item escolhido em cada aba que não é a de sementes.
+var _selecionados: Dictionary = {}
 # id -> Array de Texture2D, uma por fase.
 var _miniaturas: Dictionary = {}
 var _moedas := 0
@@ -38,6 +51,7 @@ var _rotulo_gemas: Label
 var _linha_de_abas: HBoxContainer
 var _linha_de_filtros: HBoxContainer
 var _grade: GridContainer
+var _rolagem: ScrollContainer
 var _vazio: Label
 var _detalhe: VBoxContainer
 
@@ -136,11 +150,15 @@ func _init() -> void:
 	_linha_de_filtros = HBoxContainer.new()
 	_linha_de_filtros.add_theme_constant_override("separation", 8)
 	esquerda.add_child(_linha_de_filtros)
+	_rolagem = ScrollContainer.new()
+	_rolagem.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	esquerda.add_child(_rolagem)
 	_grade = GridContainer.new()
 	_grade.columns = COLUNAS
 	_grade.add_theme_constant_override("h_separation", 12)
 	_grade.add_theme_constant_override("v_separation", 12)
-	esquerda.add_child(_grade)
+	_rolagem.add_child(_grade)
 	_vazio = Estilo.rotulo("", 18, Estilo.CINZA)
 	_vazio.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_vazio.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -175,6 +193,30 @@ func configurar(dados: Dictionary, itens: Array) -> void:
 			_selecionado = String(item["id"])
 			break
 	_reconstruir()
+
+
+## Troca os itens de uma aba que não é a de sementes.
+func definir_itens(aba: String, itens: Array) -> void:
+	_itens_por_aba[aba] = itens
+	if visible and aba == _aba:
+		_montar_grade()
+		_montar_detalhe()
+
+
+func mostrar_aba(nome: String) -> void:
+	_ao_escolher_aba(nome)
+
+
+func aba() -> String:
+	return _aba
+
+
+## Ids dos itens da aba, na ordem. Para os testes.
+func ids_da_aba(nome: String) -> Array:
+	var ids: Array = []
+	for item: Dictionary in (_itens if nome == "Sementes" else _itens_por_aba.get(nome, [])):
+		ids.append(String(item.get("id", "")))
+	return ids
 
 
 func definir_miniaturas(id: String, texturas: Array) -> void:
@@ -213,6 +255,10 @@ func aberta() -> bool:
 
 
 func selecionar(id: String) -> void:
+	if _aba != "Sementes":
+		_selecionados[_aba] = id
+		_reconstruir()
+		return
 	_selecionado = id
 	_quantidade = 1
 	_reconstruir()
@@ -229,6 +275,12 @@ func quantidade() -> int:
 
 ## Mesmo efeito de tocar em Comprar. A demonstração usa isso.
 func confirmar_compra() -> void:
+	if _aba != "Sementes":
+		var escolhido := _item_generico()
+		var botao: Dictionary = escolhido.get("botao", {})
+		if not escolhido.is_empty() and bool(botao.get("ativo", false)) and not _falta_nivel(escolhido):
+			pediu_item.emit(_aba, String(escolhido["id"]))
+		return
 	var item := _item(_selecionado)
 	if item.is_empty() or not item.get("disponivel", false) or _falta_nivel(item):
 		return
@@ -363,14 +415,19 @@ func _montar_filtros() -> void:
 func _montar_grade() -> void:
 	_esvaziar(_grade)
 	if _aba != "Sementes":
-		_grade.visible = false
-		_vazio.visible = true
-		_vazio.text = Textos.t("loja.aba_sem_itens")
+		var genericos: Array = _itens_por_aba.get(_aba, [])
+		_rolagem.visible = not genericos.is_empty()
+		_vazio.visible = genericos.is_empty()
+		_vazio.text = Textos.t("loja.aba_vazia")
+		if not genericos.is_empty() and _item_generico().is_empty():
+			_selecionados[_aba] = String(genericos[0].get("id", ""))
+		for item: Dictionary in genericos:
+			_grade.add_child(_criar_card_generico(item))
 		return
 	var visiveis := _itens.filter(
 		func(item: Dictionary) -> bool: return _filtro == "Todas" or item.get("categoria", "") == _filtro
 	)
-	_grade.visible = not visiveis.is_empty()
+	_rolagem.visible = not visiveis.is_empty()
 	_vazio.visible = visiveis.is_empty()
 	_vazio.text = Textos.t("loja.filtro_vazio", _filtro.to_lower())
 	for item: Dictionary in visiveis:
@@ -465,10 +522,178 @@ func _criar_card(item: Dictionary) -> Control:
 	return botao
 
 
+func _criar_card_generico(item: Dictionary) -> Control:
+	var id := String(item["id"])
+	var escolhido := id == String(_selecionados.get(_aba, ""))
+	var trancado := _falta_nivel(item)
+
+	var botao := Button.new()
+	botao.name = "Card_" + id
+	botao.focus_mode = Control.FOCUS_NONE
+	botao.custom_minimum_size = Vector2(172.0, 204.0)
+	var borda := Estilo.VERDE if escolhido else Estilo.BORDA
+	var estilo := Estilo.caixa_com_borda(Color.WHITE, 18, borda, 3)
+	for estado: String in ["normal", "pressed"]:
+		botao.add_theme_stylebox_override(estado, estilo)
+	botao.add_theme_stylebox_override(
+		"hover", Estilo.caixa_com_borda(Color.WHITE, 18, Estilo.VERDE if escolhido else Estilo.AREIA, 3)
+	)
+	botao.pressed.connect(selecionar.bind(id))
+
+	var margem := MarginContainer.new()
+	margem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for lado: String in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		margem.add_theme_constant_override(lado, 10)
+	botao.add_child(margem)
+	margem.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var coluna := VBoxContainer.new()
+	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coluna.add_theme_constant_override("separation", 5)
+	margem.add_child(coluna)
+
+	var moldura := Estilo.painel(Estilo.caixa(Color("f3e9cf"), 14))
+	moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	moldura.custom_minimum_size.y = 100.0
+	coluna.add_child(moldura)
+	var figura := Estilo.imagem(_foto_generica(item), 92.0)
+	if trancado:
+		figura.modulate = Color(1.0, 1.0, 1.0, 0.55)
+	moldura.add_child(figura)
+	if trancado:
+		var tranca := Estilo.painel(Estilo.caixa(Color(0.16, 0.14, 0.09, 0.55), 14))
+		tranca.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		moldura.add_child(tranca)
+		var coluna_da_tranca := VBoxContainer.new()
+		coluna_da_tranca.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		coluna_da_tranca.alignment = BoxContainer.ALIGNMENT_CENTER
+		coluna_da_tranca.add_theme_constant_override("separation", 2)
+		tranca.add_child(coluna_da_tranca)
+		var cadeado := Estilo.imagem(Estilo.icone("cadeado"), 36.0)
+		cadeado.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		coluna_da_tranca.add_child(cadeado)
+		var nivel := Estilo.rotulo(Textos.t("loja.nivel_minimo", int(item.get("nivel_minimo", 1))), 14, Color.WHITE, true)
+		nivel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		coluna_da_tranca.add_child(nivel)
+
+	var nome := Estilo.rotulo(String(item.get("nome", id)), 16, Estilo.MARROM_ESCURO, true)
+	nome.clip_text = true
+	coluna.add_child(nome)
+	var categoria := Estilo.rotulo(String(item.get("selo", item.get("categoria", ""))), 14, Estilo.CINZA)
+	categoria.clip_text = true
+	coluna.add_child(categoria)
+
+	var rodape := Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.PALHA, 10), 10.0, 4.0))
+	rodape.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coluna.add_child(rodape)
+	var linha_do_rodape := HBoxContainer.new()
+	linha_do_rodape.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	linha_do_rodape.alignment = BoxContainer.ALIGNMENT_END
+	linha_do_rodape.add_theme_constant_override("separation", 5)
+	rodape.add_child(linha_do_rodape)
+	if int(item.get("preco", -1)) >= 0:
+		linha_do_rodape.add_child(Estilo.imagem(Estilo.icone("moeda"), 20.0))
+		linha_do_rodape.add_child(Estilo.rotulo(str(int(item.get("preco", 0))), 17, Estilo.MARROM, true))
+	else:
+		linha_do_rodape.add_child(Estilo.rotulo(String(item.get("rodape", "")), 14, Estilo.CINZA))
+	return botao
+
+
+func _montar_detalhe_generico() -> void:
+	var item := _item_generico()
+	if item.is_empty():
+		var aviso := Estilo.rotulo(Textos.t("loja.escolha_item"), 17, Estilo.CINZA)
+		aviso.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		aviso.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		aviso.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_detalhe.add_child(aviso)
+		return
+	var palco := Estilo.painel(Estilo.caixa(Estilo.GRAMA, 16))
+	palco.custom_minimum_size.y = 150.0
+	_detalhe.add_child(palco)
+	palco.add_child(Estilo.imagem(_foto_generica(item), 140.0))
+
+	var etiqueta := Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CREME_ESCURO, 12), 10.0, 2.0))
+	etiqueta.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	etiqueta.add_child(Estilo.rotulo(String(item.get("categoria", "")), 13, Estilo.MARROM, true))
+	_detalhe.add_child(etiqueta)
+	var nome := Estilo.rotulo(String(item.get("nome", "")), 24, Estilo.MARROM_ESCURO, true)
+	nome.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detalhe.add_child(nome)
+	var descricao := Estilo.rotulo(String(item.get("descricao", "")), 15, Estilo.CINZA)
+	descricao.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detalhe.add_child(descricao)
+
+	var numeros: Array = item.get("numeros", [])
+	if not numeros.is_empty():
+		var linha := HBoxContainer.new()
+		linha.add_theme_constant_override("separation", 8)
+		_detalhe.add_child(linha)
+		for i in numeros.size():
+			var par: Array = numeros[i]
+			_numero(linha, String(par[0]), String(par[1]), i == numeros.size() - 1)
+
+	var espaco := Control.new()
+	espaco.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_detalhe.add_child(espaco)
+
+	var segundo: Dictionary = item.get("segundo_botao", {})
+	if not segundo.is_empty():
+		var colocar := Estilo.botao_de_texto(String(segundo.get("texto", "")), Estilo.SOL, Estilo.SOL_ESCURO, Estilo.MARROM_ESCURO)
+		colocar.name = "Colocar"
+		colocar.pressed.connect(colocar_selecionado)
+		_detalhe.add_child(colocar)
+
+	var botao: Dictionary = item.get("botao", {})
+	var comprar := Estilo.botao_de_texto(String(botao.get("texto", "")), Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE)
+	comprar.name = "Comprar"
+	comprar.custom_minimum_size.y = 52.0
+	if _falta_nivel(item):
+		comprar.text = Textos.t("loja.libera_no_nivel", int(item.get("nivel_minimo", 1)))
+		comprar.disabled = true
+	elif not bool(botao.get("ativo", false)):
+		comprar.disabled = true
+	elif bool(botao.get("moeda", false)):
+		comprar.icon = Estilo.icone("moeda")
+		comprar.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		comprar.add_theme_constant_override("icon_max_width", 26)
+		comprar.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	comprar.pressed.connect(confirmar_compra)
+	_detalhe.add_child(comprar)
+
+
+## Mesmo efeito de tocar no segundo botão do item escolhido.
+func colocar_selecionado() -> void:
+	var item := _item_generico()
+	if not item.is_empty() and not (item.get("segundo_botao", {}) as Dictionary).is_empty():
+		pediu_colocar.emit(String(item["id"]))
+
+
+func _item_generico() -> Dictionary:
+	var id := String(_selecionados.get(_aba, ""))
+	for item: Dictionary in _itens_por_aba.get(_aba, []):
+		if String(item.get("id", "")) == id:
+			return item
+	return {}
+
+
+func _foto_generica(item: Dictionary) -> Texture2D:
+	var foto: Variant = item.get("foto")
+	if foto is Texture2D:
+		return foto
+	var fotos: Array = _miniaturas.get(String(item.get("id", "")), [])
+	if not fotos.is_empty():
+		return fotos[fotos.size() - 1]
+	return Estilo.icone(String(item.get("icone", "loja")))
+
+
 func _montar_detalhe() -> void:
 	_esvaziar(_detalhe)
+	if _aba != "Sementes":
+		_montar_detalhe_generico()
+		return
 	var item := _item(_selecionado)
-	if item.is_empty() or _aba != "Sementes":
+	if item.is_empty():
 		var aviso := Estilo.rotulo(Textos.t("loja.escolha"), 17, Estilo.CINZA)
 		aviso.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		aviso.size_flags_vertical = Control.SIZE_EXPAND_FILL

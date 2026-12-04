@@ -8,7 +8,7 @@
 		"preco_semente": 5,
 		"colheita_por_tile": 9,
 		"preco_venda": 1,
-		"xp": 3,
+		"xp": 2,
 		"nivel_minimo": 1,
 		"fases": [
 			{
@@ -37,53 +37,14 @@
 			}
 		]
 	},
-	"cenoura": {
-		"nome": "Cenoura",
-		"artigo": "a",
-		"categoria": "Hortaliças",
-		"tempo_crescimento_s": 25.0,
-		"preco_semente": 10,
-		"colheita_por_tile": 9,
-		"preco_venda": 2,
-		"plantas_por_lado": 3,
-		"xp": 5,
-		"nivel_minimo": 2,
-		"fases": [
-			{
-				"id": "broto",
-				"nome": "Broto",
-				"modelo": "res://assets/models/cenoura/cenoura_broto.glb",
-				"inicio": 0.0,
-				"altura_inicial": 0.3,
-				"altura_final": 0.45
-			},
-			{
-				"id": "jovem",
-				"nome": "Jovem",
-				"modelo": "res://assets/models/cenoura/cenoura_jovem.glb",
-				"inicio": 0.35,
-				"altura_inicial": 0.6,
-				"altura_final": 0.8
-			},
-			{
-				"id": "maduro",
-				"nome": "Madura",
-				"modelo": "res://assets/models/cenoura/cenoura.glb",
-				"inicio": 1.0,
-				"altura_inicial": 0.9,
-				"altura_final": 0.9,
-				"enterrar": 0.62
-			}
-		]
-	},
 	"alface": {
 		"nome": "Alface",
 		"artigo": "a",
 		"categoria": "Hortaliças",
-		"tempo_crescimento_s": 20.0,
-		"preco_semente": 4,
+		"tempo_crescimento_s": 45.0,
+		"preco_semente": 8,
 		"colheita_por_tile": 9,
-		"preco_venda": 1,
+		"preco_venda": 2,
 		"plantas_por_lado": 3,
 		"xp": 4,
 		"nivel_minimo": 1,
@@ -114,17 +75,94 @@
 			}
 		]
 	},
+	"rabanete": {
+		"nome": "Rabanete",
+		"artigo": "o",
+		"categoria": "Hortaliças",
+		"plantas_por_lado": 3,
+		"fases": [
+			{
+				"id": "broto",
+				"nome": "Broto",
+				"modelo": "res://assets/models/rabanete/rabanete_broto.glb",
+				"inicio": 0.0,
+				"altura_inicial": 0.2,
+				"altura_final": 0.3
+			},
+			{
+				"id": "jovem",
+				"nome": "Jovem",
+				"modelo": "res://assets/models/rabanete/rabanete_jovem.glb",
+				"inicio": 0.35,
+				"altura_inicial": 0.42,
+				"altura_final": 0.55
+			},
+			{
+				"id": "maduro",
+				"nome": "Maduro",
+				"modelo": "res://assets/models/rabanete/rabanete.glb",
+				"inicio": 1.0,
+				"altura_inicial": 0.68,
+				"altura_final": 0.68
+			}
+		],
+		"tempo_crescimento_s": 120.0,
+		"preco_semente": 14,
+		"colheita_por_tile": 9,
+		"preco_venda": 4,
+		"xp": 8,
+		"nivel_minimo": 2
+	},
+	"cenoura": {
+		"nome": "Cenoura",
+		"artigo": "a",
+		"categoria": "Hortaliças",
+		"tempo_crescimento_s": 300.0,
+		"preco_semente": 25,
+		"colheita_por_tile": 9,
+		"preco_venda": 8,
+		"plantas_por_lado": 3,
+		"xp": 14,
+		"nivel_minimo": 3,
+		"fases": [
+			{
+				"id": "broto",
+				"nome": "Broto",
+				"modelo": "res://assets/models/cenoura/cenoura_broto.glb",
+				"inicio": 0.0,
+				"altura_inicial": 0.3,
+				"altura_final": 0.45
+			},
+			{
+				"id": "jovem",
+				"nome": "Jovem",
+				"modelo": "res://assets/models/cenoura/cenoura_jovem.glb",
+				"inicio": 0.35,
+				"altura_inicial": 0.6,
+				"altura_final": 0.8
+			},
+			{
+				"id": "maduro",
+				"nome": "Madura",
+				"modelo": "res://assets/models/cenoura/cenoura.glb",
+				"inicio": 1.0,
+				"altura_inicial": 0.9,
+				"altura_final": 0.9,
+				"enterrar": 0.62
+			}
+		]
+	},
 	"tomate": {
 		"nome": "Tomate",
 		"artigo": "o",
 		"categoria": "Hortaliças",
-		"tempo_crescimento_s": 40.0,
-		"preco_semente": 14,
+		"tempo_crescimento_s": 900.0,
+		"preco_semente": 50,
 		"colheita_por_tile": 9,
-		"preco_venda": 3,
+		"preco_venda": 20,
 		"plantas_por_lado": 3,
-		"xp": 8,
-		"nivel_minimo": 3,
+		"xp": 30,
+		"nivel_minimo": 4,
 		"fases": [
 			{
 				"id": "broto",
@@ -152,17 +190,55 @@
 			}
 		]
 	},
+	"batata": {
+		"nome": "Batata",
+		"artigo": "a",
+		"categoria": "Hortaliças",
+		"plantas_por_lado": 3,
+		"fases": [
+			{
+				"id": "broto",
+				"nome": "Broto",
+				"modelo": "res://assets/models/batata/batata_broto.glb",
+				"inicio": 0.0,
+				"altura_inicial": 0.2,
+				"altura_final": 0.32
+			},
+			{
+				"id": "jovem",
+				"nome": "Jovem",
+				"modelo": "res://assets/models/batata/batata_jovem.glb",
+				"inicio": 0.35,
+				"altura_inicial": 0.42,
+				"altura_final": 0.6
+			},
+			{
+				"id": "maduro",
+				"nome": "Madura",
+				"modelo": "res://assets/models/batata/batata.glb",
+				"inicio": 1.0,
+				"altura_inicial": 0.78,
+				"altura_final": 0.78
+			}
+		],
+		"tempo_crescimento_s": 1800.0,
+		"preco_semente": 80,
+		"colheita_por_tile": 9,
+		"preco_venda": 36,
+		"xp": 50,
+		"nivel_minimo": 5
+	},
 	"morango": {
 		"nome": "Morango",
 		"artigo": "o",
 		"categoria": "Frutas",
-		"tempo_crescimento_s": 60.0,
-		"preco_semente": 24,
+		"tempo_crescimento_s": 3600.0,
+		"preco_semente": 140,
 		"colheita_por_tile": 9,
-		"preco_venda": 5,
+		"preco_venda": 65,
 		"plantas_por_lado": 3,
-		"xp": 12,
-		"nivel_minimo": 4,
+		"xp": 85,
+		"nivel_minimo": 7,
 		"fases": [
 			{
 				"id": "broto",
@@ -190,17 +266,55 @@
 			}
 		]
 	},
+	"trigo": {
+		"nome": "Trigo",
+		"artigo": "o",
+		"categoria": "Grãos",
+		"plantas_por_lado": 4,
+		"fases": [
+			{
+				"id": "broto",
+				"nome": "Broto",
+				"modelo": "res://assets/models/trigo/trigo_broto.glb",
+				"inicio": 0.0,
+				"altura_inicial": 0.15,
+				"altura_final": 0.3
+			},
+			{
+				"id": "jovem",
+				"nome": "Jovem",
+				"modelo": "res://assets/models/trigo/trigo_jovem.glb",
+				"inicio": 0.35,
+				"altura_inicial": 0.45,
+				"altura_final": 0.75
+			},
+			{
+				"id": "maduro",
+				"nome": "Maduro",
+				"modelo": "res://assets/models/trigo/trigo.glb",
+				"inicio": 1.0,
+				"altura_inicial": 0.95,
+				"altura_final": 0.95
+			}
+		],
+		"tempo_crescimento_s": 7200.0,
+		"preco_semente": 220,
+		"colheita_por_tile": 16,
+		"preco_venda": 65,
+		"xp": 140,
+		"nivel_minimo": 9
+	},
 	"abobora": {
 		"nome": "Abóbora",
 		"artigo": "a",
 		"categoria": "Hortaliças",
-		"tempo_crescimento_s": 90.0,
-		"preco_semente": 30,
+		"tempo_crescimento_s": 14400.0,
+		"preco_semente": 400,
 		"colheita_por_tile": 4,
-		"preco_venda": 15,
+		"preco_venda": 450,
 		"plantas_por_lado": 2,
-		"xp": 18,
-		"nivel_minimo": 5,
+		"xp": 230,
+		"nivel_minimo": 11,
 		"fases": [
 			{
 				"id": "broto",
@@ -227,5 +341,43 @@
 				"altura_final": 0.8
 			}
 		]
+	},
+	"arroz": {
+		"nome": "Arroz",
+		"artigo": "o",
+		"categoria": "Grãos",
+		"plantas_por_lado": 4,
+		"fases": [
+			{
+				"id": "broto",
+				"nome": "Broto",
+				"modelo": "res://assets/models/arroz/arroz_broto.glb",
+				"inicio": 0.0,
+				"altura_inicial": 0.15,
+				"altura_final": 0.28
+			},
+			{
+				"id": "jovem",
+				"nome": "Jovem",
+				"modelo": "res://assets/models/arroz/arroz_jovem.glb",
+				"inicio": 0.35,
+				"altura_inicial": 0.4,
+				"altura_final": 0.65
+			},
+			{
+				"id": "maduro",
+				"nome": "Maduro",
+				"modelo": "res://assets/models/arroz/arroz.glb",
+				"inicio": 1.0,
+				"altura_inicial": 0.8,
+				"altura_final": 0.8
+			}
+		],
+		"tempo_crescimento_s": 28800.0,
+		"preco_semente": 650,
+		"colheita_por_tile": 16,
+		"preco_venda": 186,
+		"xp": 380,
+		"nivel_minimo": 13
 	}
 }
