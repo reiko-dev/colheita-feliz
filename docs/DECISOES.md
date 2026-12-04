@@ -144,3 +144,31 @@ Uma planta que não está animando (crescendo dentro da mesma fase, ou madura) �
 ## Fase 2: saves antigos
 
 O save local e a fazenda do servidor da Fase 1 continuam abrindo. Os campos novos nascem vazios. Os quatro terrenos antigos (leste, sul, oeste e norte) têm as mesmas casas na Fase 2. Os tempos e preços das culturas mudaram: o que já estava plantado passa a valer pelo tempo novo.
+
+## Fase 3: o que é premium vive só no servidor
+
+Gemas, prêmios, pontos de Season, posições e direitos (assinatura, pacote) não são previstos no aparelho. Cada toque vira uma chamada, e a tela mostra a resposta. A exceção são os bônus da assinatura: o servidor manda as porcentagens no estado (`fazenda.bonus`) e `Farm` usa as mesmas contas, para a colheita prevista no aparelho bater com a do servidor. Quem decide se o jogador tem bônus é sempre o servidor.
+
+## Fase 3: sem pagar para ganhar
+
+- Pontos de Season saem de valores de tabela, sem nenhum bônus de assinatura.
+- O passe premium é comprado com Gemas, que também se ganham sem pagar, e só dá recompensas.
+- O bônus de velocidade da assinatura vale para as construções, não para as plantas.
+- Os canais de pagamento vendem só duas coisas: pacotes de Gemas e assinaturas.
+
+## Fase 3: a roleta mostra as chances
+
+As fatias da roleta têm o mesmo tamanho, mas os prêmios não têm a mesma chance. Para não enganar, a janela lista a chance de cada prêmio ao lado da roda. O servidor manda a porcentagem; o peso bruto fica só nele.
+
+## Fase 3: Season sem tarefa agendada
+
+A Season abre e fecha quando alguém pede o estado dela depois da hora, com uma trava para dois pedidos ao mesmo tempo não fecharem duas vezes. O calendário vem de uma âncora fixa (`data/season.json`), então o número da Season de uma data é sempre o mesmo. Uma tarefa agendada pode chamar `encerrar_seasons()` para fechar na hora exata, mas o jogo não depende dela.
+
+## Fase 3: um direito por pagamento
+
+Cada pagamento vira uma linha em `direitos`, única por canal e referência (o id do pagamento, da assinatura ou do recibo). É isso que impede o crédito em dobro quando o canal manda dois avisos diferentes sobre o mesmo pagamento. O id do aviso, em `eventos_de_pagamento`, cuida do aviso repetido.
+
+## Fase 3: funções de borda só para falar com serviço de fora
+
+As regras continuam no banco. As funções de `supabase/functions/` conferem quem está chamando (assinatura do Stripe, assinatura do Google no AdMob, API do Google Play) e repassam para uma função do banco que só o papel de serviço pode chamar. A parte pura de cada uma roda igual no Deno e no Node, e é testada no Node.
+
