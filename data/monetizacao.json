@@ -1,10 +1,10 @@
 {
 	"gemas": {
 		"ao_vender": {
-			"chance_pct": 2,
+			"chance_pct": 10,
 			"quantidade": 1,
-			"valor_minimo_da_venda": 50,
-			"maximo_por_dia": 3
+			"valor_minimo_da_venda": 200,
+			"maximo_por_dia": 1
 		}
 	},
 	"anuncios": {
@@ -28,17 +28,17 @@
 			"minimo_assistido_s": 4,
 			"premios": [
 				{
-					"id": "moedas_10",
-					"nome": "10 Moedinhas",
-					"peso": 30,
+					"id": "moedas_30",
+					"nome": "30 Moedinhas",
+					"peso": 26,
 					"itens": {
-						"moedas": 10
+						"moedas": 30
 					}
 				},
 				{
 					"id": "gema_1",
 					"nome": "1 Gema",
-					"peso": 9,
+					"peso": 12,
 					"itens": {
 						"gemas": 1
 					}
@@ -46,47 +46,47 @@
 				{
 					"id": "semente_1",
 					"nome": "1 semente",
-					"peso": 16,
+					"peso": 20,
 					"itens": {
 						"sementes_da_melhor": 1
 					}
 				},
 				{
-					"id": "moedas_25",
-					"nome": "25 Moedinhas",
-					"peso": 22,
+					"id": "moedas_80",
+					"nome": "80 Moedinhas",
+					"peso": 18,
 					"itens": {
-						"moedas": 25
+						"moedas": 80
 					}
 				},
 				{
-					"id": "gemas_2",
-					"nome": "2 Gemas",
-					"peso": 2,
-					"itens": {
-						"gemas": 2
-					}
-				},
-				{
-					"id": "xp_5",
-					"nome": "5 XP",
-					"peso": 12,
-					"itens": {
-						"xp": 5
-					}
-				},
-				{
-					"id": "moedas_60",
-					"nome": "60 Moedinhas",
+					"id": "sementes_3",
+					"nome": "3 sementes",
 					"peso": 8,
 					"itens": {
-						"moedas": 60
+						"sementes_da_melhor": 3
+					}
+				},
+				{
+					"id": "xp_10",
+					"nome": "10 XP",
+					"peso": 8,
+					"itens": {
+						"xp": 10
+					}
+				},
+				{
+					"id": "moedas_200",
+					"nome": "200 Moedinhas",
+					"peso": 6,
+					"itens": {
+						"moedas": 200
 					}
 				},
 				{
 					"id": "gemas_3",
 					"nome": "3 Gemas",
-					"peso": 1,
+					"peso": 2,
 					"itens": {
 						"gemas": 3
 					}
@@ -110,65 +110,65 @@
 		"custo_maximo": 5000,
 		"premios": [
 			{
-				"id": "moedas_150",
-				"nome": "150 Moedinhas",
-				"peso": 26,
-				"itens": {
-					"moedas": 150
-				}
-			},
-			{
-				"id": "gemas_3",
-				"nome": "3 Gemas",
-				"peso": 10,
-				"itens": {
-					"gemas": 3
-				}
-			},
-			{
-				"id": "sementes_5",
-				"nome": "5 sementes",
-				"peso": 20,
-				"itens": {
-					"sementes_da_melhor": 5
-				}
-			},
-			{
-				"id": "moedas_400",
-				"nome": "400 Moedinhas",
-				"peso": 16,
-				"itens": {
-					"moedas": 400
-				}
-			},
-			{
-				"id": "gemas_10",
-				"nome": "10 Gemas",
-				"peso": 6,
-				"itens": {
-					"gemas": 10
-				}
-			},
-			{
-				"id": "xp_40",
-				"nome": "40 XP",
-				"peso": 12,
-				"itens": {
-					"xp": 40
-				}
-			},
-			{
 				"id": "moedas_1000",
 				"nome": "1.000 Moedinhas",
-				"peso": 8,
+				"peso": 22,
 				"itens": {
 					"moedas": 1000
 				}
 			},
 			{
+				"id": "gemas_3",
+				"nome": "3 Gemas",
+				"peso": 14,
+				"itens": {
+					"gemas": 3
+				}
+			},
+			{
+				"id": "sementes_10",
+				"nome": "10 sementes",
+				"peso": 26,
+				"itens": {
+					"sementes_da_melhor": 10
+				}
+			},
+			{
+				"id": "sementes_30",
+				"nome": "30 sementes",
+				"peso": 15,
+				"itens": {
+					"sementes_da_melhor": 30
+				}
+			},
+			{
+				"id": "gemas_10",
+				"nome": "10 Gemas",
+				"peso": 4,
+				"itens": {
+					"gemas": 10
+				}
+			},
+			{
+				"id": "xp_150",
+				"nome": "150 XP",
+				"peso": 13,
+				"itens": {
+					"xp": 150
+				}
+			},
+			{
+				"id": "sementes_100",
+				"nome": "100 sementes",
+				"peso": 5,
+				"itens": {
+					"sementes_da_melhor": 100
+				}
+			},
+			{
 				"id": "gemas_50",
 				"nome": "50 Gemas",
-				"peso": 2,
+				"peso": 1,
 				"itens": {
 					"gemas": 50
 				}
@@ -238,8 +238,9 @@
 					"xp_pct": 5
 				},
 				"diaria": {
-					"moedas": 30,
-					"gemas": 1
+					"moedas": 200,
+					"gemas": 5,
+					"sementes_da_melhor": 5
 				},
 				"precos_centavos": {
 					"mensal": 990,
@@ -257,8 +258,9 @@
 					"producao_velocidade_pct": 10
 				},
 				"diaria": {
-					"moedas": 60,
-					"gemas": 2
+					"moedas": 500,
+					"gemas": 10,
+					"sementes_da_melhor": 10
 				},
 				"precos_centavos": {
 					"mensal": 1990,
@@ -277,8 +279,9 @@
 					"colheita_pct": 10
 				},
 				"diaria": {
-					"moedas": 100,
-					"gemas": 3
+					"moedas": 1000,
+					"gemas": 18,
+					"sementes_da_melhor": 20
 				},
 				"precos_centavos": {
 					"mensal": 3490,

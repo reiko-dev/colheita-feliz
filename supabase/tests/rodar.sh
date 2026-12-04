@@ -22,6 +22,9 @@ rodar -f supabase/tests/apoio/supabase_falso.sql
 for migracao in supabase/migrations/*.sql; do
 	rodar -f "$migracao"
 done
+# Os testes conferem regras com números fixos: a configuração deles é
+# congelada, para o balanceamento de data/ não quebrar teste de regra.
+rodar -f supabase/tests/apoio/config_dos_testes.sql
 rodar -f supabase/tests/apoio/ferramentas.sql
 
 for teste in supabase/tests/*.sql; do

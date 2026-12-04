@@ -2,21 +2,21 @@
 	"ancora": 1796094000,
 	"dias": 30,
 	"pontos": {
-		"por_xp_de_colheita": 10,
+		"por_xp_de_colheita": 1,
 		"bonus_da_cultura_pct": 50,
 		"por_missao": {
-			"diaria": 300,
-			"semanal": 1500,
-			"mensal": 4000
+			"diaria": 15000,
+			"semanal": 60000,
+			"mensal": 150000
 		}
 	},
 	"passe": {
-		"pontos_por_nivel": 20000,
+		"pontos_por_nivel": 200000,
 		"preco_premium_gemas": 150,
 		"niveis": [
 			{
 				"gratis": {
-					"moedas": 50
+					"moedas": 500
 				},
 				"premium": {
 					"gemas": 10
@@ -24,10 +24,10 @@
 			},
 			{
 				"gratis": {
-					"sementes_da_melhor": 5
+					"sementes_da_melhor": 10
 				},
 				"premium": {
-					"moedas": 150
+					"moedas": 5000
 				}
 			},
 			{
@@ -42,7 +42,7 @@
 			},
 			{
 				"gratis": {
-					"moedas": 100
+					"moedas": 2000
 				},
 				"premium": {
 					"gemas": 10
@@ -55,12 +55,12 @@
 					}
 				},
 				"premium": {
-					"moedas": 300
+					"sementes_da_melhor": 30
 				}
 			},
 			{
 				"gratis": {
-					"sementes_da_melhor": 8
+					"sementes_da_melhor": 20
 				},
 				"premium": {
 					"objetos": {
@@ -78,15 +78,15 @@
 			},
 			{
 				"gratis": {
-					"moedas": 200
+					"moedas": 5000
 				},
 				"premium": {
-					"moedas": 500
+					"moedas": 15000
 				}
 			},
 			{
 				"gratis": {
-					"xp": 100
+					"xp": 500
 				},
 				"premium": {
 					"objetos": {
@@ -102,21 +102,21 @@
 					"gemas": 5
 				},
 				"premium": {
-					"gemas": 20,
+					"gemas": 15,
 					"titulo": "Mão Verde"
 				}
 			},
 			{
 				"gratis": {
-					"moedas": 300
+					"moedas": 10000
 				},
 				"premium": {
-					"moedas": 700
+					"sementes_da_melhor": 60
 				}
 			},
 			{
 				"gratis": {
-					"sementes_da_melhor": 10
+					"sementes_da_melhor": 30
 				},
 				"premium": {
 					"objetos": {
@@ -129,15 +129,15 @@
 					"gemas": 4
 				},
 				"premium": {
-					"gemas": 15
+					"gemas": 10
 				}
 			},
 			{
 				"gratis": {
-					"moedas": 400
+					"moedas": 20000
 				},
 				"premium": {
-					"moedas": 900
+					"moedas": 40000
 				}
 			},
 			{
@@ -154,10 +154,10 @@
 			},
 			{
 				"gratis": {
-					"sementes_da_melhor": 12
+					"sementes_da_melhor": 50
 				},
 				"premium": {
-					"gemas": 20
+					"gemas": 15
 				}
 			},
 			{
@@ -165,12 +165,12 @@
 					"gemas": 6
 				},
 				"premium": {
-					"moedas": 1200
+					"sementes_da_melhor": 100
 				}
 			},
 			{
 				"gratis": {
-					"moedas": 600
+					"moedas": 40000
 				},
 				"premium": {
 					"objetos": {
@@ -180,10 +180,10 @@
 			},
 			{
 				"gratis": {
-					"xp": 300
+					"xp": 2000
 				},
 				"premium": {
-					"gemas": 25
+					"gemas": 10
 				}
 			},
 			{
@@ -192,7 +192,7 @@
 					"titulo": "Veterano da Season"
 				},
 				"premium": {
-					"gemas": 35,
+					"gemas": 15,
 					"titulo": "Lenda da Season"
 				}
 			}
@@ -203,36 +203,36 @@
 			"id": "colher",
 			"texto": "Colha %d canteiros nesta Season",
 			"estatistica": "colheitas",
-			"alvo": 300,
-			"pontos": 15000
+			"alvo": 1000,
+			"pontos": 200000
 		},
 		{
 			"id": "tematica",
 			"texto": "Colha %d unidades da cultura da Season",
 			"estatistica": "colhidas_@cultura",
-			"alvo": 500,
-			"pontos": 20000
+			"alvo": 1800,
+			"pontos": 300000
 		},
 		{
 			"id": "vender",
 			"texto": "Venda %d produtos nesta Season",
 			"estatistica": "unidades_vendidas",
-			"alvo": 3000,
-			"pontos": 15000
+			"alvo": 15000,
+			"pontos": 200000
 		},
 		{
 			"id": "regar",
 			"texto": "Regue %d plantas de amigos nesta Season",
 			"estatistica": "ajudas_dadas",
-			"alvo": 20,
-			"pontos": 10000
+			"alvo": 30,
+			"pontos": 200000
 		},
 		{
 			"id": "diarias",
 			"texto": "Resgate %d missões diárias nesta Season",
 			"estatistica": "missoes_diarias_resgatadas",
-			"alvo": 15,
-			"pontos": 20000
+			"alvo": 20,
+			"pontos": 300000
 		}
 	],
 	"fim": {
@@ -259,7 +259,7 @@
 			}
 		],
 		"participacao": {
-			"pontos_minimos": 20000,
+			"pontos_minimos": 200000,
 			"itens": {
 				"gemas": 5
 			}

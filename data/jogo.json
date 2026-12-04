@@ -26,45 +26,45 @@
 				},
 				{
 					"capacidade": 120,
-					"moedas": 120
+					"moedas": 150
 				},
 				{
 					"capacidade": 220,
-					"moedas": 320
+					"moedas": 600
 				},
 				{
 					"capacidade": 360,
-					"moedas": 750
+					"moedas": 2500
 				},
 				{
 					"capacidade": 600,
-					"moedas": 1600
+					"moedas": 9000
 				},
 				{
 					"capacidade": 1000,
-					"moedas": 3500
+					"moedas": 30000
 				},
 				{
 					"capacidade": 1600,
-					"moedas": 8000
+					"moedas": 100000
 				},
 				{
 					"capacidade": 2600,
-					"moedas": 18000
+					"moedas": 350000
 				},
 				{
 					"capacidade": 4000,
-					"moedas": 40000
+					"moedas": 1200000
 				},
 				{
 					"capacidade": 6500,
-					"moedas": 90000
+					"moedas": 4000000
 				}
 			]
 		},
 		"niveis": {
-			"xp_base": 120,
-			"expoente": 1.8,
+			"xp_base": 25,
+			"expoente": 3.0,
 			"nivel_maximo": 40
 		}
 	},
@@ -476,9 +476,9 @@
 			}
 		],
 		"casa": {
-			"moedas_base": 6,
-			"escala": 20,
-			"expoente": 2.2
+			"moedas_base": 4,
+			"escala": 12,
+			"expoente": 3.3
 		},
 		"desconto_do_bloco_pct": 15
 	}

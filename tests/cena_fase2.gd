@@ -12,6 +12,9 @@ extends SceneTree
 const CENA := "res://game/testes/teste_inicio.tscn"
 const SAVE := "user://teste_cena_fase2.json"
 const FILA := "user://teste_cena_fase2_fila.json"
+## Moedas da conta do teste: bastam para todas as compras do roteiro, seja qual
+## for o preço em data/. Os valores conferidos saem de data/, não daqui.
+const MOEDAS_DA_CONTA := 5000000
 
 var _total := 0
 var _falhas := 0
@@ -130,13 +133,22 @@ func _comprar_na_loja(aba: String, id: String) -> void:
 	loja.confirmar_compra()
 
 
+## Moedas do primeiro marco de uma conquista, lidas de data/missoes.json.
+func _moedas_do_primeiro_marco(id: String) -> int:
+	var missoes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/missoes.json"))
+	for conquista: Dictionary in missoes.get("conquistas", []):
+		if String(conquista.get("id", "")) == id:
+			return int(((conquista["marcos"] as Array)[0] as Dictionary).get("moedas", 0))
+	return 0
+
+
 func _rodar() -> void:
 	# A conta já existe no servidor, no nível 6 e com moedas para as compras.
 	_servidor = ServidorFalso.new(_config, _culturas)
 	root.add_child(_servidor)
 	var inicial := _servidor.fazenda.para_dicionario()
 	inicial["nivel"] = 6
-	inicial["moedas"] = 30000
+	inicial["moedas"] = MOEDAS_DA_CONTA
 	_servidor.fazenda.carregar(inicial)
 	_servidor.revisao = 1
 	_servidor.save_local_migrado = true
@@ -144,7 +156,7 @@ func _rodar() -> void:
 	_conferir(await _tudo_enviado(), "entra no servidor")
 	var fazenda := _fazenda()
 	var hud := _hud()
-	_conferir(fazenda.nivel == 6 and fazenda.moedas == 30000, "o aparelho adota a fazenda da conta")
+	_conferir(fazenda.nivel == 6 and fazenda.moedas == MOEDAS_DA_CONTA, "o aparelho adota a fazenda da conta")
 
 	# 1. Loja: as abas novas têm itens.
 	_cena.call("_abrir_loja")
@@ -169,7 +181,7 @@ func _rodar() -> void:
 	_comprar_na_loja("Construções", "poco")
 	_conferir(not loja.aberta() and not (_cena.get("_na_mao") as Dictionary).is_empty(), "o item comprado vem para a mão")
 	_conferir(hud.em_edicao() and hud.texto_da_edicao() != "", "o HUD entra no modo de edição")
-	_conferir(fazenda.quantos_guardados("poco") == 1 and fazenda.moedas == 30000 - 900, "a compra desconta as moedas e guarda o item")
+	_conferir(fazenda.quantos_guardados("poco") == 1 and fazenda.moedas == MOEDAS_DA_CONTA - int(fazenda.dados_do_objeto("poco").get("moedas", 0)), "a compra desconta as moedas e guarda o item")
 	var camera: Camera3D = _cena.get("_camera")
 	_cena.call("_atualizar_foco", camera.unproject_position(Vector3(5.0, 0.0, 5.0)))
 	await _foto("06-poco-na-mao")
@@ -249,7 +261,7 @@ func _rodar() -> void:
 	await _foto("08-galinheiro-com-ovos")
 	var antes := fazenda.moedas
 	_tocar_na_casa(Vector2i(0, 3))
-	_conferir(fazenda.moedas == antes + 12, "recolher os ovos rende as moedas")
+	_conferir(fazenda.moedas == antes + 2 * int((fazenda.dados_do_objeto("galinheiro")["producao"] as Dictionary)["moedas"]), "recolher os ovos rende as moedas")
 	_conferir(await _tudo_enviado(), "mover, guardar e recolher chegam ao servidor")
 	_conferir(_iguais(), "aparelho e servidor iguais depois de mover, guardar e recolher")
 
@@ -331,10 +343,11 @@ func _rodar() -> void:
 	_mudar_as_duas(func(estado: Dictionary) -> void: (estado["estatisticas"] as Dictionary)["colheitas"] = 10)
 	await _foto("13-conquistas")
 	antes = fazenda.moedas
+	var do_marco := _moedas_do_primeiro_marco("colheitas")
 	hud.missoes.resgatar_conquista("colheitas")
-	_conferir(fazenda.moedas == antes + 20 and int(fazenda.conquistas.get("colheitas", 0)) == 1, "o primeiro marco da conquista paga")
+	_conferir(fazenda.moedas == antes + do_marco and int(fazenda.conquistas.get("colheitas", 0)) == 1, "o primeiro marco da conquista paga")
 	hud.missoes.resgatar_conquista("colheitas")
-	_conferir(fazenda.moedas == antes + 20, "o marco seguinte ainda não paga")
+	_conferir(fazenda.moedas == antes + do_marco, "o marco seguinte ainda não paga")
 	_conferir(await _tudo_enviado(), "os resgates chegam ao servidor")
 	_conferir(_iguais(), "aparelho e servidor iguais depois dos resgates")
 
