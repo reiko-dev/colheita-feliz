@@ -1,0 +1,29 @@
+{
+	"fuso_do_dia": "America/Sao_Paulo",
+	"apelido": {
+		"minimo": 3,
+		"maximo": 16
+	},
+	"amigos": {
+		"maximo": 50,
+		"pedidos_pendentes": 20
+	},
+	"ajuda": {
+		"fracao_do_tempo_restante": 0.1,
+		"por_dia": 20,
+		"por_fazenda_por_dia": 5,
+		"por_planta": 3,
+		"xp": 1
+	},
+	"presentes": {
+		"sementes_por_presente": 2,
+		"por_amigo_por_dia": 1,
+		"caixa_limite": 20
+	},
+	"migracao": {
+		"ativa": true,
+		"moedas_maximas": 5000,
+		"nivel_maximo": 10,
+		"sementes_maximas_por_cultura": 50
+	}
+}

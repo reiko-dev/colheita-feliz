@@ -19,6 +19,8 @@ signal pediu_colher_tudo
 signal pediu_cancelar
 signal pediu_camera(acao: String)
 signal respondeu_confirmacao(aceitou: bool)
+signal pediu_amigos
+signal pediu_voltar_da_visita
 
 const COR_FEITO := Color("3f8a24")
 ## Distância, em pixels, a partir da qual o aperto na semente vira arrasto.
@@ -50,10 +52,13 @@ const CAMERA: Array[Array] = [
 
 var loja: LojaFeirinha
 var deposito: JanelaDeposito
+var amigos: JanelaAmigos
 
 var _raiz: Control
 var _rotulo_moedas: Label
 var _rotulo_gemas: Label
+var _pilula_da_conexao: Control
+var _rotulo_da_conexao: Label
 var _rotulo_do_nivel: Label
 var _rotulo_do_xp: Label
 var _barra_de_xp: ProgressBar
@@ -70,6 +75,13 @@ var _botoes_de_ferramenta: Dictionary = {}
 var _botao_cancelar: Button
 var _botao_do_deposito: BotaoDeIcone
 var _botao_da_loja: BotaoDeIcone
+var _botao_dos_amigos: BotaoDeIcone
+var _selo_dos_amigos: PanelContainer
+var _rotulo_do_selo_dos_amigos: Label
+var _barra_de_ferramentas: HBoxContainer
+var _faixa_da_visita: PanelContainer
+var _rotulo_da_visita: Label
+var _em_visita := false
 var _botao_colher_tudo: Button
 var _dica: PanelContainer
 var _rotulo_da_dica: Label
@@ -131,6 +143,12 @@ func _init() -> void:
 	_raiz.add_child(deposito)
 	deposito.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+	amigos = JanelaAmigos.new()
+	amigos.name = "Amigos"
+	_raiz.add_child(amigos)
+	amigos.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	_montar_faixa_da_visita()
 	_montar_figura_no_ar()
 	_montar_confirmacao()
 	_montar_aviso()
@@ -180,6 +198,9 @@ func atualizar_culturas(culturas: Array, escolhida: String) -> void:
 
 ## Mostra o botão "Colher tudo" quando há tile maduro esperando.
 func definir_colher_tudo(maduros: int) -> void:
+	if _em_visita:
+		_botao_colher_tudo.visible = false
+		return
 	_botao_colher_tudo.visible = maduros > 1
 	_botao_colher_tudo.text = Textos.t("ferramentas.colher_tudo_contagem", maduros)
 
@@ -192,7 +213,54 @@ func definir_ferramenta(nome: String, dica: String = "") -> void:
 	_rotulo_da_dica.text = dica
 	_dica.visible = dica != ""
 	_ferramenta_atual = nome
-	_seletor.visible = nome == "plantar" and _culturas.size() > 1
+	_seletor.visible = nome == "plantar" and _culturas.size() > 1 and not _em_visita
+
+
+## Texto curto sobre a conexão com o servidor, ao lado dos recursos. Vazio
+## esconde o aviso.
+func definir_conexao(texto: String) -> void:
+	_rotulo_da_conexao.text = texto
+	_pilula_da_conexao.visible = texto != ""
+
+
+## Mostra ou esconde o botão Amigos (o jogo só tem amigos com servidor).
+func definir_amigos_visivel(visivel: bool) -> void:
+	_botao_dos_amigos.visible = visivel
+
+
+## Número no canto do botão Amigos: presentes, pedidos e ajudas por ver.
+func definir_novidades(quantas: int) -> void:
+	_rotulo_do_selo_dos_amigos.text = str(quantas)
+	_selo_dos_amigos.visible = quantas > 0
+
+
+func novidades_mostradas() -> int:
+	return int(_rotulo_do_selo_dos_amigos.text) if _selo_dos_amigos.visible else 0
+
+
+## Modo visita: some a barra de ferramentas e aparece a faixa com o nome do
+## amigo, quantas regas restam e o botão de voltar. Texto vazio sai do modo.
+func definir_visita(texto: String) -> void:
+	_em_visita = texto != ""
+	_rotulo_da_visita.text = texto
+	_faixa_da_visita.visible = _em_visita
+	_barra_de_ferramentas.visible = not _em_visita
+	if _em_visita:
+		_seletor.visible = false
+		_botao_colher_tudo.visible = false
+		_dica.visible = false
+
+
+func em_visita() -> bool:
+	return _em_visita
+
+
+func texto_da_visita() -> String:
+	return _rotulo_da_visita.text if _em_visita else ""
+
+
+func texto_da_conexao() -> String:
+	return _rotulo_da_conexao.text if _pilula_da_conexao.visible else ""
 
 
 ## O botão some sem sair do lugar, para a barra não andar debaixo do dedo.
@@ -247,7 +315,7 @@ func responder_confirmacao(aceitou: bool) -> void:
 
 ## Verdadeiro enquanto a loja, o depósito ou a confirmação cobrem o jogo.
 func tem_janela_aberta() -> bool:
-	return loja.aberta() or deposito.aberta() or _confirmacao.visible
+	return loja.aberta() or deposito.aberta() or amigos.aberta() or _confirmacao.visible
 
 
 ## Desenha um cursor na tela, para a gravação da demonstração, que não tem mouse.
@@ -312,6 +380,16 @@ func _montar_recursos() -> void:
 	_rotulo_moedas = _criar_recurso(linha, "moeda", Textos.t("comum.moedinhas"))
 	_pilula_de_moedas = _rotulo_moedas.get_parent().get_parent()
 	_rotulo_gemas = _criar_recurso(linha, "gema", Textos.t("comum.gemas"))
+
+	# Aviso de conexão: só aparece quando há algo a dizer (sem rede, enviando).
+	_pilula_da_conexao = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CREME, 18, 3), 14.0, 6.0))
+	_pilula_da_conexao.name = "Conexao"
+	_pilula_da_conexao.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_pilula_da_conexao.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pilula_da_conexao.visible = false
+	linha.add_child(_pilula_da_conexao)
+	_rotulo_da_conexao = Estilo.rotulo("", 14, Estilo.MARROM, true)
+	_pilula_da_conexao.add_child(_rotulo_da_conexao)
 
 
 func _definir_moedas_mostradas(valor: int) -> void:
@@ -425,6 +503,21 @@ func _montar_ferramentas() -> void:
 	_botao_da_loja.pressed.connect(func() -> void: pediu_loja.emit())
 	barra.add_child(_botao_da_loja)
 
+	# Amigos: só aparece quando o jogo está ligado ao servidor.
+	_botao_dos_amigos = BotaoDeIcone.new("amigos", Textos.t("ferramentas.amigos"), 76.0, 42.0)
+	_botao_dos_amigos.name = "BotaoDosAmigos"
+	_botao_dos_amigos.visible = false
+	_botao_dos_amigos.pressed.connect(func() -> void: pediu_amigos.emit())
+	barra.add_child(_botao_dos_amigos)
+	_selo_dos_amigos = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CORAL, 11), 7.0, 1.0))
+	_selo_dos_amigos.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_selo_dos_amigos.visible = false
+	_botao_dos_amigos.add_child(_selo_dos_amigos)
+	_selo_dos_amigos.position = Vector2(50.0, -6.0)
+	_rotulo_do_selo_dos_amigos = Estilo.rotulo("", 13, Color.WHITE, true)
+	_selo_dos_amigos.add_child(_rotulo_do_selo_dos_amigos)
+	_barra_de_ferramentas = barra
+
 	_botao_cancelar = BotaoDeIcone.new("fechar", Textos.t("ferramentas.cancelar"), 76.0, 34.0)
 	_botao_cancelar.tooltip_text = Textos.t("ferramentas.cancelar_dica")
 	_botao_cancelar.pressed.connect(func() -> void: pediu_cancelar.emit())
@@ -500,6 +593,26 @@ func _montar_figura_no_ar() -> void:
 	_figura_no_ar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_figura_no_ar.size = Vector2(64.0, 64.0)
 	_raiz.add_child(_figura_no_ar)
+
+
+func _montar_faixa_da_visita() -> void:
+	_faixa_da_visita = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CREME, 22, 4), 18.0, 8.0))
+	_faixa_da_visita.name = "FaixaDaVisita"
+	_faixa_da_visita.visible = false
+	_raiz.add_child(_faixa_da_visita)
+	_faixa_da_visita.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_faixa_da_visita.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_faixa_da_visita.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 16)
+	var linha := HBoxContainer.new()
+	linha.add_theme_constant_override("separation", 14)
+	_faixa_da_visita.add_child(linha)
+	linha.add_child(Estilo.imagem(Estilo.icone("regador"), 40.0))
+	_rotulo_da_visita = Estilo.rotulo("", 18, Estilo.MARROM_ESCURO, true)
+	linha.add_child(_rotulo_da_visita)
+	var voltar := Estilo.botao_de_texto(Textos.t("visita.voltar"), Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE)
+	voltar.name = "Voltar"
+	voltar.pressed.connect(func() -> void: pediu_voltar_da_visita.emit())
+	linha.add_child(voltar)
 
 
 func _montar_aviso() -> void:

@@ -17,6 +17,7 @@ const ICONES := {
 	"colher": "milho",
 	"mover": "mover",
 	"excluir": "excluir",
+	"ajudar": "regador",
 }
 
 var _progresso := 0.0

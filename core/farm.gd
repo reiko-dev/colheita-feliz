@@ -219,6 +219,13 @@ func plantado_em(casa: Vector2i) -> float:
 	return _casas[casa]["plantado_em"]
 
 
+## Acerta o instante do plantio de uma casa plantada. Serve para o jogo
+## adotar o instante que o servidor gravou, sem mexer em mais nada.
+func definir_plantado_em(casa: Vector2i, quando: float) -> void:
+	if estado_da_casa(casa) == Estado.PLANTADO:
+		_casas[casa]["plantado_em"] = quando
+
+
 ## Casas que já têm tile de terra, vazias ou plantadas.
 func casas_com_terra() -> Array[Vector2i]:
 	var lista: Array[Vector2i] = []

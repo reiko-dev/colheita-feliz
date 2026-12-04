@@ -28,6 +28,7 @@ extends Node3D
 const CAMINHO_JOGO := "res://data/jogo.json"
 const CAMINHO_CULTURAS := "res://data/culturas.json"
 const CAMINHO_LOJA := "res://data/loja.json"
+const CAMINHO_SOCIAL := "res://data/social.json"
 const SHADER_CHAO: Shader = preload("res://shaders/solo_e_grama.gdshader")
 const SHADER_GRADE: Shader = preload("res://shaders/grade_de_casas.gdshader")
 const SHADER_MARCADOR: Shader = preload("res://shaders/marcador_de_casa.gdshader")
@@ -57,6 +58,11 @@ const ACAO_PLANTAR := "plantar"
 const ACAO_COLHER := "colher"
 const ACAO_MOVER := "mover"
 const ACAO_EXCLUIR := "excluir"
+## Regar a planta de um amigo, no modo visita.
+const ACAO_AJUDAR := "ajudar"
+## Com a janela de amigos fechada, o selo do botão não busca novidades mais
+## vezes do que isto, em milissegundos.
+const INTERVALO_DAS_NOVIDADES_MS := 30000
 
 ## De quanto em quanto tempo, em segundos, o HUD confere o que muda sozinho
 ## (tiles que amadurecem).
@@ -100,6 +106,35 @@ var _relogio := 0.0
 var _adianto := 0.0
 var _demonstracao := false
 var _repositorio: SaveRepository
+## Liga o jogo ao servidor. Nulo quando o jogo roda só no aparelho
+## (demonstração, testes, `--offline`, ou sem data/servidor.json).
+var _sinc: Sincronizador
+## Havia um save no aparelho quando o jogo abriu.
+var _save_existia := false
+## O save do aparelho já foi conferido com o servidor alguma vez. Enquanto
+## não, ele é progresso de antes da conta e sobe na primeira entrada.
+var _save_ja_online := false
+## A próxima diferença para o servidor é esperada (XP de uma rega, por
+## exemplo): a fazenda é atualizada sem aviso.
+var _mudanca_esperada := false
+## Limites de data/social.json (o servidor é quem aplica; aqui é só texto).
+var _social: Dictionary = {}
+## Última resposta de `amigos()` e de `novidades()` do servidor.
+var _dados_dos_amigos: Dictionary = {}
+var _novidades: Dictionary = {}
+## Ajudas recebidas já mostradas nesta sessão (o servidor só manda uma vez).
+var _ajudas_da_sessao: Array = []
+var _buscando_amigos := false
+var _ultima_busca_de_novidades := -INTERVALO_DAS_NOVIDADES_MS
+var _amigo_a_remover := ""
+## O que o servidor disse da conta: {anonima, email, google}. Vazio até saber.
+var _conta: Dictionary = {}
+## Visita em curso: {"dono": cartão do amigo, "restantes": {hoje, nesta_fazenda},
+## "por_planta": int, "ajudas": {casa -> quantas}}. Vazio quando o jogador
+## está na própria fazenda.
+var _visita: Dictionary = {}
+## A fazenda do jogador enquanto ele visita um amigo (aí `_fazenda` é a do amigo).
+var _minha_fazenda: Farm
 ## Parte de cada id de operação que muda a cada abertura do jogo.
 var _semente_dos_ids := ""
 var _contador_de_ids := 0
@@ -190,12 +225,14 @@ func _ready() -> void:
 	if not _culturas.has(_cultura_escolhida) and not _culturas.is_empty():
 		_cultura_escolhida = String(_culturas.keys()[0])
 	_fazenda = Farm.new(_config, culturas)
+	_social = _carregar_json(CAMINHO_SOCIAL)
 	var area: Dictionary = _config.get("area_jogavel", {})
 	_tamanho = float(area.get("tamanho_da_casa", 2.0))
 	_semente_dos_ids = "%x%04x" % [int(Time.get_unix_time_from_system() * 1000.0), randi() % 65536]
 	_relogio = _agora()
 
 	_abrir_save(argumentos)
+	_abrir_servidor(argumentos)
 
 	RenderingServer.global_shader_parameter_set("vento_intensidade", 1.0)
 	RenderingServer.global_shader_parameter_set("vento_so_folhas", 1.0)
@@ -224,12 +261,18 @@ func _notification(o_que: int) -> void:
 	if o_que == NOTIFICATION_WM_CLOSE_REQUEST or o_que == NOTIFICATION_APPLICATION_PAUSED \
 			or o_que == NOTIFICATION_WM_GO_BACK_REQUEST or o_que == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_salvar()
+	# O jogo voltou para a frente: confere se algo mudou no servidor.
+	if (o_que == NOTIFICATION_APPLICATION_RESUMED or o_que == NOTIFICATION_APPLICATION_FOCUS_IN) and _sinc != null:
+		_sinc.conferir_agora()
 
 
 # --- Relógio, save e ids de operação ---
 
+## A hora do jogo. Com servidor, é a hora dele: o relógio do aparelho pode
+## estar errado, e quem decide se a planta amadureceu é o servidor.
 func _agora() -> float:
-	return Time.get_unix_time_from_system() + _adianto
+	var agora := Time.get_unix_time_from_system() + _adianto
+	return _sinc.hora_do_servidor(agora) if _sinc != null else agora
 
 
 ## Id novo para uma operação econômica. O mesmo id nunca é aplicado duas vezes
@@ -255,6 +298,8 @@ func _abrir_save(argumentos: PackedStringArray) -> void:
 	var save := SaveData.migrar(_repositorio.carregar())
 	if save.is_empty():
 		return
+	_save_existia = true
+	_save_ja_online = bool(save.get("online", false))
 	_fazenda.carregar(save["fazenda"])
 	var sessao: Dictionary = save.get("sessao", {})
 	var escolhida := String(sessao.get("cultura_escolhida", _cultura_escolhida))
@@ -269,7 +314,592 @@ func _salvar() -> void:
 	if _repositorio == null or _fazenda == null:
 		return
 	var sessao := {"cultura_escolhida": _cultura_escolhida, "dicas": _dicas}
-	_repositorio.salvar(SaveData.montar(_fazenda.para_dicionario(), sessao, _agora()))
+	var save := SaveData.montar(_fazenda_do_jogador().para_dicionario(), sessao, _agora())
+	if _save_ja_online:
+		save["online"] = true
+	_repositorio.salvar(save)
+	if _sinc != null:
+		_sinc.definir_sessao(sessao)
+
+
+# --- Servidor ---
+
+## Liga o jogo ao servidor, se houver um. Os testes entregam um servidor de
+## mentira pela meta "servidor_de_teste"; fora isso, a demonstração, os testes
+## de cena, `--sem-save` e `--offline` rodam só no aparelho.
+func _abrir_servidor(argumentos: PackedStringArray) -> void:
+	var servidor: Servidor = null
+	if has_meta("servidor_de_teste"):
+		servidor = get_meta("servidor_de_teste")
+	elif _demonstracao or has_meta("argumentos_de_teste") or "--sem-save" in argumentos or "--offline" in argumentos:
+		return
+	else:
+		var config := ServidorSupabase.ler_config()
+		if config.is_empty():
+			return
+		servidor = ServidorSupabase.new(config)
+		servidor.name = "Servidor"
+		add_child(servidor)
+	_sinc = Sincronizador.new()
+	_sinc.name = "Sincronizador"
+	_sinc.servidor = servidor
+	for argumento in argumentos:
+		if argumento.begins_with("--fila="):
+			_sinc.caminho_da_fila = argumento.trim_prefix("--fila=")
+	_sinc.fornecer_save = _save_para_migrar
+	_sinc.estado_recebido.connect(_ao_receber_estado)
+	_sinc.situacao_mudou.connect(_atualizar_conexao)
+	servidor.conta_trocada.connect(_ao_trocar_de_conta)
+	add_child(_sinc)
+
+
+## O save do aparelho que ainda não passou pelo servidor, para subir na
+## primeira entrada da conta. Vazio se não há progresso de antes da conta.
+func _save_para_migrar() -> Dictionary:
+	if not _save_existia or _save_ja_online:
+		return {}
+	var sessao := {"cultura_escolhida": _cultura_escolhida, "dicas": _dicas}
+	return SaveData.montar(_fazenda_do_jogador().para_dicionario(), sessao, _agora())
+
+
+## A fazenda do jogador, mesmo quando a tela mostra a de um amigo.
+func _fazenda_do_jogador() -> Farm:
+	return _minha_fazenda if _minha_fazenda != null else _fazenda
+
+
+## Manda para o servidor uma ação que as regras do aparelho já aceitaram.
+func _enviar(tipo: String, dados: Dictionary, id_op: String = "") -> void:
+	if _sinc != null:
+		_sinc.registrar(tipo, dados, id_op if id_op != "" else _novo_id())
+
+
+## O servidor respondeu e não há ação esperando para subir. Se o aparelho
+## mostra a mesma fazenda, só acerta o instante de cada plantio. Se mostra
+## outra (ação recusada, ajuda de um amigo, outro aparelho), adota a do servidor.
+func _ao_receber_estado(estado: Dictionary, houve_recusa: bool) -> void:
+	var do_servidor: Variant = estado.get("fazenda")
+	if typeof(do_servidor) != TYPE_DICTIONARY:
+		return
+	var primeira_vez := not _save_ja_online
+	_save_ja_online = true
+	if primeira_vez and not _save_existia:
+		# Aparelho sem save: as escolhas guardadas na conta voltam.
+		_adotar_sessao(estado.get("sessao"))
+	_relogio = _agora()
+	var esperada := _mudanca_esperada
+	_mudanca_esperada = false
+	if _minha_fazenda != null:
+		# Visitando um amigo: a fazenda do jogador é acertada fora da tela.
+		if Operacoes.resumo(do_servidor) != Operacoes.resumo(_minha_fazenda.para_dicionario()):
+			_minha_fazenda.carregar(do_servidor)
+			_atualizar_interface()
+	elif Operacoes.resumo(do_servidor) == Operacoes.resumo(_fazenda.para_dicionario()):
+		_acertar_plantios(do_servidor)
+	elif _mesmo_terreno(do_servidor, _fazenda.para_dicionario()):
+		# Só mudou o que o jogador tem (moedas, sementes, XP): nada a refazer.
+		_acertar_plantios(do_servidor)
+		_fazenda.carregar(do_servidor)
+		_atualizar_interface()
+		if houve_recusa:
+			_hud.mostrar_aviso(Textos.t("avisos.sincronia_corrigida"))
+	else:
+		_adotar_fazenda(do_servidor)
+		if houve_recusa:
+			_hud.mostrar_aviso(Textos.t("avisos.sincronia_corrigida"))
+		elif not primeira_vez and not esperada:
+			_hud.mostrar_aviso(Textos.t("avisos.fazenda_atualizada"))
+	_salvar()
+	_conferir_novidades()
+
+
+## Verdadeiro se as duas fazendas têm os mesmos terrenos, o mesmo celeiro e os
+## mesmos tiles com as mesmas culturas (os três últimos campos do resumo).
+func _mesmo_terreno(a: Dictionary, b: Dictionary) -> bool:
+	return Operacoes.resumo(a).split("|").slice(-3) == Operacoes.resumo(b).split("|").slice(-3)
+
+
+func _adotar_sessao(sessao: Variant) -> void:
+	if typeof(sessao) != TYPE_DICTIONARY:
+		return
+	var escolhida := String(sessao.get("cultura_escolhida", _cultura_escolhida))
+	if _culturas.has(escolhida):
+		_cultura_escolhida = escolhida
+	var dicas: Variant = sessao.get("dicas", {})
+	if typeof(dicas) == TYPE_DICTIONARY and not (dicas as Dictionary).is_empty():
+		_dicas = (dicas as Dictionary).duplicate()
+
+
+## O instante do plantio é o do servidor (a ação chega lá um pouco depois do
+## toque, ou bem depois se o jogador estava sem rede).
+func _acertar_plantios(do_servidor: Dictionary) -> void:
+	for item: Variant in do_servidor.get("casas", []):
+		if typeof(item) != TYPE_DICTIONARY or String(item.get("cultura", "")) == "":
+			continue
+		var casa := Vector2i(int(item.get("x", 0)), int(item.get("y", 0)))
+		var quando := float(item.get("plantado_em", 0.0))
+		if _fazenda.estado_da_casa(casa) != Farm.Estado.PLANTADO or absf(_fazenda.plantado_em(casa) - quando) < 0.001:
+			continue
+		_fazenda.definir_plantado_em(casa, quando)
+		if _plantas.has(casa):
+			for planta: CropPlant in _plantas[casa]:
+				planta.acertar_plantio(quando)
+
+
+## Troca a fazenda do aparelho pela do servidor e refaz o que está na tela.
+func _adotar_fazenda(do_servidor: Dictionary) -> void:
+	_limpar_mundo()
+	_fazenda.carregar(do_servidor)
+	_montar_mundo()
+
+
+## Tira da tela tudo o que depende da fazenda atual: ordens, terra, plantas,
+## selos e a cor do terreno. Vem antes de trocar a fazenda.
+func _limpar_mundo() -> void:
+	_cancelar_tudo()
+	_origem_do_movimento = SEM_CASA
+	_movendo_deposito = false
+	for casa in _fazenda.casas_com_terra():
+		_pintar_casa(casa, 0.0, false)
+		_limpar_plantas(casa)
+	for casa: Vector2i in _selos.keys():
+		if is_instance_valid(_selos[casa]):
+			(_selos[casa] as SeloDeColheita).sair()
+	_selos.clear()
+	for id in _fazenda.terrenos_do_jogador():
+		_pintar_dono(_fazenda.retangulo_do_terreno(id), 0.0, false)
+
+
+## Mostra a fazenda atual do zero. Vem depois de trocar a fazenda.
+func _montar_mundo() -> void:
+	for id in _fazenda.terrenos_do_jogador():
+		_pintar_dono(_fazenda.retangulo_do_terreno(id), 1.0, false)
+	_remontar_do_estado()
+	_atualizar_cerca()
+	_atualizar_placas()
+	_fazendeiro.position = _prender_na_area(_fazendeiro.position)
+	if _fazenda.casa_e_do_deposito(_casa_do_ponto(_fazendeiro.position)):
+		_fazendeiro.position = _ponto_livre_perto_do_celeiro()
+	_atualizar_interface()
+
+
+## Avisa no HUD quando o jogo está sem falar com o servidor.
+func _atualizar_conexao() -> void:
+	if _sinc == null or _hud == null:
+		return
+	if _sinc.conectado or not _sinc.tentou:
+		_hud.definir_conexao("")
+	elif _sinc.pendentes() > 0:
+		_hud.definir_conexao(Textos.t("avisos.sem_conexao_com_fila", _sinc.pendentes()))
+	else:
+		_hud.definir_conexao(Textos.t("avisos.sem_conexao"))
+
+# --- Amigos, presentes, visita e rega ---
+# Tudo aqui só existe com rede: as chamadas vão direto ao servidor, sem fila.
+
+## Chama uma função do servidor e devolve a resposta dela. Sem rede, devolve
+## {"ok": false, "motivo": "sem_conexao"}.
+func _chamar_servidor(funcao: String, parametros: Dictionary = {}) -> Dictionary:
+	if _sinc == null:
+		return {"ok": false, "motivo": "sem_conexao"}
+	var resposta: Dictionary = await _sinc.pedir(funcao, parametros)
+	if not bool(resposta.get("ok", false)) or typeof(resposta.get("dados")) != TYPE_DICTIONARY:
+		return {"ok": false, "motivo": "sem_conexao"}
+	return resposta["dados"]
+
+
+## Uma operação social (rega, presente): passa pelo mesmo caminho das outras
+## no servidor, com id, mas não espera na fila.
+func _operacao_social(tipo: String, dados: Dictionary, id_op: String = "") -> Dictionary:
+	return await _chamar_servidor("aplicar_operacao", {
+		"p_id": id_op if id_op != "" else _novo_id(), "p_tipo": tipo, "p_dados": dados,
+	})
+
+
+## O motivo de uma recusa do servidor, em texto para o jogador.
+func _texto_social(resultado: Dictionary) -> String:
+	var motivo := String(resultado.get("motivo", ""))
+	if motivo == "apelido_invalido":
+		return Textos.t("social.apelido_invalido", [int(resultado.get("minimo", 3)), int(resultado.get("maximo", 16))])
+	if Textos.tem("social." + motivo):
+		return Textos.t("social." + motivo)
+	return Textos.t("social.outro")
+
+
+func _nome_do_jogador(cartao: Variant) -> String:
+	var apelido := String(cartao.get("apelido", "")) if typeof(cartao) == TYPE_DICTIONARY else ""
+	return apelido if apelido != "" else Textos.t("amigos.sem_apelido")
+
+
+func _abrir_amigos() -> void:
+	if not _visita.is_empty() or _sinc == null:
+		return
+	_escolher_ferramenta(Ferramenta.NENHUMA)
+	_hud.loja.fechar()
+	_hud.deposito.fechar()
+	_hud.amigos.abrir()
+	_mostrar_amigos()
+	_buscar_amigos()
+
+
+## Busca a lista de amigos e as novidades e mostra na janela.
+func _buscar_amigos() -> void:
+	if _sinc == null or _buscando_amigos:
+		return
+	_buscando_amigos = true
+	_mostrar_amigos()
+	_buscar_conta()
+	var amigos := await _chamar_servidor("amigos")
+	var novidades := await _chamar_servidor("novidades")
+	_buscando_amigos = false
+	if amigos.has("amigos"):
+		_dados_dos_amigos = amigos
+	_guardar_novidades(novidades)
+	_mostrar_amigos()
+	# Ajuda mostrada com a janela aberta conta como vista.
+	var ajudas: Array = _novidades.get("ajudas", [])
+	if _hud.amigos.aberta() and not ajudas.is_empty():
+		_ajudas_da_sessao.append_array(ajudas)
+		_novidades["ajudas"] = []
+		_atualizar_selo_dos_amigos()
+		await _chamar_servidor("marcar_ajudas_vistas")
+
+
+## Atualiza o número no botão Amigos, sem abrir a janela.
+func _conferir_novidades() -> void:
+	if _sinc == null or _hud.amigos.aberta():
+		return
+	var agora := Time.get_ticks_msec()
+	if agora - _ultima_busca_de_novidades < INTERVALO_DAS_NOVIDADES_MS:
+		return
+	_ultima_busca_de_novidades = agora
+	_guardar_novidades(await _chamar_servidor("novidades"))
+
+
+func _guardar_novidades(novidades: Dictionary) -> void:
+	if novidades.has("presentes"):
+		_novidades = novidades
+	_atualizar_selo_dos_amigos()
+
+
+func _atualizar_selo_dos_amigos() -> void:
+	var presentes: Array = _novidades.get("presentes", [])
+	var ajudas: Array = _novidades.get("ajudas", [])
+	_hud.definir_novidades(presentes.size() + ajudas.size() + int(_novidades.get("pedidos_de_amizade", 0)))
+
+
+## Monta o que a janela de amigos mostra, com o que já se sabe.
+func _mostrar_amigos() -> void:
+	var presentes: Array = []
+	for presente: Dictionary in _novidades.get("presentes", []):
+		var linha := presente.duplicate()
+		linha["nome_da_cultura"] = _nome_minusculo(String(presente.get("cultura", "")))
+		presentes.append(linha)
+	var ajudas: Array = []
+	for ajuda: Dictionary in _ajudas_da_sessao + (_novidades.get("ajudas", []) as Array):
+		var linha := ajuda.duplicate()
+		linha["nome_da_cultura"] = _nome_com_artigo(String(ajuda.get("cultura", ""))).to_lower()
+		ajudas.append(linha)
+	var presentes_do_social: Dictionary = _social.get("presentes", {})
+	_hud.amigos.atualizar({
+		"conectado": _sinc != null and _sinc.entrou and _sinc.conectado,
+		"carregando": _buscando_amigos and _dados_dos_amigos.is_empty(),
+		"jogador": _sinc.jogador if _sinc != null else {},
+		"amigos": _dados_dos_amigos.get("amigos", []),
+		"pedidos_recebidos": _dados_dos_amigos.get("pedidos_recebidos", []),
+		"pedidos_enviados": _dados_dos_amigos.get("pedidos_enviados", []),
+		"presentes": presentes,
+		"ajudas": ajudas,
+		"conta": _conta,
+		"presente": {
+			"nome_da_cultura": _nome_minusculo(_cultura_do_presente()),
+			"quantidade": int(presentes_do_social.get("sementes_por_presente", 2)),
+		},
+	})
+
+
+## A semente que o botão Presentear manda: a escolhida, se o jogador já a
+## liberou; senão, a primeira liberada.
+func _cultura_do_presente() -> String:
+	var minha := _fazenda_do_jogador()
+	if minha.nivel_minimo(_cultura_escolhida) <= minha.nivel:
+		return _cultura_escolhida
+	for id: String in _culturas:
+		if minha.nivel_minimo(id) <= minha.nivel:
+			return id
+	return _cultura_escolhida
+
+
+# --- Conta: vincular e entrar com e-mail ou Google ---
+
+func _buscar_conta() -> void:
+	if _sinc == null or _sinc.servidor == null:
+		return
+	var conta: Dictionary = await _sinc.servidor.conta()
+	if conta.get("ok", false):
+		_conta = conta
+		_mostrar_amigos()
+
+
+func _texto_da_conta(resultado: Dictionary) -> String:
+	var chave := "conta.erros." + String(resultado.get("erro", "outro"))
+	return Textos.t(chave) if Textos.tem(chave) else Textos.t("conta.erros.outro")
+
+
+func _ao_pedir_codigo(email: String, modo: String) -> void:
+	var resultado: Dictionary = await _sinc.servidor.pedir_codigo(email, modo)
+	if resultado.get("ok", false):
+		_hud.amigos.codigo_enviado()
+	else:
+		_hud.amigos.mostrar_mensagem(_texto_da_conta(resultado), true)
+
+
+func _ao_confirmar_codigo(email: String, codigo: String, modo: String) -> void:
+	var resultado: Dictionary = await _sinc.servidor.confirmar_codigo(email, codigo, modo)
+	if not resultado.get("ok", false):
+		_hud.amigos.mostrar_mensagem(_texto_da_conta(resultado), true)
+		return
+	_hud.amigos.fechar_passo()
+	_hud.amigos.mostrar_mensagem(Textos.t("conta.entrou") if modo == Servidor.MODO_ENTRAR else Textos.t("conta.email_vinculado", email))
+	await _buscar_conta()
+
+
+func _ao_pedir_google(modo: String) -> void:
+	_hud.amigos.mostrar_mensagem(Textos.t("conta.esperando_google"))
+	var resultado: Dictionary = await _sinc.servidor.usar_google(modo)
+	if not resultado.get("ok", false):
+		var texto := _texto_da_conta(resultado)
+		_hud.amigos.mostrar_mensagem(texto, String(resultado.get("erro", "")) != "saindo_para_o_google")
+		return
+	_hud.amigos.fechar_passo()
+	_hud.amigos.mostrar_mensagem(Textos.t("conta.entrou") if modo == Servidor.MODO_ENTRAR else Textos.t("conta.google_vinculado"))
+	await _buscar_conta()
+
+
+func _ao_desistir_da_conta() -> void:
+	if _sinc != null and _sinc.servidor != null:
+		_sinc.servidor.cancelar_google()
+
+
+## O jogador entrou em outra conta: a fazenda deste aparelho dá lugar à da
+## conta, sem subir nada do que estava aqui.
+func _ao_trocar_de_conta() -> void:
+	_sair_da_visita()
+	_cancelar_tudo()
+	_save_ja_online = true
+	_mudanca_esperada = true
+	_conta = {}
+	_dados_dos_amigos = {}
+	_novidades = {}
+	_ajudas_da_sessao = []
+	_atualizar_selo_dos_amigos()
+	_sinc.recomecar()
+	_buscar_amigos()
+
+
+func _ao_pedir_apelido(apelido: String) -> void:
+	var resultado := await _chamar_servidor("definir_apelido", {"p_apelido": apelido})
+	if resultado.get("ok", false):
+		_sinc.jogador["apelido"] = String(resultado.get("apelido", apelido))
+		_hud.amigos.mostrar_mensagem(Textos.t("amigos.apelido_salvo", String(_sinc.jogador["apelido"])))
+	else:
+		_hud.amigos.mostrar_mensagem(_texto_social(resultado), true)
+	_mostrar_amigos()
+
+
+func _ao_pedir_amizade(quem: String) -> void:
+	var resultado := await _chamar_servidor("pedir_amizade", {"p_quem": quem})
+	if not resultado.get("ok", false):
+		_hud.amigos.mostrar_mensagem(_texto_social(resultado), true)
+		return
+	var nome := _nome_do_jogador(resultado.get("jogador"))
+	_hud.amigos.limpar_campo_do_amigo()
+	_hud.amigos.mostrar_mensagem(Textos.t("amigos.agora_sao_amigos" if resultado.get("aceita", false) else "amigos.pedido_enviado", nome))
+	await _buscar_amigos()
+
+
+func _ao_responder_pedido(amizade: String, aceitar: bool) -> void:
+	var resultado := await _chamar_servidor("responder_amizade", {"p_amizade": amizade, "p_aceitar": aceitar})
+	if not resultado.get("ok", false):
+		_hud.amigos.mostrar_mensagem(_texto_social(resultado), true)
+	elif aceitar:
+		_hud.amigos.mostrar_mensagem(Textos.t("amigos.agora_sao_amigos", _nome_do_jogador(resultado.get("jogador"))))
+	else:
+		_hud.amigos.mostrar_mensagem(Textos.t("amigos.pedido_recusado"))
+	await _buscar_amigos()
+
+
+func _ao_pedir_remocao(jogador: String, apelido: String) -> void:
+	_amigo_a_remover = jogador
+	_ao_confirmar = _ao_responder_remocao
+	_hud.pedir_confirmacao(Textos.t("amigos.remover_titulo"), Textos.t("amigos.remover_texto", apelido), Textos.t("amigos.remover"))
+
+
+func _ao_responder_remocao(aceitou: bool) -> void:
+	var jogador := _amigo_a_remover
+	_amigo_a_remover = ""
+	if not aceitou or jogador == "":
+		return
+	var resultado := await _chamar_servidor("remover_amigo", {"p_jogador": jogador})
+	if resultado.get("ok", false):
+		_hud.amigos.mostrar_mensagem(Textos.t("amigos.amigo_removido"))
+	else:
+		_hud.amigos.mostrar_mensagem(_texto_social(resultado), true)
+	await _buscar_amigos()
+
+
+func _ao_pedir_presente(jogador: String) -> void:
+	var resultado := await _operacao_social("enviar_presente", {"amigo": jogador, "cultura": _cultura_do_presente()})
+	if resultado.get("ok", false):
+		_hud.amigos.mostrar_mensagem(Textos.t("amigos.presente_enviado", [int(resultado.get("quantidade", 0)), _nome_minusculo(String(resultado.get("cultura", "")))]))
+	else:
+		_hud.amigos.mostrar_mensagem(_texto_social(resultado), true)
+	await _buscar_amigos()
+
+
+func _ao_pedir_receber(presente: String) -> void:
+	var resultado := await _operacao_social("receber_presente", {"presente": presente})
+	if resultado.get("ok", false):
+		# As sementes entram na hora no aparelho, como entraram no servidor.
+		var cultura := String(resultado.get("cultura", ""))
+		var quantidade := int(resultado.get("quantidade", 0))
+		var minha := _fazenda_do_jogador()
+		if _culturas.has(cultura):
+			minha.sementes[cultura] = minha.quantidade_de_sementes(cultura) + quantidade
+		_hud.amigos.mostrar_mensagem(Textos.t("amigos.presente_recebido", [quantidade, _nome_minusculo(cultura)]))
+		_atualizar_interface()
+		_salvar()
+	else:
+		_hud.amigos.mostrar_mensagem(_texto_social(resultado), true)
+	await _buscar_amigos()
+
+
+func _ao_pedir_visita(jogador: String) -> void:
+	if not _visita.is_empty():
+		return
+	var resultado := await _chamar_servidor("visitar", {"p_dono": jogador})
+	if not resultado.get("ok", false) or typeof(resultado.get("fazenda")) != TYPE_DICTIONARY:
+		_hud.amigos.mostrar_mensagem(_texto_social(resultado), true)
+		return
+	_entrar_na_visita(resultado)
+
+
+## Troca a tela pela fazenda do amigo. Lá só dá para andar e regar.
+func _entrar_na_visita(dados: Dictionary) -> void:
+	_hud.amigos.fechar()
+	_escolher_ferramenta(Ferramenta.NENHUMA)
+	_limpar_mundo()
+	_minha_fazenda = _fazenda
+	_fazenda = Farm.new(_config, _culturas)
+	_fazenda.carregar(dados["fazenda"])
+	var ajudas: Dictionary = {}
+	for item: Variant in (dados["fazenda"] as Dictionary).get("casas", []):
+		if typeof(item) == TYPE_DICTIONARY:
+			ajudas[Vector2i(int(item.get("x", 0)), int(item.get("y", 0)))] = int(item.get("ajudas", 0))
+	_visita = {
+		"dono": dados.get("dono", {}),
+		"restantes": dados.get("ajudas_restantes", {}),
+		"por_planta": int(dados.get("ajudas_por_planta", 0)),
+		"ajudas": ajudas,
+	}
+	_relogio = _agora()
+	_montar_mundo()
+	_enquadrar_area()
+	_atualizar_faixa_da_visita()
+
+
+func _sair_da_visita() -> void:
+	if _visita.is_empty():
+		return
+	_limpar_mundo()
+	_fazenda = _minha_fazenda
+	_minha_fazenda = null
+	_visita = {}
+	_hud.definir_visita("")
+	_montar_mundo()
+	_enquadrar_area()
+	# O XP das regas entra sem aviso na próxima conferência.
+	_mudanca_esperada = true
+	if _sinc != null:
+		_sinc.conferir_agora()
+
+
+## Quantas regas o jogador ainda pode fazer nesta fazenda hoje.
+func _regas_restantes() -> int:
+	var restantes: Dictionary = _visita.get("restantes", {})
+	return mini(int(restantes.get("hoje", 0)), int(restantes.get("nesta_fazenda", 0)))
+
+
+func _atualizar_faixa_da_visita() -> void:
+	var nome := _nome_do_jogador(_visita.get("dono"))
+	var regas := _regas_restantes()
+	_hud.definir_visita(Textos.t("visita.faixa", [nome, regas]) if regas > 0 else Textos.t("visita.faixa_sem_regas", nome))
+
+
+func _ao_tocar_na_visita(ponto_da_tela: Vector2) -> void:
+	# Tocar de novo numa casa que está na fila cancela aquela ordem.
+	if _tem_foco and _tem_ordem_na_casa(_casa_em_foco) and _cancelar_ordem_da_casa(_casa_em_foco):
+		return
+	if _tem_foco and _fazenda.estado_da_casa(_casa_em_foco) == Farm.Estado.PLANTADO:
+		_pedir(ACAO_AJUDAR, _casa_em_foco)
+	elif not _ocupado():
+		_andar_ate(_ponto_no_chao(ponto_da_tela))
+
+
+## Texto do motivo para não regar a casa agora, ou vazio se pode. `na_fila`
+## são as regas já pedidas e ainda não feitas.
+func _recusa_ao_ajudar(casa: Vector2i, na_fila: int) -> String:
+	if _visita.is_empty():
+		return Textos.t("social.outro")
+	if _fazenda.estado_da_casa(casa) != Farm.Estado.PLANTADO:
+		return Textos.t("visita.so_planta_crescendo")
+	if _fazenda.esta_madura(casa, _relogio):
+		return Textos.t("social.ja_madura")
+	var ajudas: Dictionary = _visita.get("ajudas", {})
+	if int(ajudas.get(casa, 0)) >= int(_visita.get("por_planta", 0)):
+		return Textos.t("social.planta_ja_ajudada")
+	var restantes: Dictionary = _visita.get("restantes", {})
+	if int(restantes.get("hoje", 0)) - na_fila <= 0:
+		return Textos.t("social.limite_diario")
+	if int(restantes.get("nesta_fazenda", 0)) - na_fila <= 0:
+		return Textos.t("social.limite_da_fazenda")
+	return ""
+
+
+## O personagem regou: o servidor decide se valeu e de quanto foi a ajuda.
+func _ajudar(casa: Vector2i, id_op: String) -> void:
+	var dono := String((_visita.get("dono", {}) as Dictionary).get("id", ""))
+	var cultura := _fazenda.cultura_da_casa(casa)
+	_soltar_poeira(_centro_da_casa(casa))
+	var resultado := await _operacao_social(ACAO_AJUDAR, {"dono": dono, "x": casa.x, "y": casa.y}, id_op)
+	if _visita.is_empty() or String((_visita.get("dono", {}) as Dictionary).get("id", "")) != dono:
+		# O jogador já foi embora.
+		return
+	if not resultado.get("ok", false):
+		_hud.mostrar_aviso(_texto_social(resultado))
+		return
+	if typeof(resultado.get("restantes")) == TYPE_DICTIONARY:
+		_visita["restantes"] = resultado["restantes"]
+	var ajudas: Dictionary = _visita["ajudas"]
+	ajudas[casa] = int(ajudas.get(casa, 0)) + 1
+	if _fazenda.estado_da_casa(casa) == Farm.Estado.PLANTADO:
+		var quando := float(resultado.get("plantado_em", _fazenda.plantado_em(casa)))
+		_fazenda.definir_plantado_em(casa, quando)
+		if _plantas.has(casa):
+			for planta: CropPlant in _plantas[casa]:
+				planta.acertar_plantio(quando)
+	_hud.mostrar_aviso(Textos.t("visita.regou", [
+		_nome_com_artigo(cultura).to_lower(), _tempo_curto(float(resultado.get("segundos_reduzidos", 0.0))), int(resultado.get("xp", 0)),
+	]))
+	_atualizar_faixa_da_visita()
+
+
+## "8 s", "3 min", "2 h".
+func _tempo_curto(segundos: float) -> String:
+	if segundos < 60.0:
+		return Textos.t("formas.segundos", maxi(1, roundi(segundos)))
+	if segundos < 3600.0:
+		return Textos.t("formas.minutos_curto", roundi(segundos / 60.0))
+	return Textos.t("formas.horas", roundi(segundos / 3600.0))
 
 
 ## Mostra no mundo o que veio do save: a terra de cada tile e as plantas, já
@@ -313,6 +943,8 @@ func _process(delta: float) -> void:
 
 ## Tiles que amadurecem mudam sem toque do jogador.
 func _conferir_o_que_muda_sozinho() -> void:
+	if not _visita.is_empty():
+		return
 	_hud.definir_colher_tudo(_maduras_sem_ordem().size())
 	if not _dicas.get("cresceu", false) and _alguma_casa_madura():
 		_cumprir_dica("cresceu")
@@ -406,6 +1038,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 					_hud.loja.fechar()
 				elif _hud.deposito.aberta():
 					_hud.deposito.fechar()
+				elif _hud.amigos.aberta():
+					_hud.amigos.fechar()
 				else:
 					_escolher_ferramenta(Ferramenta.NENHUMA)
 			KEY_F11:
@@ -492,6 +1126,9 @@ func _ao_pedir_camera(acao: String) -> void:
 # --- Toques e ordens ---
 
 func _ao_tocar(ponto_da_tela: Vector2) -> void:
+	if not _visita.is_empty():
+		_ao_tocar_na_visita(ponto_da_tela)
+		return
 	# Terreno vizinho à venda: o toque abre a compra, com qualquer ferramenta.
 	var terreno := _terreno_a_venda_em(_casa_sob(ponto_da_tela))
 	if terreno != "":
@@ -583,6 +1220,7 @@ func _ao_tocar_para_mover_o_deposito() -> void:
 		_hud.mostrar_aviso(recusa)
 		return
 	_fazenda.mover_deposito(canto)
+	_enviar(Operacoes.MOVER_DEPOSITO, Operacoes.casa(canto))
 	_movendo_deposito = false
 	_posicionar_celeiro()
 	_celeiro.pular()
@@ -692,6 +1330,10 @@ func _pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA) -> bool:
 func _recusa_ao_pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA) -> String:
 	if _tem_ordem_na_casa(casa):
 		return Textos.t("recusas.casa_na_fila")
+	if tipo == ACAO_AJUDAR:
+		return _recusa_ao_ajudar(casa, _pendentes(ACAO_AJUDAR))
+	if not _visita.is_empty():
+		return Textos.t("visita.so_regar")
 	match tipo:
 		ACAO_TERRA:
 			if not _fazenda.dentro_da_area(casa):
@@ -753,12 +1395,14 @@ func _ao_chegar() -> void:
 	# Confere de novo: o estado pode ter mudado durante a caminhada.
 	var conferencia := _consultar(_ordem)
 	if not conferencia.get("ok", false):
-		_hud.mostrar_aviso(_texto_da_recusa(conferencia, tipo))
+		_hud.mostrar_aviso(String(conferencia["texto"]) if conferencia.has("texto") else _texto_da_recusa(conferencia, tipo))
 		_encerrar_ordem()
 		return
 
 	var acoes: Dictionary = _config.get("acoes", {})
 	var acao: Dictionary = acoes.get(tipo, {})
+	if tipo == ACAO_AJUDAR:
+		acao = {"nome": Textos.t("visita.regando"), "duracao_s": 1.0}
 	_duracao_da_acao = maxf(0.05, float(acao.get("duracao_s", 1.0)))
 	_tempo_da_acao = 0.0
 	_fase = Fase.TRABALHANDO
@@ -814,14 +1458,40 @@ func _concluir_ordem() -> void:
 				_soltar_poeira(_centro_da_casa(casa))
 				_limpar_plantas(casa)
 				_hud.mostrar_aviso(Textos.t("avisos.tile_excluido"))
+		ACAO_AJUDAR:
+			# Quem decide é o servidor; a resposta chega depois e acerta a planta.
+			_ajudar(casa, id_op)
+			resultado = {"ok": true, "repetida": true}
 
 	if resultado["ok"]:
+		if not resultado.get("repetida", false):
+			_enviar_ordem(tipo, casa, id_op)
 		_indicador.concluir()
 		_salvar()
 	else:
 		_indicador.cancelar()
 		_hud.mostrar_aviso(_texto_da_recusa(resultado, tipo))
 	_encerrar_ordem()
+
+
+## Manda para o servidor a ordem que o personagem acabou de cumprir.
+func _enviar_ordem(tipo: String, casa: Vector2i, id_op: String) -> void:
+	var dados := Operacoes.casa(casa)
+	match tipo:
+		ACAO_TERRA:
+			_enviar(Operacoes.COLOCAR_TERRA, dados, id_op)
+		ACAO_PLANTAR:
+			dados["cultura"] = _cultura_da_ordem(_ordem)
+			_enviar(Operacoes.PLANTAR, dados, id_op)
+		ACAO_COLHER:
+			_enviar(Operacoes.COLHER, dados, id_op)
+		ACAO_MOVER:
+			var destino: Vector2i = _ordem["destino"]
+			dados["para_x"] = destino.x
+			dados["para_y"] = destino.y
+			_enviar(Operacoes.MOVER_TILE, dados, id_op)
+		ACAO_EXCLUIR:
+			_enviar(Operacoes.REMOVER_TILE, dados, id_op)
 
 
 ## Popup acima do tile, produto voando para o depósito e, se subiu de nível, a
@@ -904,6 +1574,10 @@ func _consultar(ordem: Dictionary) -> Dictionary:
 			return _fazenda.pode_mover_tile(casa, ordem["destino"])
 		ACAO_EXCLUIR:
 			return _fazenda.pode_remover_tile(casa)
+		ACAO_AJUDAR:
+			# A ordem em curso ainda conta em `_pendentes`; ela não se barra.
+			var recusa := _recusa_ao_ajudar(casa, _pendentes(ACAO_AJUDAR) - 1)
+			return {"ok": true} if recusa == "" else {"ok": false, "motivo": "", "texto": recusa}
 	return {"ok": false, "motivo": ""}
 
 
@@ -959,6 +1633,8 @@ func _maduras_sem_ordem() -> Array[Vector2i]:
 ## "Colher tudo": põe na fila todos os tiles maduros, na ordem que deixa o
 ## caminho curto. O que não cabe no depósito fica para depois, com aviso.
 func _ao_pedir_colher_tudo() -> void:
+	if not _visita.is_empty():
+		return
 	var maduras := _maduras_sem_ordem()
 	if maduras.is_empty():
 		_hud.mostrar_aviso(Textos.t("avisos.nenhuma_pronta"))
@@ -1077,6 +1753,9 @@ func _ao_pedir_ferramenta(nome: String) -> void:
 
 
 func _escolher_ferramenta(ferramenta: Ferramenta) -> void:
+	if not _visita.is_empty():
+		# Na fazenda de um amigo não há ferramenta: só regar.
+		ferramenta = Ferramenta.NENHUMA
 	_movendo_deposito = false
 	_ferramenta = ferramenta
 	if ferramenta == Ferramenta.PLANTAR and _sementes_livres(_cultura_escolhida) <= 0:
@@ -1218,6 +1897,8 @@ func _escolher_semente(id: String) -> void:
 ## A semente arrastada planta em cada tile vazio por onde passa. Quem decide
 ## se pode é a mesma regra do toque, então a fila e as sementes são respeitadas.
 func _ao_arrastar_semente(id: String, ponto_da_tela: Vector2) -> void:
+	if not _visita.is_empty():
+		return
 	if id != _cultura_escolhida:
 		_escolher_semente(id)
 	_atualizar_foco(ponto_da_tela)
@@ -1241,12 +1922,16 @@ func _ao_soltar_semente(id: String, ponto_da_tela: Vector2) -> void:
 
 
 func _abrir_loja() -> void:
+	if not _visita.is_empty():
+		return
 	_escolher_ferramenta(Ferramenta.NENHUMA)
 	_hud.deposito.fechar()
 	_hud.loja.abrir()
 
 
 func _abrir_deposito() -> void:
+	if not _visita.is_empty():
+		return
 	_escolher_ferramenta(Ferramenta.NENHUMA)
 	_hud.loja.fechar()
 	_atualizar_interface()
@@ -1254,10 +1939,12 @@ func _abrir_deposito() -> void:
 
 
 func _ao_pedir_compra(cultura: String, quantidade: int) -> void:
-	var resultado := _fazenda.comprar_semente(cultura, quantidade, _relogio, _novo_id())
+	var id_op := _novo_id()
+	var resultado := _fazenda.comprar_semente(cultura, quantidade, _relogio, id_op)
 	if not resultado["ok"]:
 		_hud.mostrar_aviso(_texto_da_recusa(resultado))
 		return
+	_enviar(Operacoes.COMPRAR_SEMENTE, {"cultura": cultura, "quantidade": quantidade}, id_op)
 	_cumprir_dica("comprou")
 	_hud.loja.fechar()
 	# A semente comprada já fica escolhida para plantar.
@@ -1270,27 +1957,33 @@ func _ao_pedir_compra(cultura: String, quantidade: int) -> void:
 
 ## Venda de um produto, pela linha dele no depósito.
 func _ao_pedir_venda(cultura: String, quantidade: int) -> void:
-	var resultado := _fazenda.vender(cultura, quantidade, _relogio, _novo_id())
+	var id_op := _novo_id()
+	var resultado := _fazenda.vender(cultura, quantidade, _relogio, id_op)
 	if not resultado["ok"]:
 		_hud.mostrar_aviso(_texto_da_recusa(resultado))
 		return
+	_enviar(Operacoes.VENDER, {"cultura": cultura, "quantidade": quantidade}, id_op)
 	_depois_da_venda(quantidade, int(resultado["valor"]))
 
 
 ## Venda em lote: tudo o que está guardado, de todas as culturas.
 func _ao_pedir_venda_total() -> void:
-	var resultado := _fazenda.vender_tudo(_relogio, _novo_id())
+	var id_op := _novo_id()
+	var resultado := _fazenda.vender_tudo(_relogio, id_op)
 	if not resultado["ok"]:
 		_hud.mostrar_aviso(_texto_da_recusa(resultado))
 		return
+	_enviar(Operacoes.VENDER_TUDO, {}, id_op)
 	_depois_da_venda(int(resultado["quantidade"]), int(resultado["valor"]))
 
 
 func _ao_pedir_melhoria_do_deposito() -> void:
-	var resultado := _fazenda.melhorar_deposito(_relogio, _novo_id())
+	var id_op := _novo_id()
+	var resultado := _fazenda.melhorar_deposito(_relogio, id_op)
 	if not resultado["ok"]:
 		_hud.mostrar_aviso(_texto_da_recusa(resultado))
 		return
+	_enviar(Operacoes.MELHORAR_DEPOSITO, {}, id_op)
 	_celeiro.definir_nivel(_fazenda.nivel_do_deposito)
 	_celeiro.pular()
 	_hud.mostrar_aviso(Textos.t("avisos.deposito_melhorado", [_fazenda.nivel_do_deposito, _fazenda.capacidade_do_deposito()]))
@@ -1368,14 +2061,16 @@ func _historico_com_texto() -> Array:
 
 
 func _atualizar_interface() -> void:
+	# Os recursos no alto são sempre os do jogador, mesmo numa visita.
+	var minha := _fazenda_do_jogador()
 	_hud.atualizar_recursos({
-		"moedas": _fazenda.moedas,
-		"gemas": _fazenda.gemas,
-		"nivel": _fazenda.nivel,
-		"xp": _fazenda.xp,
-		"xp_para_subir": _fazenda.xp_para_subir(),
-		"deposito": _fazenda.ocupacao_do_deposito(),
-		"capacidade": _fazenda.capacidade_do_deposito(),
+		"moedas": minha.moedas,
+		"gemas": minha.gemas,
+		"nivel": minha.nivel,
+		"xp": minha.xp,
+		"xp_para_subir": minha.xp_para_subir(),
+		"deposito": minha.ocupacao_do_deposito(),
+		"capacidade": minha.capacidade_do_deposito(),
 	})
 	var resumo := _resumo_das_culturas()
 	_hud.atualizar_culturas(resumo, _cultura_escolhida)
@@ -1551,10 +2246,12 @@ func _ao_responder_compra_do_terreno(aceitou: bool, id: String) -> void:
 
 
 func _comprar_terreno(id: String) -> void:
-	var resultado := _fazenda.comprar_terreno(id, _relogio, _novo_id())
+	var id_op := _novo_id()
+	var resultado := _fazenda.comprar_terreno(id, _relogio, id_op)
 	if not resultado["ok"]:
 		_hud.mostrar_aviso(_texto_da_recusa(resultado, "expansao"))
 		return
+	_enviar(Operacoes.COMPRAR_TERRENO, {"terreno": id}, id_op)
 	var casas := _fazenda.retangulo_do_terreno(id)
 	# O terreno ganha cor aos poucos, a cerca muda de lugar e a câmera abre.
 	var tween := create_tween()
@@ -1579,6 +2276,9 @@ func _atualizar_placas() -> void:
 	for id: String in _placas:
 		(_placas[id] as Node3D).queue_free()
 	_placas.clear()
+	if not _visita.is_empty():
+		# Na fazenda de um amigo nada está à venda.
+		return
 	var custo := _fazenda.custo_da_expansao()
 	for id in _fazenda.terrenos_a_venda():
 		if not _fazenda.pode_comprar_terreno(id, _relogio)["ok"] \
@@ -1653,7 +2353,7 @@ func _cumprir_dica(nome: String) -> void:
 ## próximo passo (preparar, plantar, colher, vender, comprar semente). Cada
 ## dica some de vez quando o jogador faz o que ela pede.
 func _atualizar_dica() -> void:
-	if _demonstracao or _hud.tem_janela_aberta() or _dicas.get("comprou", false):
+	if _demonstracao or _hud.tem_janela_aberta() or _dicas.get("comprou", false) or not _visita.is_empty():
 		_hud.esconder_dica()
 		return
 	var acima_do_personagem := _camera.unproject_position(_fazendeiro.global_position + Vector3.UP * 2.1)
@@ -1713,6 +2413,9 @@ func _atualizar_selos() -> void:
 		if selo.get_meta("tem_foto", false) == false and _foto_madura(id) != null:
 			selo.texture = SeloDeColheita.textura_do_selo(id, _foto_madura(id))
 			selo.set_meta("tem_foto", true)
+	if not _visita.is_empty():
+		# Na fazenda de um amigo não há o que colher: nada de selo.
+		return
 	for casa in _fazenda.casas_com_terra():
 		if _selos.has(casa) or not _fazenda.esta_madura(casa, _relogio) or _tem_ordem_na_casa(casa):
 			continue
@@ -2240,6 +2943,20 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.pediu_camera.connect(_ao_pedir_camera)
 	_hud.respondeu_confirmacao.connect(_ao_responder_confirmacao)
 	_hud.loja.pediu_compra.connect(_ao_pedir_compra)
+	_hud.definir_amigos_visivel(_sinc != null)
+	_hud.pediu_amigos.connect(_abrir_amigos)
+	_hud.pediu_voltar_da_visita.connect(_sair_da_visita)
+	_hud.amigos.pediu_apelido.connect(_ao_pedir_apelido)
+	_hud.amigos.pediu_amizade.connect(_ao_pedir_amizade)
+	_hud.amigos.respondeu_pedido.connect(_ao_responder_pedido)
+	_hud.amigos.pediu_remocao.connect(_ao_pedir_remocao)
+	_hud.amigos.pediu_presente.connect(_ao_pedir_presente)
+	_hud.amigos.pediu_receber.connect(_ao_pedir_receber)
+	_hud.amigos.pediu_visita.connect(_ao_pedir_visita)
+	_hud.amigos.pediu_codigo.connect(_ao_pedir_codigo)
+	_hud.amigos.confirmou_codigo.connect(_ao_confirmar_codigo)
+	_hud.amigos.pediu_google.connect(_ao_pedir_google)
+	_hud.amigos.desistiu_da_conta.connect(_ao_desistir_da_conta)
 
 	var dados_da_loja := _carregar_json(CAMINHO_LOJA)
 	_hud.loja.configurar(dados_da_loja, _itens_da_loja(dados_da_loja, culturas))
