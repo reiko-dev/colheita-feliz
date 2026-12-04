@@ -7,7 +7,7 @@ O que ainda não é de verdade, e onde está no código. O que funciona de verda
 | Item | Situação | Onde |
 | --- | --- | --- |
 | Anúncio da roleta | **Simulado nas três plataformas.** O jogo mostra um aviso "ANÚNCIO DE TESTE" com contagem de 5 s. Não é anúncio de verdade e não gera receita. A roleta mostra a faixa "MODO DE TESTE" enquanto for assim. | `data/monetizacao.json` (`anuncios.provedores`), `services/anuncios.gd`, `ui/janela_roleta.gd` |
-| Confirmação do anúncio pelo aparelho | Ligada. Com ela, quem diz ao servidor que o anúncio acabou é o próprio jogo, e um cliente alterado pode pular o anúncio (o limite de 5 por dia e o intervalo continuam valendo). Só serve para o anúncio de teste. | `data/monetizacao.json` (`anuncios.aceita_confirmacao_do_cliente`), função `concluir_anuncio` |
+| Confirmação do anúncio pelo aparelho | Ligada. Com ela, quem diz ao servidor que o anúncio acabou é o próprio jogo, e um cliente alterado pode pular o anúncio (os limites por dia e por hora e o intervalo continuam valendo). Só serve para o anúncio de teste. | `data/monetizacao.json` (`anuncios.aceita_confirmacao_do_cliente`), função `concluir_anuncio` |
 | Compras e assinaturas | **Simuladas.** Com `pagamentos.simulado` ligado, o botão de compra credita sem cobrar nada. A loja mostra a faixa "MODO DE TESTE", cada botão diz "Teste" e o aviso da compra diz "Nada foi cobrado". No banco, essas compras ficam com o canal `simulado`. | `data/monetizacao.json` (`pagamentos.simulado`), função `compra_simulada`, `ui/loja_premium.gd` |
 | Stripe | O código existe e a parte pura está testada (assinatura do aviso, tradução dos eventos, formulário do checkout). Nunca rodou contra o Stripe: não há conta nem chaves. | `supabase/functions/stripe-checkout`, `stripe-webhook`, `stripe-portal` |
 | Google Play | No servidor, o código existe e a tradução das compras está testada. Nunca rodou contra o Google. No jogo, falta o plugin de cobrança e o adaptador: sem modo de teste, o botão de compra fica apagado no Android. | `supabase/functions/google-play`, `google-play-rtdn`, `game/premium.gd` (`_canal`) |
@@ -16,6 +16,10 @@ O que ainda não é de verdade, e onde está no código. O que funciona de verda
 | Fase 3 no servidor real | As migrações passam nos testes num Postgres local. Não foram aplicadas no projeto do Supabase, e as funções de borda não foram publicadas. Dependem do ok do Vitor. | `supabase/migrations/20261204010000_fase_3.sql`, `supabase/functions/` |
 | Fase 2 no servidor real | A migração existe e passa nos testes num Postgres local, mas não foi aplicada no projeto do Supabase. Depende do ok do Vitor. | `supabase/migrations/20261203230000_fase_2.sql` |
 | Tempo até o nível 5 | 26 a 29 minutos na simulação. Ninguém jogou de verdade para medir. | `tools/economia.py`, `docs/ECONOMIA.md` |
+
+## Roleta de Gemas e a lei
+
+A roleta de Gemas é um sorteio pago com uma moeda que se compra com dinheiro. A Lei 15.211/2025 (ECA Digital), em vigor desde 17/03/2026, veda no art. 20 as "caixas de recompensa" em jogos direcionados a crianças e adolescentes ou de acesso provável por eles, e define caixa de recompensa como a compra, mediante pagamento, de itens ou vantagens aleatórias (art. 2º, IV). Ninguém com formação jurídica avaliou se a roleta de Gemas cai nessa definição nem qual será a classificação indicativa do jogo. Antes de lançar, isso precisa ser visto por um advogado. Se a resposta for "não pode", `roleta_gemas.ligada` em `data/monetizacao.json` desliga a roleta de Gemas sem mexer em código; a de anúncio não envolve pagamento.
 
 ## Antes de lançar (Fase 3)
 
@@ -48,3 +52,4 @@ Enquanto algum item desta lista estiver aberto, o jogo não cobra ninguém e nã
 | Grama em lâminas (MultiMesh) | Não implementada. A grama é desenhada no shader do chão. | `shaders/solo_e_grama.gdshader` |
 | Fontes Fredoka e Nunito | Não estão no repositório. A interface usa a fonte padrão do Godot engrossada. | `ui/estilo.gd` |
 | Medida de fps em aparelho | Não feita. Ver `docs/PERFORMANCE.md`. | |
+8. Ter a resposta de um advogado sobre a roleta de Gemas (seção acima) e, se preciso, desligá-la em `roleta_gemas.ligada`.

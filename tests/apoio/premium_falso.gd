@@ -16,8 +16,13 @@ var intervalo_s := 60.0
 var duracao_do_simulado_s := 0.2
 ## Índice do prêmio que o próximo giro dá.
 var proximo_premio := 1
-## [{id, confirmado, entregue, premio, em}]
+## [{id, confirmado, gratis, entregue, premio, em}]
 var anuncios: Array = []
+## Roleta de Gemas
+var roleta_de_gemas_ligada := true
+var proximo_premio_de_gemas := 3
+var giros_gratis_de_gemas := 0
+var giros_pagos_de_gemas := 0
 
 ## Rankings: linhas por "metrica|visao|periodo".
 var placares: Dictionary = {}
@@ -91,6 +96,8 @@ func operar(tipo: String, dados: Dictionary) -> Variant:
 			return _resgatar_passe(int(dados.get("nivel", 0)), String(dados.get("trilha", "gratis")))
 		"comprar_passe":
 			return _comprar_passe()
+		"girar_roleta":
+			return _girar_roleta(dados)
 		"resgatar_missao_da_season":
 			return _resgatar_missao(String(dados.get("missao", "")))
 		"resgatar_diaria":
@@ -145,50 +152,141 @@ func _cfg_da_roleta() -> Dictionary:
 	return monetizacao["anuncios"]["roleta"]
 
 
-func _giros() -> int:
+func _cfg_da_roleta_de_gemas() -> Dictionary:
+	return monetizacao["roleta_gemas"]
+
+
+## Giros com anúncio confirmados (o grátis não conta), no dia ou na última hora.
+func _giros(so_da_hora: bool = false) -> int:
 	var total := 0
 	for anuncio: Dictionary in anuncios:
-		if bool(anuncio["confirmado"]):
-			total += 1
+		if bool(anuncio["confirmado"]) and not bool(anuncio["gratis"]):
+			if not so_da_hora or float(anuncio["em"]) > servidor.agora() - 3600.0:
+				total += 1
 	return total
+
+
+func _gratis_restantes() -> int:
+	var usados := 0
+	for anuncio: Dictionary in anuncios:
+		if bool(anuncio["gratis"]):
+			usados += 1
+	return maxi(0, int(_cfg_da_roleta().get("gratis_por_dia", 0)) - usados)
 
 
 func _proximo_em() -> float:
 	var ultimo := 0.0
+	var da_hora: Array[float] = []
 	for anuncio: Dictionary in anuncios:
-		if bool(anuncio["confirmado"]):
+		if bool(anuncio["confirmado"]) and not bool(anuncio["gratis"]):
 			ultimo = maxf(ultimo, float(anuncio["em"]))
-	return ultimo + intervalo_s if ultimo > 0.0 and ultimo + intervalo_s > servidor.agora() else 0.0
+			if float(anuncio["em"]) > servidor.agora() - 3600.0:
+				da_hora.append(float(anuncio["em"]))
+	var libera := ultimo + intervalo_s if ultimo > 0.0 else 0.0
+	var por_hora := int(_cfg_da_roleta().get("por_hora", 0))
+	if por_hora > 0 and da_hora.size() >= por_hora:
+		da_hora.sort()
+		libera = maxf(libera, da_hora[da_hora.size() - por_hora] + 3600.0)
+	return libera if libera > servidor.agora() else 0.0
+
+
+func _premios_com_chance(lista: Array) -> Array:
+	var premios: Array = []
+	var total := 0.0
+	for premio: Dictionary in lista:
+		total += float(premio["peso"])
+	for premio: Dictionary in lista:
+		premios.append({"id": premio["id"], "nome": premio["nome"], "itens": premio["itens"], "chance_pct": snappedf(100.0 * float(premio["peso"]) / total, 0.1)})
+	return premios
+
+
+func _custo_do_giro(pagos: int) -> int:
+	var cfg := _cfg_da_roleta_de_gemas()
+	var custos: Array = cfg["custos"]
+	var teto := int(cfg.get("custo_maximo", 1000000))
+	if pagos < custos.size():
+		return mini(teto, int(custos[pagos]))
+	var custo := float(custos[-1])
+	for i in pagos - custos.size() + 1:
+		custo = ceilf(custo * (1.0 + float(cfg.get("crescimento_depois_pct", 0)) / 100.0))
+		if custo >= teto:
+			break
+	return mini(teto, int(custo))
+
+
+func _roleta_de_gemas() -> Dictionary:
+	var cfg := _cfg_da_roleta_de_gemas()
+	if not roleta_de_gemas_ligada:
+		return {"ligada": false}
+	var gratis := maxi(0, int(cfg.get("gratis_por_dia", 0)) - giros_gratis_de_gemas)
+	var proximos: Array = []
+	for n in 6:
+		proximos.append(_custo_do_giro(giros_pagos_de_gemas + n))
+	return {
+		"ligada": true, "premios": _premios_com_chance(cfg["premios"]), "gratis_restantes": gratis,
+		"pagos_hoje": giros_pagos_de_gemas, "custo": 0 if gratis > 0 else _custo_do_giro(giros_pagos_de_gemas),
+		"proximos_custos": proximos,
+	}
+
+
+func _girar_roleta(dados: Dictionary) -> Dictionary:
+	var situacao := _roleta_de_gemas()
+	if not bool(situacao["ligada"]):
+		return _recusa("roleta_desligada")
+	var custo := int(situacao["custo"])
+	if dados.has("custo") and int(dados["custo"]) != custo:
+		return _recusa("preco_mudou", {"custo": custo})
+	if servidor.fazenda.gemas < custo:
+		return _recusa("sem_gemas", {"falta": custo - servidor.fazenda.gemas})
+	var gratis := int(situacao["gratis_restantes"]) > 0
+	if gratis:
+		giros_gratis_de_gemas += 1
+	else:
+		giros_pagos_de_gemas += 1
+	if custo > 0:
+		entregar({"gemas": -custo})
+	var premios: Array = _cfg_da_roleta_de_gemas()["premios"]
+	var indice := proximo_premio_de_gemas % premios.size()
+	var premio: Dictionary = premios[indice]
+	return {
+		"ok": true, "custo": custo, "gratis": gratis,
+		"premio": {"id": premio["id"], "nome": premio["nome"], "indice": indice, "itens": entregar(premio["itens"])},
+		"roleta": _roleta_de_gemas(), "saldo_de_gemas": servidor.fazenda.gemas,
+	}
 
 
 func _roleta() -> Dictionary:
-	var premios: Array = []
-	var total := 0.0
-	for premio: Dictionary in _cfg_da_roleta()["premios"]:
-		total += float(premio["peso"])
-	for premio: Dictionary in _cfg_da_roleta()["premios"]:
-		premios.append({"id": premio["id"], "nome": premio["nome"], "itens": premio["itens"], "chance_pct": snappedf(100.0 * float(premio["peso"]) / total, 0.1)})
 	var pendente: Variant = null
 	for anuncio: Dictionary in anuncios:
 		if bool(anuncio["confirmado"]) and not bool(anuncio["entregue"]):
 			pendente = anuncio["id"]
+	var por_hora := int(_cfg_da_roleta().get("por_hora", 0))
 	return {
 		"ok": true, "agora": servidor.agora(), "por_dia": int(_cfg_da_roleta()["por_dia"]),
 		"restantes": maxi(0, int(_cfg_da_roleta()["por_dia"]) - _giros()), "proximo_em": _proximo_em(),
-		"premios": premios, "pendente": pendente,
+		"por_hora": por_hora, "restantes_na_hora": maxi(0, por_hora - _giros(true)) if por_hora > 0 else null,
+		"gratis_restantes": _gratis_restantes(),
+		"premios": _premios_com_chance(_cfg_da_roleta()["premios"]), "pendente": pendente,
+		"gemas": _roleta_de_gemas(), "saldo_de_gemas": servidor.fazenda.gemas,
 		"provedores": {"web": "simulado", "android": "simulado", "ios": "simulado"},
 		"duracao_do_simulado_s": duracao_do_simulado_s, "aceita_confirmacao_do_cliente": aceita_confirmacao_do_cliente,
 	}
 
 
 func _pedir_anuncio() -> Dictionary:
-	if _giros() >= int(_cfg_da_roleta()["por_dia"]):
-		return _recusa("limite_diario")
-	if _proximo_em() > 0.0:
-		return _recusa("cedo_demais", {"falta": _proximo_em() - servidor.agora()})
 	_contador += 1
 	var id := "anuncio-%d" % _contador
-	anuncios.append({"id": id, "confirmado": false, "entregue": false, "premio": {}, "em": 0.0})
+	if _gratis_restantes() > 0:
+		anuncios.append({"id": id, "confirmado": true, "gratis": true, "entregue": false, "premio": {}, "em": servidor.agora()})
+		return {"ok": true, "anuncio": id, "gratis": true}
+	if _giros() >= int(_cfg_da_roleta()["por_dia"]):
+		return _recusa("limite_diario")
+	var por_hora := int(_cfg_da_roleta().get("por_hora", 0))
+	if por_hora > 0 and _giros(true) >= por_hora:
+		return _recusa("limite_por_hora", {"falta": _proximo_em() - servidor.agora()})
+	if _proximo_em() > 0.0:
+		return _recusa("cedo_demais", {"falta": _proximo_em() - servidor.agora()})
+	anuncios.append({"id": id, "confirmado": false, "gratis": false, "entregue": false, "premio": {}, "em": 0.0})
 	return {"ok": true, "anuncio": id}
 
 
@@ -214,18 +312,23 @@ func _receber_premio(id: String) -> Dictionary:
 	var anuncio := _achar(id)
 	if anuncio.is_empty():
 		return _recusa("anuncio_desconhecido")
-	var mais := {"restantes": maxi(0, int(_cfg_da_roleta()["por_dia"]) - _giros()), "proximo_em": _proximo_em(), "agora": servidor.agora()}
 	if bool(anuncio["entregue"]):
-		mais.merge({"ok": true, "premio": anuncio["premio"], "repetida": true})
-		return mais
+		return _situacao_depois_do_giro({"ok": true, "premio": anuncio["premio"], "repetida": true})
 	if not bool(anuncio["confirmado"]):
 		return _recusa("anuncio_nao_confirmado")
 	var premios: Array = _cfg_da_roleta()["premios"]
 	var premio: Dictionary = premios[proximo_premio % premios.size()]
 	anuncio["entregue"] = true
 	anuncio["premio"] = {"id": premio["id"], "nome": premio["nome"], "indice": proximo_premio % premios.size(), "itens": entregar(premio["itens"])}
-	mais.merge({"ok": true, "premio": anuncio["premio"]})
-	return mais
+	return _situacao_depois_do_giro({"ok": true, "premio": anuncio["premio"]})
+
+
+func _situacao_depois_do_giro(resposta: Dictionary) -> Dictionary:
+	resposta.merge({
+		"restantes": maxi(0, int(_cfg_da_roleta()["por_dia"]) - _giros()), "gratis_restantes": _gratis_restantes(),
+		"proximo_em": _proximo_em(), "agora": servidor.agora(),
+	})
+	return resposta
 
 
 # --- Rankings ---

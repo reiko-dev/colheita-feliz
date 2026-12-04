@@ -2004,6 +2004,22 @@ func _testar_dados_da_fase_3() -> void:
 		_conferir(float(premio["peso"]) > 0.0 and not (premio["itens"] as Dictionary).is_empty(), "prêmio %s tem peso e itens" % premio["id"])
 		_conferir(int((premio["itens"] as Dictionary).get("gemas", 0)) <= 5, "prêmio %s dá poucas Gemas" % premio["id"])
 	_conferir(pesos > 0.0, "os pesos da roleta somam mais que zero")
+	_conferir(int(roleta.get("por_hora", 0)) <= int(roleta["por_dia"]) and int(roleta.get("gratis_por_dia", 0)) >= 0, "o limite por hora da roleta cabe no do dia")
+	_conferir((roleta["premios"] as Array).size() == 8, "a roleta de anúncio tem 8 prêmios")
+	var de_gemas: Dictionary = mon["roleta_gemas"]
+	var custos: Array = de_gemas["custos"]
+	var crescente := not custos.is_empty()
+	for i in custos.size():
+		crescente = crescente and int(custos[i]) >= 1 and (i == 0 or int(custos[i]) >= int(custos[i - 1]))
+	_conferir(crescente, "os custos da roleta de Gemas nunca diminuem ao longo do dia")
+	_conferir(int(de_gemas["custo_maximo"]) >= int(custos[-1]) and int(de_gemas["crescimento_depois_pct"]) >= 0, "depois da lista o custo continua subindo até o teto")
+	_conferir((de_gemas["premios"] as Array).size() == 8, "a roleta de Gemas tem 8 prêmios")
+	var retorno := 0.0
+	var pesos_de_gemas := 0.0
+	for premio: Dictionary in de_gemas["premios"]:
+		pesos_de_gemas += float(premio["peso"])
+		retorno += float(premio["peso"]) * float((premio["itens"] as Dictionary).get("gemas", 0))
+	_conferir(pesos_de_gemas > 0.0 and retorno / pesos_de_gemas < float(custos[0]), "a roleta de Gemas devolve em média menos Gemas do que o giro mais barato custa")
 	for id: String in mon["pagamentos"]["pacotes"]:
 		var pacote: Dictionary = mon["pagamentos"]["pacotes"][id]
 		_conferir(int(pacote["gemas"]) > 0 and int(pacote["preco_centavos"]) > 0, "pacote %s tem Gemas e preço" % id)

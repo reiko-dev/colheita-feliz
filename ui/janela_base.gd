@@ -204,7 +204,7 @@ static func itens_por_extenso(itens: Variant) -> String:
 		partes.append(Textos.t("premios.xp", xp))
 	var da_melhor := int(dados.get("sementes_da_melhor", 0))
 	if da_melhor > 0:
-		partes.append(Textos.t("premios.sementes_da_melhor", da_melhor))
+		partes.append(Textos.t("premios.semente_da_melhor_um") if da_melhor == 1 else Textos.t("premios.sementes_da_melhor", da_melhor))
 	var sementes: Variant = dados.get("sementes", {})
 	if typeof(sementes) == TYPE_DICTIONARY:
 		for cultura: String in sementes:

@@ -177,7 +177,8 @@
 		"diaria_do_assinante": "Recompensa diária da assinatura",
 		"passe": "Recompensa do passe da Season",
 		"passe_premium": "Liberou o passe premium",
-		"missao_da_season": "Missão da Season concluída"
+		"missao_da_season": "Missão da Season concluída",
+		"roleta_de_gemas": "Roleta de Gemas"
 	},
 	"terreno": {
 		"placa": "À venda\n%d moedas · nível %d"
@@ -420,11 +421,12 @@
 		"sementes_da_melhor": "%d sementes da sua melhor cultura",
 		"objeto": "%d× %s",
 		"titulo": "título \"%s\"",
-		"e": "%s e %s"
+		"e": "%s e %s",
+		"semente_da_melhor_um": "1 semente da sua melhor cultura"
 	},
 	"roleta": {
 		"titulo": "Roleta da sorte",
-		"explicacao": "Assista a um anúncio e gire a roleta. O prêmio entra na hora. Anúncio aqui só aparece quando você toca no botão.",
+		"explicacao": "Assista a um anúncio e gire a roleta. O prêmio entra na hora. O primeiro giro do dia é grátis, sem anúncio. Anúncio aqui só aparece quando você toca no botão.",
 		"chances": "Chance de cada prêmio",
 		"giros": "Giros de hoje: %d de %d",
 		"assistir": "Assistir e girar",
@@ -438,7 +440,17 @@
 		"modo_de_teste": "MODO DE TESTE: o anúncio é simulado. Nenhum anúncio de verdade é exibido.",
 		"anuncio_titulo": "ANÚNCIO DE TESTE",
 		"anuncio_texto": "Este aviso está no lugar do anúncio. Não é um anúncio de verdade e não gera receita.",
-		"anuncio_falta": "O prêmio sai em %d s"
+		"anuncio_falta": "O prêmio sai em %d s",
+		"explicacao_gemas": "Gire com Gemas por prêmios maiores. O primeiro giro do dia é grátis. Os seguintes custam cada vez mais no mesmo dia, e o preço volta ao início amanhã.",
+		"aba_anuncio": "Com anúncio",
+		"aba_gemas": "Com Gemas",
+		"giros_na_hora": "Nesta hora: %d de %d",
+		"girar_gratis": "Girar grátis",
+		"espere_a_hora": "Limite da hora. Volta em %s",
+		"saldo": "Você tem %s Gemas",
+		"escada": "Preço dos próximos giros pagos de hoje, em Gemas: %s",
+		"girar_por": "Girar por %s Gemas",
+		"faltam_gemas": "Custa %s Gemas. Faltam %s"
 	},
 	"rankings": {
 		"titulo": "Rankings",
@@ -568,7 +580,10 @@
 			"stripe_nao_configurado": "Os pagamentos ainda não foram ligados.",
 			"stripe_recusou": "Não deu para abrir o pagamento. Tente de novo.",
 			"titulo_desconhecido": "Você não tem este título.",
-			"outro": "Não deu certo. Tente de novo."
+			"outro": "Não deu certo. Tente de novo.",
+			"limite_por_hora": "Você já usou os giros desta hora. Volte daqui a pouco!",
+			"preco_mudou": "O preço deste giro mudou. Confira e toque de novo.",
+			"roleta_desligada": "Esta roleta não está disponível agora."
 		}
 	}
 }

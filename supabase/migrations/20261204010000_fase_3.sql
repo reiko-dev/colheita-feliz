@@ -36,7 +36,7 @@ create table public.gemas_movimentos (
 	jogador_id uuid not null references public.jogadores (id) on delete cascade,
 	quantidade bigint not null check (quantidade <> 0),
 	saldo bigint not null check (saldo >= 0),
-	-- anuncio, venda, passe, season, assinatura, pacote, reembolso, recompensa, inicial, servidor
+	-- anuncio, roleta, venda, passe, season, assinatura, pacote, reembolso, recompensa, inicial, servidor
 	origem text not null,
 	referencia text not null default '',
 	em timestamptz not null default now()
@@ -52,7 +52,8 @@ create table public.anuncios (
 	dia date not null,
 	pedido_em timestamptz not null default now(),
 	confirmado_em timestamptz,
-	-- Quem confirmou: "admob" (validado pela assinatura do Google) ou "cliente".
+	-- Quem confirmou: "admob" (validado pela assinatura do Google), "cliente"
+	-- ou "gratis" (o giro grátis do dia, que não tem anúncio).
 	provedor text not null default '',
 	transacao text,
 	entregue_em timestamptz,
@@ -61,6 +62,20 @@ create table public.anuncios (
 create index anuncios_do_dia on public.anuncios (jogador_id, ponto, dia);
 -- A mesma confirmação do provedor não vale para dois pedidos.
 create unique index anuncios_transacao on public.anuncios (provedor, transacao) where transacao is not null;
+
+-- Os giros da roleta de Gemas. O custo do próximo giro sai da contagem dos
+-- giros pagos do dia.
+create table public.giros_da_roleta (
+	id bigint generated always as identity primary key,
+	jogador_id uuid not null references public.jogadores (id) on delete cascade,
+	-- Dia do custo crescente, no fuso de data/social.json.
+	dia date not null,
+	gratis boolean not null default false,
+	custo bigint not null check (custo >= 0),
+	premio jsonb not null,
+	em timestamptz not null default now()
+);
+create index giros_da_roleta_do_dia on public.giros_da_roleta (jogador_id, dia);
 
 -- A tabela única de direitos. Stripe, Google Play e o modo simulado escrevem
 -- aqui pelas mesmas funções; as regras do jogo só leem daqui.
@@ -145,6 +160,7 @@ create index season_jogadores_do_jogador on public.season_jogadores (jogador_id,
 
 alter table public.gemas_movimentos enable row level security;
 alter table public.anuncios enable row level security;
+alter table public.giros_da_roleta enable row level security;
 alter table public.direitos enable row level security;
 alter table public.eventos_de_pagamento enable row level security;
 alter table public.placares enable row level security;
@@ -152,6 +168,8 @@ alter table public.seasons enable row level security;
 alter table public.season_jogadores enable row level security;
 
 create policy "gemas: só as minhas" on public.gemas_movimentos
+	for select to authenticated using (jogador_id = (select auth.uid()));
+create policy "giros da roleta: só os meus" on public.giros_da_roleta
 	for select to authenticated using (jogador_id = (select auth.uid()));
 create policy "anuncios: só os meus" on public.anuncios
 	for select to authenticated using (jogador_id = (select auth.uid()));
@@ -164,9 +182,9 @@ create policy "season: só a minha linha" on public.season_jogadores
 -- Placares e eventos de pagamento não têm política: o cliente lê os placares
 -- só pela função `ranking`, e os eventos são só do servidor.
 
-revoke all on public.gemas_movimentos, public.anuncios, public.direitos, public.eventos_de_pagamento,
+revoke all on public.gemas_movimentos, public.anuncios, public.giros_da_roleta, public.direitos, public.eventos_de_pagamento,
 	public.placares, public.seasons, public.season_jogadores from anon, authenticated;
-grant select on public.gemas_movimentos, public.anuncios, public.direitos, public.seasons, public.season_jogadores
+grant select on public.gemas_movimentos, public.anuncios, public.giros_da_roleta, public.direitos, public.seasons, public.season_jogadores
 	to authenticated;
 
 
@@ -1237,6 +1255,50 @@ begin
 end;
 $$;
 
+-- Gira a roleta de Gemas: {"custo": o preço que o jogador viu}. O primeiro
+-- giro do dia é grátis; os pagos custam cada vez mais no mesmo dia. Se o
+-- preço que a tela mostrava não é mais o de agora, recusa sem cobrar.
+create function privado.op_girar_roleta(f public.fazendas, d jsonb) returns jsonb
+language plpgsql set search_path = ''
+as $$
+declare
+	v_cfg jsonb := privado.mon('{roleta_gemas}');
+	v_situacao jsonb := privado.situacao_da_roleta_de_gemas(f.jogador_id);
+	v_custo bigint;
+	v_gratis boolean;
+	v_premio jsonb;
+	v_entregue jsonb;
+	v_giro bigint;
+begin
+	if not coalesce((v_situacao ->> 'ligada')::boolean, false) then
+		return privado.recusa('roleta_desligada');
+	end if;
+	v_gratis := (v_situacao ->> 'gratis_restantes')::int > 0;
+	v_custo := (v_situacao ->> 'custo')::bigint;
+	if d ? 'custo' and privado.numero(d, '{custo}', -1)::bigint <> v_custo then
+		return privado.recusa('preco_mudou', jsonb_build_object('custo', v_custo));
+	end if;
+	if f.gemas < v_custo then
+		return privado.recusa('sem_gemas', jsonb_build_object('falta', v_custo - f.gemas));
+	end if;
+	v_premio := privado.sortear(v_cfg -> 'premios');
+	if v_premio is null then
+		return privado.recusa('roleta_desligada');
+	end if;
+	insert into public.giros_da_roleta (jogador_id, dia, gratis, custo, premio)
+	values (f.jogador_id, privado.dia_de_hoje(), v_gratis, v_custo, '{}'::jsonb) returning id into v_giro;
+	perform privado.mexer_gemas(f.jogador_id, -v_custo, 'roleta', 'giro:' || v_giro);
+	v_entregue := privado.entregar(f.jogador_id, v_premio -> 'itens', 'roleta', 'premio:' || v_giro);
+	v_premio := jsonb_build_object('id', v_premio ->> 'id', 'nome', v_premio ->> 'nome', 'indice', v_premio -> 'indice', 'itens', v_entregue);
+	update public.giros_da_roleta set premio = v_premio where id = v_giro;
+	return privado.aceita(jsonb_build_object('premio', v_premio, 'custo', v_custo, 'gratis', v_gratis,
+		'niveis_ganhos', v_entregue -> 'niveis_ganhos',
+		'roleta', privado.situacao_da_roleta_de_gemas(f.jogador_id),
+		'saldo_de_gemas', (select gemas from public.fazendas where jogador_id = f.jogador_id),
+		'transacao', jsonb_build_object('tipo', 'roleta_de_gemas', 'custo', v_custo) || (v_entregue - 'niveis_ganhos')));
+end;
+$$;
+
 -- Resgata um nível do passe: {"nivel", "trilha": "gratis" | "premium"}.
 create function privado.op_resgatar_passe(f public.fazendas, d jsonb) returns jsonb
 language plpgsql set search_path = ''
@@ -1413,30 +1475,176 @@ $$;
 -- Anúncio recompensado e roleta
 -- ---------------------------------------------------------------------------
 
--- Giros que já contam no limite de hoje: os confirmados, entregues ou não.
+-- Giros com anúncio que já contam no limite de hoje: os confirmados,
+-- entregues ou não. O giro grátis do dia não entra na conta.
 create function privado.giros_de_hoje(p_jogador uuid, p_ponto text) returns int
 language sql stable set search_path = ''
 as $$
 	select count(*)::int from public.anuncios
-	where jogador_id = p_jogador and ponto = p_ponto and dia = privado.dia_de_hoje() and confirmado_em is not null;
+	where jogador_id = p_jogador and ponto = p_ponto and dia = privado.dia_de_hoje()
+		and confirmado_em is not null and provedor <> 'gratis';
 $$;
 
--- Segundos (unix) em que o próximo giro fica liberado; 0 se já está.
+-- Giros com anúncio confirmados nos últimos 60 minutos.
+create function privado.giros_na_hora(p_jogador uuid, p_ponto text) returns int
+language sql stable set search_path = ''
+as $$
+	select count(*)::int from public.anuncios
+	where jogador_id = p_jogador and ponto = p_ponto
+		and confirmado_em > now() - interval '1 hour' and provedor <> 'gratis';
+$$;
+
+-- Giros grátis (sem anúncio) já usados hoje, e quantos ainda sobram.
+create function privado.gratis_de_hoje(p_jogador uuid, p_ponto text) returns int
+language sql stable set search_path = ''
+as $$
+	select count(*)::int from public.anuncios
+	where jogador_id = p_jogador and ponto = p_ponto and dia = privado.dia_de_hoje() and provedor = 'gratis';
+$$;
+
+create function privado.gratis_restantes(p_jogador uuid, p_ponto text) returns int
+language sql stable set search_path = ''
+as $$
+	select greatest(0, greatest(0, privado.numero(privado.mon(array['anuncios', p_ponto]), '{gratis_por_dia}', 0)::int)
+		- privado.gratis_de_hoje(p_jogador, p_ponto));
+$$;
+
+-- Segundos (unix) em que o próximo giro com anúncio fica liberado; 0 se já
+-- está. Vale o que vier depois: o intervalo desde o último giro ou a saída do
+-- giro mais antigo da janela de uma hora, quando o limite por hora encheu.
 create function privado.proximo_giro(p_jogador uuid, p_ponto text) returns double precision
+language plpgsql stable set search_path = ''
+as $$
+declare
+	v_cfg jsonb := coalesce(privado.mon(array['anuncios', p_ponto]), '{}'::jsonb);
+	v_por_hora int := greatest(0, privado.numero(v_cfg, '{por_hora}', 0)::int);
+	v_libera timestamptz;
+	v_da_hora timestamptz;
+begin
+	select max(coalesce(entregue_em, confirmado_em))
+			+ make_interval(secs => privado.numero(v_cfg, '{intervalo_s}', 0)::double precision)
+		into v_libera
+	from public.anuncios
+	where jogador_id = p_jogador and ponto = p_ponto and confirmado_em is not null and provedor <> 'gratis';
+	if v_por_hora > 0 then
+		select confirmado_em + interval '1 hour' into v_da_hora
+		from public.anuncios
+		where jogador_id = p_jogador and ponto = p_ponto and provedor <> 'gratis'
+			and confirmado_em > now() - interval '1 hour'
+		order by confirmado_em desc offset v_por_hora - 1 limit 1;
+		if v_da_hora is not null and (v_libera is null or v_da_hora > v_libera) then
+			v_libera := v_da_hora;
+		end if;
+	end if;
+	return case when v_libera is not null and v_libera > now() then extract(epoch from v_libera) else 0 end;
+end;
+$$;
+
+-- Os prêmios de uma roleta para desenhar: o jogador vê a chance de cada um,
+-- em porcentagem.
+create function privado.premios_com_chance(p_premios jsonb) returns jsonb
 language sql stable set search_path = ''
 as $$
 	select coalesce((
-		select case when max(coalesce(entregue_em, confirmado_em))
-				+ make_interval(secs => privado.numero(privado.mon(array['anuncios', p_ponto]), '{intervalo_s}', 0)::double precision) > now()
-			then extract(epoch from max(coalesce(entregue_em, confirmado_em)))
-				+ privado.numero(privado.mon(array['anuncios', p_ponto]), '{intervalo_s}', 0)::double precision
-			else 0 end
-		from public.anuncios
-		where jogador_id = p_jogador and ponto = p_ponto and confirmado_em is not null), 0);
+		select jsonb_agg(jsonb_build_object('id', p ->> 'id', 'nome', p ->> 'nome', 'itens', p -> 'itens',
+			'chance_pct', round(100.0 * greatest(0, privado.numero(p, '{peso}', 0))
+				/ greatest(1, (select sum(greatest(0, privado.numero(q, '{peso}', 0)))
+					from jsonb_array_elements(case when jsonb_typeof(p_premios) = 'array' then p_premios else '[]'::jsonb end) as u(q))), 1)) order by ordem)
+		from jsonb_array_elements(case when jsonb_typeof(p_premios) = 'array' then p_premios else '[]'::jsonb end)
+			with ordinality as t(p, ordem)), '[]'::jsonb);
 $$;
 
--- A situação da roleta para o jogador: os prêmios (para desenhar), quantos
--- giros sobram hoje, quando o próximo libera e se há um giro pago esperando.
+-- Sorteia um prêmio pelos pesos. Devolve o prêmio com "indice" (a fatia da
+-- roda), ou nulo se a lista não serve. O sorteio é sempre do servidor.
+create function privado.sortear(p_premios jsonb) returns jsonb
+language plpgsql set search_path = ''
+as $$
+declare
+	v_total numeric;
+	v_sorteio numeric;
+	v_premio jsonb;
+	v_indice int;
+	r record;
+begin
+	if jsonb_typeof(p_premios) is distinct from 'array' then
+		return null;
+	end if;
+	select coalesce(sum(greatest(0, privado.numero(p, '{peso}', 0))), 0) into v_total from jsonb_array_elements(p_premios) as t(p);
+	if v_total <= 0 then
+		return null;
+	end if;
+	v_sorteio := random()::numeric * v_total;
+	for r in select p, (ordem - 1)::int as indice from jsonb_array_elements(p_premios) with ordinality as t(p, ordem) order by ordem loop
+		if privado.numero(r.p, '{peso}', 0) > 0 then
+			v_premio := r.p;
+			v_indice := r.indice;
+			v_sorteio := v_sorteio - privado.numero(r.p, '{peso}', 0);
+			exit when v_sorteio < 0;
+		end if;
+	end loop;
+	return v_premio || jsonb_build_object('indice', v_indice);
+end;
+$$;
+
+-- Quanto custa, em Gemas, o giro pago de número `p_pagos` + 1 do dia. Os
+-- primeiros saem da lista "custos"; depois dela cada giro custa
+-- "crescimento_depois_pct" a mais que o anterior, até "custo_maximo".
+create function privado.custo_do_giro(p_cfg jsonb, p_pagos int) returns bigint
+language plpgsql immutable set search_path = ''
+as $$
+declare
+	v_custos jsonb := case when jsonb_typeof(p_cfg -> 'custos') = 'array' then p_cfg -> 'custos' else '[]'::jsonb end;
+	v_quantos int := jsonb_array_length(v_custos);
+	v_teto numeric := greatest(1, privado.numero(p_cfg, '{custo_maximo}', 1000000));
+	v_fator numeric := 1 + greatest(0, privado.numero(p_cfg, '{crescimento_depois_pct}', 0)) / 100.0;
+	v_custo numeric;
+begin
+	if v_quantos = 0 then
+		return v_teto::bigint;
+	end if;
+	if p_pagos < v_quantos then
+		return least(v_teto, greatest(1, (v_custos ->> greatest(0, p_pagos))::numeric))::bigint;
+	end if;
+	v_custo := greatest(1, (v_custos ->> (v_quantos - 1))::numeric);
+	-- Sobe um giro por vez, parando no teto: a conta nunca estoura.
+	for i in 1 .. least(p_pagos - v_quantos + 1, 200) loop
+		v_custo := ceil(v_custo * v_fator);
+		exit when v_custo >= v_teto;
+	end loop;
+	return least(v_teto, v_custo)::bigint;
+end;
+$$;
+
+-- A situação da roleta de Gemas para o jogador.
+create function privado.situacao_da_roleta_de_gemas(p_jogador uuid) returns jsonb
+language plpgsql stable set search_path = ''
+as $$
+declare
+	v_cfg jsonb := privado.mon('{roleta_gemas}');
+	v_gratis int;
+	v_pagos int;
+	v_gratis_por_dia int;
+begin
+	if jsonb_typeof(v_cfg) is distinct from 'object' or coalesce(v_cfg ->> 'ligada', 'false') <> 'true' then
+		return jsonb_build_object('ligada', false);
+	end if;
+	select count(*) filter (where gratis), count(*) filter (where not gratis) into v_gratis, v_pagos
+	from public.giros_da_roleta where jogador_id = p_jogador and dia = privado.dia_de_hoje();
+	v_gratis_por_dia := greatest(0, privado.numero(v_cfg, '{gratis_por_dia}', 0)::int);
+	return jsonb_build_object(
+		'ligada', true,
+		'premios', privado.premios_com_chance(v_cfg -> 'premios'),
+		'gratis_restantes', greatest(0, v_gratis_por_dia - v_gratis),
+		'pagos_hoje', v_pagos,
+		'custo', case when v_gratis < v_gratis_por_dia then 0 else privado.custo_do_giro(v_cfg, v_pagos) end,
+		-- Os próximos custos pagos, para o jogador ver a escada antes de gastar.
+		'proximos_custos', (select jsonb_agg(privado.custo_do_giro(v_cfg, v_pagos + n) order by n) from generate_series(0, 5) as t(n)));
+end;
+$$;
+
+-- A situação das duas roletas para o jogador. A de anúncio: os prêmios (para
+-- desenhar), quantos giros sobram hoje e nesta hora, o giro grátis, quando o
+-- próximo libera e se há um giro esperando o prêmio. A de Gemas vem em "gemas".
 create function public.roleta() returns jsonb
 language plpgsql stable security definer set search_path = ''
 as $$
@@ -1444,6 +1652,7 @@ declare
 	v_eu uuid := privado.eu();
 	v_cfg jsonb := privado.mon('{anuncios,roleta}');
 	v_por_dia int;
+	v_por_hora int;
 begin
 	if not exists (select 1 from public.fazendas where jogador_id = v_eu) then
 		return privado.recusa('sem_fazenda');
@@ -1452,23 +1661,22 @@ begin
 		return privado.recusa('ponto_desconhecido');
 	end if;
 	v_por_dia := greatest(0, privado.numero(v_cfg, '{por_dia}', 0)::int);
+	v_por_hora := greatest(0, privado.numero(v_cfg, '{por_hora}', 0)::int);
 	return privado.aceita(jsonb_build_object(
 		'agora', extract(epoch from now()),
 		'por_dia', v_por_dia,
 		'restantes', greatest(0, v_por_dia - privado.giros_de_hoje(v_eu, 'roleta')),
+		'por_hora', v_por_hora,
+		'restantes_na_hora', case when v_por_hora > 0 then greatest(0, v_por_hora - privado.giros_na_hora(v_eu, 'roleta')) else null end,
+		'gratis_restantes', privado.gratis_restantes(v_eu, 'roleta'),
 		'proximo_em', privado.proximo_giro(v_eu, 'roleta'),
-		'premios', coalesce((
-			-- O jogador vê a chance de cada prêmio, em porcentagem.
-			select jsonb_agg(jsonb_build_object('id', p ->> 'id', 'nome', p ->> 'nome', 'itens', p -> 'itens',
-				'chance_pct', round(100.0 * greatest(0, privado.numero(p, '{peso}', 0))
-					/ greatest(1, (select sum(greatest(0, privado.numero(q, '{peso}', 0)))
-						from jsonb_array_elements(v_cfg -> 'premios') as u(q))), 1)) order by ordem)
-			from jsonb_array_elements(case when jsonb_typeof(v_cfg -> 'premios') = 'array' then v_cfg -> 'premios' else '[]'::jsonb end)
-				with ordinality as t(p, ordem)), '[]'::jsonb),
+		'premios', privado.premios_com_chance(v_cfg -> 'premios'),
 		-- Giro já confirmado e ainda não entregue (o jogo fechou no meio).
 		'pendente', (select id from public.anuncios
 			where jogador_id = v_eu and ponto = 'roleta' and confirmado_em is not null and entregue_em is null
 			order by confirmado_em desc limit 1),
+		'gemas', privado.situacao_da_roleta_de_gemas(v_eu),
+		'saldo_de_gemas', (select gemas from public.fazendas where jogador_id = v_eu),
 		'provedores', coalesce(privado.mon('{anuncios,provedores}'), '{}'::jsonb),
 		'admob', coalesce(privado.mon('{anuncios,admob}'), '{}'::jsonb),
 		'duracao_do_simulado_s', privado.numero(privado.mon('{anuncios}'), '{duracao_do_simulado_s}', 5),
@@ -1476,8 +1684,10 @@ begin
 end;
 $$;
 
--- O jogador pediu para assistir a um anúncio. Confere o limite do dia e o
--- intervalo, e devolve o id do pedido: é ele que o provedor confirma.
+-- O jogador pediu para girar a roleta de anúncio. Se o giro grátis do dia
+-- ainda não saiu, o pedido já volta confirmado e sem anúncio. Senão confere
+-- os limites do dia e da hora e o intervalo, e devolve o id do pedido: é ele
+-- que o provedor confirma.
 create function public.pedir_anuncio(p_ponto text default 'roleta') returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -1486,6 +1696,7 @@ declare
 	v_ponto text := coalesce(nullif(p_ponto, ''), 'roleta');
 	v_cfg jsonb;
 	v_por_dia int;
+	v_por_hora int;
 	v_proximo double precision;
 	v_id uuid;
 begin
@@ -1502,11 +1713,22 @@ begin
 	if not found then
 		return privado.recusa('sem_fazenda');
 	end if;
+	if privado.gratis_de_hoje(v_eu, v_ponto) < greatest(0, privado.numero(v_cfg, '{gratis_por_dia}', 0)::int) then
+		delete from public.anuncios where jogador_id = v_eu and ponto = v_ponto and confirmado_em is null;
+		insert into public.anuncios (jogador_id, ponto, dia, confirmado_em, provedor)
+		values (v_eu, v_ponto, privado.dia_de_hoje(), now(), 'gratis') returning id into v_id;
+		return privado.aceita(jsonb_build_object('anuncio', v_id, 'gratis', true, 'agora', extract(epoch from now())));
+	end if;
 	v_por_dia := greatest(0, privado.numero(v_cfg, '{por_dia}', 0)::int);
 	if privado.giros_de_hoje(v_eu, v_ponto) >= v_por_dia then
 		return privado.recusa('limite_diario', jsonb_build_object('por_dia', v_por_dia));
 	end if;
+	v_por_hora := greatest(0, privado.numero(v_cfg, '{por_hora}', 0)::int);
 	v_proximo := privado.proximo_giro(v_eu, v_ponto);
+	if v_por_hora > 0 and privado.giros_na_hora(v_eu, v_ponto) >= v_por_hora then
+		return privado.recusa('limite_por_hora', jsonb_build_object('por_hora', v_por_hora,
+			'falta', greatest(0, v_proximo - extract(epoch from now()))));
+	end if;
 	if v_proximo > 0 then
 		return privado.recusa('cedo_demais', jsonb_build_object('falta', v_proximo - extract(epoch from now())));
 	end if;
@@ -1544,6 +1766,10 @@ begin
 	end if;
 	if privado.giros_de_hoje(v_anuncio.jogador_id, v_anuncio.ponto) >= greatest(0, privado.numero(v_cfg, '{por_dia}', 0)::int) then
 		return privado.recusa('limite_diario');
+	end if;
+	if privado.numero(v_cfg, '{por_hora}', 0)::int > 0
+		and privado.giros_na_hora(v_anuncio.jogador_id, v_anuncio.ponto) >= privado.numero(v_cfg, '{por_hora}', 0)::int then
+		return privado.recusa('limite_por_hora');
 	end if;
 	begin
 		update public.anuncios set confirmado_em = now(), provedor = coalesce(p_provedor, ''), transacao = nullif(p_transacao, ''),
@@ -1597,14 +1823,11 @@ declare
 	v_eu uuid := privado.eu();
 	v_anuncio public.anuncios;
 	v_premios jsonb;
-	v_total numeric;
-	v_sorteio numeric;
 	v_premio jsonb;
 	v_indice int;
 	v_entregue jsonb;
 	v_resultado jsonb;
 	v_por_dia int;
-	r record;
 begin
 	perform 1 from public.fazendas where jogador_id = v_eu for update;
 	if not found then
@@ -1618,6 +1841,7 @@ begin
 	if v_anuncio.entregue_em is not null then
 		return privado.aceita(jsonb_build_object('premio', v_anuncio.premio, 'repetida', true,
 			'restantes', greatest(0, v_por_dia - privado.giros_de_hoje(v_eu, v_anuncio.ponto)),
+			'gratis_restantes', privado.gratis_restantes(v_eu, v_anuncio.ponto),
 			'proximo_em', privado.proximo_giro(v_eu, v_anuncio.ponto), 'agora', extract(epoch from now())));
 	end if;
 	if v_anuncio.confirmado_em is null then
@@ -1627,17 +1851,11 @@ begin
 	if jsonb_typeof(v_premios) is distinct from 'array' then
 		return privado.recusa('ponto_desconhecido');
 	end if;
-	select coalesce(sum(greatest(0, privado.numero(p, '{peso}', 0))), 0) into v_total from jsonb_array_elements(v_premios) as t(p);
-	if v_total <= 0 then
+	v_premio := privado.sortear(v_premios);
+	if v_premio is null then
 		return privado.recusa('ponto_desconhecido');
 	end if;
-	v_sorteio := random()::numeric * v_total;
-	for r in select p, (ordem - 1)::int as indice from jsonb_array_elements(v_premios) with ordinality as t(p, ordem) order by ordem loop
-		v_premio := r.p;
-		v_indice := r.indice;
-		v_sorteio := v_sorteio - greatest(0, privado.numero(r.p, '{peso}', 0));
-		exit when v_sorteio < 0 and privado.numero(r.p, '{peso}', 0) > 0;
-	end loop;
+	v_indice := (v_premio ->> 'indice')::int;
 	v_entregue := privado.entregar(v_eu, v_premio -> 'itens', 'anuncio', v_anuncio.ponto || ':' || p_anuncio::text);
 	v_premio := jsonb_build_object('id', v_premio ->> 'id', 'nome', v_premio ->> 'nome', 'indice', v_indice, 'itens', v_entregue);
 	update public.anuncios set entregue_em = now(), premio = v_premio where id = p_anuncio;
@@ -1649,6 +1867,7 @@ begin
 	update public.jogadores set ultima_atividade = now() where id = v_eu;
 	return v_resultado || jsonb_build_object(
 		'restantes', greatest(0, v_por_dia - privado.giros_de_hoje(v_eu, v_anuncio.ponto)),
+		'gratis_restantes', privado.gratis_restantes(v_eu, v_anuncio.ponto),
 		'proximo_em', privado.proximo_giro(v_eu, v_anuncio.ponto), 'agora', extract(epoch from now()));
 end;
 $$;
@@ -1889,6 +2108,7 @@ begin
 		when 'enviar_presente' then privado.op_enviar_presente(f, d)
 		when 'receber_presente' then privado.op_receber_presente(f, d)
 		when 'comprar_passe' then privado.op_comprar_passe(f, d)
+		when 'girar_roleta' then privado.op_girar_roleta(f, d)
 		when 'resgatar_passe' then privado.op_resgatar_passe(f, d)
 		when 'resgatar_missao_da_season' then privado.op_resgatar_missao_da_season(f, d)
 		when 'resgatar_diaria' then privado.op_resgatar_diaria(f, d)
