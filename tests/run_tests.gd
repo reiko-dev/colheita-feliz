@@ -1931,7 +1931,7 @@ func _testar_planilha_da_economia() -> void:
 	_conferir(linhas.size() == blocos.size(), "a planilha tem todos os blocos")
 	var rica := Farm.new(jogo, culturas)
 	var estado := rica.para_dicionario()
-	estado["moedas"] = 100000000
+	estado["moedas"] = 1000000000
 	estado["nivel"] = rica.nivel_maximo()
 	rica.carregar(estado)
 	for i in mini(linhas.size(), blocos.size()):

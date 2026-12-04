@@ -108,7 +108,7 @@ A cena principal continua em `game/testes/teste_inicio.tscn` (`run/main_scene` e
 
 ## Números
 
-Os números do jogo estão em `data/` e a planilha que os explica é `docs/ECONOMIA.md`, gerada por `tools/economia.py`. Este arquivo não repete tabelas de balanceamento: elas ficavam velhas.
+Os números do jogo estão em `data/` e a planilha que os explica é `docs/ECONOMIA.md`, gerada por `tools/economia.py`. O porquê dos números e a simulação de cada tipo de jogador estão em `docs/BALANCEAMENTO.md`, gerado por `tools/balanceamento.py`. Este arquivo não repete tabelas de balanceamento: elas ficavam velhas.
 
 ## Fase 2: território por casa
 

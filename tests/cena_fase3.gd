@@ -258,7 +258,7 @@ func _rodar() -> void:
 	_premium.proximo_premio_de_gemas = 0
 	roleta.girar()
 	_conferir(await _ate(func() -> bool: return roleta.texto_do_resultado() != ""), "o giro grátis da roleta de Gemas entrega o prêmio")
-	_conferir(_servidor.fazenda.gemas == gemas and _servidor.fazenda.moedas == moedas_antes + 150, "sem gastar Gemas")
+	_conferir(_servidor.fazenda.gemas == gemas and _servidor.fazenda.moedas == moedas_antes + int(_premium.monetizacao["roleta_gemas"]["premios"][0]["itens"]["moedas"]), "sem gastar Gemas")
 	_conferir(not _servidor.chamadas.has("pedir_anuncio") or _servidor.chamadas.count("pedir_anuncio") == pedidos + 1, "e sem pedir anúncio")
 	_conferir(await _ate(func() -> bool: return roleta.texto_do_botao().begins_with("Custa 5 Gemas") or roleta.texto_do_botao() == Textos.t("roleta.girar_por", "5")), "o giro seguinte custa 5 Gemas")
 	# Com 20 Gemas dá para três giros de 5; o quarto custa 7 e não cabe.
@@ -313,19 +313,26 @@ func _rodar() -> void:
 
 	# 7. Season: passe gratuito, passe premium com Gemas e missão.
 	var season := hud.season
-	_premium.pontos = 45000
-	_premium.progresso_das_missoes = {"colher": 300}
+	# Os números do passe saem de data/season.json: 2 níveis e um quarto, e a
+	# missão "colher" completa.
+	var passe: Dictionary = _premium.season_cfg["passe"]
+	var missao_colher: Dictionary = (_premium.season_cfg["missoes"] as Array)[0]
+	var pontos_da_season := int(passe["pontos_por_nivel"]) * 9 / 4
+	var pontos_com_a_missao := pontos_da_season + int(missao_colher["pontos"])
+	_premium.pontos = pontos_da_season
+	_premium.progresso_das_missoes = {"colher": int(missao_colher["alvo"])}
 	_botao(hud, "BotaoDaSeason").pressed.emit()
-	_conferir(await _ate(func() -> bool: return season.texto_do_resumo().contains("45.000 pontos")), "a Season mostra os pontos do jogador")
+	_conferir(await _ate(func() -> bool: return season.texto_do_resumo().contains("%s pontos" % JanelaBase.numero(pontos_da_season))), "a Season mostra os pontos do jogador")
 	_conferir(season.texto_do_resumo().contains(Textos.t("season.justa")), "e avisa que os pontos são iguais para todos")
 	_conferir(hud.selo_da_season() == 3, "o selo conta 2 níveis do passe e 1 missão prontos")
 	await _foto("06-season-passe")
 	var moedas := _servidor.fazenda.moedas
 	season.resgatar_nivel(1, "gratis")
-	_conferir(await _ate(func() -> bool: return _fazenda().moedas == moedas + 50), "resgatar o nível 1 gratuito dá 50 moedas")
+	var do_nivel_1 := int(passe["niveis"][0]["gratis"]["moedas"])
+	_conferir(await _ate(func() -> bool: return _fazenda().moedas == moedas + do_nivel_1), "resgatar o nível 1 gratuito dá as moedas do nível")
 	season.resgatar_nivel(1, "gratis")
 	await _esperar(0.4)
-	_conferir(_servidor.fazenda.moedas == moedas + 50, "o mesmo nível não paga duas vezes")
+	_conferir(_servidor.fazenda.moedas == moedas + do_nivel_1, "o mesmo nível não paga duas vezes")
 	season.resgatar_nivel(3, "gratis")
 	await _esperar(0.4)
 	_conferir(not _premium.gratis_resgatados.has(3), "nível ainda bloqueado não é resgatado")
@@ -337,19 +344,19 @@ func _rodar() -> void:
 	gemas = _servidor.fazenda.gemas
 	season.comprar_passe()
 	_conferir(await _ate(func() -> bool: return _premium.passe_premium and _fazenda().gemas == gemas - 150), "com Gemas, o passe premium custa 150")
-	_conferir(_premium.pontos == 45000, "comprar o passe não dá ponto")
+	_conferir(_premium.pontos == pontos_da_season, "comprar o passe não dá ponto")
 	_conferir(await _ate(func() -> bool: return _botao(season, "Resgatar_premium_1") != null), "a trilha premium fica liberada")
 	gemas = _servidor.fazenda.gemas
 	season.resgatar_nivel(1, "premium")
-	_conferir(await _ate(func() -> bool: return _fazenda().gemas == gemas + 10), "o nível 1 premium dá 10 Gemas")
+	_conferir(await _ate(func() -> bool: return _fazenda().gemas == gemas + int(passe["niveis"][0]["premium"]["gemas"])), "o nível 1 premium dá as Gemas do nível")
 	season.mostrar_aba("missoes")
 	_conferir(season.linhas() == 5, "a Season tem 5 missões próprias")
 	await _foto("07-season-missoes")
 	season.resgatar_missao("colher")
-	_conferir(await _ate(func() -> bool: return _premium.pontos == 60000), "a missão da Season dá 15.000 pontos")
+	_conferir(await _ate(func() -> bool: return _premium.pontos == pontos_com_a_missao), "a missão da Season dá os pontos dela")
 	season.resgatar_missao("vender")
 	await _esperar(0.4)
-	_conferir(_premium.pontos == 60000, "missão incompleta não dá ponto")
+	_conferir(_premium.pontos == pontos_com_a_missao, "missão incompleta não dá ponto")
 	_premium.resultado_anterior = {"numero": 0, "nome": "Colheita das Raízes", "posicao": 7, "premio": {"entregas": [{"motivo": "posicao", "itens": {"gemas": 80}}]}}
 	season.fechar()
 	_botao(hud, "BotaoDaSeason").pressed.emit()
@@ -382,9 +389,9 @@ func _rodar() -> void:
 	await _foto("10-assinatura-ativa")
 	moedas = _servidor.fazenda.moedas
 	_botao(loja, "Diaria").pressed.emit()
-	_conferir(await _ate(func() -> bool: return _fazenda().moedas == moedas + 100), "a diária da Platina dá 100 moedas")
+	_conferir(await _ate(func() -> bool: return _fazenda().moedas == moedas + int(_premium.monetizacao["assinaturas"]["planos"]["platina"]["diaria"]["moedas"])), "a diária da Platina dá as moedas do plano")
 	_conferir(await _ate(func() -> bool: return _botao(loja, "Diaria") != null and _botao(loja, "Diaria").disabled), "e só uma vez por dia")
-	_conferir(_premium.pontos == 60000, "assinar não mexe na pontuação da Season")
+	_conferir(_premium.pontos == pontos_com_a_missao, "assinar não mexe na pontuação da Season")
 	loja.mostrar_aba("titulos")
 	_conferir(loja.linhas() >= 3, "os títulos do jogador aparecem para escolher")
 	loja.pediu_titulo.emit("Agricultor de Platina")

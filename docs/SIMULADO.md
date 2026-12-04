@@ -12,10 +12,11 @@ O que ainda não é de verdade, e onde está no código. O que funciona de verda
 | Stripe | O código existe e a parte pura está testada (assinatura do aviso, tradução dos eventos, formulário do checkout). Nunca rodou contra o Stripe: não há conta nem chaves. | `supabase/functions/stripe-checkout`, `stripe-webhook`, `stripe-portal` |
 | Google Play | No servidor, o código existe e a tradução das compras está testada. Nunca rodou contra o Google. No jogo, falta o plugin de cobrança e o adaptador: sem modo de teste, o botão de compra fica apagado no Android. | `supabase/functions/google-play`, `google-play-rtdn`, `game/premium.gd` (`_canal`) |
 | AdMob | No servidor, a conferência da assinatura do aviso está testada com chaves geradas no teste. Nunca recebeu um aviso real do Google. No jogo, falta o plugin de anúncios e o adaptador (`Anuncios.registrar`). | `supabase/functions/admob-ssv`, `services/anuncios.gd` |
-| Números da Fase 3 | Preços, prêmios da roleta, pontos e recompensas do passe foram escolhidos pelo Claude para a fase funcionar. Ninguém jogou para calibrar. | `data/monetizacao.json`, `data/season.json` |
+| Números da Fase 3 | Prêmios das roletas, pontos e recompensas do passe saíram da simulação de `docs/BALANCEAMENTO.md`. Os preços em reais foram escolhidos pelo Claude. Ninguém jogou para calibrar. | `data/monetizacao.json`, `data/season.json` |
 | Fase 3 no servidor real | As migrações passam nos testes num Postgres local. Não foram aplicadas no projeto do Supabase, e as funções de borda não foram publicadas. Dependem do ok do Vitor. | `supabase/migrations/20261204010000_fase_3.sql`, `supabase/functions/` |
 | Fase 2 no servidor real | A migração existe e passa nos testes num Postgres local, mas não foi aplicada no projeto do Supabase. Depende do ok do Vitor. | `supabase/migrations/20261203230000_fase_2.sql` |
-| Tempo até o nível 5 | 26 a 29 minutos na simulação. Ninguém jogou de verdade para medir. | `tools/economia.py`, `docs/ECONOMIA.md` |
+| Tempo até o nível 5 | 32 a 33 minutos na simulação. Ninguém jogou de verdade para medir. | `tools/economia.py`, `docs/ECONOMIA.md` |
+| Balanceamento | Preços, XP, território, missões, Gemas, roletas e passe foram ajustados por simulação de perfis de jogador (casual, engajado, pagante). Não há dado de jogador de verdade. | `tools/balanceamento.py`, `docs/BALANCEAMENTO.md` |
 
 ## Roleta de Gemas e a lei
 

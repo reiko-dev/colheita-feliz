@@ -9,16 +9,16 @@
 					"texto": "Colha %d canteiros",
 					"estatistica": "colheitas",
 					"alvo": [
-						10,
-						2
-					],
-					"moedas": [
-						20,
+						12,
 						8
 					],
+					"moedas": [
+						40,
+						150
+					],
 					"xp": [
-						10,
-						4
+						15,
+						20
 					]
 				},
 				{
@@ -26,16 +26,16 @@
 					"texto": "Venda %d produtos",
 					"estatistica": "unidades_vendidas",
 					"alvo": [
-						60,
-						20
+						100,
+						70
 					],
 					"moedas": [
-						20,
-						8
+						40,
+						150
 					],
 					"xp": [
-						10,
-						4
+						15,
+						20
 					]
 				},
 				{
@@ -44,15 +44,15 @@
 					"estatistica": "plantios",
 					"alvo": [
 						12,
-						2
+						8
 					],
 					"moedas": [
-						15,
-						6
+						40,
+						150
 					],
 					"xp": [
-						8,
-						3
+						15,
+						20
 					]
 				},
 				{
@@ -60,16 +60,16 @@
 					"texto": "Ganhe %d moedas com vendas",
 					"estatistica": "moedas_ganhas",
 					"alvo": [
-						80,
-						60
+						100,
+						600
 					],
 					"moedas": [
-						25,
-						10
+						40,
+						150
 					],
 					"xp": [
-						10,
-						4
+						15,
+						20
 					]
 				},
 				{
@@ -78,15 +78,15 @@
 					"estatistica": "sementes_compradas",
 					"alvo": [
 						10,
-						2
-					],
-					"moedas": [
-						15,
 						6
 					],
+					"moedas": [
+						40,
+						150
+					],
 					"xp": [
-						8,
-						3
+						15,
+						20
 					]
 				},
 				{
@@ -98,12 +98,12 @@
 						9
 					],
 					"moedas": [
-						20,
-						8
+						40,
+						150
 					],
 					"xp": [
-						10,
-						4
+						15,
+						20
 					]
 				},
 				{
@@ -115,12 +115,12 @@
 						9
 					],
 					"moedas": [
-						22,
-						8
+						40,
+						150
 					],
 					"xp": [
-						10,
-						4
+						15,
+						20
 					]
 				},
 				{
@@ -132,12 +132,12 @@
 						9
 					],
 					"moedas": [
-						25,
-						10
+						40,
+						150
 					],
 					"xp": [
-						12,
-						4
+						15,
+						20
 					],
 					"nivel_minimo": 2
 				},
@@ -150,12 +150,12 @@
 						9
 					],
 					"moedas": [
-						30,
-						10
+						40,
+						150
 					],
 					"xp": [
-						14,
-						5
+						15,
+						20
 					],
 					"nivel_minimo": 3
 				},
@@ -169,11 +169,11 @@
 					],
 					"moedas": [
 						40,
-						12
+						150
 					],
 					"xp": [
-						18,
-						6
+						15,
+						20
 					],
 					"nivel_minimo": 4
 				}
@@ -187,16 +187,16 @@
 					"texto": "Colha %d canteiros",
 					"estatistica": "colheitas",
 					"alvo": [
-						80,
-						15
-					],
-					"moedas": [
-						150,
+						100,
 						50
 					],
+					"moedas": [
+						300,
+						900
+					],
 					"xp": [
-						60,
-						20
+						100,
+						120
 					]
 				},
 				{
@@ -204,16 +204,16 @@
 					"texto": "Venda %d produtos",
 					"estatistica": "unidades_vendidas",
 					"alvo": [
-						500,
-						150
+						800,
+						500
 					],
 					"moedas": [
-						150,
-						50
+						300,
+						900
 					],
 					"xp": [
-						60,
-						20
+						100,
+						120
 					]
 				},
 				{
@@ -221,16 +221,16 @@
 					"texto": "Ganhe %d moedas com vendas",
 					"estatistica": "moedas_ganhas",
 					"alvo": [
-						800,
-						500
+						1000,
+						5000
 					],
 					"moedas": [
-						200,
-						60
+						300,
+						900
 					],
 					"xp": [
-						70,
-						25
+						100,
+						120
 					]
 				},
 				{
@@ -238,16 +238,16 @@
 					"texto": "Plante %d canteiros",
 					"estatistica": "plantios",
 					"alvo": [
-						90,
-						15
+						100,
+						50
 					],
 					"moedas": [
-						120,
-						40
+						300,
+						900
 					],
 					"xp": [
-						50,
-						20
+						100,
+						120
 					]
 				},
 				{
@@ -259,12 +259,12 @@
 						0
 					],
 					"moedas": [
-						250,
-						60
+						300,
+						900
 					],
 					"xp": [
-						90,
-						25
+						100,
+						120
 					]
 				},
 				{
@@ -276,12 +276,12 @@
 						0
 					],
 					"moedas": [
-						180,
-						40
+						300,
+						900
 					],
 					"xp": [
-						70,
-						20
+						100,
+						120
 					],
 					"nivel_minimo": 2
 				}
@@ -295,16 +295,16 @@
 					"texto": "Colha %d canteiros",
 					"estatistica": "colheitas",
 					"alvo": [
-						400,
-						60
-					],
-					"moedas": [
-						800,
+						500,
 						250
 					],
+					"moedas": [
+						1500,
+						4000
+					],
 					"xp": [
-						300,
-						90
+						400,
+						500
 					]
 				},
 				{
@@ -313,15 +313,15 @@
 					"estatistica": "moedas_ganhas",
 					"alvo": [
 						5000,
-						2500
+						25000
 					],
 					"moedas": [
-						1000,
-						300
+						1500,
+						4000
 					],
 					"xp": [
-						350,
-						100
+						400,
+						500
 					]
 				},
 				{
@@ -333,12 +333,12 @@
 						0
 					],
 					"moedas": [
-						1200,
-						300
+						1500,
+						4000
 					],
 					"xp": [
 						400,
-						100
+						500
 					]
 				},
 				{
@@ -346,16 +346,16 @@
 					"texto": "Venda %d produtos",
 					"estatistica": "unidades_vendidas",
 					"alvo": [
-						2500,
-						600
+						4000,
+						2500
 					],
 					"moedas": [
-						800,
-						250
+						1500,
+						4000
 					],
 					"xp": [
-						300,
-						90
+						400,
+						500
 					]
 				}
 			]
@@ -370,23 +370,28 @@
 			"marcos": [
 				{
 					"alvo": 10,
-					"moedas": 20,
-					"xp": 10
+					"moedas": 50,
+					"xp": 20
 				},
 				{
 					"alvo": 100,
-					"moedas": 100,
-					"xp": 40
+					"moedas": 500,
+					"xp": 100
 				},
 				{
 					"alvo": 1000,
-					"moedas": 600,
-					"xp": 200
+					"moedas": 5000,
+					"xp": 600
 				},
 				{
 					"alvo": 10000,
-					"moedas": 4000,
-					"xp": 1200
+					"moedas": 50000,
+					"xp": 4000
+				},
+				{
+					"alvo": 100000,
+					"moedas": 400000,
+					"xp": 20000
 				}
 			]
 		},
@@ -397,24 +402,29 @@
 			"estatistica": "moedas_ganhas",
 			"marcos": [
 				{
-					"alvo": 500,
-					"moedas": 30,
-					"xp": 10
+					"alvo": 1000,
+					"moedas": 50,
+					"xp": 20
 				},
 				{
-					"alvo": 10000,
-					"moedas": 200,
-					"xp": 60
+					"alvo": 50000,
+					"moedas": 1000,
+					"xp": 150
 				},
 				{
-					"alvo": 200000,
-					"moedas": 1500,
-					"xp": 400
+					"alvo": 2000000,
+					"moedas": 20000,
+					"xp": 1500
 				},
 				{
-					"alvo": 5000000,
-					"moedas": 12000,
-					"xp": 2500
+					"alvo": 50000000,
+					"moedas": 300000,
+					"xp": 10000
+				},
+				{
+					"alvo": 1000000000,
+					"moedas": 3000000,
+					"xp": 50000
 				}
 			]
 		},
@@ -426,22 +436,27 @@
 			"marcos": [
 				{
 					"alvo": 5,
-					"moedas": 100,
+					"moedas": 500,
 					"xp": 0
 				},
 				{
 					"alvo": 10,
-					"moedas": 400,
+					"moedas": 5000,
 					"xp": 0
 				},
 				{
 					"alvo": 20,
-					"moedas": 2000,
+					"moedas": 100000,
 					"xp": 0
 				},
 				{
 					"alvo": 30,
-					"moedas": 8000,
+					"moedas": 600000,
+					"xp": 0
+				},
+				{
+					"alvo": 40,
+					"moedas": 3000000,
 					"xp": 0
 				}
 			]
@@ -454,28 +469,28 @@
 			"marcos": [
 				{
 					"alvo": 54,
-					"moedas": 80,
-					"xp": 30
+					"moedas": 300,
+					"xp": 50
 				},
 				{
 					"alvo": 144,
-					"moedas": 600,
-					"xp": 150
+					"moedas": 5000,
+					"xp": 500
 				},
 				{
 					"alvo": 256,
-					"moedas": 3000,
-					"xp": 600
+					"moedas": 60000,
+					"xp": 4000
 				},
 				{
 					"alvo": 400,
-					"moedas": 12000,
-					"xp": 2000
+					"moedas": 500000,
+					"xp": 20000
 				},
 				{
 					"alvo": 576,
-					"moedas": 50000,
-					"xp": 6000
+					"moedas": 3000000,
+					"xp": 60000
 				}
 			]
 		},
@@ -487,18 +502,18 @@
 			"marcos": [
 				{
 					"alvo": 1,
-					"moedas": 30,
-					"xp": 10
+					"moedas": 100,
+					"xp": 20
 				},
 				{
 					"alvo": 10,
-					"moedas": 300,
-					"xp": 80
+					"moedas": 2000,
+					"xp": 200
 				},
 				{
 					"alvo": 40,
-					"moedas": 2000,
-					"xp": 400
+					"moedas": 20000,
+					"xp": 1500
 				}
 			]
 		},
@@ -510,18 +525,18 @@
 			"marcos": [
 				{
 					"alvo": 5,
-					"moedas": 40,
-					"xp": 15
+					"moedas": 100,
+					"xp": 20
 				},
 				{
 					"alvo": 50,
-					"moedas": 400,
-					"xp": 100
+					"moedas": 2000,
+					"xp": 200
 				},
 				{
 					"alvo": 500,
-					"moedas": 3000,
-					"xp": 700
+					"moedas": 30000,
+					"xp": 2000
 				}
 			]
 		},
@@ -533,18 +548,23 @@
 			"marcos": [
 				{
 					"alvo": 5,
-					"moedas": 50,
-					"xp": 20
+					"moedas": 200,
+					"xp": 30
 				},
 				{
 					"alvo": 50,
-					"moedas": 500,
-					"xp": 150
+					"moedas": 5000,
+					"xp": 400
 				},
 				{
 					"alvo": 300,
-					"moedas": 4000,
-					"xp": 900
+					"moedas": 50000,
+					"xp": 3000
+				},
+				{
+					"alvo": 1000,
+					"moedas": 300000,
+					"xp": 12000
 				}
 			]
 		},
@@ -556,35 +576,35 @@
 			"marcos": [
 				{
 					"alvo": 10,
-					"moedas": 60,
-					"xp": 20
+					"moedas": 150,
+					"xp": 30
 				},
 				{
 					"alvo": 200,
-					"moedas": 800,
-					"xp": 200
+					"moedas": 3000,
+					"xp": 300
 				},
 				{
 					"alvo": 2000,
-					"moedas": 6000,
-					"xp": 1200
+					"moedas": 40000,
+					"xp": 2500
 				}
 			]
 		}
 	],
 	"meta_coletiva": {
 		"texto": "Colham %d produtos juntos nesta semana",
-		"alvo_por_participante": 600,
+		"alvo_por_participante": 3000,
 		"maximo_de_participantes": 10,
-		"minimo_para_resgatar": 100,
+		"minimo_para_resgatar": 500,
 		"bonus_por_amigo_pct": 10,
 		"moedas": [
-			300,
-			60
+			500,
+			1500
 		],
 		"xp": [
-			80,
-			15
+			100,
+			60
 		]
 	}
 }

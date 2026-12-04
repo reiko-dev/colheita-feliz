@@ -8,7 +8,7 @@
 		"preco_semente": 5,
 		"colheita_por_tile": 9,
 		"preco_venda": 1,
-		"xp": 2,
+		"xp": 3,
 		"nivel_minimo": 1,
 		"fases": [
 			{
@@ -42,7 +42,7 @@
 		"artigo": "a",
 		"categoria": "Hortaliças",
 		"tempo_crescimento_s": 45.0,
-		"preco_semente": 8,
+		"preco_semente": 9,
 		"colheita_por_tile": 9,
 		"preco_venda": 2,
 		"plantas_por_lado": 3,
@@ -107,10 +107,10 @@
 			}
 		],
 		"tempo_crescimento_s": 120.0,
-		"preco_semente": 14,
+		"preco_semente": 18,
 		"colheita_por_tile": 9,
 		"preco_venda": 4,
-		"xp": 8,
+		"xp": 6,
 		"nivel_minimo": 2
 	},
 	"cenoura": {
@@ -118,11 +118,11 @@
 		"artigo": "a",
 		"categoria": "Hortaliças",
 		"tempo_crescimento_s": 300.0,
-		"preco_semente": 25,
+		"preco_semente": 36,
 		"colheita_por_tile": 9,
 		"preco_venda": 8,
 		"plantas_por_lado": 3,
-		"xp": 14,
+		"xp": 9,
 		"nivel_minimo": 3,
 		"fases": [
 			{
@@ -157,11 +157,11 @@
 		"artigo": "o",
 		"categoria": "Hortaliças",
 		"tempo_crescimento_s": 900.0,
-		"preco_semente": 50,
+		"preco_semente": 60,
 		"colheita_por_tile": 9,
-		"preco_venda": 20,
+		"preco_venda": 15,
 		"plantas_por_lado": 3,
-		"xp": 30,
+		"xp": 13,
 		"nivel_minimo": 4,
 		"fases": [
 			{
@@ -222,10 +222,10 @@
 			}
 		],
 		"tempo_crescimento_s": 1800.0,
-		"preco_semente": 80,
+		"preco_semente": 96,
 		"colheita_por_tile": 9,
-		"preco_venda": 36,
-		"xp": 50,
+		"preco_venda": 24,
+		"xp": 16,
 		"nivel_minimo": 5
 	},
 	"morango": {
@@ -233,11 +233,11 @@
 		"artigo": "o",
 		"categoria": "Frutas",
 		"tempo_crescimento_s": 3600.0,
-		"preco_semente": 140,
+		"preco_semente": 152,
 		"colheita_por_tile": 9,
-		"preco_venda": 65,
+		"preco_venda": 38,
 		"plantas_por_lado": 3,
-		"xp": 85,
+		"xp": 20,
 		"nivel_minimo": 7,
 		"fases": [
 			{
@@ -298,10 +298,10 @@
 			}
 		],
 		"tempo_crescimento_s": 7200.0,
-		"preco_semente": 220,
+		"preco_semente": 222,
 		"colheita_por_tile": 16,
-		"preco_venda": 65,
-		"xp": 140,
+		"preco_venda": 32,
+		"xp": 26,
 		"nivel_minimo": 9
 	},
 	"abobora": {
@@ -309,12 +309,12 @@
 		"artigo": "a",
 		"categoria": "Hortaliças",
 		"tempo_crescimento_s": 14400.0,
-		"preco_semente": 400,
+		"preco_semente": 340,
 		"colheita_por_tile": 4,
-		"preco_venda": 450,
+		"preco_venda": 195,
 		"plantas_por_lado": 2,
-		"xp": 230,
-		"nivel_minimo": 11,
+		"xp": 33,
+		"nivel_minimo": 12,
 		"fases": [
 			{
 				"id": "broto",
@@ -374,10 +374,10 @@
 			}
 		],
 		"tempo_crescimento_s": 28800.0,
-		"preco_semente": 650,
+		"preco_semente": 492,
 		"colheita_por_tile": 16,
-		"preco_venda": 186,
-		"xp": 380,
-		"nivel_minimo": 13
+		"preco_venda": 72,
+		"xp": 42,
+		"nivel_minimo": 15
 	}
 }
