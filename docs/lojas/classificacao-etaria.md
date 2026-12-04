@@ -35,7 +35,7 @@ Recomendação técnica: declarar **13+** na Play e tratar o jogo como acessíve
 
 Pelo que as análises publicadas dizem (conferir no texto da lei):
 
-1. **Caixas de recompensa** (loot boxes) ficam proibidas em jogos direcionados a crianças e adolescentes ou acessíveis por eles. A **roleta paga em Gemas** (com Gemas compradas com dinheiro e prêmio sorteado) tem alto risco de se enquadrar. A roleta de anúncio é grátis para o jogador, risco menor, mas também precisa de parecer.
+1. **Caixas de recompensa** (loot boxes; definição no art. 2º, IV, vedação no art. 20, conferir no texto oficial) ficam proibidas em jogos direcionados a crianças e adolescentes ou acessíveis por eles. A **roleta paga em Gemas** (PR 8: Gemas compradas com dinheiro, prêmio sorteado, chances na tela, 1 giro grátis por dia e custo crescente) tem alto risco de se enquadrar. Ela desliga por configuração em `data/monetizacao.json` (`roleta_gemas.ligada`). A roleta de anúncio é grátis para o jogador, risco menor, mas também precisa de parecer.
 2. **Verificação de idade** eficaz e **supervisão parental ativada por padrão** para produtos acessíveis a menores.
 3. **Interação entre usuários** bloqueada por padrão até o consentimento dos pais, com moderação ativa. O jogo não tem chat, mas tem amizades, visitas e presentes, e apelido livre.
 4. Proibido perfilar menores para publicidade: anúncio só não personalizado para menores.
