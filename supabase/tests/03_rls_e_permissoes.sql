@@ -249,9 +249,9 @@ begin
 		select string_agg(p.proname, ',' order by p.proname)
 		from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 		where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')),
-		'amigos,aplicar_operacao,aplicar_operacoes,definir_apelido,entrar,estado_da_fazenda,marcar_ajudas_vistas,migrar_save_local,'
+		'amigos,aplicar_operacao,aplicar_operacoes,definir_apelido,entrar,estado_da_fazenda,excluir_conta,marcar_ajudas_vistas,migrar_save_local,'
 		|| 'novidades,pedir_amizade,remover_amigo,responder_amizade,salvar_sessao,visitar',
-		'authenticated executa exatamente as 14 funções liberadas de public');
+		'authenticated executa exatamente as 15 funções liberadas de public');
 	perform teste.igual((
 		select string_agg(p.proname, ',' order by p.proname)
 		from pg_proc p join pg_namespace n on n.oid = p.pronamespace

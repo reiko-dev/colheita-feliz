@@ -50,3 +50,9 @@ func usar_google(_modo: String) -> Dictionary:
 ## Desiste de uma espera do Google em andamento.
 func cancelar_google() -> void:
 	pass
+
+
+## Esquece a sessão guardada neste aparelho (depois que a conta foi excluída).
+## A próxima chamada abre uma conta anônima nova.
+func esquecer_sessao() -> void:
+	pass

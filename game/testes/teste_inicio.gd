@@ -25,10 +25,15 @@ extends Node3D
 ## gravar; `--sem-save` não lê nem grava o save; `--save=<caminho>` usa outro
 ## arquivo de save; `--novo` começa uma partida nova, apagando o save.
 
+## A conta foi excluída e o aparelho voltou ao zero (só quando a cena não é
+## a principal, como nos testes; na principal a cena recarrega).
+signal conta_excluida
+
 const CAMINHO_JOGO := "res://data/jogo.json"
 const CAMINHO_CULTURAS := "res://data/culturas.json"
 const CAMINHO_LOJA := "res://data/loja.json"
 const CAMINHO_SOCIAL := "res://data/social.json"
+const CAMINHO_LEGAL := "res://data/legal.json"
 const SHADER_CHAO: Shader = preload("res://shaders/solo_e_grama.gdshader")
 const SHADER_GRADE: Shader = preload("res://shaders/grade_de_casas.gdshader")
 const SHADER_MARCADOR: Shader = preload("res://shaders/marcador_de_casa.gdshader")
@@ -678,6 +683,53 @@ func _ao_pedir_google(modo: String) -> void:
 func _ao_desistir_da_conta() -> void:
 	if _sinc != null and _sinc.servidor != null:
 		_sinc.servidor.cancelar_google()
+
+
+# --- Privacidade: documentos e exclusão da conta ---
+
+## Abre a política de privacidade ou os termos no navegador. Os endereços vêm
+## de data/legal.json; sem endereço, avisa em vez de abrir uma página vazia.
+func _ao_pedir_documento(qual: String) -> void:
+	var url := String(_carregar_json(CAMINHO_LEGAL).get(qual, ""))
+	if url == "":
+		_hud.amigos.mostrar_mensagem(Textos.t("conta.documento_indisponivel"), true)
+		return
+	OS.shell_open(url)
+
+
+func _ao_pedir_exclusao_da_conta() -> void:
+	_ao_confirmar = _ao_responder_exclusao_da_conta
+	_hud.pedir_confirmacao(Textos.t("conta.excluir_titulo"), Textos.t("conta.excluir_texto"), Textos.t("conta.excluir_sim"))
+
+
+func _ao_responder_exclusao_da_conta(aceitou: bool) -> void:
+	if not aceitou:
+		return
+	_hud.amigos.mostrar_mensagem(Textos.t("conta.excluindo"))
+	var resultado := await _chamar_servidor("excluir_conta", {"p_confirmacao": "EXCLUIR", "p_origem": "jogo"})
+	if not resultado.get("ok", false):
+		var chave := "conta.erros_da_exclusao." + String(resultado.get("motivo", "outro"))
+		_hud.amigos.mostrar_mensagem(Textos.t(chave) if Textos.tem(chave) else Textos.t("conta.erros_da_exclusao.outro"), true)
+		return
+	_recomecar_do_zero()
+
+
+## A conta foi excluída no servidor: apaga o que ficou neste aparelho (save,
+## fila e sessão) e começa uma partida nova, com uma conta anônima nova.
+func _recomecar_do_zero() -> void:
+	_sair_da_visita()
+	_cancelar_tudo()
+	_hud.amigos.fechar()
+	_sinc.servidor.esquecer_sessao()
+	_sinc.recomecar()
+	if _repositorio != null:
+		_repositorio.apagar()
+	_repositorio = null
+	if get_tree().current_scene == self:
+		get_tree().reload_current_scene()
+	else:
+		# Nos testes a cena não é a principal: só avisa.
+		conta_excluida.emit()
 
 
 ## O jogador entrou em outra conta: a fazenda deste aparelho dá lugar à da
@@ -2957,6 +3009,8 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.amigos.confirmou_codigo.connect(_ao_confirmar_codigo)
 	_hud.amigos.pediu_google.connect(_ao_pedir_google)
 	_hud.amigos.desistiu_da_conta.connect(_ao_desistir_da_conta)
+	_hud.amigos.pediu_exclusao_da_conta.connect(_ao_pedir_exclusao_da_conta)
+	_hud.amigos.pediu_documento.connect(_ao_pedir_documento)
 
 	var dados_da_loja := _carregar_json(CAMINHO_LOJA)
 	_hud.loja.configurar(dados_da_loja, _itens_da_loja(dados_da_loja, culturas))

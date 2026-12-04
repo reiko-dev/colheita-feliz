@@ -28,6 +28,10 @@ Argumentos do quintal, depois de `--`:
 | `--novo` | Começa uma partida nova, apagando o save |
 | `--demo` | Roda a demonstração sozinha |
 
+## Privacidade e lojas
+
+Política de privacidade, termos de uso e a página pública de exclusão de conta ficam em `site/` (HTML estático, para hospedar à parte). Rascunhos do formulário de Segurança dos dados, da classificação etária e da ficha da loja, e a lista do que falta, em `docs/lojas/`.
+
 ## Controles
 
 | O que | Mouse ou toque | Teclado |

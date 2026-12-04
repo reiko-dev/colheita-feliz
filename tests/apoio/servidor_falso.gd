@@ -34,6 +34,10 @@ var contas_por_email: Dictionary = {}
 ## A conta que o Google devolve em "entrar" (mesmo formato), ou vazio.
 var conta_do_google: Dictionary = {}
 var _codigo_pedido: Dictionary = {}
+## Finge uma assinatura que ainda renova: a exclusão da conta é recusada.
+var assinatura_ativa := false
+## Quantas vezes a sessão do aparelho foi esquecida.
+var sessoes_esquecidas := 0
 
 ## Nome de cada função chamada, na ordem.
 var chamadas: Array[String] = []
@@ -42,7 +46,13 @@ var aplicadas: Array[String] = []
 var _resultados: Dictionary = {}
 
 
+var _config: Dictionary
+var _culturas: Dictionary
+
+
 func _init(config: Dictionary, culturas: Dictionary) -> void:
+	_config = config
+	_culturas = culturas
 	fazenda = Farm.new(config, culturas)
 
 
@@ -111,6 +121,15 @@ func _atender(funcao: String, parametros: Dictionary) -> Variant:
 				return {"ok": false, "motivo": "apelido_em_uso"}
 			apelido = novo
 			return {"ok": true, "apelido": novo}
+		"excluir_conta":
+			if String(parametros.get("p_confirmacao", "")) != "EXCLUIR":
+				return {"ok": false, "motivo": "confirmacao_invalida"}
+			if assinatura_ativa:
+				return {"ok": false, "motivo": "assinatura_ativa"}
+			# A conta some; quem chamar depois ganha uma conta nova, vazia.
+			_virar({"id": "conta-nova", "codigo_de_amigo": "NOVA01", "fazenda": Farm.new(_config, _culturas).para_dicionario(), "revisao": 0}, false)
+			save_local_migrado = false
+			return {"ok": true}
 	if mundo == null:
 		return {"ok": false, "motivo": "funcao_desconhecida"}
 	match funcao:
@@ -202,8 +221,12 @@ func usar_google(modo: String) -> Dictionary:
 	return {"ok": true}
 
 
+func esquecer_sessao() -> void:
+	sessoes_esquecidas += 1
+
+
 ## Este servidor passa a atender outra conta, como depois de um login.
-func _virar(outra: Dictionary) -> void:
+func _virar(outra: Dictionary, avisar: bool = true) -> void:
 	id = String(outra.get("id", "outra-conta"))
 	apelido = String(outra.get("apelido", ""))
 	codigo_de_amigo = String(outra.get("codigo_de_amigo", "OUTRA1"))
@@ -214,4 +237,5 @@ func _virar(outra: Dictionary) -> void:
 	google = false
 	_resultados.clear()
 	aplicadas.clear()
-	conta_trocada.emit()
+	if avisar:
+		conta_trocada.emit()
