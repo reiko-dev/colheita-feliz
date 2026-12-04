@@ -1,0 +1,119 @@
+class_name JanelaOpcoes
+extends JanelaBase
+## Opções do jogo: volume da música, dos efeitos e dos sons do campo, mudo, e
+## o tutorial (ver de novo ou pular).
+##
+## A janela só mostra e avisa: quem guarda é o Som (volume) e a cena
+## (tutorial).
+
+signal mudou(chave: String, valor: Variant)
+signal pediu_rever_tutorial
+signal pediu_pular_tutorial
+
+var _barras: Dictionary = {}
+var _rotulos_de_porcento: Dictionary = {}
+var _mudo: CheckButton
+var _botao_pular: Button
+var _atualizando := false
+
+
+func _init() -> void:
+	super._init("opcoes", Textos.t("opcoes.titulo"), 560.0, 0.0)
+	_corpo.add_child(_titulo_de_secao(Textos.t("opcoes.som")))
+	for item: Array in [["musica", "opcoes.musica"], ["efeitos", "opcoes.efeitos"], ["ambiente", "opcoes.ambiente"]]:
+		_corpo.add_child(_linha_de_volume(String(item[0]), Textos.t(String(item[1]))))
+
+	_mudo = CheckButton.new()
+	_mudo.name = "Mudo"
+	_mudo.text = Textos.t("opcoes.mudo")
+	_mudo.focus_mode = Control.FOCUS_NONE
+	_mudo.add_theme_font_override("font", Estilo.fonte_forte())
+	_mudo.add_theme_font_size_override("font_size", 18)
+	for estado: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		_mudo.add_theme_color_override(estado, Estilo.MARROM_ESCURO)
+	_mudo.toggled.connect(func(ligado: bool) -> void:
+		if not _atualizando:
+			mudou.emit("mudo", ligado))
+	_corpo.add_child(_mudo)
+
+	_corpo.add_child(_titulo_de_secao(Textos.t("opcoes.tutorial")))
+	var botoes := HBoxContainer.new()
+	botoes.add_theme_constant_override("separation", 12)
+	_corpo.add_child(botoes)
+	var rever := Estilo.botao_de_texto(Textos.t("opcoes.rever_tutorial"), Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE)
+	rever.name = "ReverTutorial"
+	rever.pressed.connect(func() -> void:
+		pediu_rever_tutorial.emit()
+		fechar())
+	botoes.add_child(rever)
+	_botao_pular = Estilo.botao_de_texto(Textos.t("opcoes.pular_tutorial"), Estilo.CREME_ESCURO, Estilo.AREIA, Estilo.MARROM)
+	_botao_pular.name = "PularTutorial"
+	_botao_pular.pressed.connect(func() -> void:
+		pediu_pular_tutorial.emit()
+		fechar())
+	botoes.add_child(_botao_pular)
+
+
+## Mostra os valores atuais. `opcoes` vem do Som; `tutorial_ativo` diz se o
+## botão de pular aparece.
+func mostrar(opcoes: Dictionary, tutorial_ativo: bool) -> void:
+	_atualizando = true
+	for chave: String in _barras:
+		var valor := float(opcoes.get(chave, 1.0))
+		(_barras[chave] as HSlider).value = valor * 100.0
+		(_rotulos_de_porcento[chave] as Label).text = "%d%%" % roundi(valor * 100.0)
+	_mudo.button_pressed = bool(opcoes.get("mudo", false))
+	_botao_pular.visible = tutorial_ativo
+	_atualizando = false
+
+
+func deslizante(chave: String) -> HSlider:
+	return _barras.get(chave)
+
+
+func botao_mudo() -> CheckButton:
+	return _mudo
+
+
+func _titulo_de_secao(texto: String) -> Label:
+	var rotulo := Estilo.rotulo(texto, 15, Estilo.CINZA, true)
+	rotulo.uppercase = true
+	return rotulo
+
+
+func _linha_de_volume(chave: String, nome: String) -> Control:
+	var linha := HBoxContainer.new()
+	linha.name = "Linha_" + chave
+	linha.add_theme_constant_override("separation", 14)
+	var rotulo := Estilo.rotulo(nome, 18, Estilo.MARROM_ESCURO, true)
+	rotulo.custom_minimum_size.x = 170.0
+	linha.add_child(rotulo)
+	var deslizante := HSlider.new()
+	deslizante.name = "Volume_" + chave
+	deslizante.min_value = 0.0
+	deslizante.max_value = 100.0
+	deslizante.step = 5.0
+	deslizante.focus_mode = Control.FOCUS_NONE
+	deslizante.custom_minimum_size = Vector2(220.0, 32.0)
+	deslizante.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	deslizante.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# A trilha precisa de margem para ter altura; a parte cheia fica amarela.
+	deslizante.add_theme_stylebox_override("slider", Estilo.com_margem(Estilo.caixa(Estilo.CREME_ESCURO, 6), 0.0, 5.0))
+	deslizante.add_theme_stylebox_override("grabber_area", Estilo.com_margem(Estilo.caixa(Estilo.SOL, 6), 0.0, 5.0))
+	deslizante.add_theme_stylebox_override("grabber_area_highlight", Estilo.com_margem(Estilo.caixa(Estilo.SOL_ESCURO, 6), 0.0, 5.0))
+	linha.add_child(deslizante)
+	var porcento := Estilo.rotulo("100%", 16, Estilo.CINZA, true)
+	porcento.custom_minimum_size.x = 52.0
+	porcento.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	linha.add_child(porcento)
+	deslizante.value_changed.connect(func(valor: float) -> void:
+		porcento.text = "%d%%" % roundi(valor)
+		if not _atualizando:
+			mudou.emit(chave, valor / 100.0))
+	# Solta o dedo: um clique para o jogador ouvir o volume novo dos efeitos.
+	deslizante.drag_ended.connect(func(_mudou: bool) -> void:
+		if chave == "efeitos":
+			Som.tocar("colher"))
+	_barras[chave] = deslizante
+	_rotulos_de_porcento[chave] = porcento
+	return linha

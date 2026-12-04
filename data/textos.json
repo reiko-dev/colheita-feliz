@@ -151,11 +151,17 @@
 		"mover_destino": "Agora toque na casa livre para onde ele vai.",
 		"excluir": "Toque no tile que você quer excluir. Não tem volta.",
 		"toque_no_chao": "Toque no chão para preparar a terra",
-		"escolha_a_terra": "Escolha a Terra",
+		"escolha_a_terra": "Escolha a Terra para preparar o chão",
 		"toque_para_plantar": "Toque na terra para plantar",
 		"pronto_para_colher": "Pronto! Toque para colher",
 		"venda_no_deposito": "Venda a colheita no depósito",
-		"compre_sementes": "Compre mais sementes na loja"
+		"compre_sementes": "Compre mais sementes na loja",
+		"veja_as_missoes": "Veja as missões do dia: cada uma dá moedas e XP",
+		"conheca_as_construcoes": "Na loja, a aba Construções tem o poço, o galinheiro e a banca",
+		"gire_a_roleta": "Gire a roleta: todo dia tem giro grátis",
+		"suba_de_nivel": "Plante e colha para ganhar XP. No nível %d dá para comprar o terreno vizinho.",
+		"junte_moedas": "Junte %s para comprar o terreno vizinho",
+		"compre_o_terreno": "Toque na placa para aumentar o quintal"
 	},
 	"historico": {
 		"compra": "Comprou %d de semente de %s",
@@ -570,5 +576,24 @@
 			"titulo_desconhecido": "Você não tem este título.",
 			"outro": "Não deu certo. Tente de novo."
 		}
+	},
+	"tutorial": {
+		"titulo": "Primeiros passos",
+		"progresso": "%d de %d",
+		"pular": "Pular",
+		"pulado": "Tutorial pulado. Dá para ver de novo em Opções.",
+		"concluido": "Primeiros passos concluídos! Agora o quintal é todo seu.",
+		"recomecado": "O tutorial começou de novo."
+	},
+	"opcoes": {
+		"titulo": "Opções",
+		"som": "Som",
+		"musica": "Música",
+		"efeitos": "Efeitos",
+		"ambiente": "Sons do campo",
+		"mudo": "Tudo mudo",
+		"tutorial": "Tutorial",
+		"rever_tutorial": "Ver o tutorial de novo",
+		"pular_tutorial": "Pular o tutorial"
 	}
 }

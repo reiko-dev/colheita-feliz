@@ -26,6 +26,7 @@ signal pediu_roleta
 signal pediu_rankings
 signal pediu_season
 signal pediu_gemas
+signal pediu_opcoes
 ## Modo de edição (objeto na mão ou compra de casa): girar, guardar e sair.
 signal pediu_girar
 signal pediu_guardar
@@ -67,6 +68,8 @@ var roleta: JanelaRoleta
 var rankings: JanelaRankings
 var season: JanelaSeason
 var premium: LojaPremium
+var opcoes: JanelaOpcoes
+var tutorial: PainelDoTutorial
 
 var _raiz: Control
 var _rotulo_moedas: Label
@@ -133,6 +136,7 @@ var _seta_do_balao: Polygon2D
 var _texto_do_balao := ""
 var _tempo := 0.0
 var _celebracao: Control
+var _botao_das_opcoes: BotaoDeIcone
 
 
 func _init() -> void:
@@ -188,9 +192,19 @@ func _init() -> void:
 	season.name = "Season"
 	premium = LojaPremium.new()
 	premium.name = "Premium"
-	for janela: Control in [roleta, rankings, season, premium]:
+	opcoes = JanelaOpcoes.new()
+	opcoes.name = "Opcoes"
+	for janela: Control in [roleta, rankings, season, premium, opcoes]:
 		_raiz.add_child(janela)
 		janela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Som de abrir e fechar em todas as janelas.
+	for janela: Control in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes]:
+		janela.visibility_changed.connect(func() -> void: Som.tocar("abrir" if janela.visible else "fechar"))
+
+	tutorial = PainelDoTutorial.new()
+	tutorial.name = "Tutorial"
+	_raiz.add_child(tutorial)
+	_raiz.move_child(tutorial, _efeitos.get_index())
 
 	_montar_faixa_da_visita()
 	_montar_faixa_da_edicao()
@@ -416,7 +430,7 @@ func responder_confirmacao(aceitou: bool) -> void:
 ## Verdadeiro enquanto a loja, o depósito ou a confirmação cobrem o jogo.
 func tem_janela_aberta() -> bool:
 	return loja.aberta() or deposito.aberta() or amigos.aberta() or missoes.aberta() or _confirmacao.visible \
-			or roleta.aberta() or rankings.aberta() or season.aberta() or premium.aberta()
+			or roleta.aberta() or rankings.aberta() or season.aberta() or premium.aberta() or opcoes.aberta()
 
 
 ## Desenha um cursor na tela, para a gravação da demonstração, que não tem mouse.
@@ -576,6 +590,13 @@ func _montar_camera() -> void:
 		botao.tooltip_text = Textos.t(String(item[2]))
 		botao.pressed.connect(func() -> void: pediu_camera.emit(acao))
 		grade.add_child(botao)
+	# Opções (som e tutorial) no fim da grade da câmera, sempre à mão.
+	var botao_das_opcoes := BotaoDeIcone.new("opcoes", "", 48.0, 30.0)
+	botao_das_opcoes.name = "BotaoDasOpcoes"
+	botao_das_opcoes.tooltip_text = Textos.t("opcoes.titulo")
+	botao_das_opcoes.pressed.connect(func() -> void: pediu_opcoes.emit())
+	grade.add_child(botao_das_opcoes)
+	_botao_das_opcoes = botao_das_opcoes
 
 
 func _montar_ferramentas() -> void:
@@ -877,14 +898,30 @@ func mostrar_dica(texto: String, ponto: Vector2) -> void:
 	_balao.size = _balao.get_combined_minimum_size()
 	var balanco := sin(_tempo * 3.2) * 4.0
 	var topo := ponto.y - _balao.size.y - 18.0 + balanco
+	# Sem espaço acima (um botão do alto da tela): o balão vai embaixo, com a
+	# seta para cima.
+	var embaixo := topo < 8.0
+	if embaixo:
+		topo = ponto.y + 18.0 - balanco
 	var esquerda := clampf(ponto.x - _balao.size.x * 0.5, 8.0, maxf(8.0, _raiz.size.x - _balao.size.x - 8.0))
 	_balao.position = Vector2(esquerda, maxf(8.0, topo))
-	_seta_do_balao.position = Vector2(clampf(ponto.x - esquerda, 18.0, _balao.size.x - 18.0), _balao.size.y - 2.0)
+	var x_da_seta := clampf(ponto.x - esquerda, 18.0, _balao.size.x - 18.0)
+	if embaixo:
+		_seta_do_balao.polygon = PackedVector2Array([Vector2(-11.0, 0.0), Vector2(11.0, 0.0), Vector2(0.0, -13.0)])
+		_seta_do_balao.position = Vector2(x_da_seta, 2.0)
+	else:
+		_seta_do_balao.polygon = PackedVector2Array([Vector2(-11.0, 0.0), Vector2(11.0, 0.0), Vector2(0.0, 13.0)])
+		_seta_do_balao.position = Vector2(x_da_seta, _balao.size.y - 2.0)
 
 
 func esconder_dica() -> void:
 	_balao.visible = false
 	_texto_do_balao = ""
+
+
+## Texto do balão da dica, ou vazio se ele está escondido.
+func texto_da_dica() -> String:
+	return _texto_do_balao if _balao.visible else ""
 
 
 ## Ponto do alto de um botão da barra, para a dica apontar para ele. `nome` é
@@ -909,6 +946,10 @@ func _botao(nome: String) -> Control:
 			return _pilula_de_moedas
 		"colher_tudo":
 			return _botao_colher_tudo
+		"opcoes":
+			return _botao_das_opcoes
+		"roleta", "rankings", "season":
+			return _atalhos.get_node_or_null({"roleta": "BotaoDaRoleta", "rankings": "BotaoDosRankings", "season": "BotaoDaSeason"}[nome]) as Control
 	return _botoes_de_ferramenta.get(nome)
 
 

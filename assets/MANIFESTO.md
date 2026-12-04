@@ -90,7 +90,8 @@ O cenário usa os modelos acima, em blocos de 16 m com um MultiMesh por modelo e
 
 | O que | Onde | Observações |
 | --- | --- | --- |
-| Ferramentas do personagem | `game/player/farmer.gd` | Enxada, foice e semente de formas simples, presas ao osso da mão direita do modelo |
+| Ferramentas do personagem | `game/player/ferramentas_do_fazendeiro.gd` | Enxada (cabo com corda na pega, virola e lâmina em trapézio com fio claro), foice (lâmina em meia-lua), saquinho de sementes de juta e regador com água saindo do crivo. Presas ao osso da mão direita do modelo (`farmer.gd`). Finais, não placeholders |
+| Golpe de enxada e pose de regar | `game/player/golpe_de_enxada.gd`, `game/player/pose_de_regar.gd` | Animações feitas no Godot por cima do clipe `parado` (SkeletonModifier3D que aponta os ossos dos braços e curva a coluna). O clipe `enxada` do Tripo continua sem uso |
 | Cerca | `game/world/cerca.gd` | Postes e tábuas, em dois MultiMesh. Segue o contorno da área do jogador |
 | Placas de terreno à venda | `game/testes/teste_inicio.gd` (`_atualizar_placas`) | Uma placa (ícone `placa` mais texto "À venda", moedas e nível) em cada terreno que dá para comprar |
 
@@ -101,8 +102,21 @@ O cenário usa os modelos acima, em blocos de 16 m com um MultiMesh por modelo e
 - Arquivo de desenho: [Ícones e botões do jogo de fazenda](https://www.figma.com/design/NmlxujVq2xa6IXinZ6Jcs5), no Figma, com um componente `icone/<nome>` por ícone.
 - Os 4 ícones novos (foice, deposito e placa) ainda não estão no arquivo do Figma. Existem só como SVG no repositório.
 - Fase 3: 5 ícones novos (roleta, trofeu, passe, coroa e video), no mesmo traço. Existem só como SVG no repositório.
+- Polimento: ícone `opcoes` (engrenagem amarela), no mesmo traço. Existe só como SVG no repositório.
 - Fonte no repositório: `assets/ui/icones/fonte/*.svg` (a pasta tem `.gdignore`, o Godot não importa). Os PNGs são esses SVGs renderizados a 2x.
 - Os botões não são imagem: o fundo creme com lábio e o verde da ferramenta em uso são feitos no Godot, em `ui/estilo.gd` e `ui/botao_de_icone.gd`.
+
+## Som e música
+
+Tudo gerado por código em `tools/gerar_sons.py` (senos, ruído e envelopes, com semente fixa): nada foi baixado nem gravado. São obra própria do projeto, liberados como CC0. Lista completa e licença em `assets/audio/LICENCAS.md`.
+
+| Arquivo | O que é |
+| --- | --- |
+| `assets/audio/efeitos/*.wav` | 17 efeitos curtos (mono, 22.050 Hz): clique, abrir, fechar, enxada, plantar, colher, moedas, comprar, nível, tique e prêmio da roleta, erro, expansão, colocar, recompensa, dica do tutorial e regar |
+| `assets/audio/musica/quintal.ogg` | Música do quintal: laço de 91 s em dó maior, 84 bpm, com pad, baixo, arpejo de marimba e melodia de kalimba |
+| `assets/audio/musica/ambiente.ogg` | Sons do campo: laço de 48 s com vento leve e passarinhos |
+
+Para mudar um som, mexa na função dele em `tools/gerar_sons.py`, rode o script e reimporte o projeto.
 
 ## Pendências
 

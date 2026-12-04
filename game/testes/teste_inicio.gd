@@ -234,6 +234,9 @@ var _fase := Fase.PARADO
 var _tempo_da_acao := 0.0
 var _duracao_da_acao := 1.0
 var _velocidade_base := 3.0
+var _som: Som
+## Passo do tutorial mostrado da última vez (para tocar o som do passo novo).
+var _passo_do_tutorial := "?"
 
 
 func _ready() -> void:
@@ -262,6 +265,7 @@ func _ready() -> void:
 
 	_abrir_save(argumentos)
 	_abrir_servidor(argumentos)
+	_montar_som(argumentos)
 
 	RenderingServer.global_shader_parameter_set("vento_intensidade", 1.0)
 	RenderingServer.global_shader_parameter_set("vento_so_folhas", 1.0)
@@ -282,6 +286,7 @@ func _ready() -> void:
 	_atualizar_interface()
 	_fotografar_tudo(culturas)
 
+	_som.comecar_musica()
 	if _demonstracao:
 		_rodar_demonstracao()
 
@@ -1419,6 +1424,7 @@ func _ao_responder_exclusao(aceitou: bool) -> void:
 func _pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA) -> bool:
 	var recusa := _recusa_ao_pedir(tipo, casa, destino)
 	if recusa != "":
+		Som.tocar("erro")
 		_hud.mostrar_aviso(recusa)
 		return false
 	# O id nasce com o toque: mesmo que a ordem seja concluída duas vezes por
@@ -1526,6 +1532,8 @@ func _ao_chegar() -> void:
 	_fase = Fase.TRABALHANDO
 	_fazendeiro.olhar_para(_centro_da_casa(casa))
 	_fazendeiro.trabalhar(tipo)
+	if tipo == ACAO_AJUDAR:
+		Som.tocar("regar")
 	_indicador.mostrar(tipo, String(acao.get("nome", tipo)))
 	_posicionar_indicador()
 
@@ -1546,12 +1554,14 @@ func _concluir_ordem() -> void:
 		ACAO_PLANTAR:
 			resultado = _fazenda.plantar(casa, _cultura_da_ordem(_ordem), _relogio, id_op)
 			if resultado["ok"]:
+				Som.tocar("plantar")
 				_cumprir_dica("plantou")
 				# Com o poço, a planta já nasce adiantada.
 				_mostrar_plantio(casa, _fazenda.plantado_em(casa))
 		ACAO_COLHER:
 			resultado = _fazenda.colher(casa, _relogio, id_op)
 			if resultado["ok"] and not resultado.get("repetida", false):
+				Som.tocar("colher")
 				_cumprir_dica("colheu")
 				_mostrar_colheita(casa)
 				_mostrar_recompensa(casa, resultado)
@@ -1561,6 +1571,7 @@ func _concluir_ordem() -> void:
 			var plantado_em := _fazenda.plantado_em(casa)
 			resultado = _fazenda.mover_tile(casa, destino)
 			if resultado["ok"]:
+				Som.tocar("colocar")
 				# O tile sai de uma casa e nasce na outra. O que estava
 				# plantado vai junto, com o mesmo tempo de crescimento.
 				_animar_terra(casa, false)
@@ -1589,6 +1600,7 @@ func _concluir_ordem() -> void:
 		_salvar()
 	else:
 		_indicador.cancelar()
+		Som.tocar("erro")
 		_hud.mostrar_aviso(_texto_da_recusa(resultado, tipo))
 	_encerrar_ordem()
 
@@ -1641,6 +1653,7 @@ func _celebrar_nivel() -> void:
 		var dados := _fazenda.dados_da_ferramenta(id)
 		if int(dados.get("nivel_minimo", 1)) == _fazenda.nivel:
 			novidades.append(Textos.t("nivel.novidade_item", String(dados.get("nome", id)).to_lower()))
+	Som.tocar("nivel")
 	_hud.celebrar_nivel(_fazenda.nivel, novidades)
 	# Nível novo pode liberar terreno: as placas mudam.
 	_atualizar_placas()
@@ -2082,6 +2095,10 @@ func _abrir_loja() -> void:
 	_hud.missoes.fechar()
 	_atualizar_interface()
 	_hud.loja.abrir()
+	# No passo das construções, a loja já abre nessa aba.
+	if _passo_atual_do_tutorial() == "construcoes":
+		_hud.loja.mostrar_aba(ABA_CONSTRUCOES)
+		_cumprir_dica("construcoes")
 
 
 func _abrir_deposito() -> void:
@@ -2101,6 +2118,7 @@ func _ao_pedir_compra(cultura: String, quantidade: int) -> void:
 		_hud.mostrar_aviso(_texto_da_recusa(resultado))
 		return
 	_enviar(Operacoes.COMPRAR_SEMENTE, {"cultura": cultura, "quantidade": quantidade}, id_op)
+	Som.tocar("comprar")
 	_cumprir_dica("comprou")
 	_hud.loja.fechar()
 	# A semente comprada já fica escolhida para plantar.
@@ -2159,6 +2177,7 @@ func _melhoria_do_deposito() -> Dictionary:
 
 
 func _depois_da_venda(quantidade: int, valor: int) -> void:
+	Som.tocar("moedas")
 	_cumprir_dica("vendeu")
 	var de := _hud.deposito.ponto_central() if _hud.deposito.aberta() else _hud.ponto_do_alvo("deposito")
 	_hud.voar(Estilo.icone("moeda"), de, "moedas", clampi(valor / 3, 3, 8))
@@ -2432,6 +2451,7 @@ func _comprar_terreno(id: String) -> void:
 		_hud.mostrar_aviso(_texto_da_recusa(resultado, "expansao"))
 		return
 	_enviar(Operacoes.COMPRAR_TERRENO, {"terreno": id}, id_op)
+	Som.tocar("expansao")
 	var casas := _fazenda.retangulo_do_terreno(id)
 	# O terreno ganha cor aos poucos, a cerca muda de lugar e a câmera abre.
 	var tween := create_tween()
@@ -2534,39 +2554,174 @@ func _cumprir_dica(nome: String) -> void:
 	_salvar()
 
 
-## Uma dica curta por vez, no próprio cenário: aponta para o lugar onde está o
-## próximo passo (preparar, plantar, colher, vender, comprar semente). Cada
-## dica some de vez quando o jogador faz o que ela pede.
+## O tutorial da primeira sessão (core/tutorial.gd): um passo por vez, do
+## primeiro tile de terra até a primeira expansão, passando por vender,
+## comprar, missões, construções e roleta. O balão aponta para o lugar do
+## passo (no cenário ou num botão) e o painel no alto mostra quanto falta.
+## Cada passo some de vez quando o jogador faz o que ele pede.
 func _atualizar_dica() -> void:
-	if _demonstracao or _hud.tem_janela_aberta() or _dicas.get("comprou", false) or not _visita.is_empty():
+	var passo := _passo_atual_do_tutorial()
+	if passo != _passo_do_tutorial:
+		var anterior := _passo_do_tutorial
+		_passo_do_tutorial = passo
+		if anterior != "?" and anterior != "" and passo == "" and not _dicas.get(Tutorial.PULADO, false):
+			_concluir_tutorial()
+		elif anterior != "?" and passo != "":
+			Som.tocar("dica")
+	if passo == "" or _demonstracao or not _visita.is_empty():
+		_hud.esconder_dica()
+		_hud.tutorial.esconder()
+		return
+	var progresso := Tutorial.progresso(_dicas, _tutorial_online())
+	# No último passo, sem nível para o terreno, não há onde apontar: a frase
+	# vai no painel.
+	var placa := _placa_do_tutorial() if passo == "expandiu" else ""
+	var falta_nivel := passo == "expandiu" and (placa == "" or _fazenda.nivel < int(_fazenda.custo_do_terreno(placa).get("nivel", 1)))
+	_hud.tutorial.mostrar(progresso.x, progresso.y, _frase_da_expansao() if falta_nivel else "")
+	if _hud.tem_janela_aberta() or _hud.em_edicao():
 		_hud.esconder_dica()
 		return
 	var acima_do_personagem := _camera.unproject_position(_fazendeiro.global_position + Vector3.UP * 2.1)
-	if not _dicas.get("terra", false):
-		if _ferramenta == Ferramenta.TERRA:
-			_hud.mostrar_dica(Textos.t("dicas.toque_no_chao"), acima_do_personagem)
-		else:
-			_hud.mostrar_dica(Textos.t("dicas.escolha_a_terra"), _hud.ponto_do_botao("terra"))
-	elif not _dicas.get("plantou", false):
-		var vazia := _primeira_casa(Farm.Estado.TERRA)
-		if vazia == SEM_CASA or _ocupado():
+	match passo:
+		"terra":
+			if _ocupado():
+				# Já pediu: o fazendeiro está indo. O balão sai da frente.
+				_hud.esconder_dica()
+			elif _ferramenta == Ferramenta.TERRA:
+				_hud.mostrar_dica(Textos.t("dicas.toque_no_chao"), acima_do_personagem)
+			else:
+				_hud.mostrar_dica(Textos.t("dicas.escolha_a_terra"), _hud.ponto_do_botao("terra"))
+		"plantou":
+			var vazia := _primeira_casa(Farm.Estado.TERRA)
+			if vazia == SEM_CASA or _ocupado():
+				_hud.esconder_dica()
+			else:
+				_hud.mostrar_dica(Textos.t("dicas.toque_para_plantar"), _camera.unproject_position(_centro_da_casa(vazia) + Vector3.UP * 0.4))
+		"colheu":
+			var maduras := _maduras_sem_ordem()
+			if maduras.is_empty():
+				_hud.esconder_dica()
+			else:
+				var altura := _altura_madura(_dados_da_cultura(_fazenda.cultura_da_casa(maduras[0]))) + 1.25
+				_hud.mostrar_dica(Textos.t("dicas.pronto_para_colher"), _camera.unproject_position(_centro_da_casa(maduras[0]) + Vector3.UP * altura))
+		"vendeu":
+			if _fazenda.ocupacao_do_deposito() > 0:
+				_hud.mostrar_dica(Textos.t("dicas.venda_no_deposito"), _hud.ponto_do_botao("deposito"))
+			else:
+				_hud.esconder_dica()
+		"comprou":
+			_hud.mostrar_dica(Textos.t("dicas.compre_sementes"), _hud.ponto_do_botao("loja"))
+		"missoes":
+			_hud.mostrar_dica(Textos.t("dicas.veja_as_missoes"), _hud.ponto_do_botao("missoes"))
+		"construcoes":
+			_hud.mostrar_dica(Textos.t("dicas.conheca_as_construcoes"), _hud.ponto_do_botao("loja"))
+		"roleta":
+			_hud.mostrar_dica(Textos.t("dicas.gire_a_roleta"), _hud.ponto_do_botao("roleta"))
+		"expandiu":
+			if falta_nivel:
+				_hud.esconder_dica()
+			else:
+				var no: Node3D = _placas[placa]
+				_hud.mostrar_dica(_frase_da_expansao(), _camera.unproject_position(no.global_position + Vector3.UP * 1.6))
+		_:
 			_hud.esconder_dica()
-		else:
-			_hud.mostrar_dica(Textos.t("dicas.toque_para_plantar"), _camera.unproject_position(_centro_da_casa(vazia) + Vector3.UP * 0.4))
-	elif not _dicas.get("colheu", false):
-		var maduras := _maduras_sem_ordem()
-		if maduras.is_empty():
-			_hud.esconder_dica()
-		else:
-			var altura := _altura_madura(_dados_da_cultura(_fazenda.cultura_da_casa(maduras[0]))) + 1.25
-			_hud.mostrar_dica(Textos.t("dicas.pronto_para_colher"), _camera.unproject_position(_centro_da_casa(maduras[0]) + Vector3.UP * altura))
-	elif not _dicas.get("vendeu", false):
-		if _fazenda.ocupacao_do_deposito() > 0:
-			_hud.mostrar_dica(Textos.t("dicas.venda_no_deposito"), _hud.ponto_do_botao("deposito"))
-		else:
-			_hud.esconder_dica()
-	else:
-		_hud.mostrar_dica(Textos.t("dicas.compre_sementes"), _hud.ponto_do_botao("loja"))
+
+
+func _passo_atual_do_tutorial() -> String:
+	return Tutorial.passo_atual(_dicas, _tutorial_online())
+
+
+## A roleta só entra no tutorial com o jogo online (é quando ela aparece).
+func _tutorial_online() -> bool:
+	return _hud != null and _hud.premium_visivel()
+
+
+## O terreno vizinho mais barato que tem placa, para o último passo. Vazio se
+## não há nenhum à venda.
+func _placa_do_tutorial() -> String:
+	var melhor := ""
+	var menor := 0
+	for id: String in _placas:
+		var custo := int(_fazenda.custo_do_terreno(id).get("moedas", 0))
+		if melhor == "" or custo < menor:
+			melhor = id
+			menor = custo
+	return melhor
+
+
+## Frase do último passo: o que falta para comprar o primeiro terreno.
+func _frase_da_expansao() -> String:
+	var placa := _placa_do_tutorial()
+	if placa == "":
+		return Textos.t("dicas.suba_de_nivel", _fazenda.nivel_do_estagio(mini(1, _fazenda.quantidade_de_estagios() - 1)))
+	var custo := _fazenda.custo_do_terreno(placa)
+	if _fazenda.nivel < int(custo.get("nivel", 1)):
+		return Textos.t("dicas.suba_de_nivel", int(custo.get("nivel", 1)))
+	var falta := int(custo.get("moedas", 0)) - _fazenda.moedas
+	if falta > 0:
+		return Textos.t("dicas.junte_moedas", _moedas_por_extenso(falta))
+	return Textos.t("dicas.compre_o_terreno")
+
+
+func _concluir_tutorial() -> void:
+	_dicas[Tutorial.FIM] = true
+	Som.tocar("recompensa")
+	_hud.mostrar_aviso(Textos.t("tutorial.concluido"))
+	_salvar()
+
+
+func _pular_tutorial() -> void:
+	if Tutorial.encerrado(_dicas):
+		return
+	_dicas[Tutorial.PULADO] = true
+	_passo_do_tutorial = ""
+	_hud.esconder_dica()
+	_hud.tutorial.esconder()
+	_hud.mostrar_aviso(Textos.t("tutorial.pulado"))
+	_salvar()
+
+
+func _rever_tutorial() -> void:
+	_dicas = Tutorial.recomecar(_dicas)
+	_passo_do_tutorial = "?"
+	_hud.mostrar_aviso(Textos.t("tutorial.recomecado"))
+	_salvar()
+
+
+# --- Som e opções ---
+
+func _montar_som(argumentos: PackedStringArray) -> void:
+	var caminho := Som.CAMINHO_DAS_OPCOES
+	if has_meta("argumentos_de_teste") or _demonstracao:
+		caminho = "user://opcoes_de_teste.cfg"
+	for argumento in argumentos:
+		if argumento.begins_with("--opcoes="):
+			caminho = argumento.trim_prefix("--opcoes=")
+	_som = Som.new(caminho)
+	_som.name = "Som"
+	add_child(_som)
+
+
+func _abrir_opcoes() -> void:
+	_escolher_ferramenta(Ferramenta.NENHUMA)
+	_hud.loja.fechar()
+	_hud.deposito.fechar()
+	_hud.missoes.fechar()
+	_hud.opcoes.mostrar(_som.opcoes, not Tutorial.encerrado(_dicas))
+	_hud.opcoes.abrir()
+
+
+func _ao_mudar_opcao(chave: String, valor: Variant) -> void:
+	_som.definir(chave, valor)
+
+
+## Cada batida da enxada: o som e um pouco de terra espirrando na casa.
+func _ao_golpear_a_terra() -> void:
+	if _fase != Fase.TRABALHANDO or _ordem.is_empty() or String(_ordem.get("tipo", "")) != ACAO_TERRA:
+		return
+	Som.tocar("enxada")
+	var casa: Vector2i = _ordem["casa"]
+	_soltar_poeira(_centro_da_casa(casa), 8)
 
 
 ## Primeira casa com tile no estado pedido, na ordem de leitura. SEM_CASA se
@@ -2872,7 +3027,7 @@ func _pintar_dono(casas: Rect2i, valor: float, enviar: bool = true) -> void:
 		_textura_do_solo.update(_imagem_do_solo)
 
 
-func _soltar_poeira(posicao: Vector3) -> void:
+func _soltar_poeira(posicao: Vector3, quantidade: int = 22) -> void:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.vertex_color_use_as_albedo = true
@@ -2888,7 +3043,7 @@ func _soltar_poeira(posicao: Vector3) -> void:
 	var poeira := CPUParticles3D.new()
 	poeira.emitting = false
 	poeira.one_shot = true
-	poeira.amount = 22
+	poeira.amount = quantidade
 	poeira.lifetime = 0.7
 	poeira.explosiveness = 0.9
 	poeira.mesh = malha
@@ -3126,6 +3281,7 @@ func _montar_fazendeiro() -> void:
 	_fazendeiro.prender = _prender_na_area
 	_fazendeiro.pode_pisar = func(ponto: Vector3) -> bool: return not _casa_bloqueada(_casa_do_ponto(ponto))
 	_fazendeiro.chegou.connect(_ao_chegar)
+	_fazendeiro.golpe_de_enxada.connect(_ao_golpear_a_terra)
 	add_child(_fazendeiro)
 
 
@@ -3204,6 +3360,18 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.pediu_girar.connect(_ao_pedir_girar)
 	_hud.pediu_guardar.connect(_ao_pedir_guardar)
 	_hud.pediu_sair_da_edicao.connect(_sair_da_edicao)
+	_hud.pediu_opcoes.connect(_abrir_opcoes)
+	_hud.opcoes.mudou.connect(_ao_mudar_opcao)
+	_hud.opcoes.pediu_rever_tutorial.connect(_rever_tutorial)
+	_hud.opcoes.pediu_pular_tutorial.connect(_pular_tutorial)
+	_hud.tutorial.pediu_pular.connect(_pular_tutorial)
+	# Os passos do tutorial que se cumprem só de abrir uma janela.
+	_hud.missoes.visibility_changed.connect(func() -> void:
+		if _hud.missoes.aberta():
+			_cumprir_dica("missoes"))
+	_hud.roleta.visibility_changed.connect(func() -> void:
+		if _hud.roleta.aberta():
+			_cumprir_dica("roleta"))
 	_hud.definir_amigos_visivel(_sinc != null)
 	_montar_premium(culturas)
 	_hud.pediu_amigos.connect(_abrir_amigos)
@@ -3375,6 +3543,7 @@ func _coletar_producao(canto: Vector2i) -> void:
 		_hud.mostrar_aviso(_texto_da_recusa(resultado))
 		return
 	_enviar(Operacoes.COLETAR_PRODUCAO, Operacoes.casa(canto), id_op)
+	Som.tocar("colher")
 	var producao: Dictionary = _fazenda.dados_do_objeto(String(resultado["objeto"])).get("producao", {})
 	var quantidade := int(resultado["quantidade"])
 	var nome := String(producao.get("nome", "")) if quantidade == 1 else String(producao.get("nome_plural", ""))
@@ -3517,6 +3686,7 @@ func _ao_tocar_com_objeto_na_mao() -> void:
 		no.pular()
 		_soltar_poeira(no.position)
 	_tirar_o_fazendeiro_do_caminho()
+	Som.tocar("colocar")
 	_cumprir_dica("colocou_objeto")
 	_salvar()
 	# Com mais do mesmo item guardado, ele já vem para a mão: é assim que se
@@ -3539,6 +3709,7 @@ func _ao_tocar_para_comprar_casa(ponto_da_tela: Vector2) -> void:
 		_hud.mostrar_aviso(_texto_da_recusa(resultado))
 		return
 	_enviar(Operacoes.COMPRAR_CASA, Operacoes.casa(casa), id_op)
+	Som.tocar("expansao")
 	var casas := Rect2i(casa, Vector2i.ONE)
 	var tween := create_tween()
 	tween.tween_method(func(valor: float) -> void: _pintar_dono(casas, valor), 0.0, 1.0, 0.5) \
@@ -3654,6 +3825,7 @@ func _ao_pedir_item(aba: String, id: String) -> void:
 				_hud.mostrar_aviso(_texto_da_recusa(resultado))
 				return
 			_enviar(Operacoes.COMPRAR_OBJETO, {"objeto": id}, id_op)
+			Som.tocar("comprar")
 			_salvar()
 			# O item comprado já vem para a mão: o jogador escolhe onde pôr.
 			_hud.loja.fechar()
@@ -3665,6 +3837,7 @@ func _ao_pedir_item(aba: String, id: String) -> void:
 				_hud.mostrar_aviso(_texto_da_recusa(resultado))
 				return
 			_enviar(Operacoes.COMPRAR_FERRAMENTA, {"ferramenta": id}, id_op)
+			Som.tocar("comprar")
 			_hud.mostrar_aviso(Textos.t("avisos.ferramenta_comprada", String(_fazenda.dados_da_ferramenta(id).get("nome", id))))
 			_atualizar_interface()
 			_salvar()
@@ -3749,6 +3922,7 @@ func _ao_pedir_conquista(id: String) -> void:
 
 
 func _mostrar_premio(resultado: Dictionary) -> void:
+	Som.tocar("recompensa")
 	_hud.mostrar_aviso(Textos.t("avisos.premio", [_moedas_por_extenso(int(resultado.get("moedas", 0))), int(resultado.get("xp", 0))]))
 	_hud.voar(Estilo.icone("moeda"), _hud.missoes.get_global_rect().get_center(), "moedas", 6)
 	_depois_de_ganhar(resultado)
