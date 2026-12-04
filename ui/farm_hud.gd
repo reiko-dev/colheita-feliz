@@ -22,6 +22,10 @@ signal respondeu_confirmacao(aceitou: bool)
 signal pediu_amigos
 signal pediu_voltar_da_visita
 signal pediu_missoes
+signal pediu_roleta
+signal pediu_rankings
+signal pediu_season
+signal pediu_gemas
 ## Modo de edição (objeto na mão ou compra de casa): girar, guardar e sair.
 signal pediu_girar
 signal pediu_guardar
@@ -59,6 +63,10 @@ var loja: LojaFeirinha
 var deposito: JanelaDeposito
 var amigos: JanelaAmigos
 var missoes: JanelaMissoes
+var roleta: JanelaRoleta
+var rankings: JanelaRankings
+var season: JanelaSeason
+var premium: LojaPremium
 
 var _raiz: Control
 var _rotulo_moedas: Label
@@ -86,6 +94,10 @@ var _selo_dos_amigos: PanelContainer
 var _rotulo_do_selo_dos_amigos: Label
 var _barra_de_ferramentas: HBoxContainer
 var _botao_das_missoes: BotaoDeIcone
+var _botao_das_gemas: BotaoDeIcone
+var _atalhos: VBoxContainer
+var _selo_da_season: PanelContainer
+var _rotulo_do_selo_da_season: Label
 var _selo_das_missoes: PanelContainer
 var _rotulo_do_selo_das_missoes: Label
 var _faixa_da_edicao: PanelContainer
@@ -140,6 +152,7 @@ func _init() -> void:
 	_montar_recursos()
 	_montar_camera()
 	_montar_ferramentas()
+	_montar_atalhos()
 
 	_efeitos = Control.new()
 	_efeitos.name = "Efeitos"
@@ -166,6 +179,18 @@ func _init() -> void:
 	missoes.name = "Missoes"
 	_raiz.add_child(missoes)
 	missoes.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	roleta = JanelaRoleta.new()
+	roleta.name = "Roleta"
+	rankings = JanelaRankings.new()
+	rankings.name = "Rankings"
+	season = JanelaSeason.new()
+	season.name = "Season"
+	premium = LojaPremium.new()
+	premium.name = "Premium"
+	for janela: Control in [roleta, rankings, season, premium]:
+		_raiz.add_child(janela)
+		janela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	_montar_faixa_da_visita()
 	_montar_faixa_da_edicao()
@@ -252,6 +277,27 @@ func definir_amigos_visivel(visivel: bool) -> void:
 func definir_novidades(quantas: int) -> void:
 	_rotulo_do_selo_dos_amigos.text = str(quantas)
 	_selo_dos_amigos.visible = quantas > 0
+
+
+## Mostra ou esconde o que só existe com servidor na Fase 3: os atalhos da
+## roleta, dos rankings e da Season, e o "+" das Gemas.
+func definir_premium_visivel(visivel: bool) -> void:
+	_atalhos.visible = visivel
+	_botao_das_gemas.visible = visivel
+
+
+func premium_visivel() -> bool:
+	return _atalhos.visible
+
+
+## Número no canto do botão Season: recompensas do passe e missões prontas.
+func definir_selo_da_season(quantas: int) -> void:
+	_rotulo_do_selo_da_season.text = str(quantas)
+	_selo_da_season.visible = quantas > 0
+
+
+func selo_da_season() -> int:
+	return int(_rotulo_do_selo_da_season.text) if _selo_da_season.visible else 0
 
 
 ## Número no canto do botão Missões: recompensas prontas para resgatar.
@@ -369,7 +415,8 @@ func responder_confirmacao(aceitou: bool) -> void:
 
 ## Verdadeiro enquanto a loja, o depósito ou a confirmação cobrem o jogo.
 func tem_janela_aberta() -> bool:
-	return loja.aberta() or deposito.aberta() or amigos.aberta() or missoes.aberta() or _confirmacao.visible
+	return loja.aberta() or deposito.aberta() or amigos.aberta() or missoes.aberta() or _confirmacao.visible \
+			or roleta.aberta() or rankings.aberta() or season.aberta() or premium.aberta()
 
 
 ## Desenha um cursor na tela, para a gravação da demonstração, que não tem mouse.
@@ -434,6 +481,15 @@ func _montar_recursos() -> void:
 	_rotulo_moedas = _criar_recurso(linha, "moeda", Textos.t("comum.moedinhas"))
 	_pilula_de_moedas = _rotulo_moedas.get_parent().get_parent()
 	_rotulo_gemas = _criar_recurso(linha, "gema", Textos.t("comum.gemas"))
+	# O "+" ao lado das Gemas abre a loja de Gemas. Só aparece com servidor.
+	_botao_das_gemas = BotaoDeIcone.new("mais", "", 36.0, 20.0)
+	_botao_das_gemas.name = "BotaoDasGemas"
+	_botao_das_gemas.tooltip_text = Textos.t("hud.gemas_dica")
+	_botao_das_gemas.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_botao_das_gemas.visible = false
+	_botao_das_gemas.pressed.connect(func() -> void: pediu_gemas.emit())
+	(_rotulo_gemas.get_parent() as Control).add_child(_botao_das_gemas)
+	(_rotulo_gemas.get_parent() as Control).mouse_filter = Control.MOUSE_FILTER_PASS
 
 	# Aviso de conexão: só aparece quando há algo a dizer (sem rede, enviando).
 	_pilula_da_conexao = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CREME, 18, 3), 14.0, 6.0))
@@ -444,6 +500,37 @@ func _montar_recursos() -> void:
 	linha.add_child(_pilula_da_conexao)
 	_rotulo_da_conexao = Estilo.rotulo("", 14, Estilo.MARROM, true)
 	_pilula_da_conexao.add_child(_rotulo_da_conexao)
+
+
+## Os atalhos da Fase 3, no alto à direita: roleta, rankings e Season. Só
+## aparecem quando o jogo está ligado ao servidor.
+func _montar_atalhos() -> void:
+	_atalhos = VBoxContainer.new()
+	_atalhos.name = "Atalhos"
+	_atalhos.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_atalhos.add_theme_constant_override("separation", 8)
+	_atalhos.visible = false
+	_raiz.add_child(_atalhos)
+	_atalhos.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_atalhos.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+	for item: Array in [
+		["roleta", "ferramentas.roleta", pediu_roleta, "BotaoDaRoleta"],
+		["trofeu", "ferramentas.rankings", pediu_rankings, "BotaoDosRankings"],
+		["passe", "ferramentas.season", pediu_season, "BotaoDaSeason"],
+	]:
+		var botao := BotaoDeIcone.new(String(item[0]), Textos.t(String(item[1])), 68.0, 36.0)
+		botao.name = String(item[3])
+		var sinal: Signal = item[2]
+		botao.pressed.connect(func() -> void: sinal.emit())
+		_atalhos.add_child(botao)
+		if String(item[0]) == "passe":
+			_selo_da_season = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CORAL, 11), 7.0, 1.0))
+			_selo_da_season.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_selo_da_season.visible = false
+			botao.add_child(_selo_da_season)
+			_selo_da_season.position = Vector2(-8.0, -6.0)
+			_rotulo_do_selo_da_season = Estilo.rotulo("", 13, Color.WHITE, true)
+			_selo_da_season.add_child(_rotulo_do_selo_da_season)
 
 
 func _definir_moedas_mostradas(valor: int) -> void:

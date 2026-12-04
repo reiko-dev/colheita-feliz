@@ -8,3 +8,14 @@ project_id = "colheita-feliz"
 enable_anonymous_sign_ins = true
 # Vincular e-mail ou Google à conta anônima, mantendo o mesmo jogador.
 enable_manual_linking = true
+
+# Funções da Fase 3. As três abaixo são chamadas por serviços de fora (Stripe,
+# Google), sem token do jogo: cada uma confere a assinatura de quem chama.
+[functions.stripe-webhook]
+verify_jwt = false
+
+[functions.admob-ssv]
+verify_jwt = false
+
+[functions.google-play-rtdn]
+verify_jwt = false

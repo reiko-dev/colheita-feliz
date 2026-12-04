@@ -71,6 +71,15 @@ func chamar(funcao: String, parametros: Dictionary = {}) -> Dictionary:
 	return {"ok": false, "erro": "http_%d" % int(resposta["codigo"]), "detalhe": resposta["corpo"]}
 
 
+func chamar_funcao(nome: String, corpo: Dictionary = {}) -> Dictionary:
+	if not await _garantir_sessao():
+		return {"ok": false, "erro": "sem_sessao"}
+	var resposta := await _pedir("/functions/v1/" + nome, corpo, true)
+	if int(resposta["codigo"]) == 200 and typeof(resposta["corpo"]) == TYPE_DICTIONARY:
+		return {"ok": true, "dados": resposta["corpo"]}
+	return {"ok": false, "erro": "http_%d" % int(resposta["codigo"]), "detalhe": resposta["corpo"]}
+
+
 ## Garante um token válido: lê o guardado, renova o que está para vencer ou
 ## cria a conta anônima. Devolve falso se não deu (sem rede, por exemplo).
 func _garantir_sessao() -> bool:

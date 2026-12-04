@@ -115,6 +115,7 @@ var _repositorio: SaveRepository
 ## Liga o jogo ao servidor. Nulo quando o jogo roda só no aparelho
 ## (demonstração, testes, `--offline`, ou sem data/servidor.json).
 var _sinc: Sincronizador
+var _premium: Premium
 ## Havia um save no aparelho quando o jogo abriu.
 var _save_existia := false
 ## O save do aparelho já foi conferido com o servidor alguma vez. Enquanto
@@ -417,6 +418,11 @@ func _ao_receber_estado(estado: Dictionary, houve_recusa: bool) -> void:
 	_relogio = _agora()
 	var esperada := _mudanca_esperada
 	_mudanca_esperada = false
+	# Gemas que chegaram sem o jogador pedir nada nesta tela: a sorte de uma
+	# venda ou um pagamento confirmado.
+	var gemas_novas := int(do_servidor.get("gemas", 0)) - _fazenda_do_jogador().gemas
+	if gemas_novas > 0 and not esperada and not primeira_vez:
+		_hud.mostrar_aviso(Textos.t("avisos.gema_um") if gemas_novas == 1 else Textos.t("avisos.gema_varias", gemas_novas))
 	if _minha_fazenda != null:
 		# Visitando um amigo: a fazenda do jogador é acertada fora da tela.
 		if Operacoes.resumo(do_servidor) != Operacoes.resumo(_minha_fazenda.para_dicionario()):
@@ -2220,6 +2226,8 @@ func _historico_com_texto() -> Array:
 				item["texto"] = Textos.t("historico.conquista")
 			"meta_coletiva":
 				item["texto"] = Textos.t("historico.meta")
+			"recompensa", "diaria_do_assinante", "passe", "passe_premium", "missao_da_season", "roleta_de_gemas":
+				item["texto"] = Textos.t("historico." + String(transacao.get("tipo", "")))
 			_:
 				item["texto"] = String(transacao.get("tipo", ""))
 		lista.append(item)
@@ -3121,6 +3129,46 @@ func _montar_fazendeiro() -> void:
 	add_child(_fazendeiro)
 
 
+## Fase 3: roleta de anúncio, rankings, Season e loja de Gemas. Tudo vive no
+## servidor, então só aparece com o jogo online e fora de uma visita.
+func _montar_premium(culturas: Dictionary) -> void:
+	for id: String in culturas:
+		JanelaBase.nomes["cultura:" + id] = String((culturas[id] as Dictionary).get("nome", id))
+	for id: Variant in _fazenda.tipos_de_objeto():
+		JanelaBase.nomes["objeto:" + String(id)] = String(_fazenda.dados_do_objeto(String(id)).get("nome", id))
+	_hud.definir_premium_visivel(_sinc != null)
+	if _sinc == null:
+		return
+	_premium = Premium.new()
+	_premium.name = "Premium"
+	_premium.configurar(
+		_hud, _chamar_servidor,
+		func(tipo: String, dados: Dictionary) -> Dictionary: return await _operacao_social(tipo, dados),
+		_chamar_funcao,
+		_ao_mudar_no_servidor,
+		func() -> bool: return _visita.is_empty() and _sinc != null,
+		func() -> String: return String(_sinc.jogador.get("id", "")) if _sinc != null else "")
+	add_child(_premium)
+
+
+## Chama uma função de borda (pagamentos). Mesmo formato de `_chamar_servidor`.
+func _chamar_funcao(nome: String, corpo: Dictionary = {}) -> Dictionary:
+	if _sinc == null:
+		return {"ok": false, "motivo": "sem_conexao"}
+	var resposta: Dictionary = await _sinc.pedir_funcao(nome, corpo)
+	if not bool(resposta.get("ok", false)) or typeof(resposta.get("dados")) != TYPE_DICTIONARY:
+		return {"ok": false, "motivo": "sem_conexao"}
+	return resposta["dados"]
+
+
+## Algo mudou a fazenda direto no servidor (prêmio da roleta, passe, compra):
+## busca o estado novo sem o aviso de "fazenda atualizada".
+func _ao_mudar_no_servidor() -> void:
+	_mudanca_esperada = true
+	if _sinc != null:
+		_sinc.conferir_agora()
+
+
 func _montar_interface(culturas: Dictionary) -> void:
 	# O indicador fica numa camada abaixo do HUD, para não cobrir os painéis.
 	var camada := CanvasLayer.new()
@@ -3157,6 +3205,7 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.pediu_guardar.connect(_ao_pedir_guardar)
 	_hud.pediu_sair_da_edicao.connect(_sair_da_edicao)
 	_hud.definir_amigos_visivel(_sinc != null)
+	_montar_premium(culturas)
 	_hud.pediu_amigos.connect(_abrir_amigos)
 	_hud.pediu_voltar_da_visita.connect(_sair_da_visita)
 	_hud.amigos.pediu_apelido.connect(_ao_pedir_apelido)

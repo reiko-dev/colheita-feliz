@@ -65,6 +65,9 @@ jobs:
       - name: Teste da fase 2 (loja, construções, território e missões)
         run: ~/godot/godot --headless --path . -s tests/cena_fase2.gd
 
+      - name: Teste da fase 3 (roleta, rankings, Season e loja de Gemas)
+        run: ~/godot/godot --headless --path . -s tests/cena_fase3.gd
+
       - name: Build Web
         run: |
           mkdir -p build/web

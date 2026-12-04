@@ -100,6 +100,7 @@ O cenário usa os modelos acima, em blocos de 16 m com um MultiMesh por modelo e
 
 - Arquivo de desenho: [Ícones e botões do jogo de fazenda](https://www.figma.com/design/NmlxujVq2xa6IXinZ6Jcs5), no Figma, com um componente `icone/<nome>` por ícone.
 - Os 4 ícones novos (foice, deposito e placa) ainda não estão no arquivo do Figma. Existem só como SVG no repositório.
+- Fase 3: 5 ícones novos (roleta, trofeu, passe, coroa e video), no mesmo traço. Existem só como SVG no repositório.
 - Fonte no repositório: `assets/ui/icones/fonte/*.svg` (a pasta tem `.gdignore`, o Godot não importa). Os PNGs são esses SVGs renderizados a 2x.
 - Os botões não são imagem: o fundo creme com lábio e o verde da ferramenta em uso são feitos no Godot, em `ui/estilo.gd` e `ui/botao_de_icone.gd`.
 

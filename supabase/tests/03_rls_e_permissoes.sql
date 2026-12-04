@@ -118,7 +118,7 @@ begin
 	perform teste.igual(teste.linhas('select 1 from public.amizades')::text, '2', 'vê a amizade e o pedido que recebeu');
 	perform teste.igual(teste.linhas('select 1 from public.ajudas where dono = ' || v_eu)::text, '1', 'vê a ajuda que recebeu');
 	perform teste.igual(teste.linhas('select 1 from public.presentes where remetente = ' || v_eu)::text, '1', 'vê o presente que enviou');
-	perform teste.igual(teste.linhas('select 1 from public.config_jogo')::text, '5', 'vê a configuração do jogo');
+	perform teste.igual(teste.linhas('select 1 from public.config_jogo')::text, '7', 'vê a configuração do jogo');
 	perform teste.igual(teste.linhas('select 1 from public.jogadores')::text, '3', 'vê a si, a amiga e quem pediu amizade');
 end;
 $$;
@@ -250,9 +250,17 @@ begin
 		select string_agg(p.proname, ',' order by p.proname)
 		from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 		where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')),
-		'amigos,aplicar_operacao,aplicar_operacoes,definir_apelido,entrar,estado_da_fazenda,marcar_ajudas_vistas,meta_coletiva,migrar_save_local,'
-		|| 'novidades,pedir_amizade,remover_amigo,responder_amizade,salvar_sessao,visitar',
-		'authenticated executa exatamente as 15 funções liberadas de public');
+		'amigos,aplicar_operacao,aplicar_operacoes,compra_simulada,concluir_anuncio,definir_apelido,definir_titulo,entrar,estado_da_fazenda,gemas,'
+		|| 'loja_premium,marcar_ajudas_vistas,marcar_resultado_da_season_visto,meta_coletiva,migrar_save_local,novidades,pedir_amizade,'
+		|| 'pedir_anuncio,ranking,receber_premio,remover_amigo,responder_amizade,roleta,salvar_sessao,season,visitar',
+		'authenticated executa exatamente as 26 funções liberadas de public');
+	perform teste.igual((
+		select string_agg(p.proname, ',' order by p.proname)
+		from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+		where n.nspname = 'public' and has_function_privilege('service_role', p.oid, 'execute')
+			and not has_function_privilege('authenticated', p.oid, 'execute')),
+		'conceder_recompensa,confirmar_anuncio,encerrar_seasons,pagamento_de_assinatura,pagamento_de_pacote,pagamento_desfeito,produto_a_venda',
+		'só o service_role executa as funções de pagamento, de anúncio validado e de fechamento da Season');
 	perform teste.igual((
 		select string_agg(p.proname, ',' order by p.proname)
 		from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -272,7 +280,7 @@ begin
 		'toda tabela de public tem RLS ligada');
 	perform teste.igual((
 		select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
-		where n.nspname = 'public' and c.relkind in ('r', 'p'))::text, '10', 'public tem as 10 tabelas do jogo');
+		where n.nspname = 'public' and c.relkind in ('r', 'p'))::text, '18', 'public tem as 18 tabelas do jogo');
 	perform teste.igual((
 		select coalesce(string_agg(c.relname || ':' || priv, ',' order by c.relname, priv), '')
 		from pg_class c join pg_namespace n on n.oid = c.relnamespace,

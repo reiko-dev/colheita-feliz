@@ -40,6 +40,8 @@ func _init() -> void:
 	_testar_conquistas()
 	_testar_operacoes_da_fase_2()
 	_testar_planilha_da_economia()
+	_testar_bonus_da_assinatura()
+	_testar_dados_da_fase_3()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -1948,3 +1950,96 @@ func _testar_planilha_da_economia() -> void:
 			var minutos := int(linha.trim_prefix("Resultado: nível 5 em ").split(" ")[0])
 			_conferir(minutos >= 20 and minutos <= 35, "a simulação chega ao nível 5 entre 20 e 35 minutos (%d)" % minutos)
 	_conferir(achou, "a planilha traz o resultado da simulação")
+
+
+## Fase 3: os bônus da assinatura entram nas contas do aparelho do mesmo jeito
+## que no servidor (supabase/migrations/20261204010000_fase_3.sql).
+func _testar_bonus_da_assinatura() -> void:
+	var fazenda := _fazenda_de_teste(40, 2)
+	_conferir(fazenda.bonus.is_empty() and fazenda.bonus_pct("xp_pct") == 0, "fazenda nova não tem bônus")
+	_conferir(Farm.com_pct(9, 10) == 10 and Farm.com_pct(8, 10) == 9 and Farm.com_pct(8, 5) == 8, "com_pct arredonda como o servidor")
+	_conferir(Farm.com_pct(100, 0) == 100 and Farm.com_pct(0, 35) == 0, "sem bônus ou sem valor, nada muda")
+	fazenda.colocar_terra(Vector2i(0, 0), 0.0)
+	fazenda.colocar_terra(Vector2i(1, 0), 0.0)
+	fazenda.plantar(Vector2i(0, 0), "milho", 0.0)
+	fazenda.plantar(Vector2i(1, 0), "milho", 0.0)
+	var sem := fazenda.colher(Vector2i(0, 0), 100.0)
+	_conferir(int(sem["quantidade"]) == 9, "sem bônus, o milho rende 9")
+	fazenda.bonus = {"colheita_pct": 10, "xp_pct": 10, "deposito_pct": 35, "producao_velocidade_pct": 15}
+	var com := fazenda.colher(Vector2i(1, 0), 100.0)
+	_conferir(int(com["quantidade"]) == 10, "com 10% de colheita, o milho rende 10")
+	_conferir(int(com["xp"]) == Farm.com_pct(int(sem["xp"]), 10), "o XP da colheita leva o bônus de XP")
+	_conferir(fazenda.intervalo_da_producao({"intervalo_s": 100}) == 85.0, "construção 15% mais rápida produz a cada 85 s")
+	fazenda.bonus = {"producao_velocidade_pct": 500}
+	_conferir(fazenda.intervalo_da_producao({"intervalo_s": 100}) == 10.0, "o bônus de velocidade para em 90%")
+	# Capacidade do celeiro com os dados de verdade: 60 vira 81 com 35%.
+	var real := Farm.new(Regras.jogo(), Regras.culturas())
+	var base := real.capacidade_do_deposito()
+	real.bonus = {"deposito_pct": 35}
+	@warning_ignore("integer_division")
+	_conferir(real.capacidade_do_deposito() == base + base * 35 / 100 and base == 60, "o celeiro de 60 guarda 81 com 35%")
+	# O bônus vai e volta no estado, e some quando o servidor para de mandar.
+	var copia := Farm.new(Regras.jogo(), Regras.culturas())
+	copia.carregar(real.para_dicionario())
+	_conferir(copia.bonus_pct("deposito_pct") == 35, "o bônus vai e volta no estado")
+	var estado := real.para_dicionario()
+	estado.erase("bonus")
+	copia.carregar(estado)
+	_conferir(copia.bonus.is_empty() and copia.capacidade_do_deposito() == base, "estado sem bônus tira o bônus")
+	# Dois aparelhos com bônus diferentes têm o mesmo resumo: bônus não é da fazenda.
+	_conferir(Operacoes.resumo(real.para_dicionario()) == Operacoes.resumo(copia.para_dicionario()), "o bônus não entra no resumo da fazenda")
+
+
+## Fase 3: os arquivos de data/ fazem sentido (o servidor confia neles).
+func _testar_dados_da_fase_3() -> void:
+	var mon := Regras.ler("res://data/monetizacao.json")
+	var season := Regras.ler("res://data/season.json")
+	var culturas := Regras.culturas()
+	var objetos: Dictionary = Regras.jogo()["construcoes"]["objetos"]
+	var roleta: Dictionary = mon["anuncios"]["roleta"]
+	_conferir(int(roleta["por_dia"]) >= 1 and float(roleta["intervalo_s"]) >= 0.0, "a roleta tem limite por dia e intervalo")
+	var pesos := 0.0
+	for premio: Dictionary in roleta["premios"]:
+		pesos += float(premio["peso"])
+		_conferir(float(premio["peso"]) > 0.0 and not (premio["itens"] as Dictionary).is_empty(), "prêmio %s tem peso e itens" % premio["id"])
+		_conferir(int((premio["itens"] as Dictionary).get("gemas", 0)) <= 5, "prêmio %s dá poucas Gemas" % premio["id"])
+	_conferir(pesos > 0.0, "os pesos da roleta somam mais que zero")
+	_conferir(int(roleta.get("por_hora", 0)) <= int(roleta["por_dia"]) and int(roleta.get("gratis_por_dia", 0)) >= 0, "o limite por hora da roleta cabe no do dia")
+	_conferir((roleta["premios"] as Array).size() == 8, "a roleta de anúncio tem 8 prêmios")
+	var de_gemas: Dictionary = mon["roleta_gemas"]
+	var custos: Array = de_gemas["custos"]
+	var crescente := not custos.is_empty()
+	for i in custos.size():
+		crescente = crescente and int(custos[i]) >= 1 and (i == 0 or int(custos[i]) >= int(custos[i - 1]))
+	_conferir(crescente, "os custos da roleta de Gemas nunca diminuem ao longo do dia")
+	_conferir(int(de_gemas["custo_maximo"]) >= int(custos[-1]) and int(de_gemas["crescimento_depois_pct"]) >= 0, "depois da lista o custo continua subindo até o teto")
+	_conferir((de_gemas["premios"] as Array).size() == 8, "a roleta de Gemas tem 8 prêmios")
+	var retorno := 0.0
+	var pesos_de_gemas := 0.0
+	for premio: Dictionary in de_gemas["premios"]:
+		pesos_de_gemas += float(premio["peso"])
+		retorno += float(premio["peso"]) * float((premio["itens"] as Dictionary).get("gemas", 0))
+	_conferir(pesos_de_gemas > 0.0 and retorno / pesos_de_gemas < float(custos[0]), "a roleta de Gemas devolve em média menos Gemas do que o giro mais barato custa")
+	for id: String in mon["pagamentos"]["pacotes"]:
+		var pacote: Dictionary = mon["pagamentos"]["pacotes"][id]
+		_conferir(int(pacote["gemas"]) > 0 and int(pacote["preco_centavos"]) > 0, "pacote %s tem Gemas e preço" % id)
+	for id: String in mon["assinaturas"]["planos"]:
+		var plano: Dictionary = mon["assinaturas"]["planos"][id]
+		for periodo: String in mon["assinaturas"]["periodos"]:
+			_conferir(int((plano["precos_centavos"] as Dictionary).get(periodo, 0)) > 0, "plano %s tem preço %s" % [id, periodo])
+		for chave: String in plano["bonus"]:
+			_conferir(chave in LojaPremium.BONUS, "o bônus %s do plano %s é um que o jogo conhece" % [chave, id])
+	for metrica: String in mon["rankings"]["metricas"]:
+		_conferir(JanelaRankings.PERIODOS.get(metrica, []) == mon["rankings"]["metricas"][metrica]["periodos"], "a janela mostra os períodos do ranking %s" % metrica)
+	_conferir(int(season["dias"]) == 30, "a Season dura 30 dias")
+	var niveis: Array = season["passe"]["niveis"]
+	_conferir(niveis.size() >= 10 and int(season["passe"]["pontos_por_nivel"]) > 0, "o passe tem níveis e pontos por nível")
+	for i in niveis.size():
+		for trilha: String in ["gratis", "premium"]:
+			var itens: Dictionary = niveis[i][trilha]
+			_conferir(not itens.is_empty(), "nível %d do passe tem recompensa %s" % [i + 1, trilha])
+			for objeto: String in itens.get("objetos", {}):
+				_conferir(objetos.has(objeto), "o objeto %s do passe existe" % objeto)
+	for tema: Dictionary in season["temas"]:
+		_conferir(String(tema.get("cultura", "")) == "" or culturas.has(String(tema["cultura"])), "a cultura do tema %s existe" % tema["id"])
+	_conferir(not (season["temas"] as Array).is_empty(), "há pelo menos um tema de Season")
