@@ -4,8 +4,8 @@
 O cliente lê data/*.json direto. O servidor lê a tabela public.config_jogo.
 Este script garante que os dois usam a mesma fonte: ele gera uma migração em
 supabase/migrations/ com o conteúdo atual de data/jogo.json,
-data/culturas.json, data/social.json, data/construcoes.json e
-data/missoes.json.
+data/culturas.json, data/social.json, data/construcoes.json,
+data/missoes.json, data/monetizacao.json e data/season.json.
 
 Uso:
     python3 tools/publicar_config.py             # gera a migração se data/ mudou
@@ -30,6 +30,8 @@ FONTES = {
     "social": RAIZ / "data" / "social.json",
     "construcoes": RAIZ / "data" / "construcoes.json",
     "missoes": RAIZ / "data" / "missoes.json",
+    "monetizacao": RAIZ / "data" / "monetizacao.json",
+    "season": RAIZ / "data" / "season.json",
 }
 MARCA = "-- hash-da-config: "
 

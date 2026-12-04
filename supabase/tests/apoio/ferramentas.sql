@@ -137,7 +137,14 @@ as $$
 		(select string_agg(to_jsonb(t)::text, ',' order by t.id) from public.amizades t),
 		(select string_agg(to_jsonb(t)::text, ',' order by t.id) from public.ajudas t),
 		(select string_agg(to_jsonb(t)::text, ',' order by t.id) from public.presentes t),
-		(select string_agg(to_jsonb(t)::text, ',' order by t.jogador_id, t.semana) from public.contribuicoes t)
+		(select string_agg(to_jsonb(t)::text, ',' order by t.jogador_id, t.semana) from public.contribuicoes t),
+		(select string_agg(to_jsonb(t)::text, ',' order by t.id) from public.gemas_movimentos t),
+		(select string_agg(to_jsonb(t)::text, ',' order by t.id) from public.anuncios t),
+		(select string_agg(to_jsonb(t)::text, ',' order by t.id) from public.direitos t),
+		(select string_agg(to_jsonb(t)::text, ',' order by t.canal, t.evento) from public.eventos_de_pagamento t),
+		(select string_agg(to_jsonb(t)::text, ',' order by t.metrica, t.periodo, t.jogador_id) from public.placares t),
+		(select string_agg(to_jsonb(t)::text, ',' order by t.numero) from public.seasons t),
+		(select string_agg(to_jsonb(t)::text, ',' order by t.season, t.jogador_id) from public.season_jogadores t)
 	));
 $$;
 
@@ -162,6 +169,51 @@ begin
 	perform teste.igual(teste.foto(), v_antes, p_descricao || ': a repetida não muda nada no banco');
 	return r1;
 end;
+$$;
+
+grant execute on all functions in schema teste to anon, authenticated, service_role;
+
+-- Nos testes, vender não sorteia Gema (o sorteio deixaria os outros testes
+-- incertos). O teste da Fase 3 liga a chance quando quer conferir a regra.
+update public.config_jogo set dados = jsonb_set(dados, '{gemas,ao_vender,chance_pct}', '0'::jsonb) where chave = 'monetizacao';
+
+-- Muda um valor da configuração durante um teste.
+create function teste.config(p_chave text, p_caminho text[], p_valor jsonb) returns void
+language sql security definer set search_path = ''
+as $$
+	update public.config_jogo set dados = jsonb_set(dados, p_caminho, p_valor) where chave = p_chave;
+$$;
+
+-- Planta `p_cultura` em `p_quantos` canteiros da primeira linha, deixa
+-- amadurecer e colhe tudo, como o jogador atual.
+create function teste.plantar_e_colher(p_nome text, p_cultura text, p_quantos int) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+	i int;
+begin
+	update public.fazendas set sementes = privado.somar(sementes, p_cultura, p_quantos) where jogador_id = teste.id(p_nome);
+	for i in 0 .. p_quantos - 1 loop
+		perform teste.op('colocar_terra', jsonb_build_object('x', i, 'y', 5));
+		perform teste.op('plantar', jsonb_build_object('x', i, 'y', 5, 'cultura', p_cultura));
+	end loop;
+	perform teste.passar_tempo(p_nome, 100000);
+	for i in 0 .. p_quantos - 1 loop
+		perform teste.op('colher', jsonb_build_object('x', i, 'y', 5));
+	end loop;
+end;
+$$;
+
+-- Faz um pedido de anúncio parecer antigo o bastante para ser confirmado, e
+-- os giros já dados parecerem antigos o bastante para liberar o próximo.
+create function teste.envelhecer_anuncios(p_nome text) returns void
+language sql security definer set search_path = ''
+as $$
+	update public.anuncios set
+		pedido_em = pedido_em - interval '5 minutes',
+		confirmado_em = confirmado_em - interval '5 minutes',
+		entregue_em = entregue_em - interval '5 minutes'
+	where jogador_id = teste.id(p_nome);
 $$;
 
 grant execute on all functions in schema teste to anon, authenticated, service_role;
