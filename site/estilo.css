@@ -1,0 +1,68 @@
+/* Páginas públicas do Colheita Feliz: privacidade, termos e exclusão de conta. */
+:root {
+	--fundo: #fbf6ea;
+	--cartao: #ffffff;
+	--texto: #4a2e1a;
+	--suave: #7a6352;
+	--verde: #5a9e3a;
+	--verde-escuro: #3f7a26;
+	--coral: #e0664c;
+	--coral-escuro: #b94a34;
+	--borda: #e8dcc4;
+	--marca: #fff1a8;
+	--aviso: #fde8e2;
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		--fundo: #1f1a15;
+		--cartao: #2a231c;
+		--texto: #f3e9da;
+		--suave: #c4b29d;
+		--borda: #4a3d30;
+		--marca: #5c4f12;
+		--aviso: #4a2620;
+	}
+}
+* { box-sizing: border-box; }
+body {
+	margin: 0;
+	background: var(--fundo);
+	color: var(--texto);
+	font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+header.topo { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+header.topo a { color: var(--texto); text-decoration: none; font-weight: 700; }
+nav.docs { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 15px; margin-bottom: 24px; }
+nav.docs a { color: var(--verde-escuro); }
+h1 { font-size: 30px; line-height: 1.2; margin: 8px 0; }
+h2 { font-size: 21px; margin-top: 36px; }
+h3 { font-size: 18px; margin-top: 24px; }
+a { color: var(--verde-escuro); }
+@media (prefers-color-scheme: dark) { a, nav.docs a { color: #9fd57f; } }
+.data { color: var(--suave); font-size: 15px; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--borda); padding: 8px; text-align: left; vertical-align: top; }
+th { background: var(--cartao); }
+.cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 14px; padding: 20px; margin: 16px 0; }
+
+/* Marcas do rascunho. Saem antes de publicar (ver docs/lojas/README.md). */
+.rascunho { background: var(--aviso); border: 2px dashed var(--coral); border-radius: 12px; padding: 12px 16px; font-size: 15px; }
+.preencher { background: var(--marca); padding: 0 4px; border-radius: 4px; font-weight: 600; }
+.revisar { display: block; background: var(--aviso); border-left: 4px solid var(--coral); padding: 8px 12px; margin: 8px 0; font-size: 14px; }
+.revisar::before { content: "Revisão jurídica: "; font-weight: 700; }
+
+/* Formulário de exclusão */
+label { display: block; font-weight: 600; margin: 12px 0 4px; }
+input { width: 100%; font: inherit; padding: 10px 12px; border-radius: 10px; border: 2px solid var(--borda); background: var(--fundo); color: var(--texto); }
+button {
+	font: inherit; font-weight: 700; padding: 10px 18px; border-radius: 12px; border: 0;
+	background: var(--verde); color: #fff; cursor: pointer; margin: 12px 8px 0 0;
+}
+button.secundario { background: var(--borda); color: var(--texto); }
+button.perigo { background: var(--coral); }
+button:disabled { opacity: .55; cursor: default; }
+.mensagem { margin-top: 12px; font-weight: 600; }
+.mensagem.erro { color: var(--coral-escuro); }
+@media (prefers-color-scheme: dark) { .mensagem.erro { color: #ff9c86; } }
+[hidden] { display: none !important; }

@@ -134,6 +134,13 @@ func _guardar_sessao(corpo: Variant) -> bool:
 	return true
 
 
+func esquecer_sessao() -> void:
+	_sessao = {}
+	_sessao_lida = true
+	if FileAccess.file_exists(caminho_da_conta):
+		DirAccess.remove_absolute(caminho_da_conta)
+
+
 # --- Conta: e-mail e Google ---
 
 func _ready() -> void:

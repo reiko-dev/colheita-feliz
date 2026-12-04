@@ -20,6 +20,10 @@ signal pediu_codigo(email: String, modo: String)
 signal confirmou_codigo(email: String, codigo: String, modo: String)
 signal pediu_google(modo: String)
 signal desistiu_da_conta
+## Privacidade: o jogador quer excluir a conta, ou abrir a política ou os
+## termos (`qual` é "privacidade" ou "termos").
+signal pediu_exclusao_da_conta
+signal pediu_documento(qual: String)
 signal fechou
 
 const LARGURA := 820.0
@@ -49,6 +53,8 @@ var _botao_enviar_codigo: Button
 var _linha_do_codigo: Control
 var _campo_do_codigo: LineEdit
 var _botao_do_google: Button
+var _rodape: Control
+var _botao_excluir_conta: Button
 
 
 func _init() -> void:
@@ -167,6 +173,30 @@ func _init() -> void:
 	_lista.add_theme_constant_override("separation", 8)
 	rolagem.add_child(_lista)
 
+	# Rodapé: privacidade, termos e excluir a conta (exigência das lojas).
+	var rodape := HBoxContainer.new()
+	rodape.name = "Rodape"
+	_rodape = rodape
+	rodape.add_theme_constant_override("separation", 8)
+	corpo.add_child(rodape)
+	var privacidade := _botao(Textos.t("conta.privacidade"), false)
+	privacidade.name = "Privacidade"
+	privacidade.pressed.connect(func() -> void: pediu_documento.emit("privacidade"))
+	rodape.add_child(privacidade)
+	var termos := _botao(Textos.t("conta.termos"), false)
+	termos.name = "Termos"
+	termos.pressed.connect(func() -> void: pediu_documento.emit("termos"))
+	rodape.add_child(termos)
+	var espaco_do_rodape := Control.new()
+	espaco_do_rodape.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rodape.add_child(espaco_do_rodape)
+	_botao_excluir_conta = Estilo.botao_de_texto(Textos.t("conta.excluir_conta"), Estilo.CREME_ESCURO, Estilo.AREIA, Estilo.CORAL_ESCURO)
+	_botao_excluir_conta.name = "ExcluirConta"
+	_botao_excluir_conta.add_theme_font_size_override("font_size", 15)
+	_botao_excluir_conta.custom_minimum_size.y = 40.0
+	_botao_excluir_conta.pressed.connect(func() -> void: pediu_exclusao_da_conta.emit())
+	rodape.add_child(_botao_excluir_conta)
+
 
 # --- O que a cena manda ---
 
@@ -237,6 +267,8 @@ func _reconstruir() -> void:
 	_vinculo.visible = conectado and not no_passo
 	_passo.visible = no_passo
 	_rolagem.visible = not no_passo
+	_rodape.visible = not no_passo
+	_botao_excluir_conta.visible = conectado
 	_mostrar_vinculo()
 	if no_passo:
 		return

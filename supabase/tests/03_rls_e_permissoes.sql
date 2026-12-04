@@ -250,17 +250,17 @@ begin
 		select string_agg(p.proname, ',' order by p.proname)
 		from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 		where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')),
-		'amigos,aplicar_operacao,aplicar_operacoes,compra_simulada,concluir_anuncio,definir_apelido,definir_titulo,entrar,estado_da_fazenda,gemas,'
+		'amigos,aplicar_operacao,aplicar_operacoes,compra_simulada,concluir_anuncio,definir_apelido,definir_titulo,entrar,estado_da_fazenda,excluir_conta,gemas,'
 		|| 'loja_premium,marcar_ajudas_vistas,marcar_resultado_da_season_visto,meta_coletiva,migrar_save_local,novidades,pedir_amizade,'
 		|| 'pedir_anuncio,ranking,receber_premio,remover_amigo,responder_amizade,roleta,salvar_sessao,season,visitar',
-		'authenticated executa exatamente as 26 funções liberadas de public');
+		'authenticated executa exatamente as 27 funções liberadas de public');
 	perform teste.igual((
 		select string_agg(p.proname, ',' order by p.proname)
 		from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 		where n.nspname = 'public' and has_function_privilege('service_role', p.oid, 'execute')
 			and not has_function_privilege('authenticated', p.oid, 'execute')),
-		'conceder_recompensa,confirmar_anuncio,encerrar_seasons,pagamento_de_assinatura,pagamento_de_pacote,pagamento_desfeito,produto_a_venda',
-		'só o service_role executa as funções de pagamento, de anúncio validado e de fechamento da Season');
+		'conceder_recompensa,confirmar_anuncio,encerrar_seasons,excluir_contas_anonimas_inativas,pagamento_de_assinatura,pagamento_de_pacote,pagamento_desfeito,produto_a_venda',
+		'só o service_role executa as funções de pagamento, de anúncio validado, de fechamento da Season e de limpeza de contas anônimas');
 	perform teste.igual((
 		select string_agg(p.proname, ',' order by p.proname)
 		from pg_proc p join pg_namespace n on n.oid = p.pronamespace

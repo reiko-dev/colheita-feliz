@@ -362,6 +362,19 @@
 		"google_vinculado": "Pronto! Sua conta está vinculada ao Google.",
 		"entrou": "Você entrou na sua conta. Carregando a fazenda...",
 		"esperando_google": "Conclua no navegador que abriu. Esta janela avisa quando terminar.",
+		"privacidade": "Privacidade",
+		"termos": "Termos de uso",
+		"documento_indisponivel": "Esse documento ainda não está publicado.",
+		"excluir_conta": "Excluir conta",
+		"excluir_titulo": "Excluir sua conta?",
+		"excluir_texto": "Isto apaga para sempre sua fazenda, Moedinhas, Gemas, itens, amigos e presentes. Não dá para desfazer. Se você tem assinatura, cancele antes na loja onde assinou.",
+		"excluir_sim": "Excluir tudo",
+		"excluindo": "Excluindo sua conta...",
+		"erros_da_exclusao": {
+			"assinatura_ativa": "Você tem uma assinatura que ainda renova. Cancele na loja onde assinou e tente de novo.",
+			"sem_conexao": "Sem conexão. Tente de novo daqui a pouco.",
+			"outro": "Não deu para excluir agora. Tente de novo daqui a pouco."
+		},
 		"erros": {
 			"sem_conexao": "Sem conexão. Tente de novo daqui a pouco.",
 			"email_exists": "Esse e-mail já está em outra conta. Use \"Já tenho conta\" para entrar nela.",

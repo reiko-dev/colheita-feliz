@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Excluir conta | Colheita Feliz</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<main>
+<header class="topo"><a href="./">🌽 Colheita Feliz</a></header>
+<nav class="docs">
+	<a href="privacidade.html">Política de Privacidade</a>
+	<a href="termos.html">Termos de Uso</a>
+	<a href="excluir-conta.html">Excluir minha conta</a>
+</nav>
+
+<h1>Excluir sua conta do Colheita Feliz</h1>
+<p>Jogo publicado por <span class="preencher">[RAZÃO SOCIAL DA KEPZEN]</span>. Aqui você exclui a conta e todos os dados do jogo sem precisar instalar ou abrir o jogo.</p>
+
+<div class="cartao">
+	<p><strong>O que é apagado, na hora e para sempre:</strong> conta, fazenda, Moedinhas, Gemas, itens, missões, amigos, presentes, posições nos rankings e o histórico do jogo. Não dá para desfazer, e o que foi comprado não é reembolsado por causa da exclusão.</p>
+	<p><strong>O que fica guardado:</strong> a confirmação das compras (sem dados de cartão), pelo prazo da lei fiscal, e os registros de acesso por 6 meses (Marco Civil da Internet). Veja a <a href="privacidade.html#retencao">política de privacidade</a>.</p>
+	<p><strong>Tem assinatura?</strong> Cancele antes na Google Play, na App Store ou no portal do Stripe. Excluir a conta não cancela a cobrança, e enquanto a assinatura renovar a exclusão é recusada.</p>
+</div>
+
+<section id="passo-entrar">
+	<h2>1. Entre na conta que quer excluir</h2>
+	<p>Use o e-mail ou o Google que você vinculou no jogo.</p>
+	<label for="email">E-mail</label>
+	<input id="email" type="email" autocomplete="email" placeholder="seu@email.com">
+	<button id="enviar-codigo">Enviar código</button>
+	<div id="linha-codigo" hidden>
+		<label for="codigo">Código de 6 números que chegou no e-mail</label>
+		<input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="8">
+		<button id="confirmar-codigo">Confirmar</button>
+	</div>
+	<p>ou</p>
+	<button id="google" class="secundario">Entrar com Google</button>
+</section>
+
+<section id="passo-excluir" hidden>
+	<h2>2. Confirme a exclusão</h2>
+	<p>Você entrou como <strong id="quem"></strong>.</p>
+	<label for="palavra">Para confirmar, digite EXCLUIR</label>
+	<input id="palavra" autocomplete="off">
+	<button id="excluir" class="perigo" disabled>Excluir minha conta para sempre</button>
+	<button id="sair" class="secundario">Sair sem excluir</button>
+</section>
+
+<section id="passo-feito" hidden>
+	<h2>Conta excluída</h2>
+	<p>Sua conta e os dados do jogo foram apagados. Se o jogo ainda estiver instalado, ele vai começar uma fazenda nova na próxima vez que abrir.</p>
+</section>
+
+<p id="mensagem" class="mensagem" role="status"></p>
+
+<h2>Jogou sem vincular e-mail ou Google?</h2>
+<p>A conta anônima fica só no aparelho onde você jogou. Abra o jogo nesse aparelho, toque em <em>Amigos</em> e depois em <em>Excluir conta</em>. Se você não tem mais o aparelho, ninguém consegue acessar a conta, e ela é apagada automaticamente depois de 12 meses sem uso. Dúvidas: <span class="preencher">[privacidade@DOMINIO]</span>.</p>
+</main>
+
+<script>
+// Mesmo projeto e mesma chave pública do jogo (data/servidor.json). A chave
+// pública só identifica o projeto: quem protege os dados são as regras do banco.
+const SUPABASE_URL = "https://focypuzjpbllvdkmxndj.supabase.co";
+const CHAVE_PUBLICA = "sb_publishable_GinNYL__iilR6T0ZMQaAcA_d8NVgtyN";
+
+const $ = (id) => document.getElementById(id);
+let token = "";
+
+function mensagem(texto, erro = false) {
+	$("mensagem").textContent = texto;
+	$("mensagem").className = "mensagem" + (erro ? " erro" : "");
+}
+
+async function pedir(caminho, corpo, metodo = "POST") {
+	const cabecalhos = { apikey: CHAVE_PUBLICA, "Content-Type": "application/json" };
+	if (token) cabecalhos.Authorization = "Bearer " + token;
+	try {
+		const resposta = await fetch(SUPABASE_URL + caminho, {
+			method: metodo,
+			headers: cabecalhos,
+			body: metodo === "GET" ? undefined : JSON.stringify(corpo || {}),
+		});
+		let dados = null;
+		try { dados = await resposta.json(); } catch (_) { /* sem corpo */ }
+		return { codigo: resposta.status, dados };
+	} catch (_) {
+		return { codigo: 0, dados: null };
+	}
+}
+
+function erroDoLogin(resposta) {
+	if (resposta.codigo === 0) return "Sem conexão. Tente de novo daqui a pouco.";
+	const codigo = resposta.dados && resposta.dados.error_code;
+	if (codigo === "otp_expired") return "Código errado ou vencido. Peça um novo.";
+	if (["otp_disabled", "user_not_found", "signup_disabled"].includes(codigo)) return "Não achamos conta com esse e-mail.";
+	if (codigo === "over_email_send_rate_limit" || resposta.codigo === 429) return "Muitas tentativas. Espere um pouco e tente de novo.";
+	return "Não deu certo. Tente de novo.";
+}
+
+async function mostrarConta() {
+	const resposta = await pedir("/auth/v1/user", null, "GET");
+	if (resposta.codigo !== 200) {
+		token = "";
+		mensagem("A sessão não abriu. Entre de novo.", true);
+		return;
+	}
+	const usuario = resposta.dados || {};
+	$("quem").textContent = usuario.email || "conta Google";
+	$("passo-entrar").hidden = true;
+	$("passo-excluir").hidden = false;
+	mensagem("");
+}
+
+$("enviar-codigo").onclick = async () => {
+	const email = $("email").value.trim();
+	if (!email.includes("@")) return mensagem("Confira o e-mail digitado.", true);
+	$("enviar-codigo").disabled = true;
+	// create_user: false. Esta página nunca cria conta nova.
+	const resposta = await pedir("/auth/v1/otp", { email, create_user: false });
+	$("enviar-codigo").disabled = false;
+	if (resposta.codigo !== 200) return mensagem(erroDoLogin(resposta), true);
+	$("linha-codigo").hidden = false;
+	mensagem("Mandamos um código para " + email + ".");
+};
+
+$("confirmar-codigo").onclick = async () => {
+	const resposta = await pedir("/auth/v1/verify", {
+		type: "email", email: $("email").value.trim(), token: $("codigo").value.trim(),
+	});
+	if (resposta.codigo !== 200 || !resposta.dados || !resposta.dados.access_token) {
+		return mensagem(erroDoLogin(resposta), true);
+	}
+	token = resposta.dados.access_token;
+	await mostrarConta();
+};
+
+$("google").onclick = () => {
+	const volta = location.origin + location.pathname;
+	location.href = SUPABASE_URL + "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent(volta);
+};
+
+$("palavra").oninput = () => {
+	$("excluir").disabled = $("palavra").value.trim() !== "EXCLUIR";
+};
+
+$("sair").onclick = () => {
+	pedir("/auth/v1/logout", {});
+	token = "";
+	$("passo-excluir").hidden = true;
+	$("passo-entrar").hidden = false;
+	mensagem("Você saiu. Nada foi excluído.");
+};
+
+$("excluir").onclick = async () => {
+	$("excluir").disabled = true;
+	const resposta = await pedir("/rest/v1/rpc/excluir_conta", { p_confirmacao: "EXCLUIR", p_origem: "web" });
+	const dados = resposta.dados || {};
+	if (resposta.codigo === 200 && dados.ok) {
+		token = "";
+		$("passo-excluir").hidden = true;
+		$("passo-feito").hidden = false;
+		return mensagem("");
+	}
+	$("excluir").disabled = false;
+	if (dados.motivo === "assinatura_ativa") {
+		return mensagem("Você tem uma assinatura que ainda renova. Cancele na loja onde assinou e tente de novo.", true);
+	}
+	mensagem("Não deu para excluir agora. Tente de novo ou escreva para o contato da política de privacidade.", true);
+};
+
+// Volta do Google: o token chega no fim do endereço (#access_token=...).
+(function voltaDoGoogle() {
+	const fim = new URLSearchParams(location.hash.slice(1));
+	if (fim.get("access_token")) {
+		token = fim.get("access_token");
+		history.replaceState(null, "", location.pathname);
+		mostrarConta();
+	} else if (fim.get("error_description")) {
+		mensagem("O Google não concluiu a entrada. Tente de novo.", true);
+	}
+})();
+</script>
+</body>
+</html>
