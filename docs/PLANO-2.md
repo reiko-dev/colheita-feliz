@@ -78,7 +78,7 @@ Os testes de cena usam o servidor falso de `tests/apoio/servidor_falso.gd`, que 
 ## O que falta e depende do Vitor
 
 - **Aplicar as migrações no Supabase real.** São duas (`fase_2` e `config_do_jogo`). Só acrescentam colunas e uma tabela; não apagam nada. Efeito para quem já joga: os preços, tempos e níveis passam a ser os da Fase 2.
-- **Modelos finais.** As 4 culturas novas (rabanete, batata, trigo e arroz, 3 fases cada) e os 6 objetos (poço, galinheiro, banca, lamparina, banco e espantalho) são placeholders feitos por código (`tools/gerar_placeholders.py`). São 18 modelos no Tripo, cerca de 540 créditos.
+- **Modelos finais: feito em 2026-12-04.** As 4 culturas novas (3 fases cada) e os 6 objetos são modelos do Tripo (540 créditos pela tabela do Tripo, autorizados pelo Vitor). Os desvios de cada um estão em `assets/MANIFESTO.md`.
 
 ## Pontos em aberto
 

@@ -14,8 +14,6 @@ O que ainda não é de verdade, e onde está no código. O que funciona de verda
 
 | Item | Situação | Onde |
 | --- | --- | --- |
-| Rabanete, batata, trigo e arroz (3 fases cada) | Modelos feitos por código. Trocar por modelos do Tripo. | `tools/gerar_placeholders.py`, `assets/MANIFESTO.md` |
-| Poço, galinheiro, banca, lamparina, banco e espantalho | Modelos feitos por código. Trocar por modelos do Tripo. | `tools/gerar_placeholders.py`, `assets/MANIFESTO.md` |
 | Ferramentas do personagem | Enxada, foice e semente feitas por código, presas à mão do modelo. | `game/player/farmer.gd` |
 | Cerca | Feita por código, com formas simples. | `game/world/cerca.gd` |
 | Placas de terreno à venda | Feitas por código. | `game/testes/teste_inicio.gd` (`_atualizar_placas`) |

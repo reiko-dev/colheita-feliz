@@ -10,8 +10,7 @@
 			"limite": 1,
 			"efeito": { "bonus_de_venda_pct": 10 },
 			"modelo": "res://assets/models/objetos/banca.glb",
-			"altura": 1.7,
-			"placeholder": true
+			"altura": 1.7
 		},
 		"poco": {
 			"nome": "Poço",
@@ -23,8 +22,7 @@
 			"limite": 1,
 			"efeito": { "adianto_do_plantio_pct": 10 },
 			"modelo": "res://assets/models/objetos/poco.glb",
-			"altura": 1.6,
-			"placeholder": true
+			"altura": 1.6
 		},
 		"galinheiro": {
 			"nome": "Galinheiro",
@@ -36,8 +34,7 @@
 			"limite": 2,
 			"producao": { "nome": "ovo", "nome_plural": "ovos", "intervalo_s": 600, "maximo": 8, "moedas": 6, "xp": 2 },
 			"modelo": "res://assets/models/objetos/galinheiro.glb",
-			"altura": 2.4,
-			"placeholder": true
+			"altura": 2.4
 		},
 		"canteiro": {
 			"nome": "Canteiro de flores",
@@ -77,8 +74,7 @@
 			"nivel_minimo": 2,
 			"limite": 10,
 			"modelo": "res://assets/models/objetos/banco.glb",
-			"altura": 0.8,
-			"placeholder": true
+			"altura": 0.8
 		},
 		"toco": {
 			"nome": "Toco com cogumelo",
@@ -98,8 +94,7 @@
 			"nivel_minimo": 3,
 			"limite": 20,
 			"modelo": "res://assets/models/objetos/lamparina.glb",
-			"altura": 2.0,
-			"placeholder": true
+			"altura": 2.0
 		},
 		"espantalho": {
 			"nome": "Espantalho",
@@ -109,8 +104,7 @@
 			"nivel_minimo": 3,
 			"limite": 5,
 			"modelo": "res://assets/models/objetos/espantalho.glb",
-			"altura": 1.9,
-			"placeholder": true
+			"altura": 1.9
 		},
 		"arvore": {
 			"nome": "Árvore",

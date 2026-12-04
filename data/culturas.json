@@ -86,24 +86,24 @@
 				"nome": "Broto",
 				"modelo": "res://assets/models/rabanete/rabanete_broto.glb",
 				"inicio": 0.0,
-				"altura_inicial": 0.12,
-				"altura_final": 0.2
+				"altura_inicial": 0.2,
+				"altura_final": 0.3
 			},
 			{
 				"id": "jovem",
 				"nome": "Jovem",
 				"modelo": "res://assets/models/rabanete/rabanete_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.26,
-				"altura_final": 0.38
+				"altura_inicial": 0.42,
+				"altura_final": 0.55
 			},
 			{
 				"id": "maduro",
 				"nome": "Maduro",
 				"modelo": "res://assets/models/rabanete/rabanete.glb",
 				"inicio": 1.0,
-				"altura_inicial": 0.45,
-				"altura_final": 0.45
+				"altura_inicial": 0.68,
+				"altura_final": 0.68
 			}
 		],
 		"tempo_crescimento_s": 120.0,
@@ -201,24 +201,24 @@
 				"nome": "Broto",
 				"modelo": "res://assets/models/batata/batata_broto.glb",
 				"inicio": 0.0,
-				"altura_inicial": 0.12,
-				"altura_final": 0.22
+				"altura_inicial": 0.2,
+				"altura_final": 0.32
 			},
 			{
 				"id": "jovem",
 				"nome": "Jovem",
 				"modelo": "res://assets/models/batata/batata_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.3,
-				"altura_final": 0.45
+				"altura_inicial": 0.42,
+				"altura_final": 0.6
 			},
 			{
 				"id": "maduro",
 				"nome": "Madura",
 				"modelo": "res://assets/models/batata/batata.glb",
 				"inicio": 1.0,
-				"altura_inicial": 0.55,
-				"altura_final": 0.55
+				"altura_inicial": 0.78,
+				"altura_final": 0.78
 			}
 		],
 		"tempo_crescimento_s": 1800.0,
