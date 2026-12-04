@@ -54,10 +54,10 @@ begin
 	r := teste.op('colher', '{"x": 0, "y": 0}');
 	perform teste.igual(r ->> 'ok', 'true', 'colhe quando amadurece');
 	perform teste.igual(r ->> 'quantidade', '9', 'um tile de milho rende 9');
-	perform teste.igual(r ->> 'xp', '3', 'colher milho rende 3 de XP');
+	perform teste.igual(r ->> 'xp', '2', 'colher milho rende 2 de XP');
 	f := teste.fazenda('ana');
 	perform teste.igual(f.colheita ->> 'milho', '9', 'a colheita vai para o depósito');
-	perform teste.igual(f.xp::text, '3', 'o XP entra');
+	perform teste.igual(f.xp::text, '2', 'o XP entra');
 	perform teste.igual(teste.op('colher', '{"x": 0, "y": 0}') ->> 'motivo', 'nada_plantado', 'depois de colher o tile volta a ser terra vazia');
 
 	-- Vender
@@ -74,7 +74,7 @@ begin
 	perform teste.igual(teste.op('vender_tudo') ->> 'motivo', 'sem_colheita', 'vender tudo com o depósito vazio é recusado');
 
 	-- Comprar semente
-	perform teste.igual(teste.op('comprar_semente', '{"cultura": "cenoura", "quantidade": 1}') ->> 'motivo', 'nivel_baixo', 'cenoura pede nível 2');
+	perform teste.igual(teste.op('comprar_semente', '{"cultura": "cenoura", "quantidade": 1}') ->> 'motivo', 'nivel_baixo', 'cenoura pede nível 3');
 	perform teste.igual(teste.op('comprar_semente', '{"cultura": "milho", "quantidade": 0}') ->> 'motivo', 'quantidade_invalida', 'não compra zero sementes');
 	r := teste.op('comprar_semente', '{"cultura": "milho", "quantidade": 1000}');
 	perform teste.igual(r ->> 'motivo', 'sem_moedas', 'não compra sem moedas');
@@ -102,46 +102,47 @@ begin
 	perform teste.igual(teste.op('remover_tile', '{"x": 2, "y": 2}') ->> 'motivo', 'sem_terra', 'não exclui tile que não existe');
 	perform teste.igual((teste.fazenda('ana')).moedas::text, '39', 'mover e excluir não mexem nas moedas');
 
-	-- Curvas de XP e de expansão (as tabelas de docs/DECISOES.md)
+	-- Curvas de XP e de território (as tabelas de docs/ECONOMIA.md)
 	perform teste.igual(
 		(select string_agg(privado.xp_para_subir(n)::text, ',' order by n) from generate_series(1, 5) n),
-		'20,57,104,160,224', 'XP para subir dos níveis 1 a 5');
+		'120,418,867,1455,2174', 'XP para subir dos níveis 1 a 5');
 	perform teste.igual(
-		(select string_agg(privado.custo_da_expansao(n) ->> 'moedas', ',' order by n) from generate_series(0, 3) n),
-		'150,270,486,875', 'moedas das quatro expansões');
-	perform teste.igual(
-		(select string_agg(privado.custo_da_expansao(n) ->> 'nivel', ',' order by n) from generate_series(0, 3) n),
-		'2,4,6,8', 'nível mínimo das quatro expansões');
+		(select string_agg(privado.preco_da_casa(n)::text, ',' order by n) from unnest(array[0, 10, 25, 50, 100]) n),
+		'6,15,36,94,309', 'preço da casa com 0, 10, 25, 50 e 100 compradas');
+	perform teste.igual(privado.custo_do_terreno(array['inicial'], 'leste')::text,
+		'{"casas": 18, "nivel": 2, "moedas": 211}', 'custo do primeiro bloco');
+	perform teste.igual(privado.custo_do_terreno(array['inicial', 'leste'], 'sul') ->> 'moedas', '597', 'o segundo bloco continua a curva');
+	perform teste.igual(privado.custo_do_terreno(array['inicial', 'leste'], 'sitio_leste') ->> 'nivel', '6', 'bloco do sítio pede o nível do estágio');
 
 	-- Subir de nível
-	update public.fazendas set xp = 19 where jogador_id = teste.id('ana');
+	update public.fazendas set xp = 119 where jogador_id = teste.id('ana');
 	perform teste.op('plantar', '{"x": 0, "y": 0, "cultura": "milho"}');
 	perform teste.passar_tempo('ana', 15);
 	r := teste.op('colher', '{"x": 0, "y": 0}');
 	perform teste.igual(r ->> 'niveis_ganhos', '1', 'a colheita que completa o XP sobe um nível');
 	f := teste.fazenda('ana');
-	perform teste.igual(f.nivel::text || '/' || f.xp::text, '2/2', 'o XP que sobra fica no nível novo');
-	update public.fazendas set nivel = 30, xp = 0 where jogador_id = teste.id('ana');
+	perform teste.igual(f.nivel::text || '/' || f.xp::text, '2/1', 'o XP que sobra fica no nível novo');
+	update public.fazendas set nivel = 40, xp = 0 where jogador_id = teste.id('ana');
 	perform privado.ganhar_xp(teste.id('ana'), 999999);
 	f := teste.fazenda('ana');
-	perform teste.igual(f.nivel::text, '30', 'o nível não passa do máximo');
-	perform teste.igual(f.xp::text, privado.xp_para_subir(30)::text, 'no nível máximo o XP para no teto');
+	perform teste.igual(f.nivel::text, '40', 'o nível não passa do máximo');
+	perform teste.igual(f.xp::text, privado.xp_para_subir(40)::text, 'no nível máximo o XP para no teto');
 
 	-- Expansão
 	update public.fazendas set nivel = 1, xp = 0, moedas = 1000 where jogador_id = teste.id('ana');
 	perform teste.igual(teste.op('comprar_terreno', '{"terreno": "leste"}') ->> 'motivo', 'nivel_baixo', 'a primeira expansão pede nível 2');
 	perform teste.igual(teste.op('comprar_terreno', '{"terreno": "lua"}') ->> 'motivo', 'terreno_desconhecido', 'terreno que não existe');
 	update public.fazendas set nivel = 2, moedas = 100 where jogador_id = teste.id('ana');
-	perform teste.igual(teste.op('comprar_terreno', '{"terreno": "leste"}') ->> 'falta', '50', 'faltam 50 moedas para a primeira expansão');
+	perform teste.igual(teste.op('comprar_terreno', '{"terreno": "leste"}') ->> 'falta', '111', 'faltam 111 moedas para a primeira expansão');
 	update public.fazendas set moedas = 1000 where jogador_id = teste.id('ana');
 	r := teste.op('comprar_terreno', '{"terreno": "leste"}');
-	perform teste.igual(r ->> 'moedas', '150', 'a primeira expansão custa 150');
+	perform teste.igual(r ->> 'moedas', '211', 'a primeira expansão custa 211');
 	f := teste.fazenda('ana');
-	perform teste.igual(f.moedas::text, '850', 'a expansão gasta as moedas');
+	perform teste.igual(f.moedas::text, '789', 'a expansão gasta as moedas');
 	perform teste.igual(array_to_string(f.terrenos, ','), 'inicial,leste', 'o terreno entra na área');
 	perform teste.igual(teste.op('comprar_terreno', '{"terreno": "leste"}') ->> 'motivo', 'terreno_ja_comprado', 'não compra o mesmo terreno duas vezes');
 	perform teste.igual(teste.op('colocar_terra', '{"x": 8, "y": 5}') ->> 'ok', 'true', 'dá para colocar terra no terreno novo');
-	perform teste.igual(teste.op('comprar_terreno', '{"terreno": "sul"}') ->> 'nivel', '4', 'a segunda expansão pede nível 4');
+	perform teste.igual(teste.op('comprar_terreno', '{"terreno": "sitio_leste"}') ->> 'nivel', '6', 'bloco do sítio pede nível 6');
 	perform teste.confere(not privado.terreno_encosta(array['leste'], 'oeste'), 'terreno que não divide um lado não encosta');
 	perform teste.confere(privado.terreno_encosta(array['inicial'], 'norte'), 'terreno que divide um lado encosta');
 
@@ -156,10 +157,10 @@ begin
 	r := teste.op('melhorar_deposito');
 	perform teste.igual(r ->> 'capacidade', '120', 'o nível 2 do depósito cabe 120');
 	f := teste.fazenda('ana');
-	perform teste.igual(f.moedas::text, '730', 'a melhoria custa 120');
+	perform teste.igual(f.moedas::text, '669', 'a melhoria custa 120');
 	perform teste.igual(f.deposito_nivel::text, '2', 'o depósito sobe de nível');
 	perform teste.igual(teste.op('colher', '{"x": 0, "y": 0}') ->> 'ok', 'true', 'com o depósito maior a colheita cabe');
-	update public.fazendas set deposito_nivel = 5 where jogador_id = teste.id('ana');
+	update public.fazendas set deposito_nivel = 10 where jogador_id = teste.id('ana');
 	perform teste.igual(teste.op('melhorar_deposito') ->> 'motivo', 'deposito_no_maximo', 'depósito no último nível não melhora');
 	update public.fazendas set deposito_nivel = 2, moedas = 0 where jogador_id = teste.id('ana');
 	perform teste.igual(teste.op('melhorar_deposito') ->> 'falta', '320', 'sem moedas o depósito não melhora');

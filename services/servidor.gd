@@ -22,6 +22,12 @@ func chamar(_funcao: String, _parametros: Dictionary = {}) -> Dictionary:
 	return {"ok": false, "erro": "sem_servidor"}
 
 
+## Chama uma função de borda (supabase/functions), com a sessão do jogador.
+## Usada pelos pagamentos. Devolve o mesmo formato de `chamar`.
+func chamar_funcao(_nome: String, _corpo: Dictionary = {}) -> Dictionary:
+	return {"ok": false, "erro": "sem_servidor"}
+
+
 # --- Conta ---
 # Todas são corrotinas e devolvem {"ok": true, ...} ou {"ok": false, "erro":
 # <código curto>}. "Vincular" liga um e-mail ou o Google à conta atual, sem

@@ -21,6 +21,16 @@ signal pediu_camera(acao: String)
 signal respondeu_confirmacao(aceitou: bool)
 signal pediu_amigos
 signal pediu_voltar_da_visita
+signal pediu_missoes
+signal pediu_roleta
+signal pediu_rankings
+signal pediu_season
+signal pediu_gemas
+signal pediu_opcoes
+## Modo de edição (objeto na mão ou compra de casa): girar, guardar e sair.
+signal pediu_girar
+signal pediu_guardar
+signal pediu_sair_da_edicao
 
 const COR_FEITO := Color("3f8a24")
 ## Distância, em pixels, a partir da qual o aperto na semente vira arrasto.
@@ -53,6 +63,13 @@ const CAMERA: Array[Array] = [
 var loja: LojaFeirinha
 var deposito: JanelaDeposito
 var amigos: JanelaAmigos
+var missoes: JanelaMissoes
+var roleta: JanelaRoleta
+var rankings: JanelaRankings
+var season: JanelaSeason
+var premium: LojaPremium
+var opcoes: JanelaOpcoes
+var tutorial: PainelDoTutorial
 
 var _raiz: Control
 var _rotulo_moedas: Label
@@ -79,6 +96,18 @@ var _botao_dos_amigos: BotaoDeIcone
 var _selo_dos_amigos: PanelContainer
 var _rotulo_do_selo_dos_amigos: Label
 var _barra_de_ferramentas: HBoxContainer
+var _botao_das_missoes: BotaoDeIcone
+var _botao_das_gemas: BotaoDeIcone
+var _atalhos: VBoxContainer
+var _selo_da_season: PanelContainer
+var _rotulo_do_selo_da_season: Label
+var _selo_das_missoes: PanelContainer
+var _rotulo_do_selo_das_missoes: Label
+var _faixa_da_edicao: PanelContainer
+var _rotulo_da_edicao: Label
+var _botao_girar: Button
+var _botao_guardar: Button
+var _em_edicao := false
 var _faixa_da_visita: PanelContainer
 var _rotulo_da_visita: Label
 var _em_visita := false
@@ -107,6 +136,7 @@ var _seta_do_balao: Polygon2D
 var _texto_do_balao := ""
 var _tempo := 0.0
 var _celebracao: Control
+var _botao_das_opcoes: BotaoDeIcone
 
 
 func _init() -> void:
@@ -126,6 +156,7 @@ func _init() -> void:
 	_montar_recursos()
 	_montar_camera()
 	_montar_ferramentas()
+	_montar_atalhos()
 
 	_efeitos = Control.new()
 	_efeitos.name = "Efeitos"
@@ -148,7 +179,35 @@ func _init() -> void:
 	_raiz.add_child(amigos)
 	amigos.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+	missoes = JanelaMissoes.new()
+	missoes.name = "Missoes"
+	_raiz.add_child(missoes)
+	missoes.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	roleta = JanelaRoleta.new()
+	roleta.name = "Roleta"
+	rankings = JanelaRankings.new()
+	rankings.name = "Rankings"
+	season = JanelaSeason.new()
+	season.name = "Season"
+	premium = LojaPremium.new()
+	premium.name = "Premium"
+	opcoes = JanelaOpcoes.new()
+	opcoes.name = "Opcoes"
+	for janela: Control in [roleta, rankings, season, premium, opcoes]:
+		_raiz.add_child(janela)
+		janela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Som de abrir e fechar em todas as janelas.
+	for janela: Control in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes]:
+		janela.visibility_changed.connect(func() -> void: Som.tocar("abrir" if janela.visible else "fechar"))
+
+	tutorial = PainelDoTutorial.new()
+	tutorial.name = "Tutorial"
+	_raiz.add_child(tutorial)
+	_raiz.move_child(tutorial, _efeitos.get_index())
+
 	_montar_faixa_da_visita()
+	_montar_faixa_da_edicao()
 	_montar_figura_no_ar()
 	_montar_confirmacao()
 	_montar_aviso()
@@ -201,7 +260,7 @@ func definir_colher_tudo(maduros: int) -> void:
 	if _em_visita:
 		_botao_colher_tudo.visible = false
 		return
-	_botao_colher_tudo.visible = maduros > 1
+	_botao_colher_tudo.visible = maduros > 1 and not _em_edicao
 	_botao_colher_tudo.text = Textos.t("ferramentas.colher_tudo_contagem", maduros)
 
 
@@ -211,9 +270,9 @@ func definir_ferramenta(nome: String, dica: String = "") -> void:
 		var botao: BotaoDeIcone = _botoes_de_ferramenta[chave]
 		botao.ativo = chave == nome
 	_rotulo_da_dica.text = dica
-	_dica.visible = dica != ""
+	_dica.visible = dica != "" and not _em_edicao
 	_ferramenta_atual = nome
-	_seletor.visible = nome == "plantar" and _culturas.size() > 1 and not _em_visita
+	_seletor.visible = nome == "plantar" and _culturas.size() > 1 and not _em_visita and not _em_edicao
 
 
 ## Texto curto sobre a conexão com o servidor, ao lado dos recursos. Vazio
@@ -234,6 +293,60 @@ func definir_novidades(quantas: int) -> void:
 	_selo_dos_amigos.visible = quantas > 0
 
 
+## Mostra ou esconde o que só existe com servidor na Fase 3: os atalhos da
+## roleta, dos rankings e da Season, e o "+" das Gemas.
+func definir_premium_visivel(visivel: bool) -> void:
+	_atalhos.visible = visivel
+	_botao_das_gemas.visible = visivel
+
+
+func premium_visivel() -> bool:
+	return _atalhos.visible
+
+
+## Número no canto do botão Season: recompensas do passe e missões prontas.
+func definir_selo_da_season(quantas: int) -> void:
+	_rotulo_do_selo_da_season.text = str(quantas)
+	_selo_da_season.visible = quantas > 0
+
+
+func selo_da_season() -> int:
+	return int(_rotulo_do_selo_da_season.text) if _selo_da_season.visible else 0
+
+
+## Número no canto do botão Missões: recompensas prontas para resgatar.
+func definir_recompensas(quantas: int) -> void:
+	_rotulo_do_selo_das_missoes.text = str(quantas)
+	_selo_das_missoes.visible = quantas > 0
+
+
+func recompensas_mostradas() -> int:
+	return int(_rotulo_do_selo_das_missoes.text) if _selo_das_missoes.visible else 0
+
+
+## Modo de edição: some a barra de ferramentas e aparece a faixa com o que
+## fazer e os botões Girar, Guardar e Cancelar. Texto vazio sai do modo.
+func definir_edicao(texto: String, pode_girar: bool = false, pode_guardar: bool = false) -> void:
+	_em_edicao = texto != ""
+	_rotulo_da_edicao.text = texto
+	_faixa_da_edicao.visible = _em_edicao and not _em_visita
+	_botao_girar.visible = pode_girar
+	_botao_guardar.visible = pode_guardar
+	_barra_de_ferramentas.visible = not _em_visita and not _em_edicao
+	if _em_edicao:
+		_seletor.visible = false
+		_botao_colher_tudo.visible = false
+		_dica.visible = false
+
+
+func em_edicao() -> bool:
+	return _em_edicao
+
+
+func texto_da_edicao() -> String:
+	return _rotulo_da_edicao.text if _em_edicao else ""
+
+
 func novidades_mostradas() -> int:
 	return int(_rotulo_do_selo_dos_amigos.text) if _selo_dos_amigos.visible else 0
 
@@ -244,8 +357,9 @@ func definir_visita(texto: String) -> void:
 	_em_visita = texto != ""
 	_rotulo_da_visita.text = texto
 	_faixa_da_visita.visible = _em_visita
-	_barra_de_ferramentas.visible = not _em_visita
+	_barra_de_ferramentas.visible = not _em_visita and not _em_edicao
 	if _em_visita:
+		_faixa_da_edicao.visible = false
 		_seletor.visible = false
 		_botao_colher_tudo.visible = false
 		_dica.visible = false
@@ -315,7 +429,8 @@ func responder_confirmacao(aceitou: bool) -> void:
 
 ## Verdadeiro enquanto a loja, o depósito ou a confirmação cobrem o jogo.
 func tem_janela_aberta() -> bool:
-	return loja.aberta() or deposito.aberta() or amigos.aberta() or _confirmacao.visible
+	return loja.aberta() or deposito.aberta() or amigos.aberta() or missoes.aberta() or _confirmacao.visible \
+			or roleta.aberta() or rankings.aberta() or season.aberta() or premium.aberta() or opcoes.aberta()
 
 
 ## Desenha um cursor na tela, para a gravação da demonstração, que não tem mouse.
@@ -380,6 +495,15 @@ func _montar_recursos() -> void:
 	_rotulo_moedas = _criar_recurso(linha, "moeda", Textos.t("comum.moedinhas"))
 	_pilula_de_moedas = _rotulo_moedas.get_parent().get_parent()
 	_rotulo_gemas = _criar_recurso(linha, "gema", Textos.t("comum.gemas"))
+	# O "+" ao lado das Gemas abre a loja de Gemas. Só aparece com servidor.
+	_botao_das_gemas = BotaoDeIcone.new("mais", "", 36.0, 20.0)
+	_botao_das_gemas.name = "BotaoDasGemas"
+	_botao_das_gemas.tooltip_text = Textos.t("hud.gemas_dica")
+	_botao_das_gemas.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_botao_das_gemas.visible = false
+	_botao_das_gemas.pressed.connect(func() -> void: pediu_gemas.emit())
+	(_rotulo_gemas.get_parent() as Control).add_child(_botao_das_gemas)
+	(_rotulo_gemas.get_parent() as Control).mouse_filter = Control.MOUSE_FILTER_PASS
 
 	# Aviso de conexão: só aparece quando há algo a dizer (sem rede, enviando).
 	_pilula_da_conexao = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CREME, 18, 3), 14.0, 6.0))
@@ -390,6 +514,37 @@ func _montar_recursos() -> void:
 	linha.add_child(_pilula_da_conexao)
 	_rotulo_da_conexao = Estilo.rotulo("", 14, Estilo.MARROM, true)
 	_pilula_da_conexao.add_child(_rotulo_da_conexao)
+
+
+## Os atalhos da Fase 3, no alto à direita: roleta, rankings e Season. Só
+## aparecem quando o jogo está ligado ao servidor.
+func _montar_atalhos() -> void:
+	_atalhos = VBoxContainer.new()
+	_atalhos.name = "Atalhos"
+	_atalhos.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_atalhos.add_theme_constant_override("separation", 8)
+	_atalhos.visible = false
+	_raiz.add_child(_atalhos)
+	_atalhos.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_atalhos.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+	for item: Array in [
+		["roleta", "ferramentas.roleta", pediu_roleta, "BotaoDaRoleta"],
+		["trofeu", "ferramentas.rankings", pediu_rankings, "BotaoDosRankings"],
+		["passe", "ferramentas.season", pediu_season, "BotaoDaSeason"],
+	]:
+		var botao := BotaoDeIcone.new(String(item[0]), Textos.t(String(item[1])), 68.0, 36.0)
+		botao.name = String(item[3])
+		var sinal: Signal = item[2]
+		botao.pressed.connect(func() -> void: sinal.emit())
+		_atalhos.add_child(botao)
+		if String(item[0]) == "passe":
+			_selo_da_season = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CORAL, 11), 7.0, 1.0))
+			_selo_da_season.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_selo_da_season.visible = false
+			botao.add_child(_selo_da_season)
+			_selo_da_season.position = Vector2(-8.0, -6.0)
+			_rotulo_do_selo_da_season = Estilo.rotulo("", 13, Color.WHITE, true)
+			_selo_da_season.add_child(_rotulo_do_selo_da_season)
 
 
 func _definir_moedas_mostradas(valor: int) -> void:
@@ -435,6 +590,13 @@ func _montar_camera() -> void:
 		botao.tooltip_text = Textos.t(String(item[2]))
 		botao.pressed.connect(func() -> void: pediu_camera.emit(acao))
 		grade.add_child(botao)
+	# Opções (som e tutorial) no fim da grade da câmera, sempre à mão.
+	var botao_das_opcoes := BotaoDeIcone.new("opcoes", "", 48.0, 30.0)
+	botao_das_opcoes.name = "BotaoDasOpcoes"
+	botao_das_opcoes.tooltip_text = Textos.t("opcoes.titulo")
+	botao_das_opcoes.pressed.connect(func() -> void: pediu_opcoes.emit())
+	grade.add_child(botao_das_opcoes)
+	_botao_das_opcoes = botao_das_opcoes
 
 
 func _montar_ferramentas() -> void:
@@ -502,6 +664,18 @@ func _montar_ferramentas() -> void:
 	_botao_da_loja.name = "BotaoDaLoja"
 	_botao_da_loja.pressed.connect(func() -> void: pediu_loja.emit())
 	barra.add_child(_botao_da_loja)
+
+	_botao_das_missoes = BotaoDeIcone.new("estrela", Textos.t("ferramentas.missoes"), 76.0, 42.0)
+	_botao_das_missoes.name = "BotaoDasMissoes"
+	_botao_das_missoes.pressed.connect(func() -> void: pediu_missoes.emit())
+	barra.add_child(_botao_das_missoes)
+	_selo_das_missoes = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CORAL, 11), 7.0, 1.0))
+	_selo_das_missoes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_selo_das_missoes.visible = false
+	_botao_das_missoes.add_child(_selo_das_missoes)
+	_selo_das_missoes.position = Vector2(50.0, -6.0)
+	_rotulo_do_selo_das_missoes = Estilo.rotulo("", 13, Color.WHITE, true)
+	_selo_das_missoes.add_child(_rotulo_do_selo_das_missoes)
 
 	# Amigos: só aparece quando o jogo está ligado ao servidor.
 	_botao_dos_amigos = BotaoDeIcone.new("amigos", Textos.t("ferramentas.amigos"), 76.0, 42.0)
@@ -615,6 +789,36 @@ func _montar_faixa_da_visita() -> void:
 	linha.add_child(voltar)
 
 
+func _montar_faixa_da_edicao() -> void:
+	_faixa_da_edicao = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CREME, 22, 4), 18.0, 8.0))
+	_faixa_da_edicao.name = "FaixaDaEdicao"
+	_faixa_da_edicao.visible = false
+	_raiz.add_child(_faixa_da_edicao)
+	_faixa_da_edicao.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_faixa_da_edicao.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_faixa_da_edicao.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 16)
+	var linha := HBoxContainer.new()
+	linha.add_theme_constant_override("separation", 12)
+	_faixa_da_edicao.add_child(linha)
+	linha.add_child(Estilo.imagem(Estilo.icone("mover"), 40.0))
+	_rotulo_da_edicao = Estilo.rotulo("", 17, Estilo.MARROM_ESCURO, true)
+	linha.add_child(_rotulo_da_edicao)
+	_botao_girar = Estilo.botao_de_texto(Textos.t("edicao.girar"), Estilo.SOL, Estilo.SOL_ESCURO, Estilo.MARROM_ESCURO)
+	_botao_girar.name = "Girar"
+	_botao_girar.tooltip_text = Textos.t("edicao.girar_dica")
+	_botao_girar.pressed.connect(func() -> void: pediu_girar.emit())
+	linha.add_child(_botao_girar)
+	_botao_guardar = Estilo.botao_de_texto(Textos.t("edicao.guardar"), Estilo.CREME_ESCURO, Estilo.AREIA, Estilo.MARROM_ESCURO)
+	_botao_guardar.name = "Guardar"
+	_botao_guardar.tooltip_text = Textos.t("edicao.guardar_dica")
+	_botao_guardar.pressed.connect(func() -> void: pediu_guardar.emit())
+	linha.add_child(_botao_guardar)
+	var sair := Estilo.botao_de_texto(Textos.t("edicao.sair"), Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE)
+	sair.name = "Sair"
+	sair.pressed.connect(func() -> void: pediu_sair_da_edicao.emit())
+	linha.add_child(sair)
+
+
 func _montar_aviso() -> void:
 	_aviso = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CREME, 20, 4), 22.0, 10.0))
 	_aviso.name = "Aviso"
@@ -694,14 +898,30 @@ func mostrar_dica(texto: String, ponto: Vector2) -> void:
 	_balao.size = _balao.get_combined_minimum_size()
 	var balanco := sin(_tempo * 3.2) * 4.0
 	var topo := ponto.y - _balao.size.y - 18.0 + balanco
+	# Sem espaço acima (um botão do alto da tela): o balão vai embaixo, com a
+	# seta para cima.
+	var embaixo := topo < 8.0
+	if embaixo:
+		topo = ponto.y + 18.0 - balanco
 	var esquerda := clampf(ponto.x - _balao.size.x * 0.5, 8.0, maxf(8.0, _raiz.size.x - _balao.size.x - 8.0))
 	_balao.position = Vector2(esquerda, maxf(8.0, topo))
-	_seta_do_balao.position = Vector2(clampf(ponto.x - esquerda, 18.0, _balao.size.x - 18.0), _balao.size.y - 2.0)
+	var x_da_seta := clampf(ponto.x - esquerda, 18.0, _balao.size.x - 18.0)
+	if embaixo:
+		_seta_do_balao.polygon = PackedVector2Array([Vector2(-11.0, 0.0), Vector2(11.0, 0.0), Vector2(0.0, -13.0)])
+		_seta_do_balao.position = Vector2(x_da_seta, 2.0)
+	else:
+		_seta_do_balao.polygon = PackedVector2Array([Vector2(-11.0, 0.0), Vector2(11.0, 0.0), Vector2(0.0, 13.0)])
+		_seta_do_balao.position = Vector2(x_da_seta, _balao.size.y - 2.0)
 
 
 func esconder_dica() -> void:
 	_balao.visible = false
 	_texto_do_balao = ""
+
+
+## Texto do balão da dica, ou vazio se ele está escondido.
+func texto_da_dica() -> String:
+	return _texto_do_balao if _balao.visible else ""
 
 
 ## Ponto do alto de um botão da barra, para a dica apontar para ele. `nome` é
@@ -720,10 +940,16 @@ func _botao(nome: String) -> Control:
 			return _botao_do_deposito
 		"loja":
 			return _botao_da_loja
+		"missoes":
+			return _botao_das_missoes
 		"moedas":
 			return _pilula_de_moedas
 		"colher_tudo":
 			return _botao_colher_tudo
+		"opcoes":
+			return _botao_das_opcoes
+		"roleta", "rankings", "season":
+			return _atalhos.get_node_or_null({"roleta": "BotaoDaRoleta", "rankings": "BotaoDosRankings", "season": "BotaoDaSeason"}[nome]) as Control
 	return _botoes_de_ferramenta.get(nome)
 
 

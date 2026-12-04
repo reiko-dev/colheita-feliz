@@ -1,0 +1,325 @@
+{
+	"gemas": {
+		"ao_vender": {
+			"chance_pct": 10,
+			"quantidade": 1,
+			"valor_minimo_da_venda": 200,
+			"maximo_por_dia": 1
+		}
+	},
+	"anuncios": {
+		"aceita_confirmacao_do_cliente": true,
+		"provedores": {
+			"web": "simulado",
+			"android": "simulado",
+			"ios": "simulado"
+		},
+		"admob": {
+			"unidade_android": "",
+			"unidade_ios": ""
+		},
+		"duracao_do_simulado_s": 5,
+		"validade_do_pedido_s": 900,
+		"roleta": {
+			"gratis_por_dia": 1,
+			"por_dia": 100,
+			"por_hora": 10,
+			"intervalo_s": 30,
+			"minimo_assistido_s": 4,
+			"premios": [
+				{
+					"id": "moedas_30",
+					"nome": "30 Moedinhas",
+					"peso": 26,
+					"itens": {
+						"moedas": 30
+					}
+				},
+				{
+					"id": "gema_1",
+					"nome": "1 Gema",
+					"peso": 12,
+					"itens": {
+						"gemas": 1
+					}
+				},
+				{
+					"id": "semente_1",
+					"nome": "1 semente",
+					"peso": 20,
+					"itens": {
+						"sementes_da_melhor": 1
+					}
+				},
+				{
+					"id": "moedas_80",
+					"nome": "80 Moedinhas",
+					"peso": 18,
+					"itens": {
+						"moedas": 80
+					}
+				},
+				{
+					"id": "sementes_3",
+					"nome": "3 sementes",
+					"peso": 8,
+					"itens": {
+						"sementes_da_melhor": 3
+					}
+				},
+				{
+					"id": "xp_10",
+					"nome": "10 XP",
+					"peso": 8,
+					"itens": {
+						"xp": 10
+					}
+				},
+				{
+					"id": "moedas_200",
+					"nome": "200 Moedinhas",
+					"peso": 6,
+					"itens": {
+						"moedas": 200
+					}
+				},
+				{
+					"id": "gemas_3",
+					"nome": "3 Gemas",
+					"peso": 2,
+					"itens": {
+						"gemas": 3
+					}
+				}
+			]
+		}
+	},
+	"roleta_gemas": {
+		"ligada": true,
+		"gratis_por_dia": 1,
+		"custos": [
+			5,
+			5,
+			5,
+			7,
+			10,
+			25,
+			50
+		],
+		"crescimento_depois_pct": 100,
+		"custo_maximo": 5000,
+		"premios": [
+			{
+				"id": "moedas_1000",
+				"nome": "1.000 Moedinhas",
+				"peso": 22,
+				"itens": {
+					"moedas": 1000
+				}
+			},
+			{
+				"id": "gemas_3",
+				"nome": "3 Gemas",
+				"peso": 14,
+				"itens": {
+					"gemas": 3
+				}
+			},
+			{
+				"id": "sementes_10",
+				"nome": "10 sementes",
+				"peso": 26,
+				"itens": {
+					"sementes_da_melhor": 10
+				}
+			},
+			{
+				"id": "sementes_30",
+				"nome": "30 sementes",
+				"peso": 15,
+				"itens": {
+					"sementes_da_melhor": 30
+				}
+			},
+			{
+				"id": "gemas_10",
+				"nome": "10 Gemas",
+				"peso": 4,
+				"itens": {
+					"gemas": 10
+				}
+			},
+			{
+				"id": "xp_150",
+				"nome": "150 XP",
+				"peso": 13,
+				"itens": {
+					"xp": 150
+				}
+			},
+			{
+				"id": "sementes_100",
+				"nome": "100 sementes",
+				"peso": 5,
+				"itens": {
+					"sementes_da_melhor": 100
+				}
+			},
+			{
+				"id": "gemas_50",
+				"nome": "50 Gemas",
+				"peso": 1,
+				"itens": {
+					"gemas": 50
+				}
+			}
+		]
+	},
+	"pagamentos": {
+		"moeda": "brl",
+		"simulado": true,
+		"canais": {
+			"web": "stripe",
+			"android": "google_play",
+			"ios": ""
+		},
+		"pacotes": {
+			"gemas_p": {
+				"nome": "Punhado de Gemas",
+				"gemas": 80,
+				"preco_centavos": 490,
+				"ordem": 1
+			},
+			"gemas_m": {
+				"nome": "Saco de Gemas",
+				"gemas": 250,
+				"preco_centavos": 1290,
+				"ordem": 2
+			},
+			"gemas_g": {
+				"nome": "Baú de Gemas",
+				"gemas": 700,
+				"preco_centavos": 2990,
+				"ordem": 3
+			},
+			"boas_vindas": {
+				"nome": "Oferta de boas-vindas",
+				"gemas": 150,
+				"preco_centavos": 490,
+				"ordem": 0,
+				"oferta": true,
+				"uma_vez": true,
+				"ate": 0
+			}
+		}
+	},
+	"assinaturas": {
+		"periodos": {
+			"mensal": {
+				"nome": "Mensal",
+				"meses": 1
+			},
+			"semestral": {
+				"nome": "Semestral",
+				"meses": 6
+			},
+			"anual": {
+				"nome": "Anual",
+				"meses": 12
+			}
+		},
+		"tolerancia_s": 3600,
+		"planos": {
+			"prata": {
+				"nome": "Prata",
+				"ordem": 1,
+				"bonus": {
+					"deposito_pct": 10,
+					"xp_pct": 5
+				},
+				"diaria": {
+					"moedas": 200,
+					"gemas": 5,
+					"sementes_da_melhor": 5
+				},
+				"precos_centavos": {
+					"mensal": 990,
+					"semestral": 4990,
+					"anual": 8990
+				}
+			},
+			"ouro": {
+				"nome": "Ouro",
+				"ordem": 2,
+				"titulo": "Agricultor de Ouro",
+				"bonus": {
+					"deposito_pct": 20,
+					"xp_pct": 5,
+					"producao_velocidade_pct": 10
+				},
+				"diaria": {
+					"moedas": 500,
+					"gemas": 10,
+					"sementes_da_melhor": 10
+				},
+				"precos_centavos": {
+					"mensal": 1990,
+					"semestral": 9990,
+					"anual": 17990
+				}
+			},
+			"platina": {
+				"nome": "Platina",
+				"ordem": 3,
+				"titulo": "Agricultor de Platina",
+				"bonus": {
+					"deposito_pct": 35,
+					"xp_pct": 10,
+					"producao_velocidade_pct": 15,
+					"colheita_pct": 10
+				},
+				"diaria": {
+					"moedas": 1000,
+					"gemas": 18,
+					"sementes_da_melhor": 20
+				},
+				"precos_centavos": {
+					"mensal": 3490,
+					"semestral": 17490,
+					"anual": 29990
+				}
+			}
+		}
+	},
+	"rankings": {
+		"tamanho_da_pagina": 50,
+		"metricas": {
+			"nivel": {
+				"nome": "Nível",
+				"periodos": [
+					"geral"
+				]
+			},
+			"fortuna": {
+				"nome": "Fortuna",
+				"periodos": [
+					"geral",
+					"semana",
+					"season"
+				]
+			},
+			"tiles": {
+				"nome": "Tiles",
+				"periodos": [
+					"geral"
+				]
+			},
+			"season": {
+				"nome": "Season",
+				"periodos": [
+					"season"
+				]
+			}
+		}
+	}
+}
