@@ -55,6 +55,8 @@ Meta: 40 MB. Medido em 2026-12-03, export Web de release do Godot 4.7.2, sem thr
 
 O que o navegador baixa, com gzip, fica em 17 MB, dentro da meta. Sem compressão a pasta passa de 40 MB, e só o motor já ocupa 39,5 MB. Por isso o servidor que hospedar o jogo precisa entregar `.wasm` e `.pck` com gzip ou brotli. O CI confere o tamanho com gzip.
 
+Com a Fase 2 e os 18 modelos novos do Tripo (2026-12-04), o `index.pck` passou de 8,5 MB para 12,1 MB (11,9 MB com gzip), o que leva o total com gzip para perto de 22 MB. Medido no contêiner com `--export-pack`; o número do build inteiro é o que o CI imprime.
+
 - As 28 texturas dos modelos são importadas com no máximo 1024 px e WebP com perda, qualidade 0,8 (`process/size_limit=1024` e `compress/mode=1` nos `.import`). Com os 2048 px originais e sem perda, o build passava de 70 MB com gzip.
 - Para baixar mais: compilar um template de export sem os módulos que o jogo não usa (física 3D avançada, navegação, XR) e reduzir as texturas para 512 px.
 
