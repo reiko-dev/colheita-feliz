@@ -30,6 +30,27 @@ static func t(chave: String, valores: Variant = null) -> String:
 
 
 ## Verdadeiro se a chave existe e é um texto.
+## Número para o saldo do HUD, curto o bastante para a pílula: "12.345",
+## "999.999", "1,25 mi", "3.400 mi".
+static func numero_curto(valor: int) -> String:
+	if absi(valor) < 1000000:
+		return _com_pontos(valor)
+	var milhoes := float(valor) / 1000000.0
+	if absf(milhoes) >= 100.0:
+		return _com_pontos(int(milhoes)) + " mi"
+	return ("%.2f" % (floorf(milhoes * 100.0) / 100.0)).replace(".", ",") + " mi"
+
+
+static func _com_pontos(valor: int) -> String:
+	var digitos := str(absi(valor))
+	var partes: PackedStringArray = []
+	while digitos.length() > 3:
+		partes.insert(0, digitos.substr(digitos.length() - 3))
+		digitos = digitos.substr(0, digitos.length() - 3)
+	partes.insert(0, digitos)
+	return ("-" if valor < 0 else "") + ".".join(partes)
+
+
 static func tem(chave: String) -> bool:
 	return typeof(_buscar(chave)) == TYPE_STRING
 
