@@ -190,8 +190,14 @@ func _testar_exclusao_da_conta() -> void:
 	_conferir(janela.find_child("Privacidade", true, false) != null, "a janela tem o link da política de privacidade")
 	_conferir(janela.find_child("Termos", true, false) != null, "a janela tem o link dos termos de uso")
 
+	# Os três documentos têm endereço https publicado em data/legal.json.
+	var legal: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/legal.json"))
+	for qual in ["privacidade", "termos", "excluir_conta"]:
+		var url := String(legal.get(qual, "")) if legal is Dictionary else ""
+		_conferir(url.begins_with("https://"), "data/legal.json tem o endereço https de %s" % qual)
+
 	# Documento sem endereço publicado: avisa em vez de abrir.
-	_cena.call("_ao_pedir_documento", "privacidade")
+	_cena.call("_ao_pedir_documento", "documento_sem_endereco")
 	_conferir(janela.mensagem() == Textos.t("conta.documento_indisponivel"), "sem endereço, o link avisa que ainda não está publicado")
 
 	# Desistir na confirmação não apaga nada.
