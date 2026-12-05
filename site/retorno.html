@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voltar para o jogo | Colheita Feliz</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<main>
+<header class="topo"><a href="./">🌽 Colheita Feliz</a></header>
+
+<h1 id="titulo">Só um instante...</h1>
+<p id="texto" role="status">Avisando o jogo que você entrou com o Google.</p>
+<button id="de-novo" hidden>Tentar de novo</button>
+</main>
+
+<script>
+// Para onde o Google devolve quem entrou pelo jogo no celular. O jogo não
+// recebe este endereço: a página guarda o código no servidor e o jogo, que
+// ficou esperando, vai buscar. O código sozinho não abre conta nenhuma: a
+// troca exige um segredo que nunca saiu do aparelho.
+//
+// Mesmo projeto e mesma chave pública do jogo (data/servidor.json).
+const SUPABASE_URL = "https://focypuzjpbllvdkmxndj.supabase.co";
+const CHAVE_PUBLICA = "sb_publishable_GinNYL__iilR6T0ZMQaAcA_d8NVgtyN";
+
+const $ = (id) => document.getElementById(id);
+
+function mostrar(titulo, texto, comBotao = false) {
+	$("titulo").textContent = titulo;
+	$("texto").textContent = texto;
+	$("de-novo").hidden = !comBotao;
+}
+
+const consulta = new URLSearchParams(location.search);
+const fim = new URLSearchParams(location.hash.slice(1));
+const estado = consulta.get("e") || "";
+const codigo = consulta.get("code") || "";
+const recusa = consulta.get("error_code") || consulta.get("error") || fim.get("error_code") || fim.get("error") || "";
+const vinculo = consulta.get("v") === "1";
+
+// Nada do que o Google mandou fica no endereço nem no histórico.
+history.replaceState(null, "", location.pathname);
+
+async function guardar() {
+	const erro = codigo ? "" : (recusa.toLowerCase().replace(/[^a-z0-9_]/g, "_").slice(0, 64) || "outro");
+	mostrar("Só um instante...", "Avisando o jogo que você entrou com o Google.");
+	let certo = false;
+	try {
+		const resposta = await fetch(SUPABASE_URL + "/rest/v1/rpc/guardar_retorno_do_login", {
+			method: "POST",
+			headers: { apikey: CHAVE_PUBLICA, "Content-Type": "application/json" },
+			body: JSON.stringify({ p_estado: estado, p_codigo: codigo, p_erro: erro }),
+		});
+		const dados = await resposta.json();
+		certo = resposta.status === 200 && dados && dados.ok === true;
+	} catch (_) { /* sem conexão */ }
+	if (!certo) {
+		return mostrar("Não deu para avisar o jogo", "Confira a internet e tente de novo. Se continuar, volte ao jogo e recomece a entrada.", true);
+	}
+	if (codigo) {
+		mostrar("Tudo certo!", "Pode fechar esta aba e voltar para o jogo. Ele termina de entrar sozinho.");
+	} else {
+		mostrar("O Google não concluiu a entrada", "Volte ao jogo e tente de novo.");
+	}
+}
+
+$("de-novo").onclick = guardar;
+
+if (vinculo) {
+	// Vínculo do Google à conta do aparelho: o servidor já fez tudo, e o jogo
+	// confere sozinho. Não há nada para guardar.
+	if (recusa) {
+		mostrar("O Google não concluiu o vínculo", "Volte ao jogo e tente de novo. Se esse Google já tem outra fazenda, use \"Já tenho conta\" no jogo.");
+	} else {
+		mostrar("Tudo certo!", "Pode fechar esta aba e voltar para o jogo.");
+	}
+} else if (/^[A-Za-z0-9]{32,128}$/.test(estado) && (codigo || recusa)) {
+	guardar();
+} else {
+	mostrar("Nada para fazer aqui", "Esta página só funciona quando você chega nela pelo jogo. Volte ao jogo e toque em Conta.");
+}
+</script>
+</body>
+</html>

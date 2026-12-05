@@ -29,7 +29,14 @@ A janela Amigos ficou só com apelido, código e amigos.
 ## Entrar: e-mail com código e Google
 
 - Não existe senha. O e-mail recebe um código de 6 números (`POST /auth/v1/otp`, depois `POST /auth/v1/verify`). Pedir outro código só depois de 60 segundos (`JanelaConta.ESPERA_DO_REENVIO_S`).
-- Google: PKCE. No computador o retorno é `http://127.0.0.1:53682/`; na Web, a própria página do jogo. No celular, entrar com Google em conta existente ainda não funciona (ver `PENDENCIAS.md`).
+- Google: PKCE. No computador o retorno é `http://127.0.0.1:53682/`; na Web, a própria página do jogo. No celular (Android e iOS), o retorno é a página `site/retorno.html` (ver abaixo).
+- Google no celular. O Godot não recebe o endereço de volta do navegador sem plugin nativo, então o caminho passa pelo servidor:
+  1. O jogo sorteia um segredo PKCE e um `estado` de 48 letras e abre o navegador com `redirect_to = <pagina_de_retorno>?e=<estado>` (`data/servidor.json`, chave `pagina_de_retorno`).
+  2. O Google devolve o navegador para `site/retorno.html` com `?code=`. A página chama `guardar_retorno_do_login(estado, código)` e apaga o código do endereço.
+  3. O jogo pergunta `buscar_retorno_do_login(estado)` a cada 2 s, por até 3 minutos, e mais uma vez ao voltar do segundo plano. Quando o código chega, troca pela sessão com o segredo.
+  - Por que é seguro: o código não abre sessão sem o segredo PKCE, que nunca sai do aparelho; o servidor guarda só o resumo (SHA-256) do estado; cada retorno é entregue uma vez e vence em 10 minutos; a tabela tem teto de 5.000 linhas. As duas funções são as únicas de `public` que o papel `anon` executa (migração `20261205010000_retorno_do_login.sql`, teste `supabase/tests/10_retorno_do_login.sql`).
+  - Vínculo ("Salvar com Google") pelo celular: o servidor faz o vínculo sozinho; o navegador volta para a mesma página com `?v=1`, que só diz para voltar ao jogo, e o jogo confere a conta.
+  - A página precisa estar na lista de Redirect URLs do Auth (a prévia já aceita `https://colheita.kepzen.com/**`). Em outro domínio: trocar `pagina_de_retorno` (ou a variável `PAGINA_DE_RETORNO` do build), a URL e a chave no topo de `site/retorno.html`, e a lista do Auth.
 - iOS: a App Store exige oferecer o login da Apple em apps que têm login do Google. Entra quando houver export para iOS.
 
 ## E-mail do código
@@ -55,5 +62,7 @@ Teste de entrega (ainda não feito): pedir o código, receber em Gmail e Outlook
 ```
 xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 -s tests/cena_conta.gd -- --fotos=<pasta>
 ```
+
+`tests/retorno_do_google.gd` cobre o caminho do celular com respostas roteirizadas (26 verificações).
 
 O que depende do Supabase real (Google, e-mail, logout) precisa de um teste à parte, fora do ambiente de nuvem.

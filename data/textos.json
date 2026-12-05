@@ -428,6 +428,7 @@
 			"google_sem_resposta": "O Google não respondeu a tempo. Tente de novo.",
 			"google_em_andamento": "Já há uma entrada com Google em andamento.",
 			"google_so_no_computador": "Por enquanto, entrar com Google só funciona no computador e na Web. No celular, use o e-mail.",
+			"access_denied": "O Google não concluiu a entrada. Tente de novo.",
 			"cancelado": "",
 			"saindo_para_o_google": "Abrindo o Google...",
 			"outro": "Não deu certo. Tente de novo.",

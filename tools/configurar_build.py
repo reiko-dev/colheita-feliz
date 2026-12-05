@@ -5,6 +5,8 @@
   SUPABASE_URL e SUPABASE_CHAVE_PUBLICA. Sem elas, dev mantém o arquivo do
   repositório e produção para com erro (nunca publicar produção apontando
   para o banco errado).
+  PAGINA_DE_RETORNO (opcional) troca a página para onde o Google devolve quem
+  entra pelo celular; sem ela, fica a do repositório.
 - data/build.json: versão, commit e ambiente, que a telemetria manda junto
   com cada evento e erro. A versão vem da tag (v1.2.3 -> 1.2.3) ou, fora de
   tag, de application/config/version + "-dev.<commit curto>".
@@ -58,6 +60,17 @@ def main():
             print("ERRO: SUPABASE_CHAVE_PUBLICA parece uma chave secreta. O cliente só leva a chave pública.")
             return 1
         servidor = {"url": url, "chave_publica": chave}
+        # Página para onde o Google devolve quem entra pelo celular
+        # (site/retorno.html). Sem a variável, vale a do repositório.
+        retorno = os.environ.get("PAGINA_DE_RETORNO", "").strip()
+        if not retorno:
+            try:
+                atual = json.loads((RAIZ / "data/servidor.json").read_text(encoding="utf-8"))
+                retorno = str(atual.get("pagina_de_retorno", ""))
+            except (OSError, ValueError):
+                retorno = ""
+        if retorno:
+            servidor["pagina_de_retorno"] = retorno
         (RAIZ / "data/servidor.json").write_text(json.dumps(servidor, indent="\t") + "\n", encoding="utf-8")
         print(f"Servidor do ambiente {opcoes.ambiente}: {url}")
     elif opcoes.ambiente == "producao":
