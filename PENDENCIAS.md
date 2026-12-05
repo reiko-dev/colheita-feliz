@@ -29,16 +29,16 @@ Passo a passo completo em `docs/SIMULADO.md`, seção "Antes de lançar".
 
 ## 2. Supabase real (projeto `colheita-feliz`)
 
-O projeto real só tem as 5 migrações da fase 1B. Nada abaixo foi aplicado: tudo espera o ok do Vitor. Para quem já joga, os preços, tempos e níveis mudam quando a configuração nova entrar.
+Em 05/12/2026 o projeto real tem as 13 migrações do repositório aplicadas e conferidas (a última, `20261205010000_retorno_do_login`, rodada pelo Vitor no SQL Editor). A tabela fica como registro; migração nova continua esperando o ok do Vitor.
 
-| # | Migração | Origem |
+| # | Migração (todas aplicadas) | Origem |
 | --- | --- | --- |
-| 2.1 | `20261203230000_fase_2` e `20261203231449_config_do_jogo` | Fase 2. O script pronto para colar no SQL Editor foi entregue (`aplicar_fase_2.sql`, na pasta do projeto). O Vitor já deu o ok; falta colar e rodar. |
+| 2.1 | `20261203230000_fase_2` e `20261203231449_config_do_jogo` | Fase 2 |
 | 2.2 | `20261204010000_fase_3` e `20261204010001_config_do_jogo` | Fase 3 |
 | 2.3 | `20261204011028_config_do_jogo` | Balanceamento |
 | 2.4 | `20261204020000_exclusao_de_conta` | Requisitos legais |
 | 2.5 | `20261204020001_operacao` | Operação (renomeada de `20261204020000` ao juntar, porque a exclusão de conta já usava esse número) |
-| 2.6 | `20261205010000_retorno_do_login` | Google no celular (tabela nova e duas funções; não mexe em nada que já existe). Sem ela, entrar com Google pelo Android espera 3 minutos e desiste. |
+| 2.6 | `20261205010000_retorno_do_login` | Google no celular (tabela nova e duas funções) |
 
 Caminho recomendado: configurar o workflow **Publicar banco** (seção 4) e aplicar tudo de uma vez, na ordem dos nomes, com backup antes. Sem o workflow, o SQL Editor pede que o Vitor cole cada script.
 
@@ -57,8 +57,11 @@ Depois de aplicar:
 | 3.4 | **Modelos de e-mail em português** (`supabase/templates/`): colar os três no painel do Supabase, em Authentication > Emails (Magic Link, Confirm signup e Change Email Address). Ver `docs/CONTA.md`. | Vitor |
 | 3.5 | **Chave do Resend só para o jogo** no SMTP do Supabase, no lugar de qualquer chave compartilhada. | Vitor |
 | 3.6 | **Sair, tela de saída e sessão vencida contra o Supabase real**: os testes usam o servidor de mentira. Falta um teste pelo navegador na prévia (sair, entrar de novo, entrar com e-mail novo). | Vitor + Claude |
-| 3.7 | **Google no celular**: o código está pronto (página `site/retorno.html` + migração 2.6), testado só com servidor de mentira. Falta aplicar a migração, publicar a página em `/legal/retorno.html` e testar num Android de verdade (entrar e vincular). Ver `docs/CONTA.md`. | Vitor + Claude |
+| 3.7 | **Google no celular**: código no main e migração aplicada (05/12), testado só com servidor de mentira. Falta publicar a página em `/legal/retorno.html` (item 3.10) e testar num Android de verdade: "Já tenho conta" e "Salvar com Google". Ver `docs/CONTA.md`. | Vitor + Claude |
 | 3.8 | **Compra com dinheiro só para conta vinculada**: regra decidida no plano de conta, a aplicar quando os pagamentos saírem do modo simulado. | Claude |
+| 3.10 | **Publicar a prévia com a conta nova** (PR 20, mesclado em 05/12): o jogo e a pasta `site/` precisam subir de novo para `colheita.kepzen.com`, senão a prévia segue sem a janela Conta e sem `/legal/retorno.html`. Hoje a publicação é manual (seção 4). | Vitor |
+| 3.11 | **Validar a conta na prévia**, depois do 3.10: aviso de convidado na abertura, botão da conta e selo de salvamento, salvar com e-mail e com Google, "Já tenho conta" com a confirmação, Sair, Trocar de conta e a tela de saída. Inclui os itens 3.1 e 3.6. | Vitor |
+| 3.12 | **Véu desfocado dos cartões novos** (`shaders/veu_desfocado.gdshader`): visto só no renderizador de software da nuvem. Conferir na Web e no Android se o desfoque aparece e se não pesa no fps. | Vitor + Claude |
 | 3.9 | **Login da Apple** quando houver export para iOS (exigência da App Store para apps com login do Google). | Vitor + Claude |
 
 ## 4. Operação e publicação na Web
