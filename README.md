@@ -78,6 +78,7 @@ Ferramentas da barra: Terra (pá), Plantar, Colher (foice), Mover e Excluir. Cad
 - `tools/gerar_mascara_vento.py`: grava essa máscara no GLB (precisa de Python com numpy e Pillow).
 - `shaders/solo_e_grama.gdshader`: chão único com grama e terra. Os tiles ficam no nível do chão e se unem aos vizinhos, sem borda entre eles. Fora dos terrenos do jogador o chão fica sem cor.
 - Operação em produção (publicar a Web, aplicar migrações, backup, monitor, erros e analytics): `docs/OPERACAO.md`.
+- Handoff para hospedar o jogo na infra da Kepzen (Supabase self-hosted, Web, Android, segredos e pendências): `docs/HANDOFF.md`.
 - `docs/`: o plano da fase, as decisões técnicas, o que ainda é simulado e as medições de performance.
 
 ## Estrutura

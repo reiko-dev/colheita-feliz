@@ -56,7 +56,7 @@ Depois de aplicar:
 
 ## 4. Operação e publicação na Web
 
-Lista completa em `docs/OPERACAO.md`, seção "O que o Vitor precisa criar".
+Para hospedar na infra da Kepzen, ver `docs/HANDOFF.md`. Lista completa em `docs/OPERACAO.md`, seção "O que o Vitor precisa criar".
 
 | # | O que falta | Quem |
 | --- | --- | --- |
