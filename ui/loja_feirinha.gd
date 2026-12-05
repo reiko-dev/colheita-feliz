@@ -75,10 +75,12 @@ class Toldo:
 				draw_rect(Rect2(x, 0.0, faixa, altura), cor)
 			# A onda de baixo de cada faixa.
 			var pontos := PackedVector2Array()
-			for passo in 13:
-				var angulo := PI * passo / 12.0
+			for passo in 25:
+				var angulo := PI * passo / 24.0
 				pontos.append(Vector2(x + faixa * 0.5 - cos(angulo) * faixa * 0.5, altura - 0.5 + sin(angulo) * onda))
 			draw_colored_polygon(pontos, cor)
+			# O contorno suavizado tira o serrilhado da curva.
+			draw_polyline(pontos, cor, 1.5, true)
 
 	func _base() -> StyleBoxFlat:
 		var base := StyleBoxFlat.new()
