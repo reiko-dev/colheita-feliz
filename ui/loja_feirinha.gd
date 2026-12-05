@@ -12,7 +12,10 @@ extends Control
 ## As outras abas recebem itens genéricos por `definir_itens`:
 ##   id, nome, categoria, descricao, preco, nivel_minimo, foto (Texture2D ou
 ##   nulo), numeros ([[título, valor], ...]), botao ({"texto", "ativo"}) e,
-##   se houver, segundo_botao ({"texto"}).
+##   se houver, segundo_botao ({"texto"}), modelo (caminho do GLB) e altura.
+##
+## O painel da direita mostra o item em 3D (Vitrine3D): a semente cresce pelas
+## fases em loop, e o que tem modelo gira devagar. Sem modelo, fica a foto.
 
 signal pediu_compra(cultura: String, quantidade: int)
 ## Compra de um item que não é semente (construção, decoração, expansão, ferramenta).
@@ -54,6 +57,10 @@ var _grade: GridContainer
 var _rolagem: ScrollContainer
 var _vazio: Label
 var _detalhe: VBoxContainer
+## Um palco 3D só, que passa de painel em painel quando o detalhe é refeito.
+var _vitrine: Vitrine3D
+## Rótulos das fases sob a planta; o da fase que está na tela fica aceso.
+var _rotulos_das_fases: Array[PanelContainer] = []
 
 
 ## Faixas e ondas do toldo. As duas faixas das pontas são da cor de base, que
@@ -178,6 +185,12 @@ func _init() -> void:
 	_detalhe.add_theme_constant_override("separation", 8)
 	painel_do_detalhe.add_child(_detalhe)
 
+	_vitrine = Vitrine3D.new()
+	_vitrine.name = "Vitrine3D"
+	_vitrine.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_vitrine.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_vitrine.fase_mudou.connect(_acender_fase)
+
 
 # --- O que a cena manda ---
 
@@ -269,6 +282,25 @@ func selecionar(id: String) -> void:
 func definir_quantidade(quantidade: int) -> void:
 	_quantidade = clampi(quantidade, 1, QUANTIDADE_MAXIMA)
 	_montar_detalhe()
+
+
+## O máximo de unidades da semente escolhida que as moedas pagam, até o teto
+## da loja. Zero se não dá para pagar nem uma.
+func quantidade_maxima() -> int:
+	var item := _item(_selecionado)
+	var preco := int(item.get("preco", 0))
+	if item.is_empty() or preco <= 0:
+		return QUANTIDADE_MAXIMA
+	return mini(QUANTIDADE_MAXIMA, _moedas / preco)
+
+
+## Mesmo efeito de tocar em Máx.
+func escolher_maximo() -> void:
+	definir_quantidade(maxi(1, quantidade_maxima()))
+
+
+func vitrine() -> Vitrine3D:
+	return _vitrine
 
 
 func quantidade() -> int:
@@ -611,9 +643,14 @@ func _montar_detalhe_generico() -> void:
 		_detalhe.add_child(aviso)
 		return
 	var palco := Estilo.painel(Estilo.caixa(Estilo.GRAMA, 16))
-	palco.custom_minimum_size.y = 150.0
+	palco.custom_minimum_size.y = 170.0
 	_detalhe.add_child(palco)
-	palco.add_child(Estilo.imagem(_foto_generica(item), 140.0))
+	var modelo := String(item.get("modelo", ""))
+	if modelo != "" and ResourceLoader.exists(modelo):
+		_vitrine.mostrar_modelo(modelo, float(item.get("altura", 1.0)))
+		palco.add_child(_vitrine)
+	else:
+		palco.add_child(Estilo.imagem(_foto_generica(item), 150.0))
 
 	var etiqueta := Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CREME_ESCURO, 12), 10.0, 2.0))
 	etiqueta.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -690,6 +727,10 @@ func _foto_generica(item: Dictionary) -> Texture2D:
 
 
 func _montar_detalhe() -> void:
+	# O palco 3D sai antes de o painel ser desfeito; volta se o item tiver modelo.
+	if _vitrine.get_parent() != null:
+		_vitrine.get_parent().remove_child(_vitrine)
+	_rotulos_das_fases.clear()
 	_esvaziar(_detalhe)
 	if _aba != "Sementes":
 		_montar_detalhe_generico()
@@ -708,9 +749,36 @@ func _montar_detalhe() -> void:
 	var disponivel: bool = item.get("disponivel", false)
 
 	var palco := Estilo.painel(Estilo.caixa(Estilo.GRAMA, 16))
-	palco.custom_minimum_size.y = 120.0
+	palco.custom_minimum_size.y = 190.0
 	_detalhe.add_child(palco)
-	palco.add_child(Estilo.imagem(_miniatura(id, -1), 112.0))
+	var fases: Array = item.get("fases", [])
+	if disponivel and not (Regras.culturas().get(id, {}) as Dictionary).is_empty():
+		_vitrine.mostrar_cultura(id)
+		# Os nomes das fases ficam no pé do palco, sob a planta, e acendem
+		# conforme ela cresce.
+		var sobre := VBoxContainer.new()
+		sobre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sobre.add_theme_constant_override("separation", 2)
+		palco.add_child(sobre)
+		sobre.add_child(_vitrine)
+		var linha_das_fases := HBoxContainer.new()
+		linha_das_fases.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		linha_das_fases.alignment = BoxContainer.ALIGNMENT_CENTER
+		linha_das_fases.add_theme_constant_override("separation", 6)
+		sobre.add_child(linha_das_fases)
+		for i in fases.size():
+			var pilula := Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.PALHA, 11), 10.0, 1.0))
+			pilula.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pilula.add_child(Estilo.rotulo(String(fases[i]), 13, Estilo.CINZA, true))
+			linha_das_fases.add_child(pilula)
+			_rotulos_das_fases.append(pilula)
+		var rodape := Control.new()
+		rodape.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rodape.custom_minimum_size.y = 8.0
+		sobre.add_child(rodape)
+		_acender_fase(_vitrine.fase())
+	else:
+		palco.add_child(Estilo.imagem(_miniatura(id, -1), 150.0))
 
 	var etiqueta := Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CREME_ESCURO, 12), 10.0, 2.0))
 	etiqueta.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -728,23 +796,6 @@ func _montar_detalhe() -> void:
 		_detalhe.add_child(trancado)
 		return
 
-	# As fases, da muda à planta pronta.
-	var fases: Array = item.get("fases", [])
-	var linha_das_fases := HBoxContainer.new()
-	linha_das_fases.add_theme_constant_override("separation", 8)
-	_detalhe.add_child(linha_das_fases)
-	for i in fases.size():
-		var quadro := Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.PALHA, 12), 4.0, 4.0))
-		quadro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		linha_das_fases.add_child(quadro)
-		var coluna := VBoxContainer.new()
-		coluna.add_theme_constant_override("separation", 0)
-		quadro.add_child(coluna)
-		coluna.add_child(Estilo.imagem(_miniatura(id, i), 46.0))
-		var nome_da_fase := Estilo.rotulo(String(fases[i]), 13, Estilo.CINZA)
-		nome_da_fase.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		coluna.add_child(nome_da_fase)
-
 	var preco := int(item.get("preco", 0))
 	var numeros := HBoxContainer.new()
 	numeros.add_theme_constant_override("separation", 8)
@@ -752,7 +803,8 @@ func _montar_detalhe() -> void:
 	_numero(numeros, Textos.t("loja.cresce_em"), _tempo_por_extenso(float(item.get("tempo_s", 0.0))), false)
 	_numero(numeros, Textos.t("loja.colhe_titulo"), Textos.t("loja.por_tile", int(item.get("colheita", 0))), false)
 	_numero(numeros, Textos.t("loja.xp"), "+%d" % int(item.get("xp", 0)), false)
-	_numero(numeros, Textos.t("loja.cada_uma"), _moedas_por_extenso(preco), true)
+	# Moeda em ícone, não por extenso: com preço de três dígitos a linha não cabe.
+	_numero(numeros, Textos.t("loja.cada_uma"), str(preco), true, "moeda")
 
 	var espaco := Control.new()
 	espaco.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -760,38 +812,34 @@ func _montar_detalhe() -> void:
 
 	# Quantidade: menos, número, mais e os atalhos.
 	var linha_da_quantidade := HBoxContainer.new()
-	linha_da_quantidade.add_theme_constant_override("separation", 6)
+	linha_da_quantidade.add_theme_constant_override("separation", 4)
 	_detalhe.add_child(linha_da_quantidade)
-	var menos := BotaoDeIcone.new("menos", "", 40.0, 22.0)
+	var menos := BotaoDeIcone.new("menos", "", 36.0, 20.0)
 	menos.tooltip_text = Textos.t("loja.menos")
 	menos.pressed.connect(func() -> void: definir_quantidade(_quantidade - 1))
 	linha_da_quantidade.add_child(menos)
 	var numero := Estilo.rotulo(str(_quantidade), 22, Estilo.MARROM_ESCURO, true)
-	numero.custom_minimum_size.x = 38.0
+	numero.custom_minimum_size.x = 34.0
 	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	linha_da_quantidade.add_child(numero)
-	var mais := BotaoDeIcone.new("mais", "", 40.0, 22.0)
+	var mais := BotaoDeIcone.new("mais", "", 36.0, 20.0)
 	mais.tooltip_text = Textos.t("loja.mais")
 	mais.pressed.connect(func() -> void: definir_quantidade(_quantidade + 1))
 	linha_da_quantidade.add_child(mais)
 	var meio := Control.new()
 	meio.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	linha_da_quantidade.add_child(meio)
+	var maximo := quantidade_maxima()
 	for atalho in ATALHOS_DE_QUANTIDADE:
-		var ativo := atalho == _quantidade
-		var botao := Button.new()
-		botao.text = Textos.t("loja.atalho", atalho)
-		botao.focus_mode = Control.FOCUS_NONE
-		botao.custom_minimum_size = Vector2(46.0, 36.0)
-		botao.add_theme_font_size_override("font_size", 15)
-		var cor_do_texto := Color.WHITE if ativo else Estilo.MARROM
-		for estado: String in ["font_color", "font_hover_color", "font_pressed_color"]:
-			botao.add_theme_color_override(estado, cor_do_texto)
-		var estilo := Estilo.caixa(Estilo.MARROM if ativo else Estilo.CREME_ESCURO, 12)
-		for estado: String in ["normal", "hover", "pressed"]:
-			botao.add_theme_stylebox_override(estado, estilo)
+		var botao := _atalho(Textos.t("loja.atalho", atalho), atalho == _quantidade, false)
 		botao.pressed.connect(definir_quantidade.bind(atalho))
 		linha_da_quantidade.add_child(botao)
+	# Máx: o máximo que as moedas pagam. Sem moedas nem para uma, fica apagado.
+	var botao_maximo := _atalho(Textos.t("loja.maximo"), maximo > 1 and _quantidade == maximo and not ATALHOS_DE_QUANTIDADE.has(maximo), maximo < 1)
+	botao_maximo.name = "Maximo"
+	botao_maximo.tooltip_text = Textos.t("loja.maximo_dica", maximo) if maximo >= 1 else Textos.t("loja.maximo_sem_moedas")
+	botao_maximo.pressed.connect(escolher_maximo)
+	linha_da_quantidade.add_child(botao_maximo)
 
 	var total := preco * _quantidade
 	var comprar := Estilo.botao_de_texto("", Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE)
@@ -812,7 +860,38 @@ func _montar_detalhe() -> void:
 	_detalhe.add_child(comprar)
 
 
-func _numero(pai: Control, titulo: String, valor: String, destaque: bool) -> void:
+func _atalho(texto: String, ativo: bool, apagado: bool) -> Button:
+	var botao := Button.new()
+	botao.text = texto
+	botao.focus_mode = Control.FOCUS_NONE
+	botao.disabled = apagado
+	botao.custom_minimum_size = Vector2(38.0, 36.0)
+	botao.add_theme_font_size_override("font_size", 14)
+	var cor_do_texto := Color.WHITE if ativo else Estilo.MARROM
+	for estado: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+		botao.add_theme_color_override(estado, cor_do_texto)
+	botao.add_theme_color_override("font_disabled_color", Estilo.CINZA)
+	var estilo := Estilo.com_margem(Estilo.caixa(Estilo.MARROM if ativo else Estilo.CREME_ESCURO, 12), 7.0, 2.0)
+	for estado: String in ["normal", "hover", "pressed", "disabled"]:
+		botao.add_theme_stylebox_override(estado, estilo)
+	return botao
+
+
+## Acende o rótulo da fase que a planta está mostrando.
+func _acender_fase(indice: int) -> void:
+	for i in _rotulos_das_fases.size():
+		var pilula := _rotulos_das_fases[i]
+		if not is_instance_valid(pilula):
+			continue
+		var acesa := i == indice
+		pilula.add_theme_stylebox_override(
+			"panel", Estilo.com_margem(Estilo.caixa(Estilo.VERDE if acesa else Estilo.PALHA, 11), 10.0, 1.0)
+		)
+		var rotulo := pilula.get_child(0) as Label
+		rotulo.add_theme_color_override("font_color", Color.WHITE if acesa else Estilo.CINZA)
+
+
+func _numero(pai: Control, titulo: String, valor: String, destaque: bool, icone: String = "") -> void:
 	var caixa := Estilo.painel(
 		Estilo.com_margem(Estilo.caixa(Estilo.VERDE_CLARO if destaque else Estilo.PALHA, 12), 8.0, 6.0)
 	)
@@ -822,7 +901,17 @@ func _numero(pai: Control, titulo: String, valor: String, destaque: bool) -> voi
 	coluna.add_theme_constant_override("separation", 0)
 	caixa.add_child(coluna)
 	coluna.add_child(Estilo.rotulo(titulo, 12, Estilo.CINZA))
-	coluna.add_child(Estilo.rotulo(valor, 15, Estilo.VERDE_TEXTO if destaque else Estilo.MARROM_ESCURO, true))
+	var rotulo := Estilo.rotulo(valor, 15, Estilo.VERDE_TEXTO if destaque else Estilo.MARROM_ESCURO, true)
+	if icone == "":
+		coluna.add_child(rotulo)
+		return
+	var linha := HBoxContainer.new()
+	linha.add_theme_constant_override("separation", 4)
+	coluna.add_child(linha)
+	var figura := Estilo.imagem(Estilo.icone(icone), 17.0)
+	figura.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	linha.add_child(figura)
+	linha.add_child(rotulo)
 
 
 # --- Apoio ---
