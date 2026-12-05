@@ -364,8 +364,9 @@ func _desenhar_roda() -> void:
 	var premios := _premios()
 	var quantos := maxi(1, premios.size())
 	var fatia := TAU / quantos
-	_roda.draw_circle(centro + Vector2(0.0, 5.0), raio + 8.0, Estilo.AREIA)
-	_roda.draw_circle(centro, raio + 8.0, Estilo.MARROM_ESCURO)
+	# Toda borda curva é desenhada com suavização: polígono puro sai serrilhado.
+	_roda.draw_circle(centro + Vector2(0.0, 5.0), raio + 8.0, Estilo.AREIA, true, -1.0, true)
+	_roda.draw_circle(centro, raio + 8.0, Estilo.MARROM_ESCURO, true, -1.0, true)
 	if premios.is_empty() or raio <= 1.0:
 		# Sem prêmios ainda (carregando): só o disco, sem fatias.
 		_roda.draw_circle(centro, maxf(1.0, raio), Estilo.CREME_ESCURO)
@@ -374,8 +375,8 @@ func _desenhar_roda() -> void:
 	for i in quantos:
 		var de := -PI / 2.0 + _angulo + i * fatia
 		var pontos := PackedVector2Array([centro])
-		for passo in 13:
-			var a := de + fatia * passo / 12.0
+		for passo in 25:
+			var a := de + fatia * passo / 24.0
 			pontos.append(centro + Vector2(cos(a), sin(a)) * raio)
 		_roda.draw_colored_polygon(pontos, CORES[i % CORES.size()])
 		_roda.draw_line(centro, centro + Vector2(cos(de), sin(de)) * raio, Estilo.MARROM_ESCURO, 3.0, true)
@@ -383,8 +384,10 @@ func _desenhar_roda() -> void:
 			var meio := de + fatia / 2.0
 			var onde := centro + Vector2(cos(meio), sin(meio)) * raio * 0.66
 			_desenhar_premio(premios[i], onde)
-	_roda.draw_circle(centro, 20.0, Estilo.MARROM_ESCURO)
-	_roda.draw_circle(centro, 14.0, Estilo.CREME)
+	# O aro por cima esconde a borda de fora das fatias, que não tem suavização.
+	_roda.draw_arc(centro, raio + 3.5, 0.0, TAU, 128, Estilo.MARROM_ESCURO, 9.0, true)
+	_roda.draw_circle(centro, 20.0, Estilo.MARROM_ESCURO, true, -1.0, true)
+	_roda.draw_circle(centro, 14.0, Estilo.CREME, true, -1.0, true)
 	var topo := Vector2(centro.x, centro.y - raio - 12.0)
 	var ponteiro := PackedVector2Array([topo + Vector2(-16.0, -6.0), topo + Vector2(16.0, -6.0), topo + Vector2(0.0, 26.0)])
 	_roda.draw_colored_polygon(ponteiro, Estilo.CORAL)
