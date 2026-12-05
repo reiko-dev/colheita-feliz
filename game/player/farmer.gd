@@ -6,8 +6,10 @@ extends Node3D
 ## regador, de FerramentasDoFazendeiro) ficam presas à mão direita e só
 ## aparecem na ação que as usa.
 ##
-## Preparar a terra tem animação própria, feita no Godot (GolpeDeEnxada): o
-## golpe de enxada por cima do clipe "parado". Regar também (PoseDeRegar).
+## Preparar a terra usa o clipe agachado "enxada" do modelo. Regar usa uma
+## pose feita no Godot (PoseDeRegar) por cima do "parado". A pegada das
+## ferramentas (mão fechada, cada item seguro pelo lugar certo, a lâmina da
+## enxada rente à terra) é da Empunhadura, aplicada depois de tudo.
 ##
 ## Segue um caminho de pontos e avisa quando chega, ou anda na direção que o
 ## teclado manda.
@@ -26,18 +28,9 @@ const GIRO_DO_MODELO := -PI / 2.0
 ## Tempo da mistura entre uma animação e a seguinte.
 const MISTURA := 0.2
 const OSSO_DA_MAO := "mixamorig_RightHand"
-## Giro das ferramentas no osso da mão. As ferramentas são feitas penduradas
-## para -y; o osso aponta +y para fora da mão (a mão do modelo não tem dedos
-## separados), então a ferramenta sai da mão como continuação do braço.
-const GIRO_DA_FERRAMENTA := Vector3(PI, 0.0, 0.0)
-## Giro de cada ferramenta em volta do próprio cabo, para a lâmina da enxada
-## ficar virada para o chão no golpe e a da foice para a frente.
-const GIRO_NA_MAO := {"enxada": PI * 0.5, "foice": 0.0, "semente": 0.0, "regador": PI}
 ## A semente e o regador são pequenos perto do resto: crescem um pouco na mão
 ## para a câmera do jogo, que fica longe, conseguir mostrar.
-const ESCALA_NA_MAO := {"semente": 1.4, "regador": 1.8}
-## O regador vai inclinado para a frente, com o bico para baixo.
-const INCLINACAO_NA_MAO := {"regador": 1.55}
+const ESCALA_NA_MAO := {"semente": 1.4, "regador": 1.6}
 ## As ferramentas no tamanho do personagem chibi.
 const TAMANHO_DA_FERRAMENTA := 0.85
 
@@ -54,7 +47,7 @@ const ANIMACOES := {
 const CLIPES := {
 	"parado": "parado",
 	"andando": "andar",
-	"enxada": "parado",
+	"enxada": "enxada",
 	"regar": "parado",
 	"plantar": "plantar",
 	"foice": "colher",
@@ -62,10 +55,15 @@ const CLIPES := {
 }
 ## Segundo do clipe em que cada animação do jogo começa. As ações duram até
 ## 1,5 s e os clipes do modelo têm de 6 a 20 s, então cada ação mostra só o
-## trecho que combina com ela. O clipe "enxada" do modelo fica sem uso: nele
-## o personagem trabalha deitado no chão. A enxada e o regador tocam o
-## "parado" por baixo da pose feita no Godot.
-const INICIO := {"carregar": 5.0}
+## trecho que combina com ela. O regador toca o "parado" por baixo da pose
+## feita no Godot.
+const INICIO := {"carregar": 5.0, "enxada": 7.6}
+## Clipes tocados em vai e volta entre dois quadros (24 por segundo), em vez
+## de seguidos: [quadro inicial, quadro final, segundos da ida, segundos da
+## volta]. No "colher", a ida é a foice subindo para trás até o quadro 34 e a
+## volta é o corte, rápido; o resto do clipe (a foice passando por cima da
+## cabeça) fica de fora.
+const VAI_E_VOLTA := {"colher": [20.0, 34.0, 0.5, 0.22]}
 ## Velocidade de cada clipe. O andar acompanha os 3 m/s do movimento.
 const RITMO := {"andar": 1.6, "enxada": 1.3, "plantar": 1.2, "colher": 1.2, "carregar": 1.2}
 
@@ -97,9 +95,11 @@ var _animacao := ""
 var _modelo: Node3D
 var _tocador: AnimationPlayer
 var _clipe_atual := ""
+## Relógio do vai e volta do clipe atual (segundos).
+var _vai_e_volta := 0.0
 var _ferramentas: Dictionary = {}
-var _golpe: GolpeDeEnxada
 var _rega: PoseDeRegar
+var _empunhadura: Empunhadura
 
 
 func _init() -> void:
@@ -134,10 +134,13 @@ func _process(delta: float) -> void:
 		_andar_pelo_teclado(rumo * velocidade * delta)
 		rotation.y = lerp_angle(rotation.y, atan2(rumo.x, rumo.z), minf(1.0, delta * 12.0))
 		em_movimento = true
+	if _empunhadura != null and _rega != null:
+		_empunhadura.regando = _rega.peso()
 	if _animacao != "":
 		_tocar(_animacao)
 	else:
 		_tocar("andando" if em_movimento else "parado")
+	_andar_no_vai_e_volta(delta)
 
 
 ## Anda em linha reta até `ponto`. Emite `chegou` no fim.
@@ -273,9 +276,34 @@ func _tocar(nome: String, do_inicio: bool = false) -> void:
 	if clipe == _clipe_atual and not do_inicio:
 		return
 	_clipe_atual = clipe
+	if VAI_E_VOLTA.has(clipe):
+		# Quem anda com o clipe é `_andar_no_vai_e_volta`, quadro a quadro.
+		_vai_e_volta = 0.0
+		_tocador.play(clipe, MISTURA, 0.0)
+		_tocador.seek(float(VAI_E_VOLTA[clipe][0]) / 24.0, true)
+		return
 	_tocador.play(clipe, MISTURA, float(RITMO.get(clipe, 1.0)))
 	if do_inicio:
 		_tocador.seek(float(INICIO.get(nome, 0.0)), true)
+
+
+## Leva o clipe de vai e volta ao quadro certo: a ida devagar, desacelerando
+## no alto, e a volta rápida, acelerando.
+func _andar_no_vai_e_volta(delta: float) -> void:
+	if _tocador == null or not VAI_E_VOLTA.has(_clipe_atual):
+		return
+	var dados: Array = VAI_E_VOLTA[_clipe_atual]
+	var ida := float(dados[2])
+	var volta := float(dados[3])
+	_vai_e_volta = fmod(_vai_e_volta + delta, ida + volta)
+	var s: float
+	if _vai_e_volta < ida:
+		var t := _vai_e_volta / ida
+		s = 1.0 - (1.0 - t) * (1.0 - t)
+	else:
+		var t := (_vai_e_volta - ida) / volta
+		s = 1.0 - t * t
+	_tocador.seek(lerpf(float(dados[0]), float(dados[1]), s) / 24.0, true)
 
 
 func _mostrar_ferramenta(nome: String) -> void:
@@ -284,7 +312,7 @@ func _mostrar_ferramenta(nome: String) -> void:
 	if _ferramentas.has("regador"):
 		var agua := (_ferramentas["regador"] as Node3D).find_child("Agua", true, false) as CPUParticles3D
 		if agua != null:
-			agua.emitting = nome == "regador"
+			agua.emitting = nome == "regador" and _animacao == "regar"
 
 
 # --- Montagem ---
@@ -298,16 +326,13 @@ func _montar_ferramentas() -> void:
 	mao.name = "Mao"
 	mao.bone_name = OSSO_DA_MAO
 	esqueleto.add_child(mao)
-	# O modelo é escalado por ALTURA; as ferramentas são medidas em metros.
+	# A posição e o giro de cada ferramenta na mão são da Empunhadura, a cada
+	# quadro. Aqui só ficam penduradas no osso da mão.
 	var suporte := Node3D.new()
 	suporte.name = "Ferramentas"
-	suporte.scale = Vector3.ONE * TAMANHO_DA_FERRAMENTA / ALTURA
-	suporte.rotation = GIRO_DA_FERRAMENTA
 	mao.add_child(suporte)
 	for nome: String in ["enxada", "foice", "semente", "regador"]:
 		var ferramenta := FerramentasDoFazendeiro.criar(nome)
-		ferramenta.rotation = Vector3(float(INCLINACAO_NA_MAO.get(nome, 0.0)), float(GIRO_NA_MAO.get(nome, 0.0)), 0.0)
-		ferramenta.scale = Vector3.ONE * float(ESCALA_NA_MAO.get(nome, 1.0))
 		suporte.add_child(ferramenta)
 		_ferramentas[nome] = ferramenta
 	_mostrar_ferramenta("")
@@ -318,17 +343,22 @@ func _montar_poses() -> void:
 	var esqueleto := _modelo.find_child("Skeleton3D", true, false) as Skeleton3D
 	if esqueleto == null:
 		return
-	_golpe = GolpeDeEnxada.new()
-	_golpe.name = "GolpeDeEnxada"
-	_golpe.golpeou.connect(func() -> void: golpe_de_enxada.emit())
-	esqueleto.add_child(_golpe)
 	_rega = PoseDeRegar.new()
 	_rega.name = "PoseDeRegar"
 	esqueleto.add_child(_rega)
+	# Por último: a pegada, depois de tudo o que mexe no braço.
+	_empunhadura = Empunhadura.new()
+	_empunhadura.name = "Empunhadura"
+	_empunhadura.no_do_chao = self
+	_empunhadura.enxada_no_chao.connect(func() -> void: golpe_de_enxada.emit())
+	# O modelo é escalado por ALTURA; as ferramentas são medidas em metros.
+	for nome: String in _ferramentas:
+		var no_suporte := (_ferramentas[nome] as Node3D)
+		_empunhadura.ferramentas[nome] = no_suporte
+		_empunhadura.escalas[nome] = TAMANHO_DA_FERRAMENTA / ALTURA * float(ESCALA_NA_MAO.get(nome, 1.0))
+	esqueleto.add_child(_empunhadura)
 
 
 func _ligar_poses() -> void:
-	if _golpe != null:
-		_golpe.ativo = _animacao == "enxada"
 	if _rega != null:
 		_rega.ativo = _animacao == "regar"

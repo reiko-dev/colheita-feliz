@@ -10,7 +10,7 @@ extends Node3D
 ## - Clipe do modelo: toca o clipe do GLB do Tripo como ele é, sem as poses
 ##   feitas no Godot. Dá para escolher a ferramenta que fica na mão.
 ## - Ação do jogo: chama `Farmer.trabalhar()` como a fazenda chama, com a
-##   ferramenta e as poses do Godot (golpe de enxada, rega) por cima.
+##   ferramenta e as poses do Godot (rega) por cima.
 ##
 ## Abrir no Mac: `godot --path . res://game/testes/sala_de_animacoes.tscn`
 ## ou, no editor, abrir a cena e apertar F6.
@@ -467,10 +467,7 @@ func _atualizar_rotulos() -> void:
 	var texto := "Clipe: %s · quadro %d" % [_tocador.current_animation, quadro]
 	if not _modo_clipe:
 		texto = "Ação: %s\n%s" % [_selecionado, texto]
-		var golpe := _fazendeiro.find_child("GolpeDeEnxada", true, false) as GolpeDeEnxada
 		var rega := _fazendeiro.find_child("PoseDeRegar", true, false) as PoseDeRegar
-		if golpe != null and golpe.peso() > 0.01:
-			texto += "\n+ pose do Godot: golpe de enxada (%.0f%%)" % (golpe.peso() * 100.0)
 		if rega != null and rega.peso() > 0.01:
 			texto += "\n+ pose do Godot: rega (%.0f%%)" % (rega.peso() * 100.0)
 	texto += "\nVista: giro %d° · inclinação %d°" % [roundi(rad_to_deg(wrapf(_giro, -PI, PI))), roundi(rad_to_deg(_inclinacao))]
