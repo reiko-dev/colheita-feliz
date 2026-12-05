@@ -22,6 +22,9 @@ const SEMENTE := Color(0.96, 0.83, 0.43)
 const REGADOR := Color(0.36, 0.67, 0.62)
 const REGADOR_CLARO := Color(0.55, 0.82, 0.76)
 
+## Onde fica o fio na lâmina da enxada (eixo y do nó "Lamina").
+const FIO_DA_ENXADA := 0.2
+
 static var _materiais: Dictionary = {}
 
 
@@ -40,32 +43,36 @@ static func criar(nome: String) -> Node3D:
 
 
 ## Enxada: cabo comprido afinando, duas voltas de corda na pega, virola de
-## ferro e a lâmina em trapézio, virada para +z (para quem segura), com o fio
-## mais claro na ponta.
+## ferro e a lâmina em trapézio. A lâmina sai da ponta do cabo para +z, quase
+## em ângulo reto e um pouco voltada para a pega, como numa enxada de verdade,
+## com o fio mais claro na ponta de fora. Quem decide para onde ela fica
+## virada na mão é `EnxadaNaMao`.
 static func enxada() -> Node3D:
 	var raiz := Node3D.new()
 	raiz.name = "Enxada"
-	_peca(raiz, _cilindro(0.034, 0.04, 1.12, 7), Vector3(0.0, -0.37, 0.0), MADEIRA)
-	_peca(raiz, _cilindro(0.036, 0.036, 0.03, 7), Vector3(0.0, 0.19, 0.0), MADEIRA_ESCURA)
-	for y: float in [0.02, -0.1]:
-		_peca(raiz, _cilindro(0.044, 0.044, 0.045, 8), Vector3(0.0, y, 0.0), CORDA)
+	# Enxada de cabo curto (sacho), de trabalhar agachado.
+	_peca(raiz, _cilindro(0.032, 0.038, 0.62, 7), Vector3(0.0, -0.19, 0.0), MADEIRA)
+	_peca(raiz, _cilindro(0.034, 0.034, 0.03, 7), Vector3(0.0, 0.12, 0.0), MADEIRA_ESCURA)
+	for y: float in [0.02, -0.08]:
+		_peca(raiz, _cilindro(0.042, 0.042, 0.04, 8), Vector3(0.0, y, 0.0), CORDA)
 	# Virola: o anel de ferro onde a lâmina encaixa no cabo.
-	_peca(raiz, _cilindro(0.05, 0.045, 0.09, 8), Vector3(0.0, -0.92, 0.0), FERRO)
-	# Pescoço curto e a lâmina, um pouco inclinada para trás como as de verdade.
+	_peca(raiz, _cilindro(0.048, 0.043, 0.08, 8), Vector3(0.0, -0.5, 0.0), FERRO)
+	# A lâmina: o eixo y dela é a direção em que ela sai do cabo (75 graus em
+	# relação ao cabo, para +z) e o fio fica em y = 0,2.
 	var lamina := Node3D.new()
 	lamina.name = "Lamina"
-	lamina.position = Vector3(0.0, -0.94, 0.02)
-	lamina.rotation.x = deg_to_rad(-12.0)
+	lamina.position = Vector3(0.0, -0.53, 0.0)
+	lamina.rotation.x = deg_to_rad(75.0)
 	raiz.add_child(lamina)
-	_peca(lamina, _caixa(Vector3(0.07, 0.05, 0.08)), Vector3(0.0, 0.0, 0.04), FERRO)
+	_peca(lamina, _caixa(Vector3(0.065, 0.06, 0.055)), Vector3.ZERO, FERRO)
 	var contorno := PackedVector2Array([
-		Vector2(-0.08, 0.0), Vector2(0.08, 0.0), Vector2(0.15, 0.23), Vector2(-0.15, 0.23),
+		Vector2(-0.07, 0.0), Vector2(0.07, 0.0), Vector2(0.13, 0.18), Vector2(-0.13, 0.18),
 	])
-	_peca(lamina, _placa(contorno, 0.03), Vector3(0.0, 0.0, 0.07), FERRO)
+	_peca(lamina, _placa(contorno, 0.028), Vector3.ZERO, FERRO)
 	var fio := PackedVector2Array([
-		Vector2(-0.152, 0.2), Vector2(0.152, 0.2), Vector2(0.158, 0.245), Vector2(-0.158, 0.245),
+		Vector2(-0.132, 0.16), Vector2(0.132, 0.16), Vector2(0.138, 0.2), Vector2(-0.138, 0.2),
 	])
-	_peca(lamina, _placa(fio, 0.022), Vector3(0.0, 0.0, 0.07), FIO)
+	_peca(lamina, _placa(fio, 0.02), Vector3.ZERO, FIO)
 	return raiz
 
 
@@ -79,7 +86,9 @@ static func foice() -> Node3D:
 	_peca(raiz, _cilindro(0.031, 0.031, 0.035, 8), Vector3(0.0, -0.26, 0.0), LATAO)
 	var lamina := Node3D.new()
 	lamina.name = "Lamina"
-	lamina.position = Vector3(0.0, -0.275, 0.0)
+	# A lâmina começa centrada no cabo (a meia-lua nasce com a beira de fora
+	# no eixo, por isso o recuo de meia largura) e segue reta para baixo.
+	lamina.position = Vector3(-0.03, -0.275, 0.0)
 	raiz.add_child(lamina)
 	_peca(lamina, _meia_lua(0.21, 0.065, 0.006, 0.014), Vector3.ZERO, FERRO)
 	_peca(lamina, _meia_lua(0.21, 0.065, 0.006, 0.009, 0.016), Vector3.ZERO, FIO)
@@ -119,7 +128,8 @@ static func regador() -> Node3D:
 	corpo.position = Vector3(0.0, -0.13, 0.0)
 	raiz.add_child(corpo)
 	_peca(corpo, _cilindro(0.075, 0.085, 0.15, 10), Vector3.ZERO, REGADOR)
-	_peca(corpo, _cilindro(0.088, 0.088, 0.02, 10), Vector3(0.0, -0.065, 0.0), REGADOR_CLARO)
+	# O aro de baixo desce um pouco além do fundo: fundos no mesmo plano piscam.
+	_peca(corpo, _cilindro(0.088, 0.088, 0.02, 10), Vector3(0.0, -0.068, 0.0), REGADOR_CLARO)
 	_peca(corpo, _cilindro(0.06, 0.075, 0.025, 10), Vector3(0.0, 0.085, 0.0), REGADOR_CLARO)
 	# Alça: três pedaços em arco por cima.
 	for i in 3:

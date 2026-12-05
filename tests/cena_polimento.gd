@@ -1,6 +1,6 @@
 extends SceneTree
 ## Teste do polimento: tutorial da primeira sessão, som (efeitos, música,
-## opções de volume e mudo) e as ferramentas do fazendeiro (golpe de enxada,
+## opções de volume e mudo) e as ferramentas do fazendeiro (enxada agachada,
 ## rega).
 ##
 ## Uso, depois de importar o projeto uma vez:
@@ -127,7 +127,8 @@ func _primeira_sessao() -> void:
 	_conferir(hud.texto_da_dica() == Textos.t("dicas.escolha_a_terra"), "o primeiro passo aponta para a Terra")
 	await _foto("01-tutorial-terra")
 
-	# Terra: o golpe de enxada é outra animação, com som e terra espirrando.
+	# Terra: o clipe agachado da enxada, com som e terra espirrando a cada toque
+	# da lâmina no chão.
 	_cena.call("_escolher_ferramenta", 1)
 	await _quadros()
 	_conferir(hud.texto_da_dica() == Textos.t("dicas.toque_no_chao"), "com a Terra na mão, a dica pede o toque no chão")
@@ -135,16 +136,22 @@ func _primeira_sessao() -> void:
 	for casa in casas:
 		_cena.call("_pedir", "colocar_terra", casa)
 	_conferir(await _ate(func() -> bool: return fazendeiro.animacao_atual() == "enxada"), "preparar a terra usa a animação da enxada")
-	var golpe := fazendeiro.find_child("GolpeDeEnxada", true, false) as GolpeDeEnxada
-	_conferir(golpe != null, "o fazendeiro tem o golpe de enxada")
-	_conferir(await _ate(func() -> bool: return golpe.peso() > 0.9), "a pose do golpe entra por cima do clipe")
+	var pegada := fazendeiro.find_child("Empunhadura", true, false) as Empunhadura
+	_conferir(pegada != null, "o fazendeiro tem a empunhadura")
 	var enxada := fazendeiro.find_child("Enxada", true, false) as Node3D
 	_conferir(enxada != null and enxada.visible, "a enxada aparece na mão")
-	_conferir(await _ate(func() -> bool: return _tocou("enxada") > 0), "cada batida da enxada toca o som")
-	await _foto("02-golpe-de-enxada")
+	_conferir(pegada.na_mao() == "enxada", "a empunhadura segura a enxada")
+	var abaixo_do_chao := 0
+	for _i in 40:
+		await process_frame
+		if pegada.ponta_da_enxada().y < fazendeiro.global_position.y - 0.005:
+			abaixo_do_chao += 1
+	_conferir(abaixo_do_chao == 0, "a lâmina da enxada não entra na terra")
+	_conferir(await _ate(func() -> bool: return _tocou("enxada") > 0), "cada toque da enxada no chão toca o som")
+	await _foto("02-enxada")
 	await _livre()
-	_conferir(await _ate(func() -> bool: return golpe.peso() == 0.0, 2.0), "a pose do golpe sai quando a ação acaba")
 	_conferir(not enxada.visible, "a enxada some depois")
+	_conferir(pegada.na_mao() == "", "a mão fica livre depois")
 
 	# Plantar.
 	_conferir(_cena.call("_passo_atual_do_tutorial") == "plantou", "depois da terra, o passo é plantar")
@@ -153,7 +160,7 @@ func _primeira_sessao() -> void:
 	for casa in casas:
 		_cena.call("_pedir", "plantar", casa)
 	_conferir(await _ate(func() -> bool: return fazendeiro.animacao_atual() == "plantar"), "plantar usa a animação de plantar")
-	_conferir(golpe.peso() < 0.5, "plantar não usa o golpe de enxada")
+	_conferir(pegada.na_mao() == "semente", "plantar segura o saquinho de sementes")
 	await _livre()
 	_conferir(_tocou("plantar") >= 2, "plantar toca o som")
 
