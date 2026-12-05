@@ -27,6 +27,7 @@ signal pediu_rankings
 signal pediu_season
 signal pediu_gemas
 signal pediu_opcoes
+signal pediu_conta
 ## Modo de edição (objeto na mão ou compra de casa): girar, guardar e sair.
 signal pediu_girar
 signal pediu_guardar
@@ -63,6 +64,9 @@ const CAMERA: Array[Array] = [
 var loja: LojaFeirinha
 var deposito: JanelaDeposito
 var amigos: JanelaAmigos
+var conta: JanelaConta
+var aviso_de_convidado: AvisoDeConvidado
+var saida: TelaDeSaida
 var missoes: JanelaMissoes
 var roleta: JanelaRoleta
 var rankings: JanelaRankings
@@ -76,6 +80,11 @@ var _rotulo_moedas: Label
 var _rotulo_gemas: Label
 var _pilula_da_conexao: Control
 var _rotulo_da_conexao: Label
+var _figura_da_conexao: TextureRect
+var _estado_do_salvamento := ""
+var _pilula_da_conta: Control
+var _rotulo_da_conta: Label
+var _ponto_da_conta: Control
 var _rotulo_do_nivel: Label
 var _rotulo_do_xp: Label
 var _barra_de_xp: ProgressBar
@@ -194,11 +203,12 @@ func _init() -> void:
 	premium.name = "Premium"
 	opcoes = JanelaOpcoes.new()
 	opcoes.name = "Opcoes"
-	for janela: Control in [roleta, rankings, season, premium, opcoes]:
+	conta = JanelaConta.new()
+	for janela: Control in [roleta, rankings, season, premium, opcoes, conta]:
 		_raiz.add_child(janela)
 		janela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# Som de abrir e fechar em todas as janelas.
-	for janela: Control in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes]:
+	for janela: Control in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, conta]:
 		janela.visibility_changed.connect(func() -> void: Som.tocar("abrir" if janela.visible else "fechar"))
 
 	tutorial = PainelDoTutorial.new()
@@ -212,6 +222,17 @@ func _init() -> void:
 	_montar_confirmacao()
 	_montar_aviso()
 	_montar_celebracao()
+
+	# Por cima de tudo: o aviso de convidado e a tela de saída. A janela da
+	# conta e a confirmação sobem junto, porque abrem a partir deles.
+	saida = TelaDeSaida.new()
+	_raiz.add_child(saida)
+	saida.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	aviso_de_convidado = AvisoDeConvidado.new()
+	_raiz.add_child(aviso_de_convidado)
+	aviso_de_convidado.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_raiz.move_child(conta, -1)
+	_raiz.move_child(_confirmacao, -1)
 
 	_cursor_falso = TextureRect.new()
 	_cursor_falso.name = "CursorFalso"
@@ -275,11 +296,37 @@ func definir_ferramenta(nome: String, dica: String = "") -> void:
 	_seletor.visible = nome == "plantar" and _culturas.size() > 1 and not _em_visita and not _em_edicao
 
 
-## Texto curto sobre a conexão com o servidor, ao lado dos recursos. Vazio
-## esconde o aviso.
-func definir_conexao(texto: String) -> void:
-	_rotulo_da_conexao.text = texto
-	_pilula_da_conexao.visible = texto != ""
+## O selo de salvamento, ao lado dos recursos. `estado` é "salvo", "enviando",
+## "sem_conexao" ou vazio (esconde: jogo só no aparelho, ou ainda sem resposta).
+func definir_salvamento(estado: String, pendentes: int = 0) -> void:
+	_estado_do_salvamento = estado
+	_pilula_da_conexao.visible = estado != ""
+	match estado:
+		"salvo":
+			_figura_da_conexao.texture = Estilo.icone("nuvem_ok")
+			_rotulo_da_conexao.text = Textos.t("avisos.salvo")
+		"enviando":
+			_figura_da_conexao.texture = Estilo.icone("nuvem_enviando")
+			_rotulo_da_conexao.text = Textos.t("avisos.enviando")
+		"sem_conexao":
+			_figura_da_conexao.texture = Estilo.icone("nuvem_sem")
+			_rotulo_da_conexao.text = Textos.t("avisos.sem_conexao_com_fila", pendentes) if pendentes > 0 else Textos.t("avisos.sem_conexao")
+
+
+func estado_do_salvamento() -> String:
+	return _estado_do_salvamento
+
+
+## O botão da conta, no alto. `nome` vazio mostra "Conta"; `convidado` liga o
+## ponto de atenção.
+func definir_conta(visivel: bool, nome: String = "", convidado: bool = false) -> void:
+	_pilula_da_conta.visible = visivel
+	_rotulo_da_conta.text = Textos.t("conta.convidado") if convidado else (nome if nome != "" else Textos.t("conta.titulo"))
+	_ponto_da_conta.visible = convidado
+
+
+func texto_da_conta() -> String:
+	return _rotulo_da_conta.text if _pilula_da_conta.visible else ""
 
 
 ## Mostra ou esconde o botão Amigos (o jogo só tem amigos com servidor).
@@ -374,7 +421,7 @@ func texto_da_visita() -> String:
 
 
 func texto_da_conexao() -> String:
-	return _rotulo_da_conexao.text if _pilula_da_conexao.visible else ""
+	return _rotulo_da_conexao.text if _estado_do_salvamento == "sem_conexao" else ""
 
 
 ## O botão some sem sair do lugar, para a barra não andar debaixo do dedo.
@@ -430,7 +477,8 @@ func responder_confirmacao(aceitou: bool) -> void:
 ## Verdadeiro enquanto a loja, o depósito ou a confirmação cobrem o jogo.
 func tem_janela_aberta() -> bool:
 	return loja.aberta() or deposito.aberta() or amigos.aberta() or missoes.aberta() or _confirmacao.visible \
-			or roleta.aberta() or rankings.aberta() or season.aberta() or premium.aberta() or opcoes.aberta()
+			or roleta.aberta() or rankings.aberta() or season.aberta() or premium.aberta() or opcoes.aberta() \
+			or conta.aberta() or aviso_de_convidado.aberta() or saida.aberta()
 
 
 ## Desenha um cursor na tela, para a gravação da demonstração, que não tem mouse.
@@ -450,8 +498,19 @@ func _montar_recursos() -> void:
 	linha.name = "Recursos"
 	linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	linha.add_theme_constant_override("separation", 10)
-	_raiz.add_child(linha)
-	linha.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 16)
+	# Duas linhas no canto: os recursos e, embaixo, a conta e o salvamento.
+	var topo := VBoxContainer.new()
+	topo.name = "Topo"
+	topo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	topo.add_theme_constant_override("separation", 8)
+	_raiz.add_child(topo)
+	topo.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 16)
+	topo.add_child(linha)
+	var linha_da_conta := HBoxContainer.new()
+	linha_da_conta.name = "ContaESalvamento"
+	linha_da_conta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	linha_da_conta.add_theme_constant_override("separation", 10)
+	topo.add_child(linha_da_conta)
 
 	# Nível: a estrela com o número e, ao lado, a barra de XP.
 	var estilo := Estilo.caixa(Estilo.CREME, 22, 3)
@@ -505,15 +564,58 @@ func _montar_recursos() -> void:
 	(_rotulo_gemas.get_parent() as Control).add_child(_botao_das_gemas)
 	(_rotulo_gemas.get_parent() as Control).mouse_filter = Control.MOUSE_FILTER_PASS
 
-	# Aviso de conexão: só aparece quando há algo a dizer (sem rede, enviando).
-	_pilula_da_conexao = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CREME, 18, 3), 14.0, 6.0))
-	_pilula_da_conexao.name = "Conexao"
-	_pilula_da_conexao.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_pilula_da_conexao.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Selo de salvamento (ao lado da conta): diz se o progresso já chegou ao
+	# servidor. Tocar abre a conta.
+	# A conta: quem está jogando. Convidado ganha um ponto de atenção.
+	var pilula_da_conta := _criar_pilula_de_toque(linha_da_conta, "BotaoDaConta", "conta", 28.0, Textos.t("hud.conta_dica"))
+	_pilula_da_conta = pilula_da_conta[0]
+	_rotulo_da_conta = pilula_da_conta[2]
+	_rotulo_da_conta.text = Textos.t("conta.titulo")
+	_pilula_da_conta.visible = false
+	var ponto := Panel.new()
+	ponto.name = "Ponto"
+	ponto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ponto.custom_minimum_size = Vector2(12.0, 12.0)
+	ponto.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ponto.add_theme_stylebox_override("panel", Estilo.caixa(Estilo.CORAL, 6))
+	ponto.visible = false
+	(_rotulo_da_conta.get_parent() as Control).add_child(ponto)
+	_ponto_da_conta = ponto
+
+	var selo := _criar_pilula_de_toque(linha_da_conta, "Conexao", "nuvem_ok", 26.0, Textos.t("hud.salvamento_dica"))
+	_pilula_da_conexao = selo[0]
+	_figura_da_conexao = selo[1]
+	_rotulo_da_conexao = selo[2]
 	_pilula_da_conexao.visible = false
-	linha.add_child(_pilula_da_conexao)
-	_rotulo_da_conexao = Estilo.rotulo("", 14, Estilo.MARROM, true)
-	_pilula_da_conexao.add_child(_rotulo_da_conexao)
+
+
+## Pílula do alto que se toca (abre a conta): devolve [pílula, figura, rótulo].
+func _criar_pilula_de_toque(pai: Control, nome: String, icone: String, lado: float, dica: String) -> Array:
+	var estilo := Estilo.caixa(Estilo.CREME, 22, 3)
+	estilo.content_margin_left = 10.0
+	estilo.content_margin_right = 14.0
+	estilo.content_margin_top = 4.0
+	estilo.content_margin_bottom = 7.0
+	var pilula := Estilo.painel(estilo)
+	pilula.name = nome
+	pilula.tooltip_text = dica
+	pilula.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pilula.mouse_filter = Control.MOUSE_FILTER_STOP
+	pilula.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	pilula.gui_input.connect(func(evento: InputEvent) -> void:
+		var botao := evento as InputEventMouseButton
+		if botao != null and not botao.pressed and botao.button_index == MOUSE_BUTTON_LEFT:
+			pediu_conta.emit())
+	pai.add_child(pilula)
+	var conteudo := HBoxContainer.new()
+	conteudo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	conteudo.add_theme_constant_override("separation", 6)
+	pilula.add_child(conteudo)
+	var figura := Estilo.imagem(Estilo.icone(icone), lado)
+	conteudo.add_child(figura)
+	var rotulo := Estilo.rotulo("", 14, Estilo.MARROM, true)
+	conteudo.add_child(rotulo)
+	return [pilula, figura, rotulo]
 
 
 ## Os atalhos da Fase 3, no alto à direita: roleta, rankings e Season. Só

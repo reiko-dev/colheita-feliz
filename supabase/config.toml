@@ -9,6 +9,21 @@ enable_anonymous_sign_ins = true
 # Vincular e-mail ou Google à conta anônima, mantendo o mesmo jogador.
 enable_manual_linking = true
 
+# O jogo entra por código de 6 números, sem senha e sem link: os três modelos
+# abaixo mostram o código ({{ .Token }}). No projeto hospedado eles são colados
+# no painel (Authentication > Emails), o que exige SMTP próprio. Ver docs/CONTA.md.
+[auth.email.template.magic_link]
+subject = "Seu código para entrar no Colheita Feliz"
+content_path = "./supabase/templates/codigo_de_entrada.html"
+
+[auth.email.template.confirmation]
+subject = "Seu código para criar a conta no Colheita Feliz"
+content_path = "./supabase/templates/codigo_de_cadastro.html"
+
+[auth.email.template.email_change]
+subject = "Confirme seu e-mail no Colheita Feliz"
+content_path = "./supabase/templates/codigo_de_vinculo.html"
+
 # Funções da Fase 3. As três abaixo são chamadas por serviços de fora (Stripe,
 # Google), sem token do jogo: cada uma confere a assinatura de quem chama.
 [functions.stripe-webhook]

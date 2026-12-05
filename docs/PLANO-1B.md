@@ -237,7 +237,7 @@ Todos em `data/social.json`, escolhidos pelo Claude e ainda não confirmados pel
 
 ## Conta: e-mail e Google
 
-A janela Amigos mostra a situação da conta e oferece "Vincular e-mail", "Vincular Google" e "Já tenho conta".
+Desde a entrega de conta, login e salvamento, a conta tem janela própria (botão no alto da tela), com Sair, trocar de conta e a tela de saída: ver `docs/CONTA.md`. O que segue descreve as chamadas ao Supabase, que continuam as mesmas.
 
 - Vincular e-mail: `PUT /auth/v1/user {email}` manda um código de 6 números; `POST /auth/v1/verify {type: "email_change"}` confirma. A conta e a fazenda continuam as mesmas.
 - Entrar por e-mail: `POST /auth/v1/otp {create_user: false}` e `POST /auth/v1/verify {type: "email"}`. Só entra em conta que já existe.

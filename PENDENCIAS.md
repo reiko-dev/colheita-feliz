@@ -53,6 +53,12 @@ Depois de aplicar:
 | 3.1 | **Código por e-mail de ponta a ponta**: o SMTP do Resend está ligado e o envio é aceito, mas ninguém confirmou que o e-mail chega (o `vitor@kepzen.com` pode não receber). Testar com outra caixa. | Vitor |
 | 3.2 | Antes do lançamento: time separado no Resend com domínio próprio do jogo, sem mexer na chave nem no DNS da Kepzen. | Vitor |
 | 3.3 | Teste entre duas contas reais no Supabase (amigos, visita e presente com duas pessoas). | Vitor + Claude |
+| 3.4 | **Modelos de e-mail em português** (`supabase/templates/`): colar os três no painel do Supabase, em Authentication > Emails (Magic Link, Confirm signup e Change Email Address). Ver `docs/CONTA.md`. | Vitor |
+| 3.5 | **Chave do Resend só para o jogo** no SMTP do Supabase, no lugar de qualquer chave compartilhada. | Vitor |
+| 3.6 | **Sair, tela de saída e sessão vencida contra o Supabase real**: os testes usam o servidor de mentira. Falta um teste pelo navegador na prévia (sair, entrar de novo, entrar com e-mail novo). | Vitor + Claude |
+| 3.7 | **Google no celular**: entrar com Google em conta existente ainda é recusado no Android. | Claude |
+| 3.8 | **Compra com dinheiro só para conta vinculada**: regra decidida no plano de conta, a aplicar quando os pagamentos saírem do modo simulado. | Claude |
+| 3.9 | **Login da Apple** quando houver export para iOS (exigência da App Store para apps com login do Google). | Vitor + Claude |
 
 ## 4. Operação e publicação na Web
 

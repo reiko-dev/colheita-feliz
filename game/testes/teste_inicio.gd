@@ -28,6 +28,10 @@ extends Node3D
 ## A conta foi excluída e o aparelho voltou ao zero (só quando a cena não é
 ## a principal, como nos testes; na principal a cena recarrega).
 signal conta_excluida
+## O jogador saiu da conta, ou escolheu jogar como convidado na tela de saída
+## (só quando a cena não é a principal, como nos testes).
+signal saiu_da_conta
+signal recomecou_como_convidado
 
 const CAMINHO_CULTURAS := "res://data/culturas.json"
 const CAMINHO_LOJA := "res://data/loja.json"
@@ -73,6 +77,8 @@ const ABA_FERRAMENTAS := "Ferramentas"
 const ITEM_CASA := "casa"
 ## Com a janela de amigos fechada, o selo do botão não busca novidades mais
 ## vezes do que isto, em milissegundos.
+## Ao sair da conta, quanto tempo o jogo espera a fila subir antes de perguntar.
+const ESPERA_DA_FILA_AO_SAIR_S := 8.0
 const INTERVALO_DAS_NOVIDADES_MS := 30000
 
 ## De quanto em quanto tempo, em segundos, o HUD confere o que muda sozinho
@@ -141,6 +147,11 @@ var _ultima_busca_de_novidades := -INTERVALO_DAS_NOVIDADES_MS
 var _amigo_a_remover := ""
 ## O que o servidor disse da conta: {anonima, email, google}. Vazio até saber.
 var _conta: Dictionary = {}
+## Hora (do aparelho) da última vez em que o servidor confirmou a fazenda.
+var _ultimo_envio := 0.0
+## Depois de "Trocar de conta" a cena recarrega: a tela de saída já abre no
+## passo de entrar. Variável da classe, para atravessar a recarga.
+static var _abrir_entrar_ao_voltar := false
 ## Visita em curso: {"dono": cartão do amigo, "restantes": {hoje, nesta_fazenda},
 ## "por_planta": int, "ajudas": {casa -> quantas}}. Vazio quando o jogador
 ## está na própria fazenda.
@@ -292,6 +303,7 @@ func _ready() -> void:
 	_fotografar_tudo(culturas)
 
 	_som.comecar_musica()
+	_conferir_sessao_na_abertura()
 	if _demonstracao:
 		_rodar_demonstracao()
 
@@ -393,6 +405,8 @@ func _abrir_servidor(argumentos: PackedStringArray) -> void:
 	_sinc.estado_recebido.connect(_ao_receber_estado)
 	_sinc.situacao_mudou.connect(_atualizar_conexao)
 	servidor.conta_trocada.connect(_ao_trocar_de_conta)
+	servidor.sessao_venceu.connect(_ao_vencer_sessao)
+	servidor.retorno_concluido.connect(_ao_concluir_retorno)
 	add_child(_sinc)
 
 
@@ -425,6 +439,7 @@ func _ao_receber_estado(estado: Dictionary, houve_recusa: bool) -> void:
 		return
 	var primeira_vez := not _save_ja_online
 	_save_ja_online = true
+	_ultimo_envio = Time.get_unix_time_from_system()
 	if primeira_vez and not _save_existia:
 		# Aparelho sem save: as escolhas guardadas na conta voltam.
 		_adotar_sessao(estado.get("sessao"))
@@ -539,16 +554,22 @@ func _montar_mundo() -> void:
 	_atualizar_interface()
 
 
-## Avisa no HUD quando o jogo está sem falar com o servidor.
+## O selo de salvamento do HUD: salvo, enviando ou sem conexão.
 func _atualizar_conexao() -> void:
 	if _sinc == null or _hud == null:
 		return
-	if _sinc.conectado or not _sinc.tentou:
-		_hud.definir_conexao("")
-	elif _sinc.pendentes() > 0:
-		_hud.definir_conexao(Textos.t("avisos.sem_conexao_com_fila", _sinc.pendentes()))
-	else:
-		_hud.definir_conexao(Textos.t("avisos.sem_conexao"))
+	_hud.definir_salvamento(_estado_do_salvamento(), _sinc.pendentes())
+	_mostrar_conta()
+
+
+## "salvo", "enviando", "sem_conexao", ou vazio enquanto não há o que dizer
+## (nenhuma resposta ainda, ou o jogador saiu da conta).
+func _estado_do_salvamento() -> String:
+	if _sinc == null or not _sinc.tentou or _sinc.servidor.encerrada() != "":
+		return ""
+	if not _sinc.conectado:
+		return "sem_conexao"
+	return "enviando" if _sinc.pendentes() > 0 else "salvo"
 
 # --- Amigos, presentes, visita e rega ---
 # Tudo aqui só existe com rede: as chamadas vão direto ao servidor, sem fila.
@@ -666,7 +687,6 @@ func _mostrar_amigos() -> void:
 		"pedidos_enviados": _dados_dos_amigos.get("pedidos_enviados", []),
 		"presentes": presentes,
 		"ajudas": ajudas,
-		"conta": _conta,
 		"presente": {
 			"nome_da_cultura": _nome_minusculo(_cultura_do_presente()),
 			"quantidade": int(presentes_do_social.get("sementes_por_presente", 2)),
@@ -686,7 +706,47 @@ func _cultura_do_presente() -> String:
 	return _cultura_escolhida
 
 
-# --- Conta: vincular e entrar com e-mail ou Google ---
+# --- Conta: vincular, entrar, sair e trocar ---
+
+func _abrir_conta() -> void:
+	if _sinc == null:
+		return
+	if _hud.saida.aberta():
+		_ao_pedir_entrar_da_saida()
+		return
+	if not _visita.is_empty():
+		return
+	_escolher_ferramenta(Ferramenta.NENHUMA)
+	for janela: Control in [_hud.loja, _hud.deposito, _hud.amigos, _hud.missoes, _hud.opcoes]:
+		janela.call("fechar")
+	_hud.aviso_de_convidado.fechar()
+	_mostrar_conta()
+	_hud.conta.abrir()
+	_buscar_conta()
+
+
+## Monta o que a janela da conta e o botão do alto mostram, com o que já se sabe.
+func _mostrar_conta() -> void:
+	if _sinc == null or _hud == null:
+		return
+	var sem_sessao := _sinc.servidor.encerrada() != ""
+	var apelido := String(_sinc.jogador.get("apelido", ""))
+	var convidado := not _conta.is_empty() and String(_conta.get("email", "")) == "" and not bool(_conta.get("google", false))
+	_hud.definir_conta(true, "" if sem_sessao else apelido.left(14), convidado and not sem_sessao)
+	var ultimo := ""
+	if _ultimo_envio > 0.0:
+		var hora := Time.get_time_dict_from_unix_time(int(_ultimo_envio) + int(Time.get_time_zone_from_system().get("bias", 0)) * 60)
+		ultimo = "%02d:%02d" % [int(hora["hour"]), int(hora["minute"])]
+	_hud.conta.atualizar({
+		"conectado": _sinc.entrou and _sinc.conectado,
+		"sem_sessao": sem_sessao,
+		"jogador": _sinc.jogador,
+		"conta": _conta,
+		"salvamento": _estado_do_salvamento(),
+		"pendentes": _sinc.pendentes(),
+		"ultimo_envio": ultimo,
+	})
+
 
 func _buscar_conta() -> void:
 	if _sinc == null or _sinc.servidor == null:
@@ -694,7 +754,48 @@ func _buscar_conta() -> void:
 	var conta: Dictionary = await _sinc.servidor.conta()
 	if conta.get("ok", false):
 		_conta = conta
-		_mostrar_amigos()
+		_mostrar_conta()
+
+
+## Na abertura: quem saiu da conta vê a tela de saída; quem joga como
+## convidado vê o aviso, para perceber na hora que não está na conta dele.
+func _conferir_sessao_na_abertura() -> void:
+	if _sinc == null or _demonstracao:
+		_hud.definir_conta(false)
+		return
+	var servidor := _sinc.servidor
+	if servidor.encerrada() != "":
+		_mostrar_tela_de_saida(servidor.encerrada())
+		return
+	var avisar := not has_meta("servidor_de_teste") or bool(get_meta("com_aviso_de_convidado", false))
+	var guardada := servidor.conta_guardada()
+	if not guardada.is_empty():
+		_conta = guardada
+	_mostrar_conta()
+	if avisar and bool(guardada.get("anonima", false)):
+		_hud.aviso_de_convidado.abrir()
+	await _buscar_conta()
+	# O aparelho não sabia (ou sabia errado) e o servidor respondeu.
+	if avisar and guardada.is_empty() and bool(_conta.get("anonima", false)) and not _hud.tem_janela_aberta():
+		_hud.aviso_de_convidado.abrir()
+	elif not bool(_conta.get("anonima", true)):
+		_hud.aviso_de_convidado.fechar()
+
+
+func _mostrar_tela_de_saida(motivo: String) -> void:
+	_sair_da_visita()
+	_cancelar_tudo()
+	_escolher_ferramenta(Ferramenta.NENHUMA)
+	for janela: Control in [_hud.loja, _hud.deposito, _hud.amigos, _hud.missoes, _hud.opcoes, _hud.conta, _hud.roleta, _hud.rankings, _hud.season, _hud.premium]:
+		janela.call("fechar")
+	_hud.aviso_de_convidado.fechar()
+	_conta = {}
+	_hud.definir_salvamento("")
+	_hud.saida.abrir(motivo)
+	_mostrar_conta()
+	if _abrir_entrar_ao_voltar:
+		_abrir_entrar_ao_voltar = false
+		_ao_pedir_entrar_da_saida()
 
 
 func _texto_da_conta(resultado: Dictionary) -> String:
@@ -705,36 +806,155 @@ func _texto_da_conta(resultado: Dictionary) -> String:
 func _ao_pedir_codigo(email: String, modo: String) -> void:
 	var resultado: Dictionary = await _sinc.servidor.pedir_codigo(email, modo)
 	if resultado.get("ok", false):
-		_hud.amigos.codigo_enviado()
+		_hud.conta.codigo_enviado()
 	else:
-		_hud.amigos.mostrar_mensagem(_texto_da_conta(resultado), true)
+		_hud.conta.mostrar_mensagem(_texto_da_conta(resultado), true)
 
 
 func _ao_confirmar_codigo(email: String, codigo: String, modo: String) -> void:
 	var resultado: Dictionary = await _sinc.servidor.confirmar_codigo(email, codigo, modo)
 	if not resultado.get("ok", false):
-		_hud.amigos.mostrar_mensagem(_texto_da_conta(resultado), true)
+		_hud.conta.mostrar_mensagem(_texto_da_conta(resultado), true)
 		return
-	_hud.amigos.fechar_passo()
-	_hud.amigos.mostrar_mensagem(Textos.t("conta.entrou") if modo == Servidor.MODO_ENTRAR else Textos.t("conta.email_vinculado", email))
+	_hud.conta.fechar_passo()
+	_hud.conta.mostrar_mensagem(Textos.t("conta.entrou") if modo == Servidor.MODO_ENTRAR else Textos.t("conta.email_vinculado", email))
 	await _buscar_conta()
 
 
 func _ao_pedir_google(modo: String) -> void:
-	_hud.amigos.mostrar_mensagem(Textos.t("conta.esperando_google"))
+	_hud.conta.mostrar_mensagem(Textos.t("conta.esperando_google"))
 	var resultado: Dictionary = await _sinc.servidor.usar_google(modo)
 	if not resultado.get("ok", false):
 		var texto := _texto_da_conta(resultado)
-		_hud.amigos.mostrar_mensagem(texto, String(resultado.get("erro", "")) != "saindo_para_o_google")
+		_hud.conta.mostrar_mensagem(texto, String(resultado.get("erro", "")) != "saindo_para_o_google")
 		return
-	_hud.amigos.fechar_passo()
-	_hud.amigos.mostrar_mensagem(Textos.t("conta.entrou") if modo == Servidor.MODO_ENTRAR else Textos.t("conta.google_vinculado"))
+	_hud.conta.fechar_passo()
+	_hud.conta.mostrar_mensagem(Textos.t("conta.entrou") if modo == Servidor.MODO_ENTRAR else Textos.t("conta.google_vinculado"))
 	await _buscar_conta()
 
 
 func _ao_desistir_da_conta() -> void:
 	if _sinc != null and _sinc.servidor != null:
 		_sinc.servidor.cancelar_google()
+
+
+## Na Web, a página voltou do Google e a entrada não deu certo.
+func _ao_concluir_retorno() -> void:
+	var resultado: Dictionary = _sinc.servidor.resultado_do_retorno
+	if resultado.get("ok", false) or _hud == null:
+		return
+	var chave := "conta.erros." + String(resultado.get("erro", ""))
+	_hud.mostrar_aviso(Textos.t(chave) if Textos.tem(chave) and Textos.t(chave) != "" else Textos.t("avisos.retorno_do_google_falhou"))
+
+
+## O convidado quer entrar numa conta que já existe: a fazenda de convidado
+## fica para trás, então o jogo pergunta antes.
+func _ao_pedir_entrar() -> void:
+	_ao_confirmar = _ao_responder_entrar
+	_hud.pedir_confirmacao(Textos.t("conta.entrar_titulo"), Textos.t("conta.entrar_texto", _fazenda_do_jogador().nivel), Textos.t("conta.entrar_sim"), "conta")
+
+
+func _ao_responder_entrar(aceitou: bool) -> void:
+	if aceitou:
+		_hud.conta.abrir_passo(Servidor.MODO_ENTRAR)
+
+
+func _ao_pedir_detalhes_do_convidado() -> void:
+	_hud.conta.fechar()
+	_hud.aviso_de_convidado.mostrar_detalhes()
+
+
+func _ao_pedir_sair() -> void:
+	_pedir_saida(false)
+
+
+func _ao_pedir_troca() -> void:
+	_pedir_saida(true)
+
+
+## Sair (ou trocar de conta): pergunta, manda o que falta da fila e só então
+## esquece a sessão do aparelho.
+func _pedir_saida(trocar: bool) -> void:
+	if not _sinc.conectado:
+		# Sem rede não dá para garantir que tudo chegou nem entrar em outra conta.
+		_hud.conta.mostrar_mensagem(Textos.t("conta.so_com_internet"), true)
+		return
+	_ao_confirmar = _ao_responder_saida.bind(trocar)
+	if trocar:
+		_hud.pedir_confirmacao(Textos.t("conta.trocar_titulo"), Textos.t("conta.trocar_texto"), Textos.t("conta.trocar_sim"), "conta", false)
+	else:
+		_hud.pedir_confirmacao(Textos.t("conta.sair_titulo"), Textos.t("conta.sair_texto"), Textos.t("conta.sair_sim"), "conta", false)
+
+
+func _ao_responder_saida(aceitou: bool, trocar: bool, mesmo_com_fila: bool = false) -> void:
+	if not aceitou:
+		return
+	_hud.conta.mostrar_mensagem(Textos.t("conta.saindo"))
+	_cancelar_tudo()
+	_salvar()
+	if not mesmo_com_fila:
+		# Dá um tempo para a fila subir: o que está nela ainda não é da conta.
+		var limite := Time.get_ticks_msec() + int(ESPERA_DA_FILA_AO_SAIR_S * 1000.0)
+		while _sinc.pendentes() > 0 and _sinc.conectado and Time.get_ticks_msec() < limite:
+			await get_tree().process_frame
+		if _sinc.pendentes() > 0:
+			_hud.conta.mostrar_mensagem("")
+			_ao_confirmar = _ao_responder_saida.bind(trocar, true)
+			_hud.pedir_confirmacao(Textos.t("conta.sair_titulo"), Textos.t("conta.sair_texto_com_fila", _sinc.pendentes()), Textos.t("conta.sair_sim"), "conta")
+			return
+	await _sinc.servidor.sair()
+	_sinc.recomecar()
+	if _repositorio != null:
+		_repositorio.apagar()
+	_abrir_entrar_ao_voltar = trocar
+	if get_tree().current_scene == self:
+		# A fazenda da conta sai da tela: o jogo recomeça na tela de saída.
+		_repositorio = null
+		get_tree().reload_current_scene()
+	else:
+		# Nos testes a cena não é a principal: mostra a tela e avisa.
+		_mostrar_tela_de_saida(Servidor.MOTIVO_SAIU)
+		saiu_da_conta.emit()
+
+
+## O servidor recusou a sessão de uma conta vinculada: o jogador entra de novo.
+func _ao_vencer_sessao() -> void:
+	if _hud != null and not _hud.saida.aberta():
+		_mostrar_tela_de_saida(Servidor.MOTIVO_VENCEU)
+
+
+func _ao_pedir_entrar_da_saida() -> void:
+	_mostrar_conta()
+	_hud.conta.abrir_passo(Servidor.MODO_ENTRAR)
+
+
+func _ao_pedir_convidado_da_saida() -> void:
+	_ao_confirmar = _ao_responder_convidado_da_saida
+	_hud.pedir_confirmacao(Textos.t("saida.convidado_titulo"), Textos.t("saida.convidado_texto"), Textos.t("saida.convidado_sim"), "conta", false)
+
+
+## Jogar como convidado depois de sair: uma conta nova e uma fazenda do zero.
+## O save do aparelho é apagado antes, para a fazenda da conta antiga não
+## subir para a conta nova.
+func _ao_responder_convidado_da_saida(aceitou: bool) -> void:
+	if not aceitou:
+		return
+	_hud.saida.fechar()
+	_hud.conta.fechar()
+	_sinc.servidor.esquecer_sessao()
+	_sinc.recomecar()
+	if _repositorio != null:
+		_repositorio.apagar()
+	if get_tree().current_scene == self:
+		_repositorio = null
+		get_tree().reload_current_scene()
+	else:
+		_save_existia = false
+		_save_ja_online = true
+		_mudanca_esperada = true
+		_mostrar_conta()
+		_buscar_conta()
+		recomecou_como_convidado.emit()
 
 
 # --- Privacidade: documentos e exclusão da conta ---
@@ -744,7 +964,7 @@ func _ao_desistir_da_conta() -> void:
 func _ao_pedir_documento(qual: String) -> void:
 	var url := String(_carregar_json(CAMINHO_LEGAL).get(qual, ""))
 	if url == "":
-		_hud.amigos.mostrar_mensagem(Textos.t("conta.documento_indisponivel"), true)
+		_hud.conta.mostrar_mensagem(Textos.t("conta.documento_indisponivel"), true)
 		return
 	OS.shell_open(url)
 
@@ -757,11 +977,11 @@ func _ao_pedir_exclusao_da_conta() -> void:
 func _ao_responder_exclusao_da_conta(aceitou: bool) -> void:
 	if not aceitou:
 		return
-	_hud.amigos.mostrar_mensagem(Textos.t("conta.excluindo"))
+	_hud.conta.mostrar_mensagem(Textos.t("conta.excluindo"))
 	var resultado := await _chamar_servidor("excluir_conta", {"p_confirmacao": "EXCLUIR", "p_origem": "jogo"})
 	if not resultado.get("ok", false):
 		var chave := "conta.erros_da_exclusao." + String(resultado.get("motivo", "outro"))
-		_hud.amigos.mostrar_mensagem(Textos.t(chave) if Textos.tem(chave) else Textos.t("conta.erros_da_exclusao.outro"), true)
+		_hud.conta.mostrar_mensagem(Textos.t(chave) if Textos.tem(chave) else Textos.t("conta.erros_da_exclusao.outro"), true)
 		return
 	_recomecar_do_zero()
 
@@ -771,7 +991,7 @@ func _ao_responder_exclusao_da_conta(aceitou: bool) -> void:
 func _recomecar_do_zero() -> void:
 	_sair_da_visita()
 	_cancelar_tudo()
-	_hud.amigos.fechar()
+	_hud.conta.fechar()
 	_sinc.servidor.esquecer_sessao()
 	_sinc.recomecar()
 	if _repositorio != null:
@@ -797,6 +1017,9 @@ func _ao_trocar_de_conta() -> void:
 	_ajudas_da_sessao = []
 	_atualizar_selo_dos_amigos()
 	_sinc.recomecar()
+	_hud.saida.fechar()
+	_hud.aviso_de_convidado.fechar()
+	_mostrar_conta()
 	_buscar_amigos()
 
 
@@ -1181,6 +1404,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 					_hud.loja.fechar()
 				elif _hud.deposito.aberta():
 					_hud.deposito.fechar()
+				elif _hud.conta.aberta():
+					_hud.conta.fechar()
 				elif _hud.amigos.aberta():
 					_hud.amigos.fechar()
 				elif _hud.missoes.aberta():
@@ -3438,12 +3663,20 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.amigos.pediu_presente.connect(_ao_pedir_presente)
 	_hud.amigos.pediu_receber.connect(_ao_pedir_receber)
 	_hud.amigos.pediu_visita.connect(_ao_pedir_visita)
-	_hud.amigos.pediu_codigo.connect(_ao_pedir_codigo)
-	_hud.amigos.confirmou_codigo.connect(_ao_confirmar_codigo)
-	_hud.amigos.pediu_google.connect(_ao_pedir_google)
-	_hud.amigos.desistiu_da_conta.connect(_ao_desistir_da_conta)
-	_hud.amigos.pediu_exclusao_da_conta.connect(_ao_pedir_exclusao_da_conta)
-	_hud.amigos.pediu_documento.connect(_ao_pedir_documento)
+	_hud.pediu_conta.connect(_abrir_conta)
+	_hud.conta.pediu_codigo.connect(_ao_pedir_codigo)
+	_hud.conta.confirmou_codigo.connect(_ao_confirmar_codigo)
+	_hud.conta.pediu_google.connect(_ao_pedir_google)
+	_hud.conta.desistiu_da_conta.connect(_ao_desistir_da_conta)
+	_hud.conta.pediu_entrar.connect(_ao_pedir_entrar)
+	_hud.conta.pediu_sair.connect(_ao_pedir_sair)
+	_hud.conta.pediu_troca.connect(_ao_pedir_troca)
+	_hud.conta.pediu_detalhes.connect(_ao_pedir_detalhes_do_convidado)
+	_hud.conta.pediu_exclusao_da_conta.connect(_ao_pedir_exclusao_da_conta)
+	_hud.conta.pediu_documento.connect(_ao_pedir_documento)
+	_hud.aviso_de_convidado.pediu_entrar.connect(_abrir_conta)
+	_hud.saida.pediu_entrar.connect(_ao_pedir_entrar_da_saida)
+	_hud.saida.pediu_convidado.connect(_ao_pedir_convidado_da_saida)
 
 	var dados_da_loja := _carregar_json(CAMINHO_LOJA)
 	_hud.loja.configurar(dados_da_loja, _itens_da_loja(dados_da_loja, culturas))

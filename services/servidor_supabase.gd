@@ -16,6 +16,8 @@ const FOLGA_DO_TOKEN_S := 90.0
 ## que o jogo escuta só enquanto espera. Precisa estar na lista de "Redirect
 ## URLs" do projeto no Supabase.
 const PORTA_DO_RETORNO := 53682
+## O que se guarda da conta junto da sessão, para saber sem rede.
+const CAMPOS_DA_CONTA: Array[String] = ["anonima", "email", "google"]
 const CAMINHO_DO_PKCE := "user://conta_google.json"
 ## Quanto tempo o jogo espera o jogador concluir no navegador, em segundos.
 const ESPERA_DO_GOOGLE_S := 180.0
@@ -86,9 +88,11 @@ func chamar_funcao(nome: String, corpo: Dictionary = {}) -> Dictionary:
 func _garantir_sessao() -> bool:
 	while _abrindo_sessao:
 		await get_tree().process_frame
-	if not _sessao_lida:
-		_sessao_lida = true
-		_sessao = _ler_conta()
+	_ler_sessao()
+	if bool(_sessao.get("saiu", false)):
+		# O jogador saiu da conta (ou a sessão venceu): só entra de novo por
+		# escolha dele, na tela de saída.
+		return false
 	var agora := Time.get_unix_time_from_system()
 	if String(_sessao.get("access_token", "")) != "" and float(_sessao.get("expira_em", 0.0)) - FOLGA_DO_TOKEN_S > agora:
 		return true
@@ -108,9 +112,15 @@ func _abrir_sessao() -> bool:
 		if codigo == 0 or codigo >= 500 or codigo == 429:
 			# Sem rede ou servidor ocupado: a sessão continua valendo, tenta depois.
 			return false
-		# O servidor não aceita mais este token. A conta anônima não tem outro
-		# jeito de entrar, então começa uma conta nova. O save do aparelho
-		# sobe para ela pela migração.
+		# O servidor não aceita mais este token. Conta com e-mail ou Google:
+		# o jogador entra de novo, sem perder nada. Criar uma conta nova aqui
+		# faria parecer que a fazenda sumiu.
+		if not bool(_sessao.get("anonima", true)):
+			_encerrar(MOTIVO_VENCEU)
+			sessao_venceu.emit()
+			return false
+		# A conta anônima não tem outro jeito de entrar, então começa uma
+		# conta nova. O save do aparelho sobe para ela pela migração.
 		_sessao = {}
 	var nova := await _pedir("/auth/v1/signup", {"data": {}}, false)
 	if int(nova["codigo"]) == 200:
@@ -122,17 +132,37 @@ func _guardar_sessao(corpo: Variant) -> bool:
 	if typeof(corpo) != TYPE_DICTIONARY or String(corpo.get("access_token", "")) == "":
 		return false
 	var usuario_do_corpo: Variant = corpo.get("user", {})
-	_sessao = {
+	var nova := {
 		"access_token": String(corpo.get("access_token", "")),
 		"refresh_token": String(corpo.get("refresh_token", "")),
 		"expira_em": Time.get_unix_time_from_system() + float(corpo.get("expires_in", 3600)),
 		"usuario": String(usuario_do_corpo.get("id", "")) if typeof(usuario_do_corpo) == TYPE_DICTIONARY else "",
 	}
+	if typeof(usuario_do_corpo) == TYPE_DICTIONARY and usuario_do_corpo.has("is_anonymous"):
+		var resumo := _resumo_da_conta(usuario_do_corpo)
+		for campo: String in CAMPOS_DA_CONTA:
+			nova[campo] = resumo[campo]
+	elif nova["usuario"] == String(_sessao.get("usuario", "")):
+		# Resposta sem os dados da conta: vale o que já se sabia dela.
+		for campo: String in CAMPOS_DA_CONTA:
+			if _sessao.has(campo):
+				nova[campo] = _sessao[campo]
+	_sessao = nova
+	_gravar_sessao()
+	return true
+
+
+func _gravar_sessao() -> void:
 	var arquivo := FileAccess.open(caminho_da_conta, FileAccess.WRITE)
 	if arquivo != null:
 		arquivo.store_string(JSON.stringify(_sessao))
 		arquivo.close()
-	return true
+
+
+func _ler_sessao() -> void:
+	if not _sessao_lida:
+		_sessao_lida = true
+		_sessao = _ler_conta()
 
 
 func esquecer_sessao() -> void:
@@ -140,6 +170,41 @@ func esquecer_sessao() -> void:
 	_sessao_lida = true
 	if FileAccess.file_exists(caminho_da_conta):
 		DirAccess.remove_absolute(caminho_da_conta)
+
+
+## A sessão acabou e fica marcada no aparelho: o jogo abre na tela de saída
+## até o jogador entrar de novo ou escolher jogar como convidado.
+func _encerrar(motivo: String) -> void:
+	_sessao = {"saiu": true, "motivo": motivo}
+	_sessao_lida = true
+	_gravar_sessao()
+
+
+func encerrada() -> String:
+	_ler_sessao()
+	return String(_sessao.get("motivo", MOTIVO_SAIU)) if bool(_sessao.get("saiu", false)) else ""
+
+
+func sair() -> Dictionary:
+	_ler_sessao()
+	if String(_sessao.get("access_token", "")) != "":
+		# Avisa o servidor para invalidar esta sessão. Sem rede, a sessão do
+		# aparelho é esquecida do mesmo jeito.
+		await _pedir("/auth/v1/logout?scope=local", {}, true)
+	_encerrar(MOTIVO_SAIU)
+	return {"ok": true}
+
+
+func conta_guardada() -> Dictionary:
+	_ler_sessao()
+	if bool(_sessao.get("saiu", false)):
+		return {}
+	if String(_sessao.get("access_token", "")) == "":
+		# Sem sessão guardada, a próxima chamada cria a conta de convidado.
+		return {"anonima": true, "email": "", "google": false}
+	if not _sessao.has("anonima"):
+		return {}
+	return {"anonima": bool(_sessao["anonima"]), "email": String(_sessao.get("email", "")), "google": bool(_sessao.get("google", false))}
 
 
 # --- Conta: e-mail e Google ---
@@ -157,7 +222,17 @@ func conta() -> Dictionary:
 	var resposta := await _pedir("/auth/v1/user", {}, true, HTTPClient.METHOD_GET)
 	if int(resposta["codigo"]) != 200 or typeof(resposta["corpo"]) != TYPE_DICTIONARY:
 		return _erro_da_conta(resposta)
-	return _resumo_da_conta(resposta["corpo"])
+	var resumo := _resumo_da_conta(resposta["corpo"])
+	# Guarda o que se sabe da conta: na próxima abertura o jogo já diz se a
+	# sessão é de convidado, mesmo antes de falar com o servidor.
+	var mudou := false
+	for campo: String in CAMPOS_DA_CONTA:
+		if _sessao.get(campo) != resumo[campo]:
+			_sessao[campo] = resumo[campo]
+			mudou = true
+	if mudou:
+		_gravar_sessao()
+	return resumo
 
 
 func pedir_codigo(email: String, modo: String) -> Dictionary:
@@ -167,8 +242,10 @@ func pedir_codigo(email: String, modo: String) -> Dictionary:
 			return {"ok": false, "erro": "sem_conexao"}
 		resposta = await _pedir("/auth/v1/user", {"email": email}, true, HTTPClient.METHOD_PUT)
 	else:
-		# Só entra em conta que já existe: não cria uma conta nova pelo e-mail.
-		resposta = await _pedir("/auth/v1/otp", {"email": email, "create_user": false}, false)
+		# Quem ainda tem a fazenda de convidado só entra em conta que já
+		# existe: não cria uma conta nova pelo e-mail. Depois de sair não há
+		# fazenda no aparelho, então o e-mail novo começa uma conta.
+		resposta = await _pedir("/auth/v1/otp", {"email": email, "create_user": encerrada() != ""}, false)
 	if int(resposta["codigo"]) == 200:
 		return {"ok": true}
 	return _erro_da_conta(resposta)
@@ -286,13 +363,11 @@ func _trocar_codigo(codigo: String, segredo: String) -> Dictionary:
 	# O Supabase cria uma conta na hora para um Google que nunca entrou. Quem
 	# escolheu "Já tenho conta" não quer uma fazenda zerada: recusa e mantém a
 	# sessão deste aparelho. A conta vazia fica sem uso no servidor.
-	if _conta_recem_criada(resposta["corpo"]):
+	# Depois de sair não há fazenda no aparelho: aí a conta nova é bem-vinda.
+	if _conta_recem_criada(resposta["corpo"]) and encerrada() == "":
 		return {"ok": false, "erro": "google_sem_conta"}
+	_ler_sessao()
 	var antes := usuario()
-	if not _sessao_lida:
-		_sessao_lida = true
-		_sessao = _ler_conta()
-		antes = usuario()
 	if not _guardar_sessao(resposta["corpo"]):
 		return {"ok": false, "erro": "outro"}
 	if usuario() != antes:
@@ -326,8 +401,9 @@ func _concluir_retorno_na_web() -> void:
 		return
 	JavaScriptBridge.eval("window.history.replaceState({}, '', window.location.pathname);")
 	_abrindo_sessao = true
-	await _trocar_codigo(String(codigo), String(guardado.get("segredo", "")))
+	resultado_do_retorno = await _trocar_codigo(String(codigo), String(guardado.get("segredo", "")))
 	_abrindo_sessao = false
+	retorno_concluido.emit()
 
 
 ## Para onde o Google devolve o jogador.

@@ -14,16 +14,6 @@ signal pediu_visita(jogador: String)
 signal pediu_presente(jogador: String)
 signal pediu_remocao(jogador: String, apelido: String)
 signal pediu_receber(presente: String)
-## Conta: pedir o código por e-mail, conferir o código e usar o Google. O
-## `modo` é Servidor.MODO_VINCULAR ou Servidor.MODO_ENTRAR.
-signal pediu_codigo(email: String, modo: String)
-signal confirmou_codigo(email: String, codigo: String, modo: String)
-signal pediu_google(modo: String)
-signal desistiu_da_conta
-## Privacidade: o jogador quer excluir a conta, ou abrir a política ou os
-## termos (`qual` é "privacidade" ou "termos").
-signal pediu_exclusao_da_conta
-signal pediu_documento(qual: String)
 signal fechou
 
 const LARGURA := 820.0
@@ -37,24 +27,7 @@ var _mensagem: Label
 var _lista: VBoxContainer
 var _conta: Control
 var _adicionar: Control
-var _vinculo: Control
-var _rotulo_do_vinculo: Label
-var _botao_vincular_email: Button
-var _botao_vincular_google: Button
-var _botao_ja_tenho: Button
 var _rolagem: ScrollContainer
-## Passo a passo da conta, no lugar da lista. `_modo` vazio quer dizer fechado.
-var _passo: VBoxContainer
-var _modo := ""
-var _titulo_do_passo: Label
-var _texto_do_passo: Label
-var _campo_do_email: LineEdit
-var _botao_enviar_codigo: Button
-var _linha_do_codigo: Control
-var _campo_do_codigo: LineEdit
-var _botao_do_google: Button
-var _rodape: Control
-var _botao_excluir_conta: Button
 
 
 func _init() -> void:
@@ -119,28 +92,6 @@ func _init() -> void:
 	copiar.pressed.connect(_copiar_codigo)
 	conta.add_child(copiar)
 
-	# O vínculo da conta: sem ele, trocar de aparelho perde o progresso.
-	var vinculo := HBoxContainer.new()
-	_vinculo = vinculo
-	vinculo.add_theme_constant_override("separation", 8)
-	corpo.add_child(vinculo)
-	_rotulo_do_vinculo = Estilo.rotulo("", 14, Estilo.CINZA, true)
-	_rotulo_do_vinculo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rotulo_do_vinculo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vinculo.add_child(_rotulo_do_vinculo)
-	_botao_vincular_email = _botao(Textos.t("conta.vincular_email"), false)
-	_botao_vincular_email.name = "VincularEmail"
-	_botao_vincular_email.pressed.connect(abrir_passo.bind(Servidor.MODO_VINCULAR))
-	vinculo.add_child(_botao_vincular_email)
-	_botao_vincular_google = _botao(Textos.t("conta.vincular_google"), false)
-	_botao_vincular_google.name = "VincularGoogle"
-	_botao_vincular_google.pressed.connect(func() -> void: pediu_google.emit(Servidor.MODO_VINCULAR))
-	vinculo.add_child(_botao_vincular_google)
-	_botao_ja_tenho = _botao(Textos.t("conta.ja_tenho"), false)
-	_botao_ja_tenho.name = "JaTenhoConta"
-	_botao_ja_tenho.pressed.connect(abrir_passo.bind(Servidor.MODO_ENTRAR))
-	vinculo.add_child(_botao_ja_tenho)
-
 	# Adicionar um amigo pelo código ou pelo apelido.
 	var adicionar := HBoxContainer.new()
 	_adicionar = adicionar
@@ -160,8 +111,6 @@ func _init() -> void:
 	_mensagem.visible = false
 	corpo.add_child(_mensagem)
 
-	_montar_passo(corpo)
-
 	var rolagem := ScrollContainer.new()
 	_rolagem = rolagem
 	rolagem.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -172,30 +121,6 @@ func _init() -> void:
 	_lista.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lista.add_theme_constant_override("separation", 8)
 	rolagem.add_child(_lista)
-
-	# Rodapé: privacidade, termos e excluir a conta (exigência das lojas).
-	var rodape := HBoxContainer.new()
-	rodape.name = "Rodape"
-	_rodape = rodape
-	rodape.add_theme_constant_override("separation", 8)
-	corpo.add_child(rodape)
-	var privacidade := _botao(Textos.t("conta.privacidade"), false)
-	privacidade.name = "Privacidade"
-	privacidade.pressed.connect(func() -> void: pediu_documento.emit("privacidade"))
-	rodape.add_child(privacidade)
-	var termos := _botao(Textos.t("conta.termos"), false)
-	termos.name = "Termos"
-	termos.pressed.connect(func() -> void: pediu_documento.emit("termos"))
-	rodape.add_child(termos)
-	var espaco_do_rodape := Control.new()
-	espaco_do_rodape.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rodape.add_child(espaco_do_rodape)
-	_botao_excluir_conta = Estilo.botao_de_texto(Textos.t("conta.excluir_conta"), Estilo.CREME_ESCURO, Estilo.AREIA, Estilo.CORAL_ESCURO)
-	_botao_excluir_conta.name = "ExcluirConta"
-	_botao_excluir_conta.add_theme_font_size_override("font_size", 15)
-	_botao_excluir_conta.custom_minimum_size.y = 40.0
-	_botao_excluir_conta.pressed.connect(func() -> void: pediu_exclusao_da_conta.emit())
-	rodape.add_child(_botao_excluir_conta)
 
 
 # --- O que a cena manda ---
@@ -209,8 +134,6 @@ func _init() -> void:
 ## - "presentes": [{id, de: {apelido}, nome_da_cultura, quantidade}].
 ## - "ajudas": [{de: {apelido}, nome_da_cultura}].
 ## - "presente": o que o botão Presentear manda, {nome_da_cultura, quantidade}.
-## - "conta": {anonima, email, google}, como em `Servidor.conta()`. Vazio
-##   enquanto não se sabe.
 func atualizar(dados: Dictionary) -> void:
 	var apelido_antes := String((_dados.get("jogador", {}) as Dictionary).get("apelido", ""))
 	_dados = dados
@@ -237,7 +160,6 @@ func mensagem() -> String:
 
 func abrir() -> void:
 	mostrar_mensagem("")
-	_modo = ""
 	_campo_do_amigo.text = ""
 	visible = true
 	_reconstruir()
@@ -261,17 +183,8 @@ func _reconstruir() -> void:
 		_lista.remove_child(filho)
 		filho.queue_free()
 	var conectado := bool(_dados.get("conectado", false))
-	var no_passo := _modo != "" and conectado
-	_conta.visible = conectado and not no_passo
-	_adicionar.visible = conectado and not no_passo
-	_vinculo.visible = conectado and not no_passo
-	_passo.visible = no_passo
-	_rolagem.visible = not no_passo
-	_rodape.visible = not no_passo
-	_botao_excluir_conta.visible = conectado
-	_mostrar_vinculo()
-	if no_passo:
-		return
+	_conta.visible = conectado
+	_adicionar.visible = conectado
 	if not conectado:
 		_lista.add_child(_texto_solto(Textos.t("amigos.sem_conexao")))
 		return
@@ -336,130 +249,6 @@ func _reconstruir() -> void:
 		_lista.add_child(_titulo_da_secao(Textos.t("amigos.secao_enviados")))
 		for pedido: Dictionary in enviados:
 			_lista.add_child(_linha("relogio", _nome(pedido), Textos.t("amigos.aguardando"), []))
-
-
-## O estado do vínculo e os botões que ainda fazem sentido.
-func _mostrar_vinculo() -> void:
-	var conta: Dictionary = _dados.get("conta", {})
-	var email := String(conta.get("email", ""))
-	var google := bool(conta.get("google", false))
-	var sabe := not conta.is_empty()
-	if not sabe:
-		_rotulo_do_vinculo.text = ""
-	elif email != "" and google:
-		_rotulo_do_vinculo.text = Textos.t("conta.vinculada_aos_dois", email)
-	elif email != "":
-		_rotulo_do_vinculo.text = Textos.t("conta.vinculada_ao_email", email)
-	elif google:
-		_rotulo_do_vinculo.text = Textos.t("conta.vinculada_ao_google")
-	else:
-		_rotulo_do_vinculo.text = Textos.t("conta.sem_vinculo")
-	_botao_vincular_email.visible = sabe and email == ""
-	_botao_vincular_google.visible = sabe and not google
-	# Entrar em outra conta só é oferecido a quem ainda não vinculou esta.
-	_botao_ja_tenho.visible = sabe and email == "" and not google
-
-
-func _montar_passo(corpo: VBoxContainer) -> void:
-	_passo = VBoxContainer.new()
-	_passo.name = "Passo"
-	_passo.visible = false
-	_passo.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_passo.add_theme_constant_override("separation", 12)
-	corpo.add_child(_passo)
-	_titulo_do_passo = Estilo.rotulo("", 20, Estilo.MARROM_ESCURO, true)
-	_passo.add_child(_titulo_do_passo)
-	_texto_do_passo = Estilo.rotulo("", 16, Estilo.MARROM)
-	_texto_do_passo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_passo.add_child(_texto_do_passo)
-
-	var linha_do_email := HBoxContainer.new()
-	linha_do_email.add_theme_constant_override("separation", 10)
-	_passo.add_child(linha_do_email)
-	_campo_do_email = _criar_campo(Textos.t("conta.email_dica"), 120)
-	_campo_do_email.name = "CampoDoEmail"
-	_campo_do_email.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_campo_do_email.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
-	_campo_do_email.text_submitted.connect(func(_texto: String) -> void: _enviar_email())
-	linha_do_email.add_child(_campo_do_email)
-	_botao_enviar_codigo = _botao(Textos.t("conta.enviar_codigo"), true)
-	_botao_enviar_codigo.pressed.connect(_enviar_email)
-	linha_do_email.add_child(_botao_enviar_codigo)
-
-	var linha_do_codigo := HBoxContainer.new()
-	_linha_do_codigo = linha_do_codigo
-	linha_do_codigo.add_theme_constant_override("separation", 10)
-	linha_do_codigo.visible = false
-	_passo.add_child(linha_do_codigo)
-	_campo_do_codigo = _criar_campo(Textos.t("conta.codigo_dica"), 8)
-	_campo_do_codigo.name = "CampoDoCodigo"
-	_campo_do_codigo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_campo_do_codigo.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
-	_campo_do_codigo.text_submitted.connect(func(_texto: String) -> void: _enviar_codigo())
-	linha_do_codigo.add_child(_campo_do_codigo)
-	var confirmar := _botao(Textos.t("conta.confirmar"), true)
-	confirmar.pressed.connect(_enviar_codigo)
-	linha_do_codigo.add_child(confirmar)
-
-	var rodape := HBoxContainer.new()
-	rodape.add_theme_constant_override("separation", 10)
-	_passo.add_child(rodape)
-	_botao_do_google = _botao(Textos.t("conta.entrar_com_google"), false)
-	_botao_do_google.pressed.connect(func() -> void: pediu_google.emit(Servidor.MODO_ENTRAR))
-	rodape.add_child(_botao_do_google)
-	var espaco := Control.new()
-	espaco.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rodape.add_child(espaco)
-	var voltar := _botao(Textos.t("conta.voltar"), false)
-	voltar.pressed.connect(func() -> void:
-		desistiu_da_conta.emit()
-		fechar_passo())
-	rodape.add_child(voltar)
-
-
-## Abre o passo a passo de vincular o e-mail ou de entrar numa conta que já existe.
-func abrir_passo(modo: String) -> void:
-	_modo = modo
-	var entrar := modo == Servidor.MODO_ENTRAR
-	_titulo_do_passo.text = Textos.t("conta.titulo_entrar" if entrar else "conta.titulo_vincular")
-	_texto_do_passo.text = Textos.t("conta.texto_entrar" if entrar else "conta.texto_vincular")
-	_campo_do_email.text = ""
-	_campo_do_email.editable = true
-	_campo_do_codigo.text = ""
-	_linha_do_codigo.visible = false
-	_botao_do_google.visible = entrar
-	mostrar_mensagem("")
-	_reconstruir()
-
-
-## O código foi enviado: aparece o campo para digitar.
-func codigo_enviado() -> void:
-	_linha_do_codigo.visible = true
-	_campo_do_codigo.text = ""
-	mostrar_mensagem(Textos.t("conta.codigo_enviado", _campo_do_email.text.strip_edges()))
-
-
-func fechar_passo() -> void:
-	_modo = ""
-	_reconstruir()
-
-
-func passo_aberto() -> String:
-	return _modo
-
-
-func _enviar_email() -> void:
-	var email := _campo_do_email.text.strip_edges()
-	if email.contains("@") and email.contains("."):
-		pediu_codigo.emit(email, _modo)
-	else:
-		mostrar_mensagem(Textos.t("conta.email_invalido"), true)
-
-
-func _enviar_codigo() -> void:
-	var codigo := _campo_do_codigo.text.strip_edges()
-	if codigo != "":
-		confirmou_codigo.emit(_campo_do_email.text.strip_edges(), codigo, _modo)
 
 
 ## Uma linha da lista: ícone, texto, detalhe em cinza e os botões à direita.
