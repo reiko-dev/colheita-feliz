@@ -23,7 +23,7 @@ const OSSO_DA_MAO := "mixamorig_RightHand"
 ## dedos, x para o lado do indicador, z para a palma).
 const CENTRO_DO_PUNHO := Vector3(0.002, 0.05, 0.024)
 ## Dobra de cada falange ao fechar a mão (graus), da base para a ponta.
-const DOBRA_DOS_DEDOS := [72.0, 85.0, 60.0]
+const DOBRA_DOS_DEDOS := [40.0, 50.0, 40.0]
 const DEDOS := ["Index", "Middle", "Ring", "Pinky"]
 ## O polegar fecha por cima dos dedos.
 const DOBRA_DO_POLEGAR := [20.0, 35.0, 25.0]
