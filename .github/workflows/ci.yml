@@ -77,6 +77,9 @@ jobs:
       - name: Teste do polimento (tutorial, som e ferramentas)
         run: ~/godot/godot --headless --path . -s tests/cena_polimento.gd
 
+      - name: Teste da verba de teste nas Opções
+        run: ~/godot/godot --headless --path . -s tests/cena_verba_de_teste.gd
+
       - name: Build Web
         run: |
           mkdir -p build/web

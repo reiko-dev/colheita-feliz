@@ -1,7 +1,8 @@
 class_name JanelaOpcoes
 extends JanelaBase
 ## Opções do jogo: volume da música, dos efeitos e dos sons do campo, mudo, e
-## o tutorial (ver de novo ou pular).
+## o tutorial (ver de novo ou pular). Para quem o servidor liberou como
+## testador, uma seção "Testes" com verba na hora (moedas, Gemas, nível).
 ##
 ## A janela só mostra e avisa: quem guarda é o Som (volume) e a cena
 ## (tutorial).
@@ -9,12 +10,16 @@ extends JanelaBase
 signal mudou(chave: String, valor: Variant)
 signal pediu_rever_tutorial
 signal pediu_pular_tutorial
+## Botão da seção de testes: "moedas", "gemas" ou "nivel".
+signal pediu_verba_de_teste(pacote: String)
 
 var _barras: Dictionary = {}
 var _rotulos_de_porcento: Dictionary = {}
 var _mudo: CheckButton
 var _botao_pular: Button
 var _atualizando := false
+var _secao_de_testes: VBoxContainer
+var _botoes_de_teste: Dictionary = {}
 
 
 func _init() -> void:
@@ -53,6 +58,27 @@ func _init() -> void:
 		fechar())
 	botoes.add_child(_botao_pular)
 
+	# Só aparece para testador (o servidor decide; ver mostrar_testes).
+	_secao_de_testes = VBoxContainer.new()
+	_secao_de_testes.name = "Testes"
+	_secao_de_testes.add_theme_constant_override("separation", 8)
+	_secao_de_testes.visible = false
+	_corpo.add_child(_secao_de_testes)
+	_secao_de_testes.add_child(_titulo_de_secao(Textos.t("opcoes.testes")))
+	var explicacao := Estilo.rotulo(Textos.t("opcoes.testes_texto"), 15, Estilo.CINZA, false)
+	explicacao.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_secao_de_testes.add_child(explicacao)
+	var linha_de_testes := HBoxContainer.new()
+	linha_de_testes.add_theme_constant_override("separation", 12)
+	_secao_de_testes.add_child(linha_de_testes)
+	for item: Array in [["moedas", Estilo.SOL, Estilo.SOL_ESCURO, Estilo.MARROM_ESCURO], ["gemas", Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE], ["nivel", Estilo.CREME_ESCURO, Estilo.AREIA, Estilo.MARROM]]:
+		var pacote := String(item[0])
+		var botao := Estilo.botao_de_texto(Textos.t("opcoes.teste_" + pacote), item[1], item[2], item[3])
+		botao.name = "Teste_" + pacote
+		botao.pressed.connect(func() -> void: pediu_verba_de_teste.emit(pacote))
+		linha_de_testes.add_child(botao)
+		_botoes_de_teste[pacote] = botao
+
 
 ## Mostra os valores atuais. `opcoes` vem do Som; `tutorial_ativo` diz se o
 ## botão de pular aparece.
@@ -65,6 +91,25 @@ func mostrar(opcoes: Dictionary, tutorial_ativo: bool) -> void:
 	_mudo.button_pressed = bool(opcoes.get("mudo", false))
 	_botao_pular.visible = tutorial_ativo
 	_atualizando = false
+
+
+## Mostra ou esconde a seção de testes.
+func mostrar_testes(visivel: bool) -> void:
+	_secao_de_testes.visible = visivel
+
+
+func testes_visiveis() -> bool:
+	return _secao_de_testes.visible
+
+
+## Trava os botões de teste enquanto um pedido está a caminho.
+func ocupar_testes(ocupado: bool) -> void:
+	for botao: Button in _botoes_de_teste.values():
+		botao.disabled = ocupado
+
+
+func botao_de_teste(pacote: String) -> Button:
+	return _botoes_de_teste.get(pacote)
 
 
 func deslizante(chave: String) -> HSlider:

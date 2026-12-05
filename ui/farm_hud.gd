@@ -255,7 +255,7 @@ func atualizar_recursos(dados: Dictionary) -> void:
 			_tween_das_moedas.kill()
 		_tween_das_moedas = create_tween()
 		_tween_das_moedas.tween_method(_definir_moedas_mostradas, _moedas_mostradas, moedas, 0.5)
-	_rotulo_gemas.text = str(int(dados.get("gemas", 0)))
+	_rotulo_gemas.text = Textos.numero_curto(int(dados.get("gemas", 0)))
 	_rotulo_do_nivel.text = str(int(dados.get("nivel", 1)))
 	var para_subir := maxi(1, int(dados.get("xp_para_subir", 1)))
 	var xp := int(dados.get("xp", 0))
@@ -651,7 +651,7 @@ func _montar_atalhos() -> void:
 
 func _definir_moedas_mostradas(valor: int) -> void:
 	_moedas_mostradas = valor
-	_rotulo_moedas.text = str(valor)
+	_rotulo_moedas.text = Textos.numero_curto(valor)
 
 
 func _criar_recurso(pai: Control, nome_do_icone: String, dica: String) -> Label:
