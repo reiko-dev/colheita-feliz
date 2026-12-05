@@ -253,8 +253,8 @@ begin
 		where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')),
 		'amigos,aplicar_operacao,aplicar_operacoes,buscar_retorno_do_login,compra_simulada,concluir_anuncio,definir_apelido,definir_titulo,entrar,estado_da_fazenda,excluir_conta,gemas,guardar_retorno_do_login,'
 		|| 'loja_premium,marcar_ajudas_vistas,marcar_resultado_da_season_visto,meta_coletiva,migrar_save_local,novidades,pedir_amizade,'
-		|| 'pedir_anuncio,ranking,receber_premio,registrar_erros,registrar_eventos,remover_amigo,responder_amizade,roleta,salvar_sessao,season,visitar',
-		'authenticated executa exatamente as 31 funções liberadas de public');
+		|| 'pedir_anuncio,ranking,receber_premio,registrar_erros,registrar_eventos,remover_amigo,responder_amizade,roleta,salvar_sessao,season,sou_testador,verba_de_teste,visitar',
+		'authenticated executa exatamente as 33 funções liberadas de public');
 	perform teste.igual((
 		select string_agg(p.proname, ',' order by p.proname)
 		from pg_proc p join pg_namespace n on n.oid = p.pronamespace

@@ -2989,6 +2989,37 @@ func _abrir_opcoes() -> void:
 	_hud.missoes.fechar()
 	_hud.opcoes.mostrar(_som.opcoes, not Tutorial.encerrado(_dicas))
 	_hud.opcoes.abrir()
+	_conferir_testador()
+
+
+## Pergunta ao servidor se esta conta pode usar a seção de testes das Opções.
+## Sem rede, ou numa visita, a seção fica escondida.
+func _conferir_testador() -> void:
+	if _sinc == null or not _visita.is_empty():
+		_hud.opcoes.mostrar_testes(false)
+		return
+	var resposta := await _chamar_servidor("sou_testador")
+	_hud.opcoes.mostrar_testes(bool(resposta.get("testador", false)) and _visita.is_empty())
+
+
+## Botão da seção de testes: o servidor entrega e o jogo busca o estado novo.
+func _ao_pedir_verba_de_teste(pacote: String) -> void:
+	_hud.opcoes.ocupar_testes(true)
+	var resultado := await _chamar_servidor("verba_de_teste", {"p_pacote": pacote})
+	_hud.opcoes.ocupar_testes(false)
+	if bool(resultado.get("ok", false)):
+		_ao_mudar_no_servidor()
+		Som.tocar("moedas")
+		_hud.mostrar_aviso(Textos.t("opcoes.teste_recebeu_" + pacote))
+		return
+	match String(resultado.get("motivo", "")):
+		"nivel_maximo":
+			_hud.mostrar_aviso(Textos.t("opcoes.teste_nivel_maximo"))
+		"sem_conexao":
+			_hud.mostrar_aviso(Textos.t("opcoes.teste_sem_conexao"))
+		_:
+			_hud.opcoes.mostrar_testes(false)
+			_hud.mostrar_aviso(Textos.t("opcoes.teste_recusado"))
 
 
 func _ao_mudar_opcao(chave: String, valor: Variant) -> void:
@@ -3644,6 +3675,7 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.opcoes.mudou.connect(_ao_mudar_opcao)
 	_hud.opcoes.pediu_rever_tutorial.connect(_rever_tutorial)
 	_hud.opcoes.pediu_pular_tutorial.connect(_pular_tutorial)
+	_hud.opcoes.pediu_verba_de_teste.connect(_ao_pedir_verba_de_teste)
 	_hud.tutorial.pediu_pular.connect(_pular_tutorial)
 	# Os passos do tutorial que se cumprem só de abrir uma janela.
 	_hud.missoes.visibility_changed.connect(func() -> void:
