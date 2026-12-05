@@ -6,7 +6,7 @@ Como o Colheita Feliz é publicado, monitorado e recuperado. Tudo roda no GitHub
 
 | Peça | Onde | Arquivo |
 | --- | --- | --- |
-| Publicar a versão Web | GitHub Actions → GitHub Pages | `.github/workflows/publicar-web.yml` |
+| Publicar a versão Web e as páginas legais | GitHub Actions → Cloudflare R2 (ou GitHub Pages) | `.github/workflows/publicar-web.yml`, `tools/publicar_r2.sh` |
 | Aplicar migrações e funções no Supabase | GitHub Actions, à mão, com aprovação em produção | `.github/workflows/publicar-banco.yml` |
 | Backup diário do banco | GitHub Actions, criptografado com age | `.github/workflows/backup-banco.yml` |
 | Monitor de hora em hora | GitHub Actions, abre issue `alerta-producao` | `.github/workflows/monitor.yml`, `tools/monitor.py` |
@@ -39,7 +39,10 @@ Settings → Environments → (ambiente) → Variables / Secrets.
 | `BACKUP_AGE_DESTINATARIO` | variável | | | ✓ | Chave pública age (`age1...`) do Vitor |
 | `WEB_URL` | variável | | | ✓ | Endereço público do jogo |
 | `LIMITE_ERROS`, `LIMITE_JOGADORES_COM_ERRO` | variável | | | opcional | Limites do alerta por hora (padrão 200 e 20) |
-| `WEB_HOSPEDAGEM` | variável | | ✓ | | `github` publica no GitHub Pages; vazio só gera o build (artefato) |
+| `WEB_HOSPEDAGEM` | variável | opcional | ✓ | | `r2` envia ao bucket R2 do ambiente; `github` publica no GitHub Pages; vazio só gera o build (artefato) |
+| `R2_CONTA` | variável | opcional | ✓ | | ID da conta do Cloudflare (endpoint S3 do R2) |
+| `R2_BUCKET` | variável | opcional | ✓ | | Bucket do ambiente (ex.: `colheita-web` em produção, `colheita-web-dev` na prévia) |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | segredo | opcional | ✓ | | Token de API do R2 com "Object Read & Write" só no bucket do ambiente |
 
 A chave secreta do Supabase nunca vai para `dev`/`producao` nem para o jogo: `configurar_build.py` para o build se a chave pública parecer secreta.
 
@@ -142,7 +145,15 @@ Nada aqui aplica coisa no Supabase de produção sozinho: as migrações só ent
 1. **Ambientes no GitHub** (Settings → Environments): `dev`, `producao` (marcar "Required reviewers" com você e, em "Deployment branches and tags", só `main` e `v*`) e `operacao`.
 2. **Supabase de dev**: a organização Kepzen já tem dois projetos (o limite do plano grátis). Opções: uma organização nova grátis só para o dev do jogo (recomendado), ou usar o Supabase local (`supabase start`) para desenvolver e deixar o ambiente `dev` apontando para produção até ter o plano Pro.
 3. **Supabase de produção**: token de acesso, senha do banco, conexão do pooler em modo sessão e chave secreta, nos ambientes da tabela acima.
-4. **Hospedagem da Web**: GitHub Pages, sem conta nova (o repositório é público, então é grátis). Settings → Pages → Source "GitHub Actions", e `WEB_HOSPEDAGEM=github` no ambiente `producao`. O build não usa threads, então não precisa dos cabeçalhos COOP/COEP que o GitHub Pages não deixa configurar. O Cloudflare Pages ficou de fora porque aceita no máximo 25 MiB por arquivo e o `index.wasm` do Godot tem uns 40 MB. Dev fica como artefato do workflow (baixar e abrir com `python3 -m http.server`); uma prévia de dev publicada pede outra hospedagem (ex.: um segundo repositório só para o site, ou itch.io).
+4. **Hospedagem da Web: Cloudflare R2** (recomendado, decidido em 05/12/2026). O R2 aceita o `index.wasm` de ~40 MB, não cobra a saída e tem 10 GB grátis. Passos, uma vez por ambiente:
+    1. Cloudflare → R2 → Create bucket (`colheita-web`; para a prévia, `colheita-web-dev`).
+    2. Bucket → Settings → Custom Domains → `jogo.<dominio>` (a zona do domínio precisa estar na mesma conta do Cloudflare). Não use o `r2.dev` em produção: ele tem limite de taxa.
+    3. Na zona do domínio, Rules → Transform Rules → URL Rewrite: caminho `/` vira `/index.html` e `/legal/` vira `/legal/index.html`. O R2 não tem "documento índice"; sem a regra, a raiz dá 404.
+    4. R2 → Manage API Tokens → token "Object Read & Write" só nesse bucket. Guarde no cofre e ponha em `R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY` do ambiente, com `R2_CONTA`, `R2_BUCKET` e `WEB_HOSPEDAGEM=r2`.
+    5. Publique e confira com `curl -sI https://jogo.<dominio>/index.wasm -H 'Accept-Encoding: gzip, br'`: `content-type: application/wasm` e `content-encoding` comprimido. Em `index.html` e `versao.json`, `cache-control: no-cache`.
+    6. Preencha `data/legal.json` com `https://jogo.<dominio>/legal/privacidade.html`, `termos.html` e `excluir-conta.html` e publique de novo.
+
+    Alternativa sem domínio: GitHub Pages, sem conta nova (o repositório é público, então é grátis). Settings → Pages → Source "GitHub Actions", e `WEB_HOSPEDAGEM=github` no ambiente `producao`. O build não usa threads, então não precisa dos cabeçalhos COOP/COEP que o GitHub Pages não deixa configurar. O Cloudflare Pages ficou de fora porque aceita no máximo 25 MiB por arquivo e o `index.wasm` do Godot tem uns 40 MB. Dev fica como artefato do workflow (baixar e abrir com `python3 -m http.server`); uma prévia de dev publicada pede outra hospedagem (ex.: um segundo repositório só para o site, ou itch.io).
 5. **Chave age** do backup (acima).
-6. **Domínio do jogo** (opcional agora): apontar para o GitHub Pages (Settings → Pages → Custom domain). Também resolve o remetente de e-mail próprio no Resend.
+6. **Domínio do jogo**: necessário para o R2 (item 4), com a zona DNS no Cloudflare, separada de kepzen.com. Também resolve o remetente de e-mail próprio no Resend.
 7. **Redirect URLs** do Supabase Auth: incluir o endereço do site de produção e o de dev, para o login com Google voltar ao jogo na Web.

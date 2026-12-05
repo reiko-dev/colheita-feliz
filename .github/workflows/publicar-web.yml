@@ -4,11 +4,14 @@ name: Publicar Web
 # tag v* -> ambiente "producao" (o GitHub pede a aprovação do Vitor antes)
 # Manual: Actions > Publicar Web > Run workflow, escolhendo o ambiente.
 #
-# Onde publica vem da variável WEB_HOSPEDAGEM do ambiente: "github" publica
-# no GitHub Pages (um site por repositório, então só um ambiente pode ter
-# "github"); vazia só gera o build, como artefato. O Cloudflare Pages não
-# serve: o index.wasm do Godot tem ~40 MB e o limite dele é 25 MiB por
-# arquivo. Ver docs/OPERACAO.md.
+# Onde publica vem da variável WEB_HOSPEDAGEM do ambiente: "r2" envia para
+# o bucket do Cloudflare R2 do ambiente (R2_CONTA, R2_BUCKET e a chave em
+# R2_ACCESS_KEY_ID/R2_SECRET_ACCESS_KEY), junto com site/ em /legal/;
+# "github" publica no GitHub Pages (um site por repositório, então só um
+# ambiente pode ter "github"); vazia só gera o build, como artefato. O
+# Cloudflare Pages e os Workers não servem: o index.wasm do Godot tem
+# ~40 MB e o limite deles é 25 MiB por arquivo; o R2 não tem esse limite.
+# Ver docs/OPERACAO.md.
 
 on:
   push:
@@ -116,3 +119,35 @@ jobs:
     steps:
       - id: publicar
         uses: actions/deploy-pages@v4
+
+  r2:
+    # Um bucket por ambiente: dev vira a prévia publicada, producao o jogo.
+    needs: build
+    if: needs.build.outputs.hospedagem == 'r2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ github.event.inputs.ambiente || (startsWith(github.ref, 'refs/tags/') && 'producao' || 'dev') }}
+    permissions:
+      contents: read
+    env:
+      AMBIENTE: ${{ github.event.inputs.ambiente || (startsWith(github.ref, 'refs/tags/') && 'producao' || 'dev') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            site
+            tools/publicar_r2.sh
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-${{ env.AMBIENTE }}
+          path: build/web
+
+      - name: Enviar para o R2
+        env:
+          R2_CONTA: ${{ vars.R2_CONTA }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: bash tools/publicar_r2.sh build/web site
