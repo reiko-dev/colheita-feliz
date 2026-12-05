@@ -1,6 +1,6 @@
 {
-	"_comentario": "Endereços públicos da política de privacidade, dos termos de uso e da página de exclusão de conta (pasta site/). Vazio = ainda não publicado; o jogo avisa em vez de abrir. Preencher quando o site estiver no ar.",
-	"privacidade": "",
-	"termos": "",
-	"excluir_conta": ""
+	"_comentario": "Endereços públicos da política de privacidade, dos termos de uso e da página de exclusão de conta (pasta site/). Hoje apontam para a prévia (colheita.kepzen.com/legal/); trocar pelo domínio de produção antes do lançamento. Vazio = o jogo avisa em vez de abrir.",
+	"privacidade": "https://colheita.kepzen.com/legal/privacidade.html",
+	"termos": "https://colheita.kepzen.com/legal/termos.html",
+	"excluir_conta": "https://colheita.kepzen.com/legal/excluir-conta.html"
 }

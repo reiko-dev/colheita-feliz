@@ -79,7 +79,7 @@ Detalhes em `docs/lojas/README.md`.
 | 5.3 | Público-alvo (todas as idades ou 13+) e o que o ECA Digital exige para ele (verificação de idade, supervisão parental, interação entre usuários). | Vitor / Jurídico |
 | 5.4 | Revisar privacidade e termos (blocos vermelhos nas páginas de `site/`): arrependimento em bens digitais, transferência internacional, prazos de guarda, titularidade dos assets gerados por IA. | Jurídico |
 | 5.5 | Dados da Kepzen nas páginas (campos amarelos): razão social, CNPJ, endereço, e-mails de suporte e privacidade, encarregado (DPO), data de publicação. | Vitor |
-| 5.6 | Hospedar `site/` e preencher `data/legal.json` com os três endereços. Depois, tirar os avisos "Rascunho" das páginas. | Vitor + Claude |
+| 5.6 | ~~Hospedar `site/` e preencher `data/legal.json`~~ (feito em 05/12: prévia em `colheita.kepzen.com/legal/`). Falta trocar os endereços pelo domínio de produção e tirar os avisos "Rascunho" das páginas. | Vitor + Claude |
 | 5.7 | Formulário de Segurança dos dados, classificação etária (IARC) e ficha da loja: rascunhos em `docs/lojas/`, falta preencher no Play Console. | Vitor |
 
 ## 6. Android e desempenho
