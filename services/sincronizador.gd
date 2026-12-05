@@ -73,6 +73,9 @@ func _process(delta: float) -> void:
 	_desde_a_conferencia += delta
 	if _ocupado or servidor == null:
 		return
+	if servidor.encerrada() != "":
+		# O jogador saiu da conta: nada sobe até ele entrar de novo.
+		return
 	if _espera > 0.0:
 		_espera -= delta
 		return

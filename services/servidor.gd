@@ -13,9 +13,20 @@ extends Node
 ## A sessão passou a ser de outra conta (o jogador entrou com e-mail ou
 ## Google). Quem guarda estado da conta anterior precisa recomeçar.
 signal conta_trocada
+## A sessão de uma conta com e-mail ou Google deixou de valer no servidor. O
+## jogo mostra a tela de saída para o jogador entrar de novo.
+signal sessao_venceu
+## Na Web, a volta do Google terminou (o resultado está em `resultado_do_retorno`).
+signal retorno_concluido
 
 const MODO_VINCULAR := "vincular"
 const MODO_ENTRAR := "entrar"
+## Por que a sessão foi encerrada: o jogador saiu, ou o servidor a recusou.
+const MOTIVO_SAIU := "saiu"
+const MOTIVO_VENCEU := "venceu"
+
+## Na Web, o resultado da entrada com Google concluída na abertura da página.
+var resultado_do_retorno: Dictionary = {}
 
 
 func chamar(_funcao: String, _parametros: Dictionary = {}) -> Dictionary:
@@ -62,3 +73,22 @@ func cancelar_google() -> void:
 ## A próxima chamada abre uma conta anônima nova.
 func esquecer_sessao() -> void:
 	pass
+
+
+## O que o aparelho já sabe da conta, sem falar com o servidor:
+## {"anonima", "email", "google"}. Vazio quando não sabe.
+func conta_guardada() -> Dictionary:
+	return {}
+
+
+## Sai da conta: invalida a sessão no servidor (se der) e esquece a do
+## aparelho. Dali em diante nenhuma chamada abre sessão até o jogador entrar de
+## novo ou `esquecer_sessao()` liberar a conta de convidado. Corrotina.
+func sair() -> Dictionary:
+	return {"ok": false, "erro": "sem_servidor"}
+
+
+## Vazio se há sessão (ou se uma pode ser aberta). Senão, o motivo:
+## MOTIVO_SAIU ou MOTIVO_VENCEU.
+func encerrada() -> String:
+	return ""

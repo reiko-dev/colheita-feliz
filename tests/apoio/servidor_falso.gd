@@ -44,6 +44,10 @@ var _codigo_pedido: Dictionary = {}
 var assinatura_ativa := false
 ## Quantas vezes a sessão do aparelho foi esquecida.
 var sessoes_esquecidas := 0
+## Por que a sessão foi encerrada (Servidor.MOTIVO_*), ou vazio se há sessão.
+var motivo_do_encerramento := ""
+## O aparelho já sabe (sem rede) se a conta é de convidado.
+var conta_conhecida := true
 
 ## A meta da semana, no formato de `meta_coletiva` no banco. Os testes mudam
 ## "total" para fingir o que os amigos colheram.
@@ -78,6 +82,8 @@ func chamar(funcao: String, parametros: Dictionary = {}) -> Dictionary:
 	await get_tree().process_frame
 	if fora_do_ar:
 		return {"ok": false, "erro": "sem_rede"}
+	if motivo_do_encerramento != "":
+		return {"ok": false, "erro": "sem_sessao"}
 	chamadas.append(funcao)
 	# Vai e volta do JSON, como numa chamada de verdade.
 	var recebido: Dictionary = JSON.parse_string(JSON.stringify(parametros))
@@ -229,7 +235,7 @@ func _resgatar_meta() -> Dictionary:
 
 func conta() -> Dictionary:
 	await get_tree().process_frame
-	if fora_do_ar:
+	if fora_do_ar or motivo_do_encerramento != "":
 		return {"ok": false, "erro": "sem_conexao"}
 	return {"ok": true, "anonima": email == "" and not google, "email": email, "email_a_confirmar": "", "google": google}
 
@@ -241,7 +247,7 @@ func pedir_codigo(endereco: String, modo: String) -> Dictionary:
 	chamadas.append("pedir_codigo")
 	if modo == MODO_VINCULAR and contas_por_email.has(endereco):
 		return {"ok": false, "erro": "email_exists"}
-	if modo == MODO_ENTRAR and not contas_por_email.has(endereco):
+	if modo == MODO_ENTRAR and not contas_por_email.has(endereco) and motivo_do_encerramento == "":
 		return {"ok": false, "erro": "otp_disabled"}
 	_codigo_pedido = {"email": endereco, "modo": modo}
 	return {"ok": true}
@@ -258,7 +264,8 @@ func confirmar_codigo(endereco: String, codigo: String, modo: String) -> Diction
 	if modo == MODO_VINCULAR:
 		email = endereco
 		return {"ok": true}
-	_virar(contas_por_email[endereco])
+	# Depois de sair, um e-mail sem conta começa uma conta nova.
+	_virar(contas_por_email.get(endereco, _conta_vazia("conta-de-" + endereco)))
 	email = endereco
 	return {"ok": true}
 
@@ -280,6 +287,37 @@ func usar_google(modo: String) -> Dictionary:
 
 func esquecer_sessao() -> void:
 	sessoes_esquecidas += 1
+	if motivo_do_encerramento != "":
+		# Jogar como convidado depois de sair: uma conta nova, vazia.
+		motivo_do_encerramento = ""
+		_virar(_conta_vazia("convidado-novo"), false)
+
+
+func conta_guardada() -> Dictionary:
+	if not conta_conhecida or motivo_do_encerramento != "":
+		return {}
+	return {"anonima": email == "" and not google, "email": email, "google": google}
+
+
+func sair() -> Dictionary:
+	await get_tree().process_frame
+	chamadas.append("sair")
+	motivo_do_encerramento = MOTIVO_SAIU
+	return {"ok": true}
+
+
+func encerrada() -> String:
+	return motivo_do_encerramento
+
+
+## Finge que o servidor recusou a sessão de uma conta vinculada.
+func vencer_sessao() -> void:
+	motivo_do_encerramento = MOTIVO_VENCEU
+	sessao_venceu.emit()
+
+
+func _conta_vazia(novo_id: String) -> Dictionary:
+	return {"id": novo_id, "codigo_de_amigo": "NOVA01", "fazenda": Farm.new(_config, _culturas).para_dicionario(), "revisao": 0}
 
 
 ## Este servidor passa a atender outra conta, como depois de um login.
@@ -292,6 +330,7 @@ func _virar(outra: Dictionary, avisar: bool = true) -> void:
 	save_local_migrado = true
 	email = ""
 	google = false
+	motivo_do_encerramento = ""
 	_resultados.clear()
 	aplicadas.clear()
 	if avisar:

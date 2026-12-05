@@ -16,14 +16,24 @@ const FOLGA_DO_TOKEN_S := 90.0
 ## que o jogo escuta só enquanto espera. Precisa estar na lista de "Redirect
 ## URLs" do projeto no Supabase.
 const PORTA_DO_RETORNO := 53682
+## O que se guarda da conta junto da sessão, para saber sem rede.
+const CAMPOS_DA_CONTA: Array[String] = ["anonima", "email", "google"]
 const CAMINHO_DO_PKCE := "user://conta_google.json"
 ## Quanto tempo o jogo espera o jogador concluir no navegador, em segundos.
 const ESPERA_DO_GOOGLE_S := 180.0
+## No celular: de quanto em quanto tempo o jogo pergunta ao servidor se a
+## página de retorno já guardou a resposta do Google.
+const INTERVALO_DA_BUSCA_S := 2.0
 ## Página que o navegador mostra quando o Google devolve o jogador.
 const PAGINA_DE_RETORNO := "<!doctype html><meta charset=\"utf-8\"><title>Colheita Feliz</title><body style=\"font-family:sans-serif;text-align:center;padding-top:15vh;background:#fbf6ea;color:#4a2e1a\"><h2>Tudo certo!</h2><p>Pode fechar esta aba e voltar para o jogo.</p></body>"
 
 var url := ""
 var chave := ""
+## Página do site do jogo para onde o Google devolve quem entrou pelo celular
+## (site/retorno.html). Vazio = no celular não há entrada com Google.
+var pagina_de_retorno := ""
+## Só para teste: tempo entre as buscas do retorno.
+var intervalo_da_busca_s := INTERVALO_DA_BUSCA_S
 var caminho_da_conta := CAMINHO_DA_CONTA
 ## {"access_token", "refresh_token", "expira_em", "usuario"}
 var _sessao: Dictionary = {}
@@ -49,6 +59,7 @@ static func ler_config(caminho: String = CAMINHO_DA_CONFIG) -> Dictionary:
 func _init(config: Dictionary = {}) -> void:
 	url = String(config.get("url", "")).trim_suffix("/")
 	chave = String(config.get("chave_publica", ""))
+	pagina_de_retorno = String(config.get("pagina_de_retorno", ""))
 
 
 ## O id do usuário desta sessão, ou "" se ainda não abriu.
@@ -86,9 +97,11 @@ func chamar_funcao(nome: String, corpo: Dictionary = {}) -> Dictionary:
 func _garantir_sessao() -> bool:
 	while _abrindo_sessao:
 		await get_tree().process_frame
-	if not _sessao_lida:
-		_sessao_lida = true
-		_sessao = _ler_conta()
+	_ler_sessao()
+	if bool(_sessao.get("saiu", false)):
+		# O jogador saiu da conta (ou a sessão venceu): só entra de novo por
+		# escolha dele, na tela de saída.
+		return false
 	var agora := Time.get_unix_time_from_system()
 	if String(_sessao.get("access_token", "")) != "" and float(_sessao.get("expira_em", 0.0)) - FOLGA_DO_TOKEN_S > agora:
 		return true
@@ -108,9 +121,15 @@ func _abrir_sessao() -> bool:
 		if codigo == 0 or codigo >= 500 or codigo == 429:
 			# Sem rede ou servidor ocupado: a sessão continua valendo, tenta depois.
 			return false
-		# O servidor não aceita mais este token. A conta anônima não tem outro
-		# jeito de entrar, então começa uma conta nova. O save do aparelho
-		# sobe para ela pela migração.
+		# O servidor não aceita mais este token. Conta com e-mail ou Google:
+		# o jogador entra de novo, sem perder nada. Criar uma conta nova aqui
+		# faria parecer que a fazenda sumiu.
+		if not bool(_sessao.get("anonima", true)):
+			_encerrar(MOTIVO_VENCEU)
+			sessao_venceu.emit()
+			return false
+		# A conta anônima não tem outro jeito de entrar, então começa uma
+		# conta nova. O save do aparelho sobe para ela pela migração.
 		_sessao = {}
 	var nova := await _pedir("/auth/v1/signup", {"data": {}}, false)
 	if int(nova["codigo"]) == 200:
@@ -122,17 +141,37 @@ func _guardar_sessao(corpo: Variant) -> bool:
 	if typeof(corpo) != TYPE_DICTIONARY or String(corpo.get("access_token", "")) == "":
 		return false
 	var usuario_do_corpo: Variant = corpo.get("user", {})
-	_sessao = {
+	var nova := {
 		"access_token": String(corpo.get("access_token", "")),
 		"refresh_token": String(corpo.get("refresh_token", "")),
 		"expira_em": Time.get_unix_time_from_system() + float(corpo.get("expires_in", 3600)),
 		"usuario": String(usuario_do_corpo.get("id", "")) if typeof(usuario_do_corpo) == TYPE_DICTIONARY else "",
 	}
+	if typeof(usuario_do_corpo) == TYPE_DICTIONARY and usuario_do_corpo.has("is_anonymous"):
+		var resumo := _resumo_da_conta(usuario_do_corpo)
+		for campo: String in CAMPOS_DA_CONTA:
+			nova[campo] = resumo[campo]
+	elif nova["usuario"] == String(_sessao.get("usuario", "")):
+		# Resposta sem os dados da conta: vale o que já se sabia dela.
+		for campo: String in CAMPOS_DA_CONTA:
+			if _sessao.has(campo):
+				nova[campo] = _sessao[campo]
+	_sessao = nova
+	_gravar_sessao()
+	return true
+
+
+func _gravar_sessao() -> void:
 	var arquivo := FileAccess.open(caminho_da_conta, FileAccess.WRITE)
 	if arquivo != null:
 		arquivo.store_string(JSON.stringify(_sessao))
 		arquivo.close()
-	return true
+
+
+func _ler_sessao() -> void:
+	if not _sessao_lida:
+		_sessao_lida = true
+		_sessao = _ler_conta()
 
 
 func esquecer_sessao() -> void:
@@ -140,6 +179,41 @@ func esquecer_sessao() -> void:
 	_sessao_lida = true
 	if FileAccess.file_exists(caminho_da_conta):
 		DirAccess.remove_absolute(caminho_da_conta)
+
+
+## A sessão acabou e fica marcada no aparelho: o jogo abre na tela de saída
+## até o jogador entrar de novo ou escolher jogar como convidado.
+func _encerrar(motivo: String) -> void:
+	_sessao = {"saiu": true, "motivo": motivo}
+	_sessao_lida = true
+	_gravar_sessao()
+
+
+func encerrada() -> String:
+	_ler_sessao()
+	return String(_sessao.get("motivo", MOTIVO_SAIU)) if bool(_sessao.get("saiu", false)) else ""
+
+
+func sair() -> Dictionary:
+	_ler_sessao()
+	if String(_sessao.get("access_token", "")) != "":
+		# Avisa o servidor para invalidar esta sessão. Sem rede, a sessão do
+		# aparelho é esquecida do mesmo jeito.
+		await _pedir("/auth/v1/logout?scope=local", {}, true)
+	_encerrar(MOTIVO_SAIU)
+	return {"ok": true}
+
+
+func conta_guardada() -> Dictionary:
+	_ler_sessao()
+	if bool(_sessao.get("saiu", false)):
+		return {}
+	if String(_sessao.get("access_token", "")) == "":
+		# Sem sessão guardada, a próxima chamada cria a conta de convidado.
+		return {"anonima": true, "email": "", "google": false}
+	if not _sessao.has("anonima"):
+		return {}
+	return {"anonima": bool(_sessao["anonima"]), "email": String(_sessao.get("email", "")), "google": bool(_sessao.get("google", false))}
 
 
 # --- Conta: e-mail e Google ---
@@ -157,7 +231,17 @@ func conta() -> Dictionary:
 	var resposta := await _pedir("/auth/v1/user", {}, true, HTTPClient.METHOD_GET)
 	if int(resposta["codigo"]) != 200 or typeof(resposta["corpo"]) != TYPE_DICTIONARY:
 		return _erro_da_conta(resposta)
-	return _resumo_da_conta(resposta["corpo"])
+	var resumo := _resumo_da_conta(resposta["corpo"])
+	# Guarda o que se sabe da conta: na próxima abertura o jogo já diz se a
+	# sessão é de convidado, mesmo antes de falar com o servidor.
+	var mudou := false
+	for campo: String in CAMPOS_DA_CONTA:
+		if _sessao.get(campo) != resumo[campo]:
+			_sessao[campo] = resumo[campo]
+			mudou = true
+	if mudou:
+		_gravar_sessao()
+	return resumo
 
 
 func pedir_codigo(email: String, modo: String) -> Dictionary:
@@ -167,8 +251,10 @@ func pedir_codigo(email: String, modo: String) -> Dictionary:
 			return {"ok": false, "erro": "sem_conexao"}
 		resposta = await _pedir("/auth/v1/user", {"email": email}, true, HTTPClient.METHOD_PUT)
 	else:
-		# Só entra em conta que já existe: não cria uma conta nova pelo e-mail.
-		resposta = await _pedir("/auth/v1/otp", {"email": email, "create_user": false}, false)
+		# Quem ainda tem a fazenda de convidado só entra em conta que já
+		# existe: não cria uma conta nova pelo e-mail. Depois de sair não há
+		# fazenda no aparelho, então o e-mail novo começa uma conta.
+		resposta = await _pedir("/auth/v1/otp", {"email": email, "create_user": encerrada() != ""}, false)
 	if int(resposta["codigo"]) == 200:
 		return {"ok": true}
 	return _erro_da_conta(resposta)
@@ -190,10 +276,9 @@ func confirmar_codigo(email: String, codigo: String, modo: String) -> Dictionary
 func usar_google(modo: String) -> Dictionary:
 	if _esperando_google:
 		return {"ok": false, "erro": "google_em_andamento"}
-	if not OS.has_feature("web") and not OS.has_feature("pc"):
-		if modo == MODO_ENTRAR:
-			# No celular ainda não há como receber a resposta do Google.
-			return {"ok": false, "erro": "google_so_no_computador"}
+	if _no_celular() and pagina_de_retorno == "" and modo == MODO_ENTRAR:
+		# Sem a página de retorno, o celular não recebe a resposta do Google.
+		return {"ok": false, "erro": "google_so_no_computador"}
 	_esperando_google = true
 	var resultado: Dictionary
 	if modo == MODO_VINCULAR:
@@ -218,7 +303,7 @@ func _vincular_google() -> Dictionary:
 	if int(resposta["codigo"]) != 200 or typeof(resposta["corpo"]) != TYPE_DICTIONARY or String(resposta["corpo"].get("url", "")) == "":
 		return _erro_da_conta(resposta)
 	var retorno := _abrir_retorno()
-	OS.shell_open(String(resposta["corpo"]["url"]))
+	_abrir_navegador(String(resposta["corpo"]["url"]))
 	var limite := Time.get_ticks_msec() + int(ESPERA_DO_GOOGLE_S * 1000.0)
 	var proxima := Time.get_ticks_msec() + 3000
 	var resultado := {"ok": false, "erro": "google_sem_resposta"}
@@ -249,8 +334,12 @@ func _vincular_google() -> Dictionary:
 func _entrar_com_google() -> Dictionary:
 	var segredo := _texto_aleatorio(64)
 	var desafio := Marshalls.raw_to_base64(segredo.sha256_buffer()).replace("+", "-").replace("/", "_").replace("=", "")
+	var estado := _texto_aleatorio(48)
+	var volta := _retorno()
+	if _usa_pagina_de_retorno():
+		volta = "%s?e=%s" % [pagina_de_retorno, estado]
 	var endereco := "%s/auth/v1/authorize?provider=google&redirect_to=%s&code_challenge=%s&code_challenge_method=s256" % [
-		url, _retorno().uri_encode(), desafio,
+		url, volta.uri_encode(), desafio,
 	]
 	if OS.has_feature("web"):
 		# A página do jogo sai para o Google e volta; o segredo espera no disco.
@@ -260,10 +349,13 @@ func _entrar_com_google() -> Dictionary:
 			arquivo.close()
 		JavaScriptBridge.eval("window.location.href = %s;" % JSON.stringify(endereco))
 		return {"ok": false, "erro": "saindo_para_o_google"}
+	if _usa_pagina_de_retorno():
+		_abrir_navegador(endereco)
+		return await _esperar_retorno_pela_pagina(estado, segredo)
 	var retorno := _abrir_retorno()
 	if retorno == null:
 		return {"ok": false, "erro": "outro"}
-	OS.shell_open(endereco)
+	_abrir_navegador(endereco)
 	var limite := Time.get_ticks_msec() + int(ESPERA_DO_GOOGLE_S * 1000.0)
 	var chegou: Dictionary = {}
 	while _esperando_google and Time.get_ticks_msec() < limite and chegou.is_empty():
@@ -279,6 +371,34 @@ func _entrar_com_google() -> Dictionary:
 	return await _trocar_codigo(String(chegou["code"]), segredo)
 
 
+## No celular: o navegador volta para a página do site, que guarda o código
+## no servidor. O jogo pergunta por ele até chegar, o jogador desistir ou o
+## tempo acabar. Com o jogo em segundo plano o laço fica parado; por isso há
+## uma última busca depois do prazo, para quem demorou no navegador.
+func _esperar_retorno_pela_pagina(estado: String, segredo: String) -> Dictionary:
+	var limite := Time.get_ticks_msec() + int(ESPERA_DO_GOOGLE_S * 1000.0)
+	var proxima := Time.get_ticks_msec() + int(intervalo_da_busca_s * 1000.0)
+	var ultima := false
+	while _esperando_google and not ultima:
+		await get_tree().process_frame
+		if Time.get_ticks_msec() < proxima:
+			continue
+		ultima = Time.get_ticks_msec() >= limite
+		proxima = Time.get_ticks_msec() + int(intervalo_da_busca_s * 1000.0)
+		var resposta := await _pedir("/rest/v1/rpc/buscar_retorno_do_login", {"p_estado": estado}, false)
+		if int(resposta["codigo"]) != 200 or typeof(resposta["corpo"]) != TYPE_DICTIONARY:
+			# Sem rede ou servidor fora: tenta de novo na próxima volta.
+			continue
+		var chegou: Dictionary = resposta["corpo"]
+		if not bool(chegou.get("chegou", false)):
+			continue
+		if String(chegou.get("codigo", "")) == "":
+			var erro := String(chegou.get("erro", ""))
+			return {"ok": false, "erro": erro if erro != "" else "outro"}
+		return await _trocar_codigo(String(chegou["codigo"]), segredo)
+	return {"ok": false, "erro": "cancelado" if not _esperando_google else "google_sem_resposta"}
+
+
 func _trocar_codigo(codigo: String, segredo: String) -> Dictionary:
 	var resposta := await _pedir("/auth/v1/token?grant_type=pkce", {"auth_code": codigo, "code_verifier": segredo}, false)
 	if int(resposta["codigo"]) != 200:
@@ -286,13 +406,11 @@ func _trocar_codigo(codigo: String, segredo: String) -> Dictionary:
 	# O Supabase cria uma conta na hora para um Google que nunca entrou. Quem
 	# escolheu "Já tenho conta" não quer uma fazenda zerada: recusa e mantém a
 	# sessão deste aparelho. A conta vazia fica sem uso no servidor.
-	if _conta_recem_criada(resposta["corpo"]):
+	# Depois de sair não há fazenda no aparelho: aí a conta nova é bem-vinda.
+	if _conta_recem_criada(resposta["corpo"]) and encerrada() == "":
 		return {"ok": false, "erro": "google_sem_conta"}
+	_ler_sessao()
 	var antes := usuario()
-	if not _sessao_lida:
-		_sessao_lida = true
-		_sessao = _ler_conta()
-		antes = usuario()
 	if not _guardar_sessao(resposta["corpo"]):
 		return {"ok": false, "erro": "outro"}
 	if usuario() != antes:
@@ -326,20 +444,37 @@ func _concluir_retorno_na_web() -> void:
 		return
 	JavaScriptBridge.eval("window.history.replaceState({}, '', window.location.pathname);")
 	_abrindo_sessao = true
-	await _trocar_codigo(String(codigo), String(guardado.get("segredo", "")))
+	resultado_do_retorno = await _trocar_codigo(String(codigo), String(guardado.get("segredo", "")))
 	_abrindo_sessao = false
+	retorno_concluido.emit()
 
 
 ## Para onde o Google devolve o jogador.
 func _retorno() -> String:
 	if OS.has_feature("web"):
 		return String(JavaScriptBridge.eval("window.location.origin + window.location.pathname"))
+	if _usa_pagina_de_retorno():
+		# Vínculo pelo celular: a página só diz para voltar ao jogo.
+		return pagina_de_retorno + "?v=1"
 	return "http://127.0.0.1:%d/" % PORTA_DO_RETORNO
+
+
+## Android e iOS: nem Web, nem computador.
+func _no_celular() -> bool:
+	return not OS.has_feature("web") and not OS.has_feature("pc")
+
+
+func _usa_pagina_de_retorno() -> bool:
+	return _no_celular() and pagina_de_retorno != ""
+
+
+func _abrir_navegador(endereco: String) -> void:
+	OS.shell_open(endereco)
 
 
 ## Começa a escutar a porta de retorno (só no computador). Nulo se não deu.
 func _abrir_retorno() -> TCPServer:
-	if OS.has_feature("web") or not OS.has_feature("pc"):
+	if OS.has_feature("web") or _no_celular():
 		return null
 	var servidor := TCPServer.new()
 	if servidor.listen(PORTA_DO_RETORNO, "127.0.0.1") != OK:

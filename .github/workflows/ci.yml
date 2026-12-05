@@ -65,6 +65,9 @@ jobs:
       - name: Teste da conta (e-mail e Google)
         run: ~/godot/godot --headless --path . -s tests/cena_conta.gd
 
+      - name: Google no celular (página de retorno)
+        run: ~/godot/godot --headless --path . -s tests/retorno_do_google.gd
+
       - name: Teste da fase 2 (loja, construções, território e missões)
         run: ~/godot/godot --headless --path . -s tests/cena_fase2.gd
 
