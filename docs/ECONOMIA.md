@@ -145,20 +145,49 @@ Blocos, comprados na ordem de `data/jogo.json` (o preço real depende de quantas
 
 ## Construções, decorações e ferramentas
 
-| id | Item | Tipo | Casas | Preço | Nível | Limite | Efeito |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| banca | Banca de venda | Construção | 2 x 1 | 3.000 | 4 | 1 | bonus_de_venda_pct 10 |
-| poco | Poço | Construção | 1 x 1 | 6.000 | 5 | 1 | adianto_do_plantio_pct 10 |
-| galinheiro | Galinheiro | Construção | 2 x 2 | 15.000 | 6 | 2 | 40 moedas e 4 XP a cada 10 min, até 8 (240 moedas/h) |
-| canteiro | Canteiro de flores | Decoração | 1 x 1 | 150 | 1 | 30 |  |
-| pedra | Pedras | Decoração | 1 x 1 | 120 | 1 | 20 |  |
-| arbusto | Arbusto | Decoração | 1 x 1 | 250 | 2 | 30 |  |
-| banco | Banco de jardim | Decoração | 1 x 1 | 600 | 2 | 10 |  |
-| toco | Toco com cogumelo | Decoração | 1 x 1 | 200 | 2 | 20 |  |
-| lamparina | Lamparina | Decoração | 1 x 1 | 900 | 3 | 20 |  |
-| espantalho | Espantalho | Decoração | 1 x 1 | 2.000 | 3 | 5 |  |
-| arvore | Árvore | Decoração | 1 x 1 | 3.000 | 4 | 15 |  |
-| pinheiro | Pinheiro | Decoração | 1 x 1 | 3.500 | 5 | 15 |  |
+| id | Item | Tipo | Casas | Preço (inicial, se tem obra) | Total com materiais | Nível | Limite | Efeito |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| banca | Banca de venda | Construção | 2 x 1 | 1.000 | 2.870 | 4 | 1 | bonus_de_venda_pct 10 |
+| poco | Poço | Construção | 1 x 1 | 2.000 | 5.750 | 5 | 1 | adianto_do_plantio_pct 10 |
+| galinheiro | Galinheiro | Construção | 2 x 2 | 5.000 | 14.630 | 6 | 2 | 40 moedas e 4 XP a cada 10 min, até 8 (240 moedas/h) |
+| canteiro | Canteiro de flores | Decoração | 1 x 1 | 150 | 150 | 1 | 30 |  |
+| pedra | Pedras | Decoração | 1 x 1 | 120 | 120 | 1 | 20 |  |
+| arbusto | Arbusto | Decoração | 1 x 1 | 250 | 250 | 2 | 30 |  |
+| banco | Banco de jardim | Decoração | 1 x 1 | 600 | 600 | 2 | 10 |  |
+| toco | Toco com cogumelo | Decoração | 1 x 1 | 200 | 200 | 2 | 20 |  |
+| lamparina | Lamparina | Decoração | 1 x 1 | 900 | 900 | 3 | 20 |  |
+| espantalho | Espantalho | Decoração | 1 x 1 | 2.000 | 2.000 | 3 | 5 |  |
+| arvore | Árvore | Decoração | 1 x 1 | 3.000 | 3.000 | 4 | 15 |  |
+| pinheiro | Pinheiro | Decoração | 1 x 1 | 3.500 | 3.500 | 5 | 15 |  |
+
+## Obras por etapas
+
+Banca, poço e galinheiro são construídos em etapas: o preço da tabela acima é o custo inicial, e cada etapa pede materiais. Os materiais não ocupam o depósito.
+
+| Obra | Etapa | Materiais | Valor na Feirinha |
+| --- | --- | --- | --- |
+| Banca de venda | 1. Armação de madeira | 8 tábuas, 6 pregos | 550 |
+| Banca de venda | 2. Balcão | 6 tábuas, 4 pregos | 400 |
+| Banca de venda | 3. Toldo | 3 lonas, 4 cordas | 920 |
+| Poço | 1. Escavação | 8 tábuas, 6 cordas | 880 |
+| Poço | 2. Revestimento de pedra | 24 pedras brutas | 1.440 |
+| Poço | 3. Cobertura e balde | 6 tábuas, 6 telhas, 2 cordas, 1 balde | 1.430 |
+| Galinheiro | 1. Estrutura de madeira | 40 tábuas, 30 pregos | 2.750 |
+| Galinheiro | 2. Tela | 20 telas de arame, 20 pregos | 3.500 |
+| Galinheiro | 3. Cobertura | 24 telhas, 10 tábuas | 3.380 |
+
+| Material | Preço na Feirinha | Nível | Aparece ao colher |
+| --- | --- | --- | --- |
+| Tábua | 50 | 1 | sim |
+| Prego | 25 | 1 | sim |
+| Pedra bruta | 60 | 1 | sim |
+| Corda | 80 | 1 | não |
+| Lona | 200 | 1 | não |
+| Tela de arame | 150 | 1 | não |
+| Telha | 120 | 1 | não |
+| Balde | 250 | 1 | não |
+
+Achado: a cada 8 colheitas o jogador ganha 1 material, em rodízio entre os marcados acima. Presente de amigo pode levar materiais junto (quantidade em `data/social.json`).
 
 | id | Ferramenta | Preço | Nível | Efeito |
 | --- | --- | --- | --- | --- |

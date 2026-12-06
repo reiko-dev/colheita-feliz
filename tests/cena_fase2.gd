@@ -133,6 +133,21 @@ func _comprar_na_loja(aba: String, id: String) -> void:
 	loja.confirmar_compra()
 
 
+## Termina a obra que está no canto: em cada etapa compra o que falta pela
+## janela da obra e entrega.
+func _terminar_obra(canto: Vector2i) -> void:
+	var fazenda := _fazenda()
+	var obra := _hud().obra
+	_cena.call("_abrir_obra", canto)
+	var voltas := 0
+	while fazenda.em_obra(canto) and voltas < 10:
+		voltas += 1
+		for item: Dictionary in fazenda.situacao_da_obra(canto)["itens"]:
+			obra.comprar(String(item["id"]))
+		obra.entregar()
+	obra.fechar()
+
+
 ## Moedas do primeiro marco de uma conquista, lidas de data/missoes.json.
 func _moedas_do_primeiro_marco(id: String) -> int:
 	var missoes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/missoes.json"))
@@ -181,12 +196,17 @@ func _rodar() -> void:
 	_comprar_na_loja("Construções", "poco")
 	_conferir(not loja.aberta() and not (_cena.get("_na_mao") as Dictionary).is_empty(), "o item comprado vem para a mão")
 	_conferir(hud.em_edicao() and hud.texto_da_edicao() != "", "o HUD entra no modo de edição")
-	_conferir(fazenda.quantos_guardados("poco") == 1 and fazenda.moedas == MOEDAS_DA_CONTA - int(fazenda.dados_do_objeto("poco").get("moedas", 0)), "a compra desconta as moedas e guarda o item")
+	_conferir(fazenda.quantos_guardados("poco") == 0 and fazenda.moedas == MOEDAS_DA_CONTA, "escolher a obra na loja ainda não cobra nada")
 	var camera: Camera3D = _cena.get("_camera")
 	_cena.call("_atualizar_foco", camera.unproject_position(Vector3(5.0, 0.0, 5.0)))
 	await _foto("06-poco-na-mao")
 	_tocar_na_casa(Vector2i(2, 2))
-	_conferir(fazenda.casa_tem_objeto(Vector2i(2, 2)) and fazenda.quantos_guardados("poco") == 0, "o toque põe o poço na casa escolhida")
+	_conferir(hud.confirmacao_aberta() and not fazenda.casa_tem_objeto(Vector2i(2, 2)), "o toque no lugar pede a confirmação da obra")
+	hud.responder_confirmacao(true)
+	_conferir(fazenda.em_obra(Vector2i(2, 2)) and fazenda.moedas == MOEDAS_DA_CONTA - int(fazenda.dados_do_objeto("poco").get("moedas", 0)), "confirmada, a obra cobra o custo inicial e ocupa a casa")
+	_conferir(fazenda.efeito_dos_objetos("adianto_do_plantio_pct") == 0, "em obra, o poço ainda não adianta o crescimento")
+	_terminar_obra(Vector2i(2, 2))
+	_conferir(fazenda.casa_tem_objeto(Vector2i(2, 2)) and not fazenda.em_obra(Vector2i(2, 2)), "entregues os materiais, o poço fica pronto na casa escolhida")
 	_conferir(not hud.em_edicao(), "depois de pôr, o modo de edição acaba")
 	_conferir((_cena.get("_objetos_no_mundo") as Dictionary).has(Vector2i(2, 2)), "o poço aparece no mundo")
 	_conferir(not _cena.call("_pedir", "colocar_terra", Vector2i(2, 2)), "não dá para preparar terra na casa do poço")
@@ -197,14 +217,19 @@ func _rodar() -> void:
 	# 3. Galinheiro (2 x 2) e banca (2 x 1, girada).
 	_comprar_na_loja("Construções", "galinheiro")
 	_tocar_na_casa(Vector2i(2, 2))
-	_conferir(fazenda.quantos_guardados("galinheiro") == 1, "o galinheiro não vai para cima do poço")
+	_conferir(not hud.confirmacao_aberta() and fazenda.quantos_tem("galinheiro") == 0, "o galinheiro não vai para cima do poço")
 	_tocar_na_casa(Vector2i(0, 3))
+	hud.responder_confirmacao(true)
+	_terminar_obra(Vector2i(0, 3))
 	_conferir(fazenda.objeto_em(Vector2i(0, 3)).get("tipo", "") == "galinheiro", "o galinheiro ocupa as casas livres tocadas")
 	_conferir(fazenda.casa_tem_objeto(Vector2i(1, 4)), "o galinheiro ocupa 2 x 2 casas")
 	_comprar_na_loja("Construções", "banca")
 	hud.pediu_girar.emit()
 	_conferir(int((_cena.get("_na_mao") as Dictionary)["rot"]) == 1, "o botão Girar gira o item da mão")
 	_tocar_na_casa(Vector2i(3, 3))
+	hud.responder_confirmacao(true)
+	_conferir(fazenda.efeito_dos_objetos("bonus_de_venda_pct") == 0, "em obra, a banca ainda não dá bônus")
+	_terminar_obra(Vector2i(3, 3))
 	var banca := fazenda.objeto_em(Vector2i(3, 3))
 	_conferir(banca.get("tipo", "") == "banca" and int(banca.get("rot", 0)) == 1, "a banca fica girada")
 	_conferir((banca["casas"] as Rect2i).size == Vector2i(1, 2), "girada, a banca ocupa 1 x 2 casas")

@@ -145,7 +145,14 @@
 		"ja_tem": "Você já tem essa ferramenta.",
 		"missao_incompleta": "Essa missão ainda não foi cumprida.",
 		"ja_resgatada": "Essa recompensa já foi resgatada.",
-		"missao_vencida": "Essa missão já saiu da lista."
+		"missao_vencida": "Essa missão já saiu da lista.",
+		"em_obra": "Isto ainda está em obra. Termine as etapas primeiro.",
+		"precisa_de_obra": "Este prédio precisa de obra. Use \"Iniciar obra\" na Feirinha.",
+		"obra_concluida": "Esta obra já terminou.",
+		"etapa_errada": "A obra já está em outra etapa.",
+		"sem_material": "Você não tem material para entregar nesta etapa.",
+		"material_desconhecido": "Esse material não existe mais.",
+		"quantidade_invalida": "Quantidade inválida."
 	},
 	"dicas": {
 		"terra": "Toque numa casa livre para preparar a terra.",
@@ -189,7 +196,12 @@
 		"passe": "Recompensa do passe da Season",
 		"passe_premium": "Liberou o passe premium",
 		"missao_da_season": "Missão da Season concluída",
-		"roleta_de_gemas": "Roleta de Gemas"
+		"roleta_de_gemas": "Roleta de Gemas",
+		"obra_iniciada": "Iniciou a obra: %s",
+		"entrega_de_material": "Entregou %d de material na obra: %s",
+		"etapa_concluida": "Concluiu uma etapa da obra: %s",
+		"obra_concluida": "Terminou a obra: %s",
+		"compra_material": "Comprou %d de %s"
 	},
 	"terreno": {
 		"placa": "À venda\n%d moedas · nível %d"
@@ -215,7 +227,9 @@
 		"melhorar_por": "Melhorar por %d",
 		"melhorar_sem_moedas": "Faltam moedas para melhorar.",
 		"melhorar_dica": "Aumenta o que cabe no depósito.",
-		"historico_vazio": "Nada por aqui ainda. Compras, colheitas e vendas aparecem nesta lista."
+		"historico_vazio": "Nada por aqui ainda. Compras, colheitas e vendas aparecem nesta lista.",
+		"materiais": "Materiais de obra: %s",
+		"sem_materiais": "Materiais de obra: nenhum"
 	},
 	"loja": {
 		"titulo": "Feirinha",
@@ -262,7 +276,16 @@
 		"estagio": "Estágio",
 		"tamanho": "Tamanho",
 		"casas_novas": "Casas novas",
-		"bloco_descricao": "O bloco inteiro de uma vez, %d%% mais barato que casa por casa."
+		"bloco_descricao": "O bloco inteiro de uma vez, %d%% mais barato que casa por casa.",
+		"iniciar_obra_por": "Iniciar obra por %d",
+		"custo_inicial": "Para começar",
+		"nivel": "Nível",
+		"selo_em_obra": "Em obra",
+		"etapas_titulo": "Materiais por etapa",
+		"etapa_linha": "%d. %s: %s",
+		"categoria_material": "Material de obra",
+		"material_descricao": "Usado em: %s. Entregue na obra, toque nela no terreno.",
+		"material_sem_uso": "Material de obra."
 	},
 	"amigos": {
 		"titulo": "Amigos",
@@ -303,7 +326,12 @@
 		"pedido_recusado": "Pedido recusado.",
 		"amigo_removido": "Amigo removido.",
 		"presente_enviado": "Presente enviado: %d sementes de %s.",
-		"presente_recebido": "Você recebeu %d sementes de %s."
+		"presente_recebido": "Você recebeu %d sementes de %s.",
+		"material_do_presente": "Junto vão %d de:",
+		"presente_de_com_material": "%s mandou %d sementes de %s e %s",
+		"presentear_dica_com_material": "Manda %d sementes de %s e %s. Um presente por amigo por dia.",
+		"presente_enviado_com_material": "Presente enviado: %d sementes de %s e %s.",
+		"presente_recebido_com_material": "Você recebeu %d sementes de %s e %s."
 	},
 	"visita": {
 		"faixa": "Visitando %s. Regas hoje: %d",
@@ -344,7 +372,8 @@
 		"outro": "O servidor não aceitou. Tente de novo.",
 		"contribuicao_baixa": "Você ainda não colheu o mínimo da semana para resgatar.",
 		"missao_incompleta": "A meta ainda não foi alcançada.",
-		"ja_resgatada": "Você já resgatou a meta desta semana."
+		"ja_resgatada": "Você já resgatou a meta desta semana.",
+		"material_desconhecido": "Esse material não existe mais."
 	},
 	"conta": {
 		"titulo": "Conta",
@@ -470,7 +499,8 @@
 		"girar_dica": "Gira um quarto de volta (tecla R)",
 		"guardar": "Guardar",
 		"guardar_dica": "Tira do terreno e deixa guardado",
-		"sair": "Pronto"
+		"sair": "Pronto",
+		"obra": "Toque onde a obra de %s vai ficar. Sair não custa nada."
 	},
 	"missoes": {
 		"titulo": "Missões",
@@ -700,5 +730,33 @@
 		"teste_nivel_maximo": "Você já está no nível máximo.",
 		"teste_recusado": "Esta conta não está liberada para testes.",
 		"teste_sem_conexao": "Sem conexão. Tente de novo em instantes."
+	},
+	"obra": {
+		"placa": "Obra %d/%d",
+		"titulo": "Obra: %s",
+		"etapa": "Etapa %d de %d: %s",
+		"entregues": "%d / %d",
+		"completo": "Tudo entregue",
+		"falta_e_tem": "Faltam %d. Você tem %d.",
+		"comprar": "Comprar %d por %d",
+		"sem_moedas_para_comprar": "Faltam moedas para comprar o que falta.",
+		"entregar": "Entregar materiais",
+		"entregar_e_concluir": "Entregar e concluir a etapa",
+		"entregar_e_terminar": "Entregar e terminar a obra",
+		"faltam_materiais": "Você ainda não tem material para entregar",
+		"beneficio": "Ao terminar a obra: %s",
+		"como_feirinha": "Na Feirinha, %s cada. Amigos também mandam de presente.",
+		"como_achado": " Às vezes aparece ao colher.",
+		"confirmar_titulo": "Iniciar a obra aqui?",
+		"confirmar_texto": "Começar a obra de %s custa %s. O lugar fica reservado, e você entrega os materiais de cada etapa quando quiser, mesmo aos poucos.",
+		"confirmar_sim": "Iniciar obra",
+		"iniciada": "Obra iniciada. Toque nela para entregar os materiais.",
+		"entregou": "Entregou %s.",
+		"etapa_concluida": "Etapa concluída: %s. Agora vem: %s.",
+		"concluida": "Obra terminada: %s. O benefício já está valendo.",
+		"achado": "Você achou %s na colheita. Serve para as obras.",
+		"material_comprado": "Comprou %s.",
+		"de_amigo": "Obra do seu amigo: etapa %d de %d.",
+		"mover": "Obra de %s, etapa %d de %d. Toque sem ferramenta para entregar materiais."
 	}
 }

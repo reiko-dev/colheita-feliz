@@ -27,6 +27,9 @@ const COLETAR_PRODUCAO := "coletar_producao"
 const COMPRAR_FERRAMENTA := "comprar_ferramenta"
 const RESGATAR_MISSAO := "resgatar_missao"
 const RESGATAR_CONQUISTA := "resgatar_conquista"
+const INICIAR_OBRA := "iniciar_obra"
+const ENTREGAR_MATERIAL := "entregar_material"
+const COMPRAR_MATERIAL := "comprar_material"
 
 
 ## {"x", "y"} de uma casa, para o campo "dados".
@@ -81,6 +84,12 @@ static func aplicar(fazenda: Farm, tipo: String, dados: Dictionary, agora: float
 			return fazenda.resgatar_missao(String(dados.get("periodo", "")), String(dados.get("missao", "")), agora, id_op)
 		RESGATAR_CONQUISTA:
 			return fazenda.resgatar_conquista(String(dados.get("conquista", "")), agora, id_op)
+		INICIAR_OBRA:
+			return fazenda.iniciar_obra(String(dados.get("objeto", "")), c, int(dados.get("rot", 0)), agora, id_op)
+		ENTREGAR_MATERIAL:
+			return fazenda.entregar_material(c, agora, id_op, int(dados.get("etapa", -1)))
+		COMPRAR_MATERIAL:
+			return fazenda.comprar_material(String(dados.get("material", "")), int(dados.get("quantidade", 0)), agora, id_op)
 	return {"ok": false, "motivo": "operacao_desconhecida"}
 
 
@@ -112,6 +121,7 @@ static func resumo(fazenda: Dictionary) -> String:
 		_quantidades(fazenda.get("sementes", {})),
 		_quantidades(fazenda.get("colheita", {})),
 		_quantidades(fazenda.get("guardados", {})),
+		_quantidades(fazenda.get("materiais", {})),
 		_lista(fazenda.get("ferramentas", [])),
 		_missoes(fazenda.get("missoes", {})),
 		_quantidades(fazenda.get("conquistas", {})),
@@ -142,13 +152,17 @@ static func _lista(origem: Variant) -> String:
 
 
 ## Cada construção como "tipo,x,y,rot". O instante da produção fica de fora,
-## como o do plantio.
+## como o do plantio. Prédio em obra leva também a etapa e o que já recebeu.
 static func _objetos(origem: Variant) -> String:
 	var partes: Array = []
 	if typeof(origem) == TYPE_ARRAY:
 		for item: Variant in origem:
 			if typeof(item) == TYPE_DICTIONARY:
-				partes.append("%s,%d,%d,%d" % [String(item.get("tipo", "")), int(item.get("x", 0)), int(item.get("y", 0)), int(item.get("rot", 0))])
+				var parte := "%s,%d,%d,%d" % [String(item.get("tipo", "")), int(item.get("x", 0)), int(item.get("y", 0)), int(item.get("rot", 0))]
+				var obra: Variant = item.get("obra")
+				if typeof(obra) == TYPE_DICTIONARY:
+					parte += ",obra%d:%s" % [int(obra.get("etapa", 0)), _quantidades(obra.get("entregue", {})).replace(",", "+")]
+				partes.append(parte)
 	partes.sort()
 	return ";".join(partes)
 

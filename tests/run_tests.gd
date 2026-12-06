@@ -42,6 +42,8 @@ func _init() -> void:
 	_testar_planilha_da_economia()
 	_testar_bonus_da_assinatura()
 	_testar_dados_da_fase_3()
+	_testar_obras()
+	_testar_dados_das_obras()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -1829,7 +1831,7 @@ func _testar_operacoes_da_fase_2() -> void:
 	var tarde := Operacoes.aplicar(fazenda, Operacoes.RESGATAR_MISSAO, {"periodo": "diaria", "missao": antiga}, t + 86400.0 * 3.0, "j")
 	_conferir(not tarde["ok"], "resgate que chega depois da virada é recusado")
 	var resumo := Operacoes.resumo(fazenda.para_dicionario())
-	_conferir(resumo.split("|").size() == 14 and Operacoes.resumo_do_terreno(fazenda.para_dicionario()).split("|").size() == 4, "o resumo tem os campos da fase 2")
+	_conferir(resumo.split("|").size() == 15 and Operacoes.resumo_do_terreno(fazenda.para_dicionario()).split("|").size() == 4, "o resumo tem os campos da fase 2")
 
 
 # --- docs/ECONOMIA.md confere com data/ ---
@@ -2043,3 +2045,178 @@ func _testar_dados_da_fase_3() -> void:
 	for tema: Dictionary in season["temas"]:
 		_conferir(String(tema.get("cultura", "")) == "" or culturas.has(String(tema["cultura"])), "a cultura do tema %s existe" % tema["id"])
 	_conferir(not (season["temas"] as Array).is_empty(), "há pelo menos um tema de Season")
+
+
+# --- Obras por etapas ---
+
+func _nova_com_obras(moedas: int = 1000) -> Farm:
+	var config := _config_de_teste({"moedas_iniciais": moedas})
+	var construcoes := _construcoes_de_teste()
+	construcoes["objetos"]["banca"]["obra"] = {"etapas": [
+		{"nome": "Armação", "materiais": {"tabua": 10, "prego": 2}},
+		{"nome": "Toldo", "materiais": {"lona": 1}},
+	]}
+	construcoes["objetos"]["poco"]["obra"] = {"etapas": [{"nome": "Escavação", "materiais": {"tabua": 2}}]}
+	construcoes["objetos"]["galinheiro"]["obra"] = {"etapas": [
+		{"nome": "Estrutura", "materiais": {"tabua": 4}}, {"nome": "Tela", "materiais": {"tela": 2}},
+	]}
+	construcoes["materiais"] = {
+		"tabua": {"nome": "Tábua", "moedas": 5, "nivel_minimo": 1},
+		"prego": {"nome": "Prego", "moedas": 2, "nivel_minimo": 1},
+		"lona": {"nome": "Lona", "moedas": 20, "nivel_minimo": 1},
+		"tela": {"nome": "Tela", "moedas": 15, "nivel_minimo": 3},
+	}
+	construcoes["achados"] = {"a_cada_colheitas": 2, "materiais": ["tabua", "prego"]}
+	config["construcoes"] = construcoes
+	config["missoes"] = _missoes_de_teste()
+	return Farm.new(config, _culturas_de_teste())
+
+
+func _testar_obras() -> void:
+	var fazenda := _nova_com_obras()
+	_com_estado(fazenda, {"nivel": 2})
+	_conferir(fazenda.tem_obra("banca") and not fazenda.tem_obra("pedra"), "a banca tem obra e a decoração não")
+	_conferir(fazenda.custo_total_da_obra("banca") == 50 + 10 * 5 + 2 * 2 + 20, "o custo total soma o início e os materiais")
+	_conferir(fazenda.comprar_objeto("banca", 1.0)["motivo"] == Farm.RECUSA_PRECISA_DE_OBRA, "prédio com obra não é comprado pronto")
+	_conferir(fazenda.comprar_objeto("pedra", 1.0)["ok"], "decoração continua sendo comprada pronta")
+	_conferir(fazenda.pode_iniciar_obra("pedra", Vector2i(0, 0))["motivo"] == Farm.RECUSA_SEM_OBRA, "decoração não tem obra")
+	_conferir(fazenda.pode_iniciar_obra("nada", Vector2i(0, 0))["motivo"] == Farm.RECUSA_OBJETO_DESCONHECIDO, "recusa obra de prédio que não existe")
+
+	# Lugar recusado não cobra nem reserva.
+	var antes := fazenda.moedas
+	_conferir(fazenda.iniciar_obra("banca", Vector2i(5, 5), 0, 2.0, "i0")["motivo"] == Farm.RECUSA_FORA_DA_AREA, "obra não cabe saindo da área")
+	_conferir(fazenda.moedas == antes and fazenda.objetos().is_empty(), "lugar recusado não cobra nem reserva espaço")
+	_conferir(fazenda.pode_pagar_obra("banca")["ok"], "antes de escolher o lugar, a loja só confere nível, limite e moedas")
+
+	# Início: cobra uma vez, reserva as casas e conta para o limite.
+	_conferir(fazenda.iniciar_obra("banca", Vector2i(0, 0), 0, 2.0, "i1")["ok"] and fazenda.moedas == antes - 50, "iniciar a obra cobra o custo inicial")
+	_conferir(fazenda.iniciar_obra("banca", Vector2i(0, 0), 0, 2.0, "i1")["ok"] and fazenda.moedas == antes - 50 and fazenda.objetos().size() == 1,
+		"a mesma operação não cobra nem põe a obra duas vezes")
+	_conferir(fazenda.em_obra(Vector2i(0, 0)) and fazenda.etapa_da_obra(Vector2i(0, 0)) == 0, "a obra começa na primeira etapa")
+	_conferir(fazenda.quantos_guardados("banca") == 0, "a obra não passa pelos guardados")
+	_conferir(fazenda.pode_iniciar_obra("banca", Vector2i(2, 2))["motivo"] == Farm.RECUSA_LIMITE_ATINGIDO, "a obra em andamento conta para o limite")
+	_conferir(fazenda.colocar_terra(Vector2i(1, 0), 2.0)["motivo"] == Farm.RECUSA_CASA_OCUPADA, "a obra reserva as casas dela")
+
+	# Sem benefício enquanto está em obra.
+	fazenda.colheita["milho"] = 30
+	_conferir(fazenda.valor_do_deposito() == 30 and fazenda.efeito_dos_objetos("bonus_de_venda_pct") == 0, "banca em obra não dá bônus")
+	_conferir(fazenda.guardar_objeto(Vector2i(0, 0))["motivo"] == Farm.RECUSA_EM_OBRA, "obra não vai para os guardados")
+	_conferir(fazenda.coletar_producao(Vector2i(0, 0), 3.0)["motivo"] == Farm.RECUSA_EM_OBRA, "obra não produz")
+
+	# Materiais: comprar e entregar em partes.
+	_conferir(fazenda.entregar_material(Vector2i(0, 0), 3.0)["motivo"] == Farm.RECUSA_SEM_MATERIAL, "sem material não há o que entregar")
+	_conferir(fazenda.entregar_material(Vector2i(3, 3), 3.0)["motivo"] == Farm.RECUSA_SEM_OBJETO, "nem onde não há obra")
+	_conferir(fazenda.comprar_material("ouro", 1)["motivo"] == Farm.RECUSA_MATERIAL_DESCONHECIDO, "recusa material que não existe")
+	_conferir(fazenda.comprar_material("tabua", 0)["motivo"] == Farm.RECUSA_QUANTIDADE_INVALIDA, "recusa quantidade zero")
+	_conferir(fazenda.comprar_material("tela", 1)["motivo"] == Farm.RECUSA_NIVEL_BAIXO, "material pede nível")
+	antes = fazenda.moedas
+	fazenda.comprar_material("tabua", 4, 3.0, "m1")
+	fazenda.comprar_material("tabua", 4, 3.0, "m1")
+	_conferir(fazenda.quantos_materiais("tabua") == 4 and fazenda.moedas == antes - 20, "repetir a compra não duplica o material nem cobra de novo")
+	var parte := fazenda.entregar_material(Vector2i(0, 0), 4.0, "e1", 0)
+	fazenda.entregar_material(Vector2i(0, 0), 4.0, "e1", 0)
+	_conferir(parte["ok"] and int(parte["entregues"]["tabua"]) == 4 and not parte["avancou"], "entrega as 4 tábuas que tem e a etapa não fecha")
+	var situacao := fazenda.situacao_da_obra(Vector2i(0, 0))
+	_conferir(int(situacao["itens"][0]["entregue"]) == 4 and int(situacao["itens"][0]["falta"]) == 6 and fazenda.quantos_materiais("tabua") == 0,
+		"a obra guarda a entrega parcial, uma vez só")
+	_conferir(String(situacao["nome"]) == "Armação" and int(situacao["etapas"]) == 2 and not situacao["pode_entregar"], "a situação diz a etapa e o que falta")
+
+	# Salvar e carregar preserva a etapa e a entrega parcial.
+	var copia := _nova_com_obras()
+	copia.carregar(JSON.parse_string(JSON.stringify(fazenda.para_dicionario())))
+	_conferir(copia.em_obra(Vector2i(0, 0)) and int(copia.situacao_da_obra(Vector2i(0, 0))["itens"][0]["entregue"]) == 4,
+		"fechar e abrir preserva a etapa e a entrega parcial")
+	_conferir(Operacoes.resumo(copia.para_dicionario()) == Operacoes.resumo(fazenda.para_dicionario()), "e o resumo é o mesmo")
+	copia.materiais["tabua"] = 1
+	copia.entregar_material(Vector2i(0, 0), 5.0)
+	_conferir(Operacoes.resumo(copia.para_dicionario()) != Operacoes.resumo(fazenda.para_dicionario()), "o resumo muda quando a obra recebe material")
+
+	# Mover leva a obra junto.
+	_conferir(fazenda.mover_objeto(Vector2i(0, 0), Vector2i(0, 2), 0)["ok"] and int(fazenda.situacao_da_obra(Vector2i(0, 2))["itens"][0]["entregue"]) == 4,
+		"a obra muda de lugar com o que já recebeu")
+
+	# O resto fecha a etapa: avança UMA, e o que sobra fica com o jogador.
+	fazenda.materiais = {"tabua": 9, "prego": 2, "lona": 1}
+	var fecha := fazenda.entregar_material(Vector2i(0, 2), 6.0, "e2", 0)
+	fazenda.entregar_material(Vector2i(0, 2), 6.0, "e2", 0)
+	_conferir(fecha["avancou"] and not fecha["concluida"] and fazenda.etapa_da_obra(Vector2i(0, 2)) == 1, "a etapa fecha e a obra avança uma etapa, mesmo repetindo a operação")
+	_conferir(fazenda.quantos_materiais("tabua") == 3 and fazenda.quantos_materiais("lona") == 1, "sobra fica com o jogador e a lona da próxima etapa não foi gasta")
+	_conferir(fazenda.entregar_material(Vector2i(0, 2), 6.0, "e2b", 0)["motivo"] == Farm.RECUSA_ETAPA_ERRADA and fazenda.etapa_da_obra(Vector2i(0, 2)) == 1,
+		"entrega pensada para a etapa anterior é recusada")
+	_conferir(fazenda.efeito_dos_objetos("bonus_de_venda_pct") == 0, "na segunda etapa ainda não há bônus")
+
+	# Última etapa: pronta, e o bônus começa.
+	var fim := fazenda.entregar_material(Vector2i(0, 2), 7.0, "e3", 1)
+	_conferir(fim["concluida"] and not fazenda.em_obra(Vector2i(0, 2)), "a última etapa conclui a obra")
+	_conferir(fazenda.valor_do_deposito() == 33, "pronta, a banca dá os 10% na venda")
+	_conferir(fazenda.entregar_material(Vector2i(0, 2), 8.0)["motivo"] == Farm.RECUSA_OBRA_CONCLUIDA, "prédio pronto não recebe material")
+	_conferir(not fazenda.objetos()[0].has("obra") and fazenda.guardar_objeto(Vector2i(0, 2))["ok"], "e pode ser guardado como qualquer prédio")
+	_conferir(int(fazenda.estatisticas.get("obras_concluidas", 0)) == 1, "a obra concluída é contada")
+
+	# Poço: só adianta o que for plantado depois de pronto.
+	fazenda.materiais = {"tabua": 20}
+	_com_estado(fazenda, {"nivel": 3, "moedas": 1000})
+	fazenda.materiais["tela"] = 2
+	fazenda.sementes["milho"] = 5
+	fazenda.colocar_terra(Vector2i(0, 5), 10.0)
+	fazenda.colocar_terra(Vector2i(1, 5), 10.0)
+	fazenda.iniciar_obra("poco", Vector2i(5, 5), 0, 10.0)
+	_conferir(_perto(float(fazenda.plantar(Vector2i(0, 5), "milho", 100.0)["plantado_em"]), 100.0), "poço em obra não adianta o plantio")
+	_conferir(fazenda.entregar_material(Vector2i(5, 5), 101.0)["concluida"], "o poço de uma etapa fica pronto na primeira entrega completa")
+	_conferir(_perto(float(fazenda.plantar(Vector2i(1, 5), "milho", 102.0)["plantado_em"]), 97.0), "com o poço pronto, o plantio novo nasce adiantado")
+	_conferir(_perto(fazenda.plantado_em(Vector2i(0, 5)), 100.0), "o que foi plantado antes não muda")
+
+	# Galinheiro: o primeiro ovo conta da conclusão.
+	fazenda.iniciar_obra("galinheiro", Vector2i(2, 0), 0, 200.0)
+	fazenda.entregar_material(Vector2i(2, 0), 200.0)
+	_conferir(fazenda.producao_pronta(Vector2i(2, 0), 99999.0) == 0, "galinheiro em obra não dá ovo, por mais que demore")
+	_conferir(fazenda.entregar_material(Vector2i(2, 0), 100000.0)["concluida"], "o galinheiro fica pronto")
+	_conferir(fazenda.producao_pronta(Vector2i(2, 0), 100099.0) == 0 and fazenda.producao_pronta(Vector2i(2, 0), 100100.0) == 1,
+		"o primeiro ovo sai um intervalo depois da conclusão")
+
+	# Partida antiga: prédio sem "obra" no save está pronto e valendo.
+	var antiga := _nova_com_obras()
+	antiga.carregar({"nivel": 3, "moedas": 10, "colheita": {"milho": 10},
+		"objetos": [{"tipo": "banca", "x": 0, "y": 0, "rot": 0, "desde": 5.0}], "guardados": {"galinheiro": 1}})
+	_conferir(not antiga.em_obra(Vector2i(0, 0)) and antiga.valor_do_deposito() == 11, "a banca de uma partida antiga continua pronta e dando bônus")
+	_conferir(antiga.colocar_objeto("galinheiro", Vector2i(2, 2), 0, 6.0)["ok"] and not antiga.em_obra(Vector2i(2, 2)), "prédio que já estava guardado é posto pronto")
+	_conferir(antiga.pode_iniciar_obra("banca", Vector2i(3, 3))["motivo"] == Farm.RECUSA_LIMITE_ATINGIDO, "e conta para o limite das obras novas")
+
+	# Achado da colheita: de 2 em 2, em rodízio.
+	var sortuda := _nova_com_obras()
+	var casas := _plantar_varias(sortuda, "milho", 4, 0.0)
+	var achados: Array = []
+	for casa in casas:
+		achados.append(String(sortuda.colher(casa, 100.0).get("achado", "")))
+	_conferir(achados == ["", "tabua", "", "prego"], "a cada duas colheitas o jogador acha um material, em rodízio")
+	_conferir(sortuda.quantos_materiais("tabua") == 1 and sortuda.quantos_materiais("prego") == 1, "o achado entra nos materiais")
+
+	# As operações novas passam pelo mesmo caminho das outras.
+	var op := _nova_com_obras()
+	_com_estado(op, {"nivel": 2})
+	_conferir(Operacoes.aplicar(op, Operacoes.INICIAR_OBRA, {"objeto": "banca", "x": 1, "y": 1, "rot": 1}, 1.0, "a")["ok"] and int(op.objeto_em(Vector2i(1, 1))["rot"]) == 1, "operação: iniciar obra")
+	_conferir(Operacoes.aplicar(op, Operacoes.COMPRAR_MATERIAL, {"material": "tabua", "quantidade": 3}, 1.0, "b")["ok"], "operação: comprar material")
+	_conferir(Operacoes.aplicar(op, Operacoes.ENTREGAR_MATERIAL, {"x": 1, "y": 1, "etapa": 0}, 1.0, "c")["ok"] and op.quantos_materiais("tabua") == 0, "operação: entregar material")
+	_conferir(Operacoes.aplicar(op, Operacoes.ENTREGAR_MATERIAL, {"x": 1, "y": 1, "etapa": 1}, 1.0, "d")["motivo"] == Farm.RECUSA_ETAPA_ERRADA, "operação: entrega de outra etapa é recusada")
+
+
+## As receitas de data/construcoes.json fecham: todo material existe, tem
+## preço, e o prédio inteiro não sai mais caro que antes das obras.
+func _testar_dados_das_obras() -> void:
+	var fazenda := Farm.new(Regras.jogo(), Regras.culturas())
+	var teto := {"banca": 3000, "poco": 6000, "galinheiro": 15000}
+	for tipo: String in teto:
+		var etapas := fazenda.etapas_da_obra(tipo)
+		_conferir(etapas.size() >= 2, "%s tem obra em etapas" % tipo)
+		var nivel := int(fazenda.dados_do_objeto(tipo).get("nivel_minimo", 1))
+		for etapa: Dictionary in etapas:
+			_conferir(String(etapa.get("nome", "")) != "" and not (etapa.get("materiais", {}) as Dictionary).is_empty(), "%s: etapa com nome e materiais" % tipo)
+			for id: String in etapa.get("materiais", {}):
+				var material := fazenda.dados_do_material(id)
+				_conferir(int(material.get("moedas", 0)) > 0 and int(material.get("nivel_minimo", 1)) <= nivel,
+					"%s: %s está à venda até o nível da obra" % [tipo, id])
+		_conferir(fazenda.custo_total_da_obra(tipo) <= int(teto[tipo]), "%s não fica mais caro que antes das obras" % tipo)
+		_conferir(int(fazenda.dados_do_objeto(tipo).get("moedas", 0)) * 2 < fazenda.custo_total_da_obra(tipo), "%s: o custo inicial é menos da metade do total" % tipo)
+	var achados: Dictionary = Regras.jogo()["construcoes"]["achados"]
+	for id: String in achados["materiais"]:
+		_conferir(not fazenda.dados_do_material(id).is_empty(), "achado %s é um material que existe" % id)

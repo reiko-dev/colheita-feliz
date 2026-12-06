@@ -330,8 +330,11 @@ class Jogador:
             for id_, d in construcoes["objetos"].items():
                 if d.get("tipo") != "construcao":
                     continue
-                if self.objetos.get(id_, 0) < int(d.get("limite", 1)) and int(d.get("nivel_minimo", 1)) <= self.nivel and sobra >= int(d["moedas"]):
-                    self.moedas -= int(d["moedas"])
+                # Prédio com obra: o custo é o inicial mais os materiais de
+                # todas as etapas, comprados na Feirinha.
+                custo = eco.custo_total_do_objeto(d, construcoes)
+                if self.objetos.get(id_, 0) < int(d.get("limite", 1)) and int(d.get("nivel_minimo", 1)) <= self.nivel and sobra >= custo:
+                    self.moedas -= custo
                     self.objetos[id_] = self.objetos.get(id_, 0) + 1
                     self.estat["objetos_comprados"] += 1
                     self.comprou_em.setdefault(id_, self.dia)

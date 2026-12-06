@@ -2,36 +2,93 @@
 	"objetos": {
 		"banca": {
 			"nome": "Banca de venda",
-			"descricao": "Com a banca no terreno, toda venda rende 10% a mais.",
+			"descricao": "Depois de pronta, toda venda rende 10% a mais.",
 			"tipo": "construcao",
 			"tamanho": [2, 1],
-			"moedas": 3000,
+			"moedas": 1000,
 			"nivel_minimo": 4,
 			"limite": 1,
+			"obra": {
+				"etapas": [
+					{
+						"nome": "Armação de madeira",
+						"feito": "Armação de pé",
+						"materiais": { "tabua": 8, "prego": 6 }
+					},
+					{
+						"nome": "Balcão",
+						"feito": "Balcão montado",
+						"materiais": { "tabua": 6, "prego": 4 }
+					},
+					{
+						"nome": "Toldo",
+						"feito": "Banca pronta",
+						"materiais": { "lona": 3, "corda": 4 }
+					}
+				]
+			},
 			"efeito": { "bonus_de_venda_pct": 10 },
 			"modelo": "res://assets/models/objetos/banca.glb",
 			"altura": 1.7
 		},
 		"poco": {
 			"nome": "Poço",
-			"descricao": "Com o poço no terreno, o que for plantado já nasce 10% adiantado.",
+			"descricao": "Depois de pronto, o que for plantado já nasce 10% adiantado.",
 			"tipo": "construcao",
 			"tamanho": [1, 1],
-			"moedas": 6000,
+			"moedas": 2000,
 			"nivel_minimo": 5,
 			"limite": 1,
+			"obra": {
+				"etapas": [
+					{
+						"nome": "Escavação",
+						"feito": "Buraco escavado",
+						"materiais": { "tabua": 8, "corda": 6 }
+					},
+					{
+						"nome": "Revestimento de pedra",
+						"feito": "Parede de pedra",
+						"materiais": { "pedra_bruta": 24 }
+					},
+					{
+						"nome": "Cobertura e balde",
+						"feito": "Poço pronto",
+						"materiais": { "tabua": 6, "telha": 6, "corda": 2, "balde": 1 }
+					}
+				]
+			},
 			"efeito": { "adianto_do_plantio_pct": 10 },
 			"modelo": "res://assets/models/objetos/poco.glb",
 			"altura": 1.6
 		},
 		"galinheiro": {
 			"nome": "Galinheiro",
-			"descricao": "Rende um ovo a cada 10 minutos, até 8. Toque nele para recolher e vender.",
+			"descricao": "Depois de pronto, rende um ovo a cada 10 minutos, até 8. Toque nele para recolher e vender.",
 			"tipo": "construcao",
 			"tamanho": [2, 2],
-			"moedas": 15000,
+			"moedas": 5000,
 			"nivel_minimo": 6,
 			"limite": 2,
+			"obra": {
+				"etapas": [
+					{
+						"nome": "Estrutura de madeira",
+						"feito": "Estrutura de pé",
+						"materiais": { "tabua": 40, "prego": 30 }
+					},
+					{
+						"nome": "Tela",
+						"feito": "Tela esticada",
+						"materiais": { "tela": 20, "prego": 20 }
+					},
+					{
+						"nome": "Cobertura",
+						"feito": "Galinheiro pronto",
+						"materiais": { "telha": 24, "tabua": 10 }
+					}
+				]
+			},
 			"producao": { "nome": "ovo", "nome_plural": "ovos", "intervalo_s": 600, "maximo": 8, "moedas": 40, "xp": 4 },
 			"modelo": "res://assets/models/objetos/galinheiro.glb",
 			"altura": 2.4
@@ -160,5 +217,19 @@
 			"icone": "ponteiro",
 			"efeito": { "velocidade_pct": 130 }
 		}
+	},
+	"materiais": {
+		"tabua": { "nome": "Tábua", "nome_plural": "Tábuas", "moedas": 50, "nivel_minimo": 1, "cor": "c98f4e" },
+		"prego": { "nome": "Prego", "nome_plural": "Pregos", "moedas": 25, "nivel_minimo": 1, "cor": "9aa3ad" },
+		"pedra_bruta": { "nome": "Pedra bruta", "nome_plural": "Pedras brutas", "moedas": 60, "nivel_minimo": 1, "cor": "8d8a84" },
+		"corda": { "nome": "Corda", "nome_plural": "Cordas", "moedas": 80, "nivel_minimo": 1, "cor": "d8b46a" },
+		"lona": { "nome": "Lona", "nome_plural": "Lonas", "moedas": 200, "nivel_minimo": 1, "cor": "d9563c" },
+		"tela": { "nome": "Tela de arame", "nome_plural": "Telas de arame", "moedas": 150, "nivel_minimo": 1, "cor": "b8c2c9" },
+		"telha": { "nome": "Telha", "nome_plural": "Telhas", "moedas": 120, "nivel_minimo": 1, "cor": "b5532f" },
+		"balde": { "nome": "Balde", "nome_plural": "Baldes", "moedas": 250, "nivel_minimo": 1, "cor": "7d8fa3" }
+	},
+	"achados": {
+		"a_cada_colheitas": 8,
+		"materiais": ["tabua", "prego", "pedra_bruta"]
 	}
 }

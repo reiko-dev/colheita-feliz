@@ -183,3 +183,16 @@ Cada pagamento vira uma linha em `direitos`, única por canal e referência (o i
 
 As regras continuam no banco. As funções de `supabase/functions/` conferem quem está chamando (assinatura do Stripe, assinatura do Google no AdMob, API do Google Play) e repassam para uma função do banco que só o papel de serviço pode chamar. A parte pura de cada uma roda igual no Deno e no Node, e é testada no Node.
 
+
+## Obras por etapas
+
+Banca, poço e galinheiro deixaram de ser comprados prontos. A receita de cada um fica em `data/construcoes.json` (`obra.etapas`), e o campo `moedas` passou a ser o custo para começar.
+
+- A obra é o mesmo objeto do terreno com um campo a mais: `"obra": {"etapa", "entregue"}`. Objeto sem esse campo está pronto. Por isso os prédios que já existiam, no terreno ou guardados, continuam prontos sem migração de dados.
+- Só a confirmação do lugar cobra e reserva (`iniciar_obra`). Escolher a obra na Feirinha e desistir do lugar não envia nada ao servidor.
+- A obra em andamento conta para o limite do prédio, pode ser movida, e não pode ser guardada nem cancelada. Não há reembolso.
+- Benefício só depois de pronto: `efeito_dos_objetos` ignora obras, e a conclusão grava `desde = agora`, de onde o galinheiro conta o primeiro ovo. O poço adianta só o que for plantado depois.
+- `entregar_material` entrega o que o jogador tem do que falta na etapa, avança no máximo uma etapa por operação e leva o número da etapa: se a ação ficou na fila e a obra já andou, o servidor recusa (`etapa_errada`) em vez de entregar na etapa seguinte. A repetição do mesmo id é barrada pelo livro `operacoes`, como nas outras ações.
+- Materiais ficam em `fazendas.materiais` e não ocupam o depósito. Todos são vendidos na Feirinha desde o nível 1 (`comprar_material`), então nenhuma obra depende de amigo ou de sorte. Complementos: a cada N colheitas o jogador acha 1 material (rodízio determinístico pelo total de colheitas, sem sorteio), e o presente para amigo pode levar materiais junto, sem custo para quem envia.
+- Preço: o total de cada obra comprando tudo na Feirinha ficou um pouco abaixo do preço antigo do prédio pronto (banca 2.870 contra 3.000; poço 5.750 contra 6.000; galinheiro 14.630 contra 15.000). Achados e presentes barateiam a partir daí.
+- O visual de cada etapa é desenhado por código (`game/world/canteiro_de_obra.gd`), sem modelo 3D novo.
