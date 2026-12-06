@@ -10,7 +10,7 @@ uniform float facetado : hint_range(0.0, 1.0) = 1.0;
 // Balanço com o vento, em metros, no alto da peça.
 uniform float balanco = 0.0;
 uniform float altura_da_peca = 1.0;
-global uniform float vento_intensidade;
+uniform float vento_intensidade = 1.0;
 
 varying vec3 cor_da_instancia;
 

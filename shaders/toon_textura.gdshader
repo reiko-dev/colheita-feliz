@@ -16,7 +16,7 @@ uniform float suavidade : hint_range(0.001, 0.5) = 0.05;
 uniform float balanco = 0.0;
 uniform float base_da_peca = 0.0;
 uniform float altura_da_peca = 1.0;
-global uniform float vento_intensidade;
+uniform float vento_intensidade = 1.0;
 
 varying vec3 tinta;
 

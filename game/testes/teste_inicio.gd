@@ -283,9 +283,6 @@ func _ready() -> void:
 	_abrir_servidor(argumentos)
 	_montar_som(argumentos)
 
-	RenderingServer.global_shader_parameter_set("vento_intensidade", 1.0)
-	RenderingServer.global_shader_parameter_set("vento_so_folhas", 1.0)
-
 	_montar_ambiente()
 	_montar_chao()
 	_montar_cenario()

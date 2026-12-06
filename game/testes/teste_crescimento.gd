@@ -248,7 +248,7 @@ func _recalcular_plantio() -> void:
 
 
 func _definir_vento(intensidade: float) -> void:
-	RenderingServer.global_shader_parameter_set("vento_intensidade", intensidade)
+	_parametro_do_vento("vento_intensidade", intensidade)
 	if _rotulo_vento != null:
 		_rotulo_vento.text = _numero(intensidade) + "×"
 
@@ -543,7 +543,30 @@ func _ao_mudar_velocidade(valor: float) -> void:
 
 func _ao_mudar_modo_do_vento(ligado: bool) -> void:
 	# Desligado, volta o balanço antigo do pé inteiro, para comparar.
-	RenderingServer.global_shader_parameter_set("vento_so_folhas", 1.0 if ligado else 0.0)
+	_parametro_do_vento("vento_so_folhas", 1.0 if ligado else 0.0)
+
+
+## O vento não é global de shader (o driver da Adreno 830 trava com global
+## uniform): o valor vai para cada material que tem o parâmetro.
+func _parametro_do_vento(nome: String, valor: float) -> void:
+	for no in find_children("*", "GeometryInstance3D", true, false):
+		var geo := no as GeometryInstance3D
+		var materiais: Array = [geo.material_override]
+		if geo is MeshInstance3D:
+			var malha := geo as MeshInstance3D
+			for i in malha.get_surface_override_material_count():
+				materiais.append(malha.get_surface_override_material(i))
+		for material in materiais:
+			var sm := material as ShaderMaterial
+			if sm != null and sm.shader != null and _tem_parametro(sm.shader, nome):
+				sm.set_shader_parameter(nome, valor)
+
+
+func _tem_parametro(shader: Shader, nome: String) -> bool:
+	for u in shader.get_shader_uniform_list():
+		if u["name"] == nome:
+			return true
+	return false
 
 
 func _ao_mudar_ciclo(ligado: bool) -> void:
