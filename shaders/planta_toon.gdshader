@@ -29,11 +29,13 @@ uniform vec3 cor_brilho : source_color = vec3(1.0, 0.84, 0.36);
 uniform float brilho_maduro : hint_range(0.0, 1.0) = 0.0;
 uniform float intensidade_brilho : hint_range(0.0, 2.0) = 0.35;
 
-// Globais de shader (Projeto > Configurações > Globais de shader).
+// Não são globais de shader: o driver da Adreno 830 (Galaxy S25) trava ao
+// compilar shader com global uniform no renderer Compatibility. Quem quiser
+// mudar o vento percorre os materiais (ver teste_crescimento.gd).
 // vento_intensidade multiplica todo o vento. vento_so_folhas em 1 deixa caule
 // e espigas quase parados; em 0 volta ao balanço antigo do pé inteiro.
-global uniform float vento_intensidade;
-global uniform float vento_so_folhas;
+uniform float vento_intensidade = 1.0;
+uniform float vento_so_folhas = 1.0;
 
 group_uniforms vento;
 uniform vec2 vento_direcao = vec2(0.8, 0.6);

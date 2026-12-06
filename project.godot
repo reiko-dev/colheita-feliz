@@ -35,14 +35,3 @@ textures/vram_compression/import_etc2_astc=true
 textures/canvas_textures/default_texture_filter=2
 anti_aliasing/quality/msaa_3d=2
 
-[shader_globals]
-
-vento_intensidade={
-"type": "float",
-"value": 1.0
-}
-
-vento_so_folhas={
-"type": "float",
-"value": 1.0
-}
