@@ -14,6 +14,8 @@ signal pediu_visita(jogador: String)
 signal pediu_presente(jogador: String)
 signal pediu_remocao(jogador: String, apelido: String)
 signal pediu_receber(presente: String)
+## O jogador escolheu o material de obra que vai junto com os presentes.
+signal escolheu_material(material: String)
 signal fechou
 
 const LARGURA := 820.0
@@ -198,6 +200,8 @@ func _reconstruir() -> void:
 		for presente: Dictionary in presentes:
 			var id := String(presente.get("id", ""))
 			var texto := Textos.t("amigos.presente_de", [_nome(presente.get("de", {})), int(presente.get("quantidade", 0)), String(presente.get("nome_da_cultura", ""))])
+			if String(presente.get("texto_do_material", "")) != "":
+				texto = Textos.t("amigos.presente_de_com_material", [_nome(presente.get("de", {})), int(presente.get("quantidade", 0)), String(presente.get("nome_da_cultura", "")), String(presente["texto_do_material"])])
 			var receber := _botao(Textos.t("amigos.receber"), true)
 			receber.pressed.connect(func() -> void: pediu_receber.emit(id))
 			_lista.add_child(_linha("presente", texto, "", [receber]))
@@ -225,6 +229,25 @@ func _reconstruir() -> void:
 	if amigos.is_empty():
 		_lista.add_child(_texto_solto(Textos.t("amigos.nenhum")))
 	var presente_a_enviar: Dictionary = _dados.get("presente", {})
+	# O material de obra que vai junto com as sementes: o jogador escolhe.
+	var materiais: Array = presente_a_enviar.get("materiais", [])
+	if not amigos.is_empty() and not materiais.is_empty():
+		var linha_do_material := HBoxContainer.new()
+		linha_do_material.name = "MaterialDoPresente"
+		linha_do_material.add_theme_constant_override("separation", 10)
+		linha_do_material.add_child(Estilo.imagem(Estilo.icone("presente"), 26.0))
+		linha_do_material.add_child(Estilo.rotulo(Textos.t("amigos.material_do_presente", int(presente_a_enviar.get("quantidade_de_material", 0))), 15, Estilo.MARROM))
+		var escolha := OptionButton.new()
+		escolha.name = "Escolha"
+		escolha.focus_mode = Control.FOCUS_NONE
+		escolha.add_theme_font_size_override("font_size", 15)
+		for i in materiais.size():
+			escolha.add_item(String(materiais[i].get("nome", "")))
+			if String(materiais[i].get("id", "")) == String(presente_a_enviar.get("material", "")):
+				escolha.select(i)
+		escolha.item_selected.connect(func(indice: int) -> void: escolheu_material.emit(String(materiais[indice].get("id", ""))))
+		linha_do_material.add_child(escolha)
+		_lista.add_child(linha_do_material)
 	for amigo: Dictionary in amigos:
 		var id := String(amigo.get("id", ""))
 		var apelido := _nome(amigo)
@@ -238,6 +261,8 @@ func _reconstruir() -> void:
 			presentear.tooltip_text = Textos.t("amigos.presente_ja_enviado")
 		else:
 			presentear.tooltip_text = Textos.t("amigos.presentear_dica", [int(presente_a_enviar.get("quantidade", 0)), String(presente_a_enviar.get("nome_da_cultura", ""))])
+			if String(presente_a_enviar.get("texto_do_material", "")) != "":
+				presentear.tooltip_text = Textos.t("amigos.presentear_dica_com_material", [int(presente_a_enviar.get("quantidade", 0)), String(presente_a_enviar.get("nome_da_cultura", "")), String(presente_a_enviar["texto_do_material"])])
 		presentear.pressed.connect(func() -> void: pediu_presente.emit(id))
 		var remover := BotaoDeIcone.new("excluir", "", 42.0, 22.0)
 		remover.tooltip_text = Textos.t("amigos.remover")

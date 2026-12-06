@@ -70,6 +70,7 @@ const ACAO_EXCLUIR := "excluir"
 const ACAO_AJUDAR := "ajudar"
 ## Abas da loja que não são de sementes (os nomes vêm de data/loja.json).
 const ABA_CONSTRUCOES := "Construções"
+const ABA_MATERIAIS := "Materiais"
 const ABA_DECORACAO := "Decoração"
 const ABA_EXPANSOES := "Expansões"
 const ABA_FERRAMENTAS := "Ferramentas"
@@ -178,9 +179,17 @@ var _celeiro: Celeiro
 ## A ferramenta Mover pegou a construção do depósito, e não um tile.
 var _movendo_deposito := false
 ## Construção ou decoração que o jogador está pondo ou mudando de lugar:
-## {"tipo", "rot", "de"}. "de" é o canto de onde ela saiu, ou SEM_CASA se
-## veio dos guardados. Vazio quando não há nada na mão.
+## {"tipo", "rot", "de", "obra"}. "de" é o canto de onde ela saiu, ou SEM_CASA
+## se veio dos guardados. "obra" diz que é o lugar de uma obra nova: nada foi
+## pago ainda, e sair não custa nada. Vazio quando não há nada na mão.
 var _na_mao: Dictionary = {}
+## Obra que espera a confirmação do jogador: {"tipo", "canto", "rot"}.
+var _obra_a_iniciar: Dictionary = {}
+## Canto da obra que a janela de obra está mostrando.
+var _obra_aberta := SEM_CASA
+## Material de obra que vai junto com o presente para um amigo.
+var _material_do_presente := ""
+var _fotos_dos_materiais: Dictionary = {}
 var _previa: ObjetoDoTerreno
 ## Verdadeiro enquanto o jogador escolhe casas para comprar, uma por toque.
 var _comprando_casa := false
@@ -668,6 +677,7 @@ func _mostrar_amigos() -> void:
 	for presente: Dictionary in _novidades.get("presentes", []):
 		var linha := presente.duplicate()
 		linha["nome_da_cultura"] = _nome_minusculo(String(presente.get("cultura", "")))
+		linha["texto_do_material"] = _materiais_por_extenso({String(presente.get("material", "")): int(presente.get("material_quantidade", 0))})
 		presentes.append(linha)
 	var ajudas: Array = []
 	for ajuda: Dictionary in _ajudas_da_sessao + (_novidades.get("ajudas", []) as Array):
@@ -675,6 +685,15 @@ func _mostrar_amigos() -> void:
 		linha["nome_da_cultura"] = _nome_com_artigo(String(ajuda.get("cultura", ""))).to_lower()
 		ajudas.append(linha)
 	var presentes_do_social: Dictionary = _social.get("presentes", {})
+	var minha := _fazenda_do_jogador()
+	var quanto_material := int(presentes_do_social.get("materiais_por_presente", 0))
+	var materiais_do_presente: Array = []
+	if quanto_material > 0:
+		for id: String in minha.ids_dos_materiais():
+			if int(minha.dados_do_material(id).get("nivel_minimo", 1)) <= minha.nivel:
+				materiais_do_presente.append({"id": id, "nome": String(minha.dados_do_material(id).get("nome_plural", id))})
+		if _material_do_presente == "" and not materiais_do_presente.is_empty():
+			_material_do_presente = String(materiais_do_presente[0]["id"])
 	_hud.amigos.atualizar({
 		"conectado": _sinc != null and _sinc.entrou and _sinc.conectado,
 		"carregando": _buscando_amigos and _dados_dos_amigos.is_empty(),
@@ -687,8 +706,17 @@ func _mostrar_amigos() -> void:
 		"presente": {
 			"nome_da_cultura": _nome_minusculo(_cultura_do_presente()),
 			"quantidade": int(presentes_do_social.get("sementes_por_presente", 2)),
+			"material": _material_do_presente,
+			"quantidade_de_material": quanto_material,
+			"texto_do_material": _materiais_por_extenso({_material_do_presente: quanto_material}),
+			"materiais": materiais_do_presente,
 		},
 	})
+
+
+func _ao_escolher_material_do_presente(id: String) -> void:
+	_material_do_presente = id
+	_mostrar_amigos()
 
 
 ## A semente que o botão Presentear manda: a escolhida, se o jogador já a
@@ -1072,9 +1100,16 @@ func _ao_responder_remocao(aceitou: bool) -> void:
 
 
 func _ao_pedir_presente(jogador: String) -> void:
-	var resultado := await _operacao_social("enviar_presente", {"amigo": jogador, "cultura": _cultura_do_presente()})
+	var dados := {"amigo": jogador, "cultura": _cultura_do_presente()}
+	if _material_do_presente != "":
+		dados["material"] = _material_do_presente
+	var resultado := await _operacao_social("enviar_presente", dados)
 	if resultado.get("ok", false):
-		_hud.amigos.mostrar_mensagem(Textos.t("amigos.presente_enviado", [int(resultado.get("quantidade", 0)), _nome_minusculo(String(resultado.get("cultura", "")))]))
+		var junto := _materiais_por_extenso({String(resultado.get("material", "")): int(resultado.get("material_quantidade", 0))})
+		if junto != "":
+			_hud.amigos.mostrar_mensagem(Textos.t("amigos.presente_enviado_com_material", [int(resultado.get("quantidade", 0)), _nome_minusculo(String(resultado.get("cultura", ""))), junto]))
+		else:
+			_hud.amigos.mostrar_mensagem(Textos.t("amigos.presente_enviado", [int(resultado.get("quantidade", 0)), _nome_minusculo(String(resultado.get("cultura", "")))]))
 	else:
 		_hud.amigos.mostrar_mensagem(_texto_social(resultado), true)
 	await _buscar_amigos()
@@ -1089,7 +1124,14 @@ func _ao_pedir_receber(presente: String) -> void:
 		var minha := _fazenda_do_jogador()
 		if _culturas.has(cultura):
 			minha.sementes[cultura] = minha.quantidade_de_sementes(cultura) + quantidade
-		_hud.amigos.mostrar_mensagem(Textos.t("amigos.presente_recebido", [quantidade, _nome_minusculo(cultura)]))
+		# E o material de obra que veio junto.
+		var material := String(resultado.get("material", ""))
+		var quanto_material := int(resultado.get("material_quantidade", 0))
+		if quanto_material > 0 and not minha.dados_do_material(material).is_empty():
+			minha.materiais[material] = minha.quantos_materiais(material) + quanto_material
+			_hud.amigos.mostrar_mensagem(Textos.t("amigos.presente_recebido_com_material", [quantidade, _nome_minusculo(cultura), _materiais_por_extenso({material: quanto_material})]))
+		else:
+			_hud.amigos.mostrar_mensagem(Textos.t("amigos.presente_recebido", [quantidade, _nome_minusculo(cultura)]))
 		_atualizar_interface()
 		_salvar()
 	else:
@@ -1905,6 +1947,8 @@ func _enviar_ordem(tipo: String, casa: Vector2i, id_op: String) -> void:
 ## Popup acima do tile, produto voando para o depósito e, se subiu de nível, a
 ## celebração.
 func _mostrar_recompensa(casa: Vector2i, resultado: Dictionary) -> void:
+	if String(resultado.get("achado", "")) != "":
+		_hud.mostrar_aviso(Textos.t("obra.achado", _materiais_por_extenso({String(resultado["achado"]): 1})))
 	var cultura := String(resultado["cultura"])
 	var ponto := _camera.unproject_position(_centro_da_casa(casa) + Vector3.UP * ALTURA_DA_RECOMPENSA)
 	var foto := _foto_madura(cultura)
@@ -2166,6 +2210,9 @@ func _texto_da_recusa(resultado: Dictionary, tipo: String = "") -> String:
 			return Textos.t("recusas.nada_a_coletar")
 		Farm.RECUSA_JA_TEM:
 			return Textos.t("recusas.ja_tem")
+		Farm.RECUSA_EM_OBRA, Farm.RECUSA_PRECISA_DE_OBRA, Farm.RECUSA_OBRA_CONCLUIDA, Farm.RECUSA_ETAPA_ERRADA, \
+				Farm.RECUSA_SEM_MATERIAL, Farm.RECUSA_MATERIAL_DESCONHECIDO, Farm.RECUSA_QUANTIDADE_INVALIDA:
+			return Textos.t("recusas." + String(resultado["motivo"]))
 		Farm.RECUSA_MISSAO_INCOMPLETA:
 			return Textos.t("recusas.missao_incompleta")
 		Farm.RECUSA_JA_RESGATADA, Farm.RECUSA_CONQUISTA_COMPLETA:
@@ -2511,6 +2558,18 @@ func _historico_com_texto() -> Array:
 					item["texto"] = Textos.t("historico.casa")
 			Farm.TIPO_OBJETO:
 				item["texto"] = Textos.t("historico.objeto", _nome_do_objeto(String(transacao.get("objeto", ""))).to_lower())
+			Farm.TIPO_OBRA:
+				item["texto"] = Textos.t("historico.obra_iniciada", _nome_do_objeto(String(transacao.get("objeto", ""))).to_lower())
+			Farm.TIPO_ENTREGA:
+				var obra := _nome_do_objeto(String(transacao.get("objeto", ""))).to_lower()
+				if bool(transacao.get("concluida", false)):
+					item["texto"] = Textos.t("historico.obra_concluida", obra)
+				elif bool(transacao.get("avancou", false)):
+					item["texto"] = Textos.t("historico.etapa_concluida", obra)
+				else:
+					item["texto"] = Textos.t("historico.entrega_de_material", [quantidade, obra])
+			Farm.TIPO_MATERIAL:
+				item["texto"] = Textos.t("historico.compra_material", [quantidade, _nome_do_material(String(transacao.get("material", "")), quantidade).to_lower()])
 			Farm.TIPO_FERRAMENTA:
 				var ferramenta := _fazenda.dados_da_ferramenta(String(transacao.get("ferramenta", "")))
 				item["texto"] = Textos.t("historico.ferramenta", String(ferramenta.get("nome", "")).to_lower())
@@ -2545,7 +2604,9 @@ func _atualizar_interface() -> void:
 	var resumo := _resumo_das_culturas()
 	_hud.atualizar_culturas(resumo, _cultura_escolhida)
 	_hud.loja.atualizar_saldo(_fazenda.moedas, _fazenda.gemas, _fazenda.nivel)
+	_hud.deposito.definir_materiais(_materiais_por_extenso(minha.materiais))
 	_hud.deposito.atualizar(resumo, _fazenda.capacidade_do_deposito(), _historico_com_texto(), _melhoria_do_deposito())
+	_atualizar_obra()
 	_hud.definir_ferramenta(NOMES_DAS_FERRAMENTAS[_ferramenta], _dica_da_ferramenta())
 	_hud.definir_edicao(_texto_da_edicao(), not _na_mao.is_empty(), not _na_mao.is_empty() and _na_mao["de"] != SEM_CASA)
 	_atualizar_loja()
@@ -3661,6 +3722,10 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.loja.pediu_compra.connect(_ao_pedir_compra)
 	_hud.loja.pediu_item.connect(_ao_pedir_item)
 	_hud.loja.pediu_colocar.connect(_ao_pedir_colocar)
+	_hud.obra.pediu_entregar.connect(_ao_pedir_entregar)
+	_hud.obra.pediu_comprar.connect(_ao_pedir_comprar_material)
+	_hud.obra.fechou.connect(func() -> void: _obra_aberta = SEM_CASA)
+	_hud.amigos.escolheu_material.connect(_ao_escolher_material_do_presente)
 	_hud.pediu_missoes.connect(_abrir_missoes)
 	_hud.missoes.pediu_missao.connect(_ao_pedir_missao)
 	_hud.missoes.pediu_conquista.connect(_ao_pedir_conquista)
@@ -3757,12 +3822,21 @@ func _sincronizar_objetos() -> void:
 		var tipo := String(item["tipo"])
 		var rot := int(item["rot"])
 		vistos[canto] = true
+		var etapa := _fazenda.etapa_da_obra(canto)
+		var etapas := _fazenda.etapas_da_obra(tipo).size()
 		var atual: ObjetoDoTerreno = _objetos_no_mundo.get(canto)
 		if atual != null and atual.tipo == tipo and atual.rot == rot:
+			# A obra andou: o canteiro muda na hora, com um pulinho.
+			if atual.etapa_mostrada() != etapa:
+				atual.definir_obra(etapa, etapas)
+				atual.pular()
+				_soltar_poeira(atual.position)
 			continue
 		if atual != null:
 			atual.queue_free()
-		_objetos_no_mundo[canto] = _criar_objeto(tipo, canto, rot)
+		var novo := _criar_objeto(tipo, canto, rot)
+		novo.definir_obra(etapa, etapas)
+		_objetos_no_mundo[canto] = novo
 	for canto: Vector2i in _objetos_no_mundo.keys():
 		if not vistos.has(canto):
 			(_objetos_no_mundo[canto] as Node3D).queue_free()
@@ -3827,10 +3901,182 @@ func _ao_tocar_no_objeto(canto: Vector2i) -> void:
 				Textos.t("confirmacao.guardar_texto"), Textos.t("confirmacao.guardar_sim"), "deposito", false
 			)
 		_:
-			if _fazenda.dados_do_objeto(tipo).has("producao"):
+			if _fazenda.em_obra(canto):
+				_abrir_obra(canto)
+			elif _fazenda.dados_do_objeto(tipo).has("producao"):
 				_coletar_producao(canto)
 			else:
 				_hud.mostrar_aviso(Textos.t("avisos.objeto_tocado", _nome_do_objeto(tipo)))
+
+
+# --- Obras por etapas ---
+
+func _nome_do_material(id: String, quantidade: int = 1) -> String:
+	var dados := _fazenda_do_jogador().dados_do_material(id)
+	return String(dados.get("nome", id)) if quantidade == 1 else String(dados.get("nome_plural", dados.get("nome", id)))
+
+
+## "8 tábuas, 6 pregos", na ordem de data/construcoes.json. Vazio se não há nada.
+func _materiais_por_extenso(quantidades: Dictionary) -> String:
+	var partes: Array = []
+	for id: String in _fazenda_do_jogador().ids_dos_materiais():
+		var quanto := int(quantidades.get(id, 0))
+		if quanto > 0:
+			partes.append("%d %s" % [quanto, _nome_do_material(id, quanto).to_lower()])
+	return ", ".join(partes)
+
+
+## Um quadradinho com a cor do material, para a loja (não há ícone de material).
+func _foto_do_material(id: String) -> Texture2D:
+	if not _fotos_dos_materiais.has(id):
+		var lado := 96
+		var imagem := Image.create(lado, lado, false, Image.FORMAT_RGBA8)
+		var cor := Color.html(String(_fazenda.dados_do_material(id).get("cor", "c98f4e")))
+		for y in lado:
+			for x in lado:
+				var borda := x < 6 or y < 6 or x >= lado - 6 or y >= lado - 6
+				@warning_ignore("integer_division")
+				var veio := (y / 16) % 2 == 0
+				imagem.set_pixel(x, y, cor.darkened(0.45) if borda else (cor if veio else cor.darkened(0.1)))
+		_fotos_dos_materiais[id] = ImageTexture.create_from_image(imagem)
+	return _fotos_dos_materiais[id]
+
+
+func _abrir_obra(canto: Vector2i) -> void:
+	if not _visita.is_empty() or not _fazenda.em_obra(canto):
+		return
+	_escolher_ferramenta(Ferramenta.NENHUMA)
+	_hud.loja.fechar()
+	_hud.deposito.fechar()
+	_obra_aberta = canto
+	_atualizar_obra()
+	_hud.obra.abrir()
+
+
+## Manda para a janela de obra como a obra aberta está agora. Se ela terminou
+## ou saiu dali (a fazenda do servidor chegou diferente), a janela fecha.
+func _atualizar_obra() -> void:
+	if _obra_aberta == SEM_CASA:
+		return
+	var situacao := _fazenda.situacao_da_obra(_obra_aberta) if _visita.is_empty() else {}
+	if situacao.is_empty():
+		_obra_aberta = SEM_CASA
+		_hud.obra.fechar()
+		return
+	var tipo := String(situacao["tipo"])
+	var dados := _fazenda.dados_do_objeto(tipo)
+	var achados: Array = _config.get("construcoes", {}).get("achados", {}).get("materiais", [])
+	var itens: Array = []
+	var fecha := true
+	for item: Dictionary in situacao["itens"]:
+		var id := String(item["id"])
+		var material := _fazenda.dados_do_material(id)
+		var preco := int(material.get("moedas", 0))
+		var comprar := maxi(0, int(item["falta"]) - int(item["tem"]))
+		if comprar > 0:
+			fecha = false
+		var como := Textos.t("obra.como_feirinha", _moedas_por_extenso(preco))
+		if achados.has(id):
+			como += Textos.t("obra.como_achado")
+		var linha := item.duplicate()
+		linha.merge({
+			"nome": _nome_do_material(id, 2), "cor": String(material.get("cor", "c98f4e")), "preco": preco,
+			"comprar": comprar, "pode_comprar": comprar > 0 and _fazenda.pode_comprar_material(id, comprar)["ok"],
+			"como_obter": como,
+		})
+		itens.append(linha)
+	var nomes: Array = []
+	for etapa: Dictionary in _fazenda.etapas_da_obra(tipo):
+		nomes.append(String(etapa.get("nome", "")))
+	var ultima := int(situacao["etapa"]) + 1 >= int(situacao["etapas"])
+	var texto_do_botao := Textos.t("obra.faltam_materiais")
+	if bool(situacao["pode_entregar"]):
+		texto_do_botao = Textos.t("obra.entregar")
+		if fecha:
+			texto_do_botao = Textos.t("obra.entregar_e_terminar") if ultima else Textos.t("obra.entregar_e_concluir")
+	_hud.obra.definir({
+		"nome": _nome_do_objeto(tipo), "etapa": int(situacao["etapa"]), "etapas": int(situacao["etapas"]),
+		"nome_da_etapa": String(situacao["nome"]), "nomes_das_etapas": nomes,
+		"beneficio": String(dados.get("descricao", "")), "itens": itens,
+		"pode_entregar": bool(situacao["pode_entregar"]), "texto_do_botao": texto_do_botao,
+	})
+
+
+## Entrega à obra aberta o que o jogador tem dos materiais da etapa.
+func _ao_pedir_entregar() -> void:
+	var canto := _obra_aberta
+	if canto == SEM_CASA or not _visita.is_empty():
+		return
+	var etapa := _fazenda.etapa_da_obra(canto)
+	var tipo := String(_fazenda.objeto_em(canto).get("tipo", ""))
+	var id_op := _novo_id()
+	var resultado := _fazenda.entregar_material(canto, _relogio, id_op, etapa)
+	if not resultado["ok"]:
+		_hud.mostrar_aviso(_texto_da_recusa(resultado))
+		return
+	# A etapa vai junto: se a ação ficar na fila e a obra já tiver andado, o
+	# servidor recusa em vez de entregar na etapa seguinte.
+	_enviar(Operacoes.ENTREGAR_MATERIAL, {"x": canto.x, "y": canto.y, "etapa": etapa}, id_op)
+	var etapas := _fazenda.etapas_da_obra(tipo)
+	if bool(resultado["concluida"]):
+		Som.tocar("expansao")
+		_hud.obra.fechar()
+		_hud.mostrar_aviso(Textos.t("obra.concluida", _nome_do_objeto(tipo)))
+	elif bool(resultado["avancou"]):
+		Som.tocar("colocar")
+		_hud.mostrar_aviso(Textos.t("obra.etapa_concluida", [String(etapas[etapa].get("nome", "")), String(etapas[etapa + 1].get("nome", "")).to_lower()]))
+	else:
+		Som.tocar("colocar")
+		_hud.mostrar_aviso(Textos.t("obra.entregou", _materiais_por_extenso(resultado["entregues"])))
+	_sincronizar_objetos()
+	_atualizar_interface()
+	_salvar()
+
+
+func _ao_pedir_comprar_material(id: String, quantidade: int) -> void:
+	if not _visita.is_empty():
+		return
+	var id_op := _novo_id()
+	var resultado := _fazenda.comprar_material(id, quantidade, _relogio, id_op)
+	if not resultado["ok"]:
+		_hud.mostrar_aviso(_texto_da_recusa(resultado))
+		return
+	_enviar(Operacoes.COMPRAR_MATERIAL, {"material": id, "quantidade": quantidade}, id_op)
+	Som.tocar("comprar")
+	_hud.mostrar_aviso(Textos.t("obra.material_comprado", _materiais_por_extenso({id: quantidade})))
+	_atualizar_interface()
+	_salvar()
+
+
+## O jogador confirmou (ou não) a obra no lugar escolhido. Só aqui o custo
+## inicial é cobrado e o lugar fica reservado.
+func _ao_responder_obra(aceitou: bool) -> void:
+	var pedido := _obra_a_iniciar
+	_obra_a_iniciar = {}
+	if not aceitou or pedido.is_empty():
+		# Continua com a obra na mão: dá para escolher outro lugar ou sair.
+		return
+	var tipo := String(pedido["tipo"])
+	var canto: Vector2i = pedido["canto"]
+	var rot := int(pedido["rot"])
+	var id_op := _novo_id()
+	var resultado := _fazenda.iniciar_obra(tipo, canto, rot, _relogio, id_op)
+	if not resultado["ok"]:
+		_hud.mostrar_aviso(_texto_da_recusa(resultado))
+		return
+	_enviar(Operacoes.INICIAR_OBRA, {"objeto": tipo, "x": canto.x, "y": canto.y, "rot": rot}, id_op)
+	_sair_da_edicao()
+	_sincronizar_objetos()
+	if _objetos_no_mundo.has(canto):
+		var no: ObjetoDoTerreno = _objetos_no_mundo[canto]
+		no.pular()
+		_soltar_poeira(no.position)
+	_tirar_o_fazendeiro_do_caminho()
+	Som.tocar("colocar")
+	_cumprir_dica("colocou_objeto")
+	_hud.mostrar_aviso(Textos.t("obra.iniciada"))
+	_atualizar_interface()
+	_salvar()
 
 
 func _ao_responder_guardar(aceitou: bool) -> void:
@@ -3887,11 +4133,11 @@ func _depois_de_ganhar(resultado: Dictionary) -> void:
 
 ## Pega um item para pôr no terreno. `de` é o canto de onde ele sai, ou
 ## SEM_CASA se vem dos guardados.
-func _por_na_mao(tipo: String, rot: int, de: Vector2i) -> void:
+func _por_na_mao(tipo: String, rot: int, de: Vector2i, obra: bool = false) -> void:
 	if not _visita.is_empty():
 		return
 	_escolher_ferramenta(Ferramenta.NENHUMA)
-	_na_mao = {"tipo": tipo, "rot": posmod(rot, 4), "de": de}
+	_na_mao = {"tipo": tipo, "rot": posmod(rot, 4), "de": de, "obra": obra}
 	if de != SEM_CASA and _objetos_no_mundo.has(de):
 		(_objetos_no_mundo[de] as Node3D).visible = false
 	_previa = ObjetoDoTerreno.new(tipo, _fazenda.dados_do_objeto(tipo), Vector2(_fazenda.tamanho_do_objeto(tipo)) * _tamanho, rot)
@@ -3933,6 +4179,8 @@ func _sair_da_edicao() -> void:
 
 
 func _texto_da_edicao() -> String:
+	if not _na_mao.is_empty() and bool(_na_mao.get("obra", false)):
+		return Textos.t("edicao.obra", _nome_do_objeto(String(_na_mao["tipo"])).to_lower())
 	if not _na_mao.is_empty():
 		return Textos.t("edicao.por", _nome_do_objeto(String(_na_mao["tipo"])).to_lower())
 	if _comprando_casa:
@@ -3967,7 +4215,13 @@ func _recusa_ao_por_objeto(canto: Vector2i) -> String:
 		for y in range(casas.position.y, casas.end.y):
 			if _tem_ordem_na_casa(Vector2i(x, y)):
 				return Textos.t("recusas.fila_no_lugar")
-	var resultado := _fazenda.pode_colocar_objeto(tipo, canto, rot) if de == SEM_CASA else _fazenda.pode_mover_objeto(de, canto, rot)
+	var resultado: Dictionary
+	if bool(_na_mao.get("obra", false)):
+		resultado = _fazenda.pode_iniciar_obra(tipo, canto, rot)
+	elif de == SEM_CASA:
+		resultado = _fazenda.pode_colocar_objeto(tipo, canto, rot)
+	else:
+		resultado = _fazenda.pode_mover_objeto(de, canto, rot)
 	if resultado["ok"]:
 		return ""
 	if resultado["motivo"] == Farm.RECUSA_CASA_OCUPADA:
@@ -3990,6 +4244,17 @@ func _ao_tocar_com_objeto_na_mao() -> void:
 	var recusa := _recusa_ao_por_objeto(canto)
 	if recusa != "":
 		_hud.mostrar_aviso(recusa)
+		return
+	if bool(_na_mao.get("obra", false)):
+		# Obra nova: o lugar está escolhido, falta o jogador confirmar. Até
+		# aqui nada foi cobrado nem reservado.
+		_obra_a_iniciar = {"tipo": tipo, "canto": canto, "rot": rot}
+		_ao_confirmar = _ao_responder_obra
+		_hud.pedir_confirmacao(
+			Textos.t("obra.confirmar_titulo"),
+			Textos.t("obra.confirmar_texto", [_nome_do_objeto(tipo).to_lower(), _moedas_por_extenso(int(_fazenda.dados_do_objeto(tipo).get("moedas", 0)))]),
+			Textos.t("obra.confirmar_sim"), "pa", false
+		)
 		return
 	if de == SEM_CASA:
 		_fazenda.colocar_objeto(tipo, canto, rot, _relogio)
@@ -4056,6 +4321,7 @@ func _atualizar_loja() -> void:
 		var guardados := _fazenda.quantos_guardados(tipo)
 		var tamanho := _fazenda.tamanho_do_objeto(tipo)
 		var preco := int(dados.get("moedas", 0))
+		var com_obra := _fazenda.tem_obra(tipo)
 		var item := {
 			"id": tipo, "nome": String(dados.get("nome", tipo)), "preco": preco,
 			"categoria": Textos.t("loja.categoria_decoracao") if decoracao else Textos.t("loja.categoria_construcao"),
@@ -4070,11 +4336,56 @@ func _atualizar_loja() -> void:
 		}
 		if tem > 0:
 			item["selo"] = Textos.t("loja.selo_tem", tem)
+		if com_obra:
+			# Prédio com obra: custo para começar, nível, materiais de cada
+			# etapa e o benefício de quando ficar pronto.
+			item["numeros"] = [
+				[Textos.t("loja.custo_inicial"), str(preco)],
+				[Textos.t("loja.nivel"), str(int(dados.get("nivel_minimo", 1)))],
+				[Textos.t("loja.voce_tem"), Textos.t("loja.de_limite", [tem, int(dados.get("limite", 0))])],
+			]
+			var linhas: Array = []
+			var etapas := _fazenda.etapas_da_obra(tipo)
+			for i in etapas.size():
+				linhas.append(Textos.t("loja.etapa_linha", [i + 1, String(etapas[i].get("nome", "")), _materiais_por_extenso(etapas[i].get("materiais", {}))]))
+			item["lista_titulo"] = Textos.t("loja.etapas_titulo")
+			item["lista"] = linhas
+			item["botao"] = _botao_da_compra(_fazenda.pode_pagar_obra(tipo), preco, "loja.iniciar_obra_por")
+			for objeto: Dictionary in _fazenda.objetos():
+				if String(objeto["tipo"]) == tipo and objeto.has("obra"):
+					item["selo"] = Textos.t("loja.selo_em_obra")
 		if guardados > 0:
 			item["segundo_botao"] = {"texto": Textos.t("loja.por_no_terreno", guardados)}
 		(decoracoes if decoracao else construcoes).append(item)
 	_hud.loja.definir_itens(ABA_CONSTRUCOES, construcoes)
 	_hud.loja.definir_itens(ABA_DECORACAO, decoracoes)
+
+	# Materiais de obra: um por toque aqui; a janela da obra compra o que falta.
+	var usos := {}
+	for tipo: String in _fazenda.tipos_de_objeto():
+		for etapa: Dictionary in _fazenda.etapas_da_obra(tipo):
+			for id: String in etapa.get("materiais", {}):
+				if not usos.has(id):
+					usos[id] = []
+				if not (usos[id] as Array).has(_nome_do_objeto(tipo).to_lower()):
+					(usos[id] as Array).append(_nome_do_objeto(tipo).to_lower())
+	var materiais: Array = []
+	for id: String in _fazenda.ids_dos_materiais():
+		var dados := _fazenda.dados_do_material(id)
+		var preco := int(dados.get("moedas", 0))
+		var tem := _fazenda.quantos_materiais(id)
+		var item := {
+			"id": id, "nome": String(dados.get("nome", id)), "preco": preco,
+			"categoria": Textos.t("loja.categoria_material"),
+			"descricao": Textos.t("loja.material_descricao", ", ".join(usos[id])) if usos.has(id) else Textos.t("loja.material_sem_uso"),
+			"nivel_minimo": int(dados.get("nivel_minimo", 1)), "foto": _foto_do_material(id),
+			"numeros": [[Textos.t("loja.voce_tem"), str(tem)]],
+			"botao": _botao_da_compra(_fazenda.pode_comprar_material(id, 1), preco),
+		}
+		if tem > 0:
+			item["selo"] = Textos.t("loja.selo_tem", tem)
+		materiais.append(item)
+	_hud.loja.definir_itens(ABA_MATERIAIS, materiais)
 
 	var ferramentas: Array = []
 	for id: String in _fazenda.ids_das_ferramentas():
@@ -4123,9 +4434,9 @@ func _atualizar_loja() -> void:
 
 
 ## O botão de comprar de um item, a partir da consulta às regras.
-func _botao_da_compra(consulta: Dictionary, preco: int) -> Dictionary:
+func _botao_da_compra(consulta: Dictionary, preco: int, texto: String = "loja.comprar_por") -> Dictionary:
 	if consulta["ok"]:
-		return {"texto": Textos.t("loja.comprar_por", preco), "ativo": true, "moeda": true}
+		return {"texto": Textos.t(texto, preco), "ativo": true, "moeda": true}
 	match String(consulta.get("motivo", "")):
 		Farm.RECUSA_SEM_MOEDAS:
 			return {"texto": Textos.t("loja.faltam", _moedas_por_extenso(int(consulta.get("falta", 0)))), "ativo": false}
@@ -4138,7 +4449,19 @@ func _botao_da_compra(consulta: Dictionary, preco: int) -> Dictionary:
 
 func _ao_pedir_item(aba: String, id: String) -> void:
 	match aba:
+		ABA_MATERIAIS:
+			_ao_pedir_comprar_material(id, 1)
 		ABA_CONSTRUCOES, ABA_DECORACAO:
+			if _fazenda.tem_obra(id):
+				# Prédio com obra: nada é cobrado aqui. O jogador escolhe o
+				# lugar e confirma; sair da escolha não custa nada.
+				var consulta := _fazenda.pode_pagar_obra(id)
+				if not consulta["ok"]:
+					_hud.mostrar_aviso(_texto_da_recusa(consulta))
+					return
+				_hud.loja.fechar()
+				_por_na_mao(id, 0, SEM_CASA, true)
+				return
 			var id_op := _novo_id()
 			var resultado := _fazenda.comprar_objeto(id, _relogio, id_op)
 			if not resultado["ok"]:

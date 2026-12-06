@@ -161,7 +161,8 @@ func novidades(eu: String) -> Dictionary:
 	for presente: Dictionary in presentes:
 		if presente["destinatario"] == eu and not presente["recebido"]:
 			caixa.append({"id": presente["id"], "de": cartao(presente["remetente"]), "cultura": presente["cultura"],
-				"quantidade": presente["quantidade"], "enviado_em": 0.0})
+				"quantidade": presente["quantidade"], "material": presente.get("material", ""),
+				"material_quantidade": presente.get("material_quantidade", 0), "enviado_em": 0.0})
 	var pedidos := 0
 	for amizade: Dictionary in amizades:
 		if amizade["destinatario"] == eu and not amizade["aceita"]:
@@ -242,10 +243,20 @@ func _enviar_presente(eu: String, dados: Dictionary) -> Dictionary:
 	if _presente_enviado_hoje(eu, amigo):
 		return _recusa("presente_ja_enviado")
 	var quantidade := maxi(1, int(_numero("presentes", "sementes_por_presente", 2)))
+	# O material de obra que vai junto, como no servidor.
+	var material := String(dados.get("material", ""))
+	var quanto_material := 0
+	if material != "":
+		if (jogadores[eu] as ServidorFalso).fazenda.dados_do_material(material).is_empty():
+			return _recusa("material_desconhecido")
+		quanto_material = maxi(0, int(_numero("presentes", "materiais_por_presente", 0)))
+	if quanto_material == 0:
+		material = ""
 	var presente := {"id": _novo_id("presente"), "remetente": eu, "destinatario": amigo, "cultura": cultura,
-		"quantidade": quantidade, "recebido": false}
+		"quantidade": quantidade, "material": material, "material_quantidade": quanto_material, "recebido": false}
 	presentes.append(presente)
-	return {"ok": true, "presente": presente["id"], "cultura": cultura, "quantidade": quantidade}
+	return {"ok": true, "presente": presente["id"], "cultura": cultura, "quantidade": quantidade,
+		"material": material, "material_quantidade": quanto_material}
 
 
 func _receber_presente(eu: String, dados: Dictionary) -> Dictionary:
@@ -256,7 +267,11 @@ func _receber_presente(eu: String, dados: Dictionary) -> Dictionary:
 			presente["recebido"] = true
 			var fazenda := (jogadores[eu] as ServidorFalso).fazenda
 			fazenda.sementes[presente["cultura"]] = int(fazenda.sementes.get(presente["cultura"], 0)) + int(presente["quantidade"])
-			return {"ok": true, "cultura": presente["cultura"], "quantidade": presente["quantidade"], "de": presente["remetente"]}
+			var material := String(presente.get("material", ""))
+			if material != "":
+				fazenda.materiais[material] = fazenda.quantos_materiais(material) + int(presente["material_quantidade"])
+			return {"ok": true, "cultura": presente["cultura"], "quantidade": presente["quantidade"], "de": presente["remetente"],
+				"material": material, "material_quantidade": int(presente.get("material_quantidade", 0))}
 	return _recusa("presente_desconhecido")
 
 

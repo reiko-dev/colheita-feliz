@@ -13,16 +13,26 @@ var tipo := ""
 var rot := 0
 
 var _altura := 1.0
+var _altura_do_modelo := 1.0
 var _corpo: Node3D
 var _selo: Node3D
 var _rotulo_do_selo: Label3D
 var _producao := 0
+var _dados: Dictionary = {}
+var _lado := Vector2(2.0, 2.0)
+var _modelo: Node3D
+var _canteiro: CanteiroDeObra
+var _placa: Label3D
+## Etapa da obra que o nó mostra (-1 = prédio pronto).
+var _etapa := -1
 
 
 ## `dados` é o item de data/construcoes.json e `lado` o tamanho, em metros,
 ## das casas ocupadas com o item sem giro.
 func _init(tipo_: String = "", dados: Dictionary = {}, lado: Vector2 = Vector2(2.0, 2.0), rot_: int = 0) -> void:
 	tipo = tipo_
+	_dados = dados
+	_lado = lado
 	_corpo = Node3D.new()
 	_corpo.name = "Corpo"
 	add_child(_corpo)
@@ -33,11 +43,60 @@ func _init(tipo_: String = "", dados: Dictionary = {}, lado: Vector2 = Vector2(2
 		var altura := maxf(0.1, float(dados.get("altura", 1.0)))
 		# Altura 1 no modelo ajustado: a escala é a altura final, limitada pelo que cabe.
 		var cabe := minf(lado.x * OCUPACAO / maxf(tamanho.x, 0.001), lado.y * OCUPACAO / maxf(tamanho.z, 0.001))
-		_altura = minf(altura, cabe)
-		var no := ModeloGlb.instanciar(caminho, _altura)
-		no.name = "Modelo"
-		_corpo.add_child(no)
+		_altura_do_modelo = minf(altura, cabe)
+		_altura = _altura_do_modelo
+		_modelo = ModeloGlb.instanciar(caminho, _altura)
+		_modelo.name = "Modelo"
+		_corpo.add_child(_modelo)
+	else:
+		_altura_do_modelo = maxf(0.1, float(dados.get("altura", 1.0)))
 	definir_giro(rot_)
+
+
+## Mostra o prédio em obra na etapa dada (0 é a primeira, de `total`), com o
+## canteiro daquele tipo no lugar do modelo. Etapa -1: o prédio pronto.
+func definir_obra(etapa: int, total: int = 0) -> void:
+	if etapa == _etapa:
+		return
+	_etapa = etapa
+	if _canteiro != null:
+		_corpo.remove_child(_canteiro)
+		_canteiro.queue_free()
+		_canteiro = null
+	if _modelo != null:
+		_modelo.visible = etapa < 0
+	if etapa < 0:
+		_altura = _altura_do_modelo
+		if _placa != null:
+			_placa.visible = false
+		return
+	_canteiro = CanteiroDeObra.new(tipo, etapa, _lado, _altura_do_modelo)
+	_corpo.add_child(_canteiro)
+	_altura = _canteiro.altura
+	if _placa == null:
+		_placa = Label3D.new()
+		_placa.name = "Placa"
+		_placa.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_placa.no_depth_test = true
+		_placa.font = Estilo.fonte_forte()
+		_placa.font_size = 34
+		_placa.outline_size = 12
+		_placa.modulate = Color("fff4e0")
+		_placa.outline_modulate = Color("4a2e1a")
+		_placa.pixel_size = 0.009
+		add_child(_placa)
+	_placa.visible = true
+	_placa.text = Textos.t("obra.placa", [etapa + 1, maxi(total, etapa + 1)])
+	_placa.position = Vector3(0.0, _altura + 0.45, 0.0)
+
+
+## Etapa da obra que o nó está mostrando (-1 = prédio pronto).
+func etapa_mostrada() -> int:
+	return _etapa
+
+
+func texto_da_placa() -> String:
+	return _placa.text if _placa != null and _placa.visible else ""
 
 
 func altura() -> float:
@@ -63,6 +122,8 @@ func virar_previa() -> void:
 		if malha != null:
 			malha.transparency = 0.45
 			malha.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _placa != null:
+		_placa.visible = false
 
 
 ## Quantas unidades a construção já tem para recolher. Zero esconde o selo.
@@ -77,7 +138,7 @@ func definir_producao(quantas: int, textura: Texture2D = null) -> void:
 	if _selo == null:
 		_selo = Node3D.new()
 		_selo.name = "Producao"
-		_selo.position.y = _altura + 0.55
+		_selo.position.y = _altura_do_modelo + 0.55
 		add_child(_selo)
 		var figura := Sprite3D.new()
 		figura.texture = textura

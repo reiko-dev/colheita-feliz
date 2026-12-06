@@ -239,7 +239,7 @@ def montar(cfg: bal.Config) -> str:
     P(f"\nSoma de todas as casas: {n(total_terra)} Moedinhas (o bloco inteiro sai {jogo['territorio']['desconto_do_bloco_pct']}% mais barato).\n")
     celeiro = sum(int(d["moedas"]) for d in jogo["economia"]["deposito"]["niveis"])
     ferramentas = sum(int(d["moedas"]) for d in construcoes["ferramentas"].values())
-    obras = sum(int(d["moedas"]) * int(d.get("limite", 1)) for d in construcoes["objetos"].values() if d.get("tipo") == "construcao")
+    obras = sum(eco.custo_total_do_objeto(d, construcoes) * int(d.get("limite", 1)) for d in construcoes["objetos"].values() if d.get("tipo") == "construcao")
     enfeites = sum(int(d["moedas"]) * int(d.get("limite", 1)) for d in construcoes["objetos"].values() if d.get("tipo") != "construcao")
     P(T(["Destino", "Total", "Quando pesa"], [
         ["Território", n(total_terra), "do primeiro dia ao fim"],

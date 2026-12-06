@@ -18,7 +18,8 @@
 	"presentes": {
 		"sementes_por_presente": 2,
 		"por_amigo_por_dia": 1,
-		"caixa_limite": 20
+		"caixa_limite": 20,
+		"materiais_por_presente": 2
 	},
 	"migracao": {
 		"ativa": true,

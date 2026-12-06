@@ -38,14 +38,14 @@ Dia em que cada perfil chega a cada ponto, contando do primeiro dia de jogo.
 | Nível 5 (libera Batata) | dia 2 | dia 1 | dia 1 | dia 1 | dia 1 |
 | Nível 6 (libera Pequeno sítio) | dia 3 | dia 1 | dia 1 | dia 1 | dia 1 |
 | Nível 8 | dia 7 | dia 2 | dia 2 | dia 2 | dia 2 |
-| Nível 10 | dia 11 | dia 4 | dia 3 | dia 3 | dia 4 |
-| Nível 12 (libera Abóbora, Propriedade rural) | dia 17 | dia 6 | dia 5 | dia 5 | dia 6 |
-| Nível 15 (libera Arroz) | dia 28 | dia 10 | dia 9 | dia 9 | dia 10 |
+| Nível 10 | dia 11 | dia 4 | dia 4 | dia 3 | dia 4 |
+| Nível 12 (libera Abóbora, Propriedade rural) | dia 17 | dia 6 | dia 6 | dia 5 | dia 6 |
+| Nível 15 (libera Arroz) | dia 28 | dia 10 | dia 10 | dia 9 | dia 10 |
 | Nível 20 (libera Grande fazenda) | dia 56 | dia 22 | dia 21 | dia 20 | dia 22 |
 | Nível 25 | dia 116 | dia 43 | dia 42 | dia 40 | dia 43 |
 | Nível 30 | dia 225 | dia 77 | dia 74 | dia 70 | dia 76 |
-| Nível 35 | dia 403 | dia 129 | dia 124 | dia 119 | dia 128 |
-| Nível 40 | dia 676 | dia 209 | dia 201 | dia 192 | dia 208 |
+| Nível 35 | dia 403 | dia 129 | dia 125 | dia 119 | dia 128 |
+| Nível 40 | dia 676 | dia 209 | dia 202 | dia 192 | dia 208 |
 | Quintais vizinhos completo | dia 9 | dia 3 | dia 3 | dia 3 | dia 3 |
 | Pequeno sítio completo | dia 28 | dia 11 | dia 11 | dia 10 | dia 11 |
 | Propriedade rural completo | dia 92 | dia 41 | dia 40 | dia 36 | dia 40 |
@@ -57,19 +57,19 @@ Como cada perfil está em alguns dias:
 | --- | --- | --- | --- | --- | --- | --- |
 | Casual | 1 | 4 | 47 | 2 | 2.228 | 1.057 |
 | Casual | 3 | 6 | 72 | 4 | 16.667 | 2.796 |
-| Casual | 7 | 8 | 117 | 6 | 50.108 | 7.192 |
+| Casual | 7 | 8 | 117 | 6 | 50.112 | 7.195 |
 | Casual | 14 | 11 | 182 | 7 | 111.682 | 11.370 |
 | Casual | 30 | 15 | 270 | 7 | 373.550 | 28.636 |
 | Casual | 60 | 20 | 352 | 8 | 375.100 | 30.970 |
 | Casual | 90 | 23 | 396 | 8 | 375.100 | 32.560 |
 | Casual | 180 | 28 | 475 | 8 | 375.100 | 35.210 |
 | Casual | 360 | 33 | 560 | 9 | 376.650 | 37.944 |
-| Engajado | 1 | 6 | 92 | 4 | 41.818 | 8.527 |
+| Engajado | 1 | 6 | 85 | 4 | 40.603 | 9.258 |
 | Engajado | 3 | 9 | 151 | 6 | 204.912 | 22.871 |
 | Engajado | 7 | 13 | 197 | 8 | 430.247 | 45.690 |
 | Engajado | 14 | 17 | 277 | 8 | 666.651 | 55.449 |
 | Engajado | 30 | 22 | 365 | 8 | 870.618 | 80.961 |
-| Engajado | 60 | 27 | 451 | 9 | 1.082.647 | 98.436 |
+| Engajado | 60 | 27 | 450 | 9 | 1.082.651 | 98.439 |
 | Engajado | 90 | 31 | 507 | 9 | 1.136.808 | 105.958 |
 | Engajado | 180 | 38 | 576 | 10 | 1.139.301 | 113.538 |
 | Engajado | 360 | 40 | 576 | 10 | 1.139.301 | 115.658 |
@@ -143,13 +143,13 @@ A curva antiga (`120 x n^1.8`) pedia 1,3 milhão de XP até o nível 40, e um en
 
 | Nível | Canteiros do engajado | Melhor cultura para girar | Moedinhas por hora jogando sem parar | Lucro do dia, engajado | Lucro do dia, casual |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 32 | Alface | 11.270 | 41.818 | 2.228 |
-| 2 | 32 | Rabanete | 17.280 | 41.818 | 2.228 |
-| 3 | 32 | Rabanete | 17.280 | 41.818 | 2.228 |
-| 4 | 86 | Cenoura | 37.152 | 41.818 | 2.228 |
-| 5 | 86 | Cenoura | 37.152 | 41.818 | 7.613 |
-| 6 | 86 | Cenoura | 37.152 | 41.818 | 16.667 |
-| 7 | 86 | Rabanete | 38.202 | 119.258 | 25.265 |
+| 1 | 32 | Alface | 11.270 | 40.603 | 2.228 |
+| 2 | 32 | Rabanete | 17.280 | 40.603 | 2.228 |
+| 3 | 32 | Rabanete | 17.280 | 40.603 | 2.228 |
+| 4 | 78 | Cenoura | 33.696 | 40.603 | 2.228 |
+| 5 | 78 | Cenoura | 33.696 | 40.603 | 7.613 |
+| 6 | 78 | Rabanete | 37.151 | 40.603 | 16.667 |
+| 7 | 78 | Rabanete | 38.202 | 115.083 | 25.265 |
 | 9 | 102 | Cenoura | 44.064 | 204.912 | 70.182 |
 | 12 | 154 | Cenoura | 66.528 | 352.616 | 155.591 |
 | 15 | 209 | Cenoura | 77.161 | 510.074 | 309.541 |
@@ -176,7 +176,7 @@ Soma de todas as casas: 157.013.959 Moedinhas (o bloco inteiro sai 15% mais bara
 | Território | 157.013.959 | do primeiro dia ao fim |
 | Celeiro, do nível 2 ao 10 | 5.692.250 | cada nível custa perto de um dia de lucro da fase em que faz falta |
 | Ferramentas (as 4) | 9.100 | primeiro e segundo dia |
-| Construções (banca, poço e 2 galinheiros) | 39.000 | primeira semana |
+| Construções (banca, poço e 2 galinheiros) | 37.880 | primeira semana |
 | Decorações, comprando o limite de todas | 149.900 | quando o jogador quiser |
 
 A banca dá 10% a mais em toda venda para sempre, por isso deixou de custar o mesmo que uma decoração. O ovo do galinheiro passou a valer 40 Moedinhas: no começo um galinheiro cheio é um bom dinheiro, e depois vira detalhe, porque o valor do ovo não cresce com o nível.
@@ -192,7 +192,7 @@ A recompensa de cada missão é `base + por_nivel x (nível - 1)`. Como o lucro 
 | Casual | 30 | 15 | 3.210 | 0,9% | 442 | 1,5% |
 | Casual | 90 | 23 | 5.010 | 1,3% | 682 | 2,1% |
 | Casual | 180 | 28 | 6.135 | 1,6% | 832 | 2,4% |
-| Engajado | 1 | 6 | 2.370 | 5,7% | 345 | 4,0% |
+| Engajado | 1 | 6 | 2.370 | 5,8% | 345 | 3,7% |
 | Engajado | 7 | 13 | 5.520 | 1,3% | 765 | 1,7% |
 | Engajado | 30 | 22 | 9.570 | 1,1% | 1.305 | 1,6% |
 | Engajado | 90 | 31 | 13.620 | 1,2% | 1.845 | 1,7% |
@@ -249,7 +249,7 @@ Valor esperado de um giro: 0,18 Gema, 34 Moedinhas, 0,44 semente e 0,8 XP.
 | 10 anúncios por dia (engajado) | 2,0 | 59 | R$ 2,54 | 376 | 4,8 |
 | 100 anúncios por dia (o teto) | 18,2 | 545 | R$ 23,30 | 3.454 | 44,4 |
 
-Por que não quebra a economia: as Moedinhas do giro são fixas e pequenas. No 1º dia do engajado, 100 anúncios dariam cerca de 3.454 Moedinhas contra 41.818 de lucro jogando; no 7º dia, contra 430.247. Na simulação, o maratonista de anúncio completa cada estágio praticamente no mesmo dia do engajado (dia 3, dia 11, dia 40, dia 143 contra dia 3, dia 11, dia 41, dia 146). O que ele ganha são Gemas: perto de 545 por mês, depois de assistir 3.000 anúncios.
+Por que não quebra a economia: as Moedinhas do giro são fixas e pequenas. No 1º dia do engajado, 100 anúncios dariam cerca de 3.454 Moedinhas contra 40.603 de lucro jogando; no 7º dia, contra 430.247. Na simulação, o maratonista de anúncio completa cada estágio praticamente no mesmo dia do engajado (dia 3, dia 11, dia 40, dia 143 contra dia 3, dia 11, dia 41, dia 146). O que ele ganha são Gemas: perto de 545 por mês, depois de assistir 3.000 anúncios.
 
 Do lado da receita: cada anúncio visto até o fim paga ao jogo uma fração de centavo a poucos centavos (depende do país, da rede e da época; não há medição ainda, é preciso conferir no AdMob depois de ligar). O giro entrega em média 0,18 Gema, que no pacote maior vale R$ 0,01. Se o anúncio pagar menos que isso, baixe o peso dos prêmios de Gema; se pagar bem mais, há folga para ser mais generoso.
 
@@ -297,7 +297,7 @@ O prêmio principal são sementes da melhor cultura liberada, porque valem em qu
 | --- | --- | --- | --- | --- | --- |
 | Engajado | nada | dia 22 | dia 41 | dia 146 | dia 209 |
 | Maratonista de anúncio | nada | dia 22 | dia 40 | dia 143 | dia 208 |
-| Pagante | R$ 20,31 | dia 21 | dia 40 | dia 143 | dia 201 |
+| Pagante | R$ 20,31 | dia 21 | dia 40 | dia 143 | dia 202 |
 | Baleia | R$ 1.024,50 | dia 20 | dia 36 | dia 130 | dia 192 |
 
 - Não existe item, cultura, terra ou construção que só se compre com dinheiro ou com Gemas.
@@ -312,12 +312,12 @@ Antes, colher valia 10 pontos por XP e as missões quase nada: quem tinha a faze
 
 | Perfil | Season | Pontos de colheita | Pontos de missões | Pontos das missões longas | Total | Nível do passe | Completa o passe no |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Casual | 1 | 304.416 | 1.185.000 | 1.000.000 | 2.489.416 | 12 de 20 | não completa |
+| Casual | 1 | 304.419 | 1.185.000 | 1.000.000 | 2.489.419 | 12 de 20 | não completa |
 | Casual | 2 | 609.798 | 1.185.000 | 1.000.000 | 2.794.798 | 13 de 20 | não completa |
 | Casual | 6 | 609.840 | 1.185.000 | 1.000.000 | 2.794.840 | 13 de 20 | não completa |
 | Casual | 12 | 612.360 | 1.185.000 | 1.000.000 | 2.797.360 | 13 de 20 | não completa |
-| Engajado | 1 | 1.302.859 | 2.370.000 | 1.200.000 | 4.872.859 | 20 de 20 | dia 27 |
-| Engajado | 2 | 1.925.991 | 2.370.000 | 1.200.000 | 5.495.991 | 20 de 20 | dia 22 |
+| Engajado | 1 | 1.302.950 | 2.370.000 | 1.200.000 | 4.872.950 | 20 de 20 | dia 27 |
+| Engajado | 2 | 1.925.972 | 2.370.000 | 1.200.000 | 5.495.972 | 20 de 20 | dia 22 |
 | Engajado | 6 | 2.193.600 | 2.370.000 | 1.200.000 | 5.763.600 | 20 de 20 | dia 20 |
 | Engajado | 12 | 2.193.600 | 2.370.000 | 1.200.000 | 5.763.600 | 20 de 20 | dia 20 |
 

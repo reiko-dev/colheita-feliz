@@ -34,6 +34,16 @@ def ler(nome: str) -> dict:
     return json.loads((RAIZ / "data" / nome).read_text(encoding="utf-8"))
 
 
+def custo_total_do_objeto(d: dict, construcoes: dict) -> int:
+    """Custo inicial mais os materiais de todas as etapas da obra, a preço de Feirinha."""
+    total = int(d.get("moedas", 0))
+    materiais = construcoes.get("materiais", {})
+    for etapa in d.get("obra", {}).get("etapas", []):
+        for id_, quantos in etapa.get("materiais", {}).items():
+            total += int(quantos) * int(materiais[id_]["moedas"])
+    return total
+
+
 def arredondar(valor: float) -> int:
     """O roundi do Godot: metade vai para longe do zero."""
     return int(math.floor(valor + 0.5)) if valor >= 0 else -int(math.floor(-valor + 0.5))
@@ -386,10 +396,29 @@ def montar() -> str:
             efeito = f"{p['moedas']} moedas e {p['xp']} XP a cada {tempo(p['intervalo_s'])}, até {p['maximo']} ({numero(p['moedas'] * 3600 / p['intervalo_s'])} moedas/h)"
         tamanho = d.get("tamanho", [1, 1])
         linhas.append([id_, str(d["nome"]), "Construção" if d.get("tipo") == "construcao" else "Decoração",
-                       f"{tamanho[0]} x {tamanho[1]}", numero(int(d.get("moedas", 0))), str(int(d.get("nivel_minimo", 1))),
+                       f"{tamanho[0]} x {tamanho[1]}", numero(int(d.get("moedas", 0))), numero(custo_total_do_objeto(d, construcoes)), str(int(d.get("nivel_minimo", 1))),
                        str(int(d["limite"])) if int(d.get("limite", 0)) > 0 else "sem limite", efeito])
-    partes.append(tabela(["id", "Item", "Tipo", "Casas", "Preço", "Nível", "Limite", "Efeito"], linhas))
+    partes.append(tabela(["id", "Item", "Tipo", "Casas", "Preço (inicial, se tem obra)", "Total com materiais", "Nível", "Limite", "Efeito"], linhas))
     partes.append("")
+
+    # Obras por etapas.
+    materiais = construcoes.get("materiais", {})
+    partes.append("## Obras por etapas\n")
+    partes.append("Banca, poço e galinheiro são construídos em etapas: o preço da tabela acima é o custo inicial, e cada etapa pede materiais. Os materiais não ocupam o depósito.\n")
+    linhas = []
+    for id_, d in construcoes["objetos"].items():
+        for indice, etapa in enumerate(d.get("obra", {}).get("etapas", [])):
+            receita = ", ".join(f"{q} {materiais[m]['nome_plural'].lower() if q != 1 else materiais[m]['nome'].lower()}" for m, q in etapa["materiais"].items())
+            valor = sum(int(q) * int(materiais[m]["moedas"]) for m, q in etapa["materiais"].items())
+            linhas.append([str(d["nome"]), f"{indice + 1}. {etapa['nome']}", receita, numero(valor)])
+    partes.append(tabela(["Obra", "Etapa", "Materiais", "Valor na Feirinha"], linhas))
+    partes.append("")
+    achados = construcoes.get("achados", {})
+    linhas = [[str(m["nome"]), numero(int(m["moedas"])), str(int(m.get("nivel_minimo", 1))),
+               "sim" if id_ in achados.get("materiais", []) else "não"] for id_, m in materiais.items()]
+    partes.append(tabela(["Material", "Preço na Feirinha", "Nível", "Aparece ao colher"], linhas))
+    partes.append("")
+    partes.append(f"Achado: a cada {achados.get('a_cada_colheitas', 0)} colheitas o jogador ganha 1 material, em rodízio entre os marcados acima. Presente de amigo pode levar materiais junto (quantidade em `data/social.json`).\n")
     linhas = []
     for id_, d in construcoes["ferramentas"].items():
         efeito = d.get("efeito", {})

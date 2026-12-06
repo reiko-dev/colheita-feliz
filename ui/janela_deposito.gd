@@ -24,6 +24,7 @@ var _melhoria: Dictionary = {}
 ## Quantidade escolhida para vender, por produto.
 var _quantidades: Dictionary = {}
 var _aba := "produtos"
+var _materiais := ""
 
 var _rotulo_da_ocupacao: Label
 var _barra_da_ocupacao: ProgressBar
@@ -120,6 +121,16 @@ func _init() -> void:
 ## `itens`: um por produto guardado ou conhecido, {id, nome, quantidade, preco,
 ## foto}. `capacidade` 0 quer dizer sem limite. `historico`: transações de
 ## Farm.historico, da mais antiga para a mais nova, com "nome" já resolvido.
+## "8 tábuas, 6 pregos": os materiais de obra do jogador. Eles não ocupam
+## lugar no depósito.
+func definir_materiais(texto: String) -> void:
+	_materiais = texto
+
+
+func texto_dos_materiais() -> String:
+	return _materiais
+
+
 func atualizar(itens: Array, capacidade: int, historico: Array, melhoria: Dictionary = {}) -> void:
 	_melhoria = melhoria
 	_itens = itens
@@ -245,6 +256,12 @@ func _reconstruir() -> void:
 		vazio.custom_minimum_size.y = 220.0
 		vazio.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_lista.add_child(vazio)
+
+	var materiais := Estilo.rotulo(
+		Textos.t("deposito.materiais", _materiais) if _materiais != "" else Textos.t("deposito.sem_materiais"), 14, Estilo.MARROM)
+	materiais.name = "Materiais"
+	materiais.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lista.add_child(materiais)
 
 	var estimativa := VBoxContainer.new()
 	estimativa.size_flags_horizontal = Control.SIZE_EXPAND_FILL

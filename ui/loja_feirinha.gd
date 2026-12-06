@@ -643,7 +643,8 @@ func _montar_detalhe_generico() -> void:
 		_detalhe.add_child(aviso)
 		return
 	var palco := Estilo.painel(Estilo.caixa(Estilo.GRAMA, 16))
-	palco.custom_minimum_size.y = 170.0
+	# Item com lista (obra) tem mais texto: o palco encolhe para caber.
+	palco.custom_minimum_size.y = 170.0 if (item.get("lista", []) as Array).is_empty() else 118.0
 	_detalhe.add_child(palco)
 	var modelo := String(item.get("modelo", ""))
 	if modelo != "" and ResourceLoader.exists(modelo):
@@ -671,6 +672,21 @@ func _montar_detalhe_generico() -> void:
 		for i in numeros.size():
 			var par: Array = numeros[i]
 			_numero(linha, String(par[0]), String(par[1]), i == numeros.size() - 1)
+
+	# Lista curta debaixo dos números: os materiais de cada etapa de uma obra.
+	var lista: Array = item.get("lista", [])
+	if not lista.is_empty():
+		var quadro := Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.PALHA, 12), 10.0, 6.0))
+		quadro.name = "Lista"
+		_detalhe.add_child(quadro)
+		var coluna := VBoxContainer.new()
+		coluna.add_theme_constant_override("separation", 1)
+		quadro.add_child(coluna)
+		coluna.add_child(Estilo.rotulo(String(item.get("lista_titulo", "")), 13, Estilo.MARROM, true))
+		for texto: Variant in lista:
+			var linha_da_lista := Estilo.rotulo(String(texto), 13, Estilo.MARROM_ESCURO)
+			linha_da_lista.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			coluna.add_child(linha_da_lista)
 
 	var espaco := Control.new()
 	espaco.size_flags_vertical = Control.SIZE_EXPAND_FILL

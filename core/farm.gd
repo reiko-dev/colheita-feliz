@@ -49,6 +49,13 @@ const RECUSA_MISSAO_INCOMPLETA := "missao_incompleta"
 const RECUSA_JA_RESGATADA := "ja_resgatada"
 const RECUSA_CONQUISTA_DESCONHECIDA := "conquista_desconhecida"
 const RECUSA_CONQUISTA_COMPLETA := "conquista_completa"
+const RECUSA_PRECISA_DE_OBRA := "precisa_de_obra"
+const RECUSA_SEM_OBRA := "sem_obra"
+const RECUSA_EM_OBRA := "em_obra"
+const RECUSA_OBRA_CONCLUIDA := "obra_concluida"
+const RECUSA_ETAPA_ERRADA := "etapa_errada"
+const RECUSA_SEM_MATERIAL := "sem_material"
+const RECUSA_MATERIAL_DESCONHECIDO := "material_desconhecido"
 
 const TIPO_TILE := "tile"
 const TIPO_COMPRA := "compra_semente"
@@ -62,6 +69,9 @@ const TIPO_FERRAMENTA := "compra_ferramenta"
 const TIPO_PRODUCAO := "producao"
 const TIPO_MISSAO := "missao"
 const TIPO_CONQUISTA := "conquista"
+const TIPO_OBRA := "obra_iniciada"
+const TIPO_ENTREGA := "entrega_de_material"
+const TIPO_MATERIAL := "compra_material"
 
 ## Quantas transações e ids de operação ficam guardados.
 const LIMITE_DO_HISTORICO := 120
@@ -99,6 +109,8 @@ var historico: Array[Dictionary] = []
 var estatisticas: Dictionary = {}
 ## Construções e decorações compradas que não estão no terreno: tipo -> quantas.
 var guardados: Dictionary = {}
+## Materiais de obra do jogador: {"tabua": 4, "prego": 2}.
+var materiais: Dictionary = {}
 ## Ids das ferramentas compradas (data/construcoes.json).
 var ferramentas: Array[String] = []
 ## Missões do dia, da semana e do mês: tipo -> {"periodo", "fim", "lista"}.
@@ -800,6 +812,9 @@ func colher(casa: Vector2i, agora: float, id_op: String = "") -> Dictionary:
 	_casas[casa] = {"estado": Estado.TERRA, "cultura": "", "plantado_em": 0.0}
 	resultado["niveis_ganhos"] = _ganhar_xp(int(resultado["xp"]))
 	_somar_estatistica("colheitas", 1)
+	var achado := _achado_da_colheita()
+	if achado != "":
+		resultado["achado"] = achado
 	_somar_estatistica("unidades_colhidas", quantidade)
 	_somar_estatistica("colhidas_" + cultura, quantidade)
 	_registrar(id_op, TIPO_COLHEITA, agora, {"cultura": cultura, "quantidade": quantidade, "xp": int(resultado["xp"])})
@@ -887,11 +902,15 @@ func tamanho_do_objeto(tipo: String, rot: int = 0) -> Vector2i:
 
 
 ## O que está no terreno: [{"tipo", "x", "y", "rot", "desde"}], em ordem.
+## Prédio ainda em obra traz também "obra": {"etapa", "entregue"}.
 func objetos() -> Array:
 	var lista: Array = []
 	for canto: Vector2i in _objetos:
 		var dados: Dictionary = _objetos[canto]
-		lista.append({"tipo": String(dados["tipo"]), "x": canto.x, "y": canto.y, "rot": int(dados["rot"]), "desde": float(dados["desde"])})
+		var item := {"tipo": String(dados["tipo"]), "x": canto.x, "y": canto.y, "rot": int(dados["rot"]), "desde": float(dados["desde"])}
+		if dados.has("obra"):
+			item["obra"] = (dados["obra"] as Dictionary).duplicate(true)
+		lista.append(item)
 	lista.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a["y"] < b["y"] or (a["y"] == b["y"] and a["x"] < b["x"]))
 	return lista
@@ -911,10 +930,13 @@ func objeto_em(canto: Vector2i) -> Dictionary:
 	if not _objetos.has(canto):
 		return {}
 	var dados: Dictionary = _objetos[canto]
-	return {
+	var objeto := {
 		"tipo": String(dados["tipo"]), "rot": int(dados["rot"]), "desde": float(dados["desde"]),
 		"casas": Rect2i(canto, tamanho_do_objeto(String(dados["tipo"]), int(dados["rot"]))),
 	}
+	if dados.has("obra"):
+		objeto["obra"] = (dados["obra"] as Dictionary).duplicate(true)
+	return objeto
 
 
 func quantos_guardados(tipo: String) -> int:
@@ -931,13 +953,13 @@ func quantos_tem(tipo: String) -> int:
 
 
 ## Soma do efeito `nome` dos itens que estão no terreno. Cada tipo conta uma
-## vez só, mesmo com mais de um colocado.
+## vez só, mesmo com mais de um colocado. Prédio em obra ainda não conta.
 func efeito_dos_objetos(nome: String) -> int:
 	var vistos := {}
 	var total := 0
 	for canto: Vector2i in _objetos:
 		var tipo := String(_objetos[canto]["tipo"])
-		if vistos.has(tipo):
+		if vistos.has(tipo) or em_obra(canto):
 			continue
 		vistos[tipo] = true
 		var efeito: Variant = dados_do_objeto(tipo).get("efeito", {})
@@ -950,6 +972,15 @@ func pode_comprar_objeto(tipo: String) -> Dictionary:
 	var dados := dados_do_objeto(tipo)
 	if dados.is_empty():
 		return _recusa(RECUSA_OBJETO_DESCONHECIDO)
+	# Prédio com obra não é comprado pronto: começa por `iniciar_obra`.
+	if tem_obra(tipo):
+		return _recusa(RECUSA_PRECISA_DE_OBRA)
+	return _pode_pagar_objeto(tipo)
+
+
+## Nível, limite e moedas para comprar o item ou começar a obra dele.
+func _pode_pagar_objeto(tipo: String) -> Dictionary:
+	var dados := dados_do_objeto(tipo)
 	var minimo := maxi(1, int(dados.get("nivel_minimo", 1)))
 	if nivel < minimo:
 		return _recusa(RECUSA_NIVEL_BAIXO, {"nivel": minimo})
@@ -1037,9 +1068,12 @@ func mover_objeto(de: Vector2i, para: Vector2i, rot: int = 0) -> Dictionary:
 
 
 ## Tira o item do terreno e guarda. O que ele estava produzindo se perde.
+## Obra em andamento não vai para os guardados.
 func guardar_objeto(canto: Vector2i) -> Dictionary:
 	if not _objetos.has(canto):
 		return _recusa(RECUSA_SEM_OBJETO)
+	if em_obra(canto):
+		return _recusa(RECUSA_EM_OBRA)
 	var tipo := String(_objetos[canto]["tipo"])
 	_objetos.erase(canto)
 	guardados[tipo] = quantos_guardados(tipo) + 1
@@ -1049,7 +1083,7 @@ func guardar_objeto(canto: Vector2i) -> Dictionary:
 
 ## Quantas unidades a construção já produziu e ainda não foram recolhidas.
 func producao_pronta(canto: Vector2i, agora: float) -> int:
-	if not _objetos.has(canto):
+	if not _objetos.has(canto) or em_obra(canto):
 		return 0
 	var producao: Variant = dados_do_objeto(String(_objetos[canto]["tipo"])).get("producao", {})
 	if typeof(producao) != TYPE_DICTIONARY or (producao as Dictionary).is_empty():
@@ -1062,6 +1096,8 @@ func producao_pronta(canto: Vector2i, agora: float) -> int:
 func pode_coletar_producao(canto: Vector2i, agora: float) -> Dictionary:
 	if not _objetos.has(canto):
 		return _recusa(RECUSA_SEM_OBJETO)
+	if em_obra(canto):
+		return _recusa(RECUSA_EM_OBRA)
 	var tipo := String(_objetos[canto]["tipo"])
 	var producao: Variant = dados_do_objeto(tipo).get("producao", {})
 	if typeof(producao) != TYPE_DICTIONARY or (producao as Dictionary).is_empty():
@@ -1100,6 +1136,247 @@ func coletar_producao(canto: Vector2i, agora: float, id_op: String = "") -> Dict
 		"moedas": int(resultado["moedas"]), "xp": int(resultado["xp"]),
 	})
 	return resultado
+
+
+# --- Obras por etapas ---
+#
+# Prédio com "obra" em data/construcoes.json não é comprado pronto. O jogador
+# começa a obra num lugar do terreno (paga o custo inicial) e entrega os
+# materiais de cada etapa, de uma vez ou aos poucos. No terreno, a obra é o
+# objeto com o campo "obra": {"etapa": índice da etapa que recebe material,
+# "entregue": {material: quantidade}}. Objeto sem "obra" está pronto.
+
+## Etapas da obra do item: [{"nome", "feito", "materiais": {id: quantidade}}].
+## Vazio quando o item é comprado pronto.
+func etapas_da_obra(tipo: String) -> Array:
+	var obra: Variant = dados_do_objeto(tipo).get("obra", {})
+	if typeof(obra) != TYPE_DICTIONARY:
+		return []
+	var etapas: Variant = (obra as Dictionary).get("etapas", [])
+	return etapas if typeof(etapas) == TYPE_ARRAY else []
+
+
+func tem_obra(tipo: String) -> bool:
+	return not etapas_da_obra(tipo).is_empty()
+
+
+## Verdadeiro se o objeto com o canto em `canto` ainda está em obra.
+func em_obra(canto: Vector2i) -> bool:
+	return _objetos.has(canto) and (_objetos[canto] as Dictionary).has("obra")
+
+
+## Etapa em que a obra está (0 é a primeira), ou -1 se não há obra ali.
+func etapa_da_obra(canto: Vector2i) -> int:
+	if not em_obra(canto):
+		return -1
+	return maxi(0, int(_objetos[canto]["obra"].get("etapa", 0)))
+
+
+func dados_do_material(id: String) -> Dictionary:
+	var itens: Variant = _construcoes.get("materiais", {})
+	if typeof(itens) != TYPE_DICTIONARY:
+		return {}
+	var dados: Variant = (itens as Dictionary).get(id, {})
+	return dados if typeof(dados) == TYPE_DICTIONARY else {}
+
+
+## Ids dos materiais, na ordem de data/construcoes.json.
+func ids_dos_materiais() -> Array:
+	var itens: Variant = _construcoes.get("materiais", {})
+	return (itens as Dictionary).keys() if typeof(itens) == TYPE_DICTIONARY else []
+
+
+func quantos_materiais(id: String) -> int:
+	return maxi(0, int(materiais.get(id, 0)))
+
+
+## Quanto custa o prédio inteiro comprando todo o material: o custo inicial
+## mais o preço de cada material da receita.
+func custo_total_da_obra(tipo: String) -> int:
+	var total := maxi(0, int(dados_do_objeto(tipo).get("moedas", 0)))
+	for etapa: Variant in etapas_da_obra(tipo):
+		var receita: Dictionary = (etapa as Dictionary).get("materiais", {})
+		for id: String in receita:
+			total += int(receita[id]) * maxi(0, int(dados_do_material(id).get("moedas", 0)))
+	return total
+
+
+## Como está a obra: {"tipo", "etapa", "etapas", "nome", "itens": [{"id",
+## "precisa", "entregue", "falta", "tem"}], "pode_entregar"}. Vazio se não há
+## obra no canto.
+func situacao_da_obra(canto: Vector2i) -> Dictionary:
+	if not em_obra(canto):
+		return {}
+	var tipo := String(_objetos[canto]["tipo"])
+	var etapas := etapas_da_obra(tipo)
+	var etapa := etapa_da_obra(canto)
+	var dados: Dictionary = etapas[etapa] if etapa < etapas.size() else {}
+	var receita: Dictionary = dados.get("materiais", {})
+	var entregue: Dictionary = _objetos[canto]["obra"].get("entregue", {})
+	var itens: Array = []
+	var pode := receita.is_empty()
+	for id: String in receita:
+		var precisa := maxi(0, int(receita[id]))
+		var ja := mini(precisa, maxi(0, int(entregue.get(id, 0))))
+		var tem := quantos_materiais(id)
+		if precisa - ja > 0 and tem > 0:
+			pode = true
+		itens.append({"id": id, "precisa": precisa, "entregue": ja, "falta": precisa - ja, "tem": tem})
+	return {
+		"tipo": tipo, "etapa": etapa, "etapas": etapas.size(),
+		"nome": String(dados.get("nome", "")), "itens": itens, "pode_entregar": pode,
+	}
+
+
+func pode_iniciar_obra(tipo: String, canto: Vector2i, rot: int = 0) -> Dictionary:
+	if dados_do_objeto(tipo).is_empty():
+		return _recusa(RECUSA_OBJETO_DESCONHECIDO)
+	if not tem_obra(tipo):
+		return _recusa(RECUSA_SEM_OBRA)
+	var resultado := _pode_pagar_objeto(tipo)
+	if not resultado["ok"]:
+		return resultado
+	var motivo := _objeto_cabe_em(tipo, canto, rot)
+	if motivo != "":
+		return _recusa(motivo)
+	return resultado
+
+
+## Só o que não depende do lugar: nível, limite e moedas. É o que a loja
+## confere antes de o jogador escolher onde vai a obra.
+func pode_pagar_obra(tipo: String) -> Dictionary:
+	if dados_do_objeto(tipo).is_empty():
+		return _recusa(RECUSA_OBJETO_DESCONHECIDO)
+	if not tem_obra(tipo):
+		return _recusa(RECUSA_SEM_OBRA)
+	return _pode_pagar_objeto(tipo)
+
+
+## Começa a obra com o canto em `canto`: cobra o custo inicial, reserva as
+## casas e põe o canteiro de obras. A obra já conta para o limite do prédio.
+func iniciar_obra(tipo: String, canto: Vector2i, rot: int = 0, agora: float = 0.0, id_op: String = "") -> Dictionary:
+	if _ja_aplicada(id_op):
+		return _repetida()
+	var resultado := pode_iniciar_obra(tipo, canto, rot)
+	if not resultado["ok"]:
+		return resultado
+	moedas -= int(resultado["moedas"])
+	_objetos[canto] = {"tipo": tipo, "rot": posmod(rot, 4), "desde": agora, "obra": {"etapa": 0, "entregue": {}}}
+	_refazer_casas_dos_objetos()
+	_somar_estatistica("objetos_comprados", 1)
+	_registrar(id_op, TIPO_OBRA, agora, {"objeto": tipo, "moedas": -int(resultado["moedas"])})
+	return resultado
+
+
+## `etapa` é a etapa que o jogador estava vendo (-1 = a que estiver). Se a
+## obra já está em outra, a entrega é recusada.
+func pode_entregar_material(canto: Vector2i, etapa: int = -1) -> Dictionary:
+	if not _objetos.has(canto):
+		return _recusa(RECUSA_SEM_OBJETO)
+	if not em_obra(canto):
+		return _recusa(RECUSA_OBRA_CONCLUIDA)
+	var atual := etapa_da_obra(canto)
+	if etapa >= 0 and etapa != atual:
+		return _recusa(RECUSA_ETAPA_ERRADA, {"etapa": atual})
+	var situacao := situacao_da_obra(canto)
+	if not bool(situacao["pode_entregar"]):
+		return _recusa(RECUSA_SEM_MATERIAL)
+	return _aceita({"objeto": String(situacao["tipo"]), "etapa": atual})
+
+
+## Entrega à obra o que o jogador tem dos materiais que a etapa ainda pede.
+## Pode ser parte. Quando a etapa fecha, a obra avança UMA etapa; na última, o
+## prédio fica pronto e a produção passa a contar de `agora`. Devolve
+## "entregues" ({material: quantidade}), "avancou" e "concluida".
+func entregar_material(canto: Vector2i, agora: float = 0.0, id_op: String = "", etapa: int = -1) -> Dictionary:
+	if _ja_aplicada(id_op):
+		return _repetida()
+	var resultado := pode_entregar_material(canto, etapa)
+	if not resultado["ok"]:
+		return resultado
+	var situacao := situacao_da_obra(canto)
+	var obra: Dictionary = _objetos[canto]["obra"]
+	var entregue: Dictionary = (obra.get("entregue", {}) as Dictionary).duplicate()
+	var entregues := {}
+	var total := 0
+	var completa := true
+	for item: Dictionary in situacao["itens"]:
+		var id := String(item["id"])
+		var dar := mini(int(item["falta"]), int(item["tem"]))
+		if dar > 0:
+			entregue[id] = int(item["entregue"]) + dar
+			materiais[id] = quantos_materiais(id) - dar
+			entregues[id] = dar
+			total += dar
+		if int(item["falta"]) - dar > 0:
+			completa = false
+	var concluida := false
+	if completa:
+		if int(situacao["etapa"]) + 1 >= int(situacao["etapas"]):
+			concluida = true
+			(_objetos[canto] as Dictionary).erase("obra")
+			_objetos[canto]["desde"] = agora
+			_somar_estatistica("obras_concluidas", 1)
+		else:
+			_objetos[canto]["obra"] = {"etapa": int(situacao["etapa"]) + 1, "entregue": {}}
+	else:
+		_objetos[canto]["obra"] = {"etapa": int(situacao["etapa"]), "entregue": entregue}
+	resultado.merge({"entregues": entregues, "quantidade": total, "avancou": completa, "concluida": concluida})
+	_registrar(id_op, TIPO_ENTREGA, agora, {
+		"objeto": String(situacao["tipo"]), "etapa": int(situacao["etapa"]),
+		"quantidade": total, "avancou": completa, "concluida": concluida,
+	})
+	return resultado
+
+
+func pode_comprar_material(id: String, quantidade: int) -> Dictionary:
+	var dados := dados_do_material(id)
+	if dados.is_empty():
+		return _recusa(RECUSA_MATERIAL_DESCONHECIDO)
+	if quantidade <= 0 or quantidade > 999:
+		return _recusa(RECUSA_QUANTIDADE_INVALIDA)
+	var minimo := maxi(1, int(dados.get("nivel_minimo", 1)))
+	if nivel < minimo:
+		return _recusa(RECUSA_NIVEL_BAIXO, {"nivel": minimo})
+	var total := maxi(0, int(dados.get("moedas", 0))) * quantidade
+	if moedas < total:
+		return _recusa(RECUSA_SEM_MOEDAS, {"falta": total - moedas})
+	return _aceita({"material": id, "quantidade": quantidade, "moedas": total})
+
+
+## Compra material de obra na Feirinha.
+func comprar_material(id: String, quantidade: int, agora: float = 0.0, id_op: String = "") -> Dictionary:
+	if _ja_aplicada(id_op):
+		return _repetida()
+	var resultado := pode_comprar_material(id, quantidade)
+	if not resultado["ok"]:
+		return resultado
+	moedas -= int(resultado["moedas"])
+	materiais[id] = quantos_materiais(id) + quantidade
+	_registrar(id_op, TIPO_MATERIAL, agora, {"material": id, "quantidade": quantidade, "moedas": -int(resultado["moedas"])})
+	return resultado
+
+
+## Depois de contar uma colheita: de tantas em tantas, o jogador acha um
+## material da lista de "achados", em rodízio. Devolve o material ou ''. A
+## mesma conta do servidor.
+func _achado_da_colheita() -> String:
+	var achados: Variant = _construcoes.get("achados", {})
+	if typeof(achados) != TYPE_DICTIONARY:
+		return ""
+	var cada := maxi(0, int((achados as Dictionary).get("a_cada_colheitas", 0)))
+	var lista: Variant = (achados as Dictionary).get("materiais", [])
+	if cada == 0 or typeof(lista) != TYPE_ARRAY or (lista as Array).is_empty():
+		return ""
+	var colheitas := int(estatisticas.get("colheitas", 0))
+	if colheitas <= 0 or colheitas % cada != 0:
+		return ""
+	@warning_ignore("integer_division")
+	var id := String(lista[(colheitas / cada - 1) % (lista as Array).size()])
+	if dados_do_material(id).is_empty():
+		return ""
+	materiais[id] = quantos_materiais(id) + 1
+	return id
 
 
 # --- Ferramentas ---
@@ -1372,6 +1649,7 @@ func para_dicionario() -> Dictionary:
 		"operacoes": _operacoes.duplicate(),
 		"objetos": objetos(),
 		"guardados": guardados.duplicate(),
+		"materiais": materiais.duplicate(),
 		"ferramentas": ferramentas.duplicate(),
 		"missoes": missoes.duplicate(true),
 		"conquistas": conquistas.duplicate(),
@@ -1507,17 +1785,46 @@ func _carregar_objetos(dados: Dictionary) -> void:
 				continue
 			var canto := Vector2i(int(item.get("x", 0)), int(item.get("y", 0)))
 			var rot := posmod(int(item.get("rot", 0)), 4)
+			var obra: Variant = item.get("obra")
+			var em_andamento := typeof(obra) == TYPE_DICTIONARY and tem_obra(tipo)
 			if _objeto_cabe_em(tipo, canto, rot) == "":
 				_objetos[canto] = {"tipo": tipo, "rot": rot, "desde": float(item.get("desde", 0.0))}
+				if em_andamento:
+					_objetos[canto]["obra"] = _obra_lida(tipo, obra)
 				_refazer_casas_dos_objetos()
+			elif em_andamento:
+				# Obra que não cabe mais onde estava não vira prédio pronto: o
+				# custo inicial volta.
+				moedas += maxi(0, int(dados_do_objeto(tipo).get("moedas", 0)))
 			else:
 				guardados[tipo] = quantos_guardados(tipo) + 1
+	materiais = {}
+	var com_o_jogador: Variant = dados.get("materiais", {})
+	if typeof(com_o_jogador) == TYPE_DICTIONARY:
+		for id: Variant in (com_o_jogador as Dictionary):
+			if not dados_do_material(String(id)).is_empty() and int(com_o_jogador[id]) > 0:
+				materiais[String(id)] = int(com_o_jogador[id])
 	ferramentas = []
 	var compradas: Variant = dados.get("ferramentas", [])
 	if typeof(compradas) == TYPE_ARRAY:
 		for id: Variant in compradas:
 			if not dados_da_ferramenta(String(id)).is_empty() and not ferramentas.has(String(id)):
 				ferramentas.append(String(id))
+
+
+## A obra de um objeto do save, só com o que as regras conhecem.
+func _obra_lida(tipo: String, origem: Dictionary) -> Dictionary:
+	var etapas := etapas_da_obra(tipo)
+	var etapa := clampi(int(origem.get("etapa", 0)), 0, etapas.size() - 1)
+	var receita: Dictionary = (etapas[etapa] as Dictionary).get("materiais", {})
+	var entregue := {}
+	var lido: Variant = origem.get("entregue", {})
+	if typeof(lido) == TYPE_DICTIONARY:
+		for id: String in receita:
+			var quanto := clampi(int((lido as Dictionary).get(id, 0)), 0, int(receita[id]))
+			if quanto > 0:
+				entregue[id] = quanto
+	return {"etapa": etapa, "entregue": entregue}
 
 
 func _carregar_missoes(dados: Dictionary) -> void:

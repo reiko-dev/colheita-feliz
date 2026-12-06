@@ -73,6 +73,7 @@ var rankings: JanelaRankings
 var season: JanelaSeason
 var premium: LojaPremium
 var opcoes: JanelaOpcoes
+var obra: JanelaObra
 var tutorial: PainelDoTutorial
 
 var _raiz: Control
@@ -204,11 +205,12 @@ func _init() -> void:
 	opcoes = JanelaOpcoes.new()
 	opcoes.name = "Opcoes"
 	conta = JanelaConta.new()
-	for janela: Control in [roleta, rankings, season, premium, opcoes, conta]:
+	obra = JanelaObra.new()
+	for janela: Control in [roleta, rankings, season, premium, opcoes, obra, conta]:
 		_raiz.add_child(janela)
 		janela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# Som de abrir e fechar em todas as janelas.
-	for janela: Control in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, conta]:
+	for janela: Control in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, conta]:
 		janela.visibility_changed.connect(func() -> void: Som.tocar("abrir" if janela.visible else "fechar"))
 
 	tutorial = PainelDoTutorial.new()
@@ -478,7 +480,7 @@ func responder_confirmacao(aceitou: bool) -> void:
 func tem_janela_aberta() -> bool:
 	return loja.aberta() or deposito.aberta() or amigos.aberta() or missoes.aberta() or _confirmacao.visible \
 			or roleta.aberta() or rankings.aberta() or season.aberta() or premium.aberta() or opcoes.aberta() \
-			or conta.aberta() or aviso_de_convidado.aberta() or saida.aberta()
+			or conta.aberta() or aviso_de_convidado.aberta() or saida.aberta() or obra.aberta()
 
 
 ## Desenha um cursor na tela, para a gravação da demonstração, que não tem mouse.
