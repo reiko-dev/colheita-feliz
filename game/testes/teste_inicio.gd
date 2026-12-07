@@ -418,8 +418,13 @@ func _abrir_servidor(argumentos: PackedStringArray) -> void:
 
 ## O save do aparelho que ainda não passou pelo servidor, para subir na
 ## primeira entrada da conta. Vazio se não há progresso de antes da conta.
+## Também sobe quando há ações na fila: o jogador jogou nesta conta e o
+## servidor nunca respondeu (a conta segue vazia, revisão 0). Sem isso a fila
+## seria refeita em cima de uma fazenda nova, com o relógio de agora, e quase
+## tudo seria recusado. O Sincronizador só usa o save se a revisão for 0.
 func _save_para_migrar() -> Dictionary:
-	if not _save_existia or _save_ja_online:
+	var jogou_sem_resposta := _sinc != null and _sinc.pendentes() > 0
+	if not jogou_sem_resposta and (not _save_existia or _save_ja_online):
 		return {}
 	var sessao := {"cultura_escolhida": _cultura_escolhida, "dicas": _dicas}
 	return SaveData.montar(_fazenda_do_jogador().para_dicionario(), sessao, _agora())
@@ -568,13 +573,14 @@ func _atualizar_conexao() -> void:
 	_mostrar_conta()
 
 
-## "salvo", "enviando", "sem_conexao", ou vazio enquanto não há o que dizer
-## (nenhuma resposta ainda, ou o jogador saiu da conta).
+## "salvo", "enviando", "sem_conexao", "servidor_com_problema" (a internet
+## responde, o servidor não), ou vazio enquanto não há o que dizer (nenhuma
+## resposta ainda, ou o jogador saiu da conta).
 func _estado_do_salvamento() -> String:
 	if _sinc == null or not _sinc.tentou or _sinc.servidor.encerrada() != "":
 		return ""
 	if not _sinc.conectado:
-		return "sem_conexao"
+		return "servidor_com_problema" if _sinc.falha_do_servidor else "sem_conexao"
 	return "enviando" if _sinc.pendentes() > 0 else "salvo"
 
 # --- Amigos, presentes, visita e rega ---

@@ -25,6 +25,7 @@
 		"ativa": true,
 		"moedas_maximas": 5000,
 		"nivel_maximo": 10,
-		"sementes_maximas_por_cultura": 50
+		"sementes_maximas_por_cultura": 50,
+		"completa": true
 	}
 }

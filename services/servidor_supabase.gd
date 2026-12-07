@@ -10,6 +10,18 @@ extends Servidor
 const CAMINHO_DA_CONFIG := "res://data/servidor.json"
 const CAMINHO_DA_CONTA := "user://conta.json"
 const TEMPO_LIMITE_S := 15.0
+## Resultados do HTTPRequest que querem dizer "a internet não respondeu". Os
+## outros (corpo que não abre, resposta grande demais...) são defeito nosso ou
+## do servidor, e o jogo não deve chamar isso de falta de conexão.
+const RESULTADOS_DE_REDE: Array[int] = [
+	HTTPRequest.RESULT_CANT_CONNECT,
+	HTTPRequest.RESULT_CANT_RESOLVE,
+	HTTPRequest.RESULT_CONNECTION_ERROR,
+	HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR,
+	HTTPRequest.RESULT_NO_RESPONSE,
+	HTTPRequest.RESULT_REQUEST_FAILED,
+	HTTPRequest.RESULT_TIMEOUT,
+]
 ## Renova o token quando faltar menos que isto para vencer, em segundos.
 const FOLGA_DO_TOKEN_S := 90.0
 ## Onde o Google devolve o jogador no computador: uma porta deste aparelho,
@@ -36,6 +48,9 @@ var pagina_de_retorno := ""
 var intervalo_da_busca_s := INTERVALO_DA_BUSCA_S
 var caminho_da_conta := CAMINHO_DA_CONTA
 ## {"access_token", "refresh_token", "expira_em", "usuario"}
+## A última chamada falhou porque a internet não respondeu (e não porque o
+## servidor recusou ou mandou algo que o jogo não leu).
+var ultima_falha_foi_de_rede := false
 var _sessao: Dictionary = {}
 var _sessao_lida := false
 ## Uma renovação de cada vez: quem chega no meio espera a que está em curso.
@@ -69,18 +84,18 @@ func usuario() -> String:
 
 func chamar(funcao: String, parametros: Dictionary = {}) -> Dictionary:
 	if not await _garantir_sessao():
-		return {"ok": false, "erro": "sem_sessao"}
+		return {"ok": false, "erro": _erro_sem_sessao()}
 	var resposta := await _pedir("/rest/v1/rpc/" + funcao, parametros, true)
 	if int(resposta["codigo"]) == 401:
 		# Token recusado: renova uma vez e tenta de novo.
 		_sessao["expira_em"] = 0.0
 		if not await _garantir_sessao():
-			return {"ok": false, "erro": "sem_sessao"}
+			return {"ok": false, "erro": _erro_sem_sessao()}
 		resposta = await _pedir("/rest/v1/rpc/" + funcao, parametros, true)
 	_avisar_falha_do_servidor(funcao, resposta)
 	if int(resposta["codigo"]) == 200:
 		return {"ok": true, "dados": resposta["corpo"]}
-	return {"ok": false, "erro": "http_%d" % int(resposta["codigo"]), "detalhe": resposta["corpo"]}
+	return {"ok": false, "erro": _erro_da_resposta(resposta), "detalhe": resposta["corpo"]}
 
 
 func chamar_funcao(nome: String, corpo: Dictionary = {}) -> Dictionary:
@@ -89,7 +104,20 @@ func chamar_funcao(nome: String, corpo: Dictionary = {}) -> Dictionary:
 	var resposta := await _pedir("/functions/v1/" + nome, corpo, true)
 	if int(resposta["codigo"]) == 200 and typeof(resposta["corpo"]) == TYPE_DICTIONARY:
 		return {"ok": true, "dados": resposta["corpo"]}
-	return {"ok": false, "erro": "http_%d" % int(resposta["codigo"]), "detalhe": resposta["corpo"]}
+	return {"ok": false, "erro": _erro_da_resposta(resposta), "detalhe": resposta["corpo"]}
+
+
+## "sem_conexao" quando a internet não respondeu; "resposta_ilegivel" quando a
+## resposta chegou e o jogo não leu; "http_N" quando o servidor recusou.
+func _erro_da_resposta(resposta: Dictionary) -> String:
+	if int(resposta["codigo"]) == 0:
+		return "sem_conexao" if bool(resposta.get("rede", true)) else "resposta_ilegivel"
+	return "http_%d" % int(resposta["codigo"])
+
+
+## A sessão não abriu: por falta de rede, ou porque o servidor não deixou.
+func _erro_sem_sessao() -> String:
+	return "sem_conexao" if ultima_falha_foi_de_rede else "sem_sessao"
 
 
 ## Garante um token válido: lê o guardado, renova o que está para vencer ou
@@ -565,6 +593,11 @@ func _ler_conta() -> Dictionary:
 func _pedir(caminho: String, corpo: Dictionary, com_token: bool, metodo: int = HTTPClient.METHOD_POST) -> Dictionary:
 	var pedido := HTTPRequest.new()
 	pedido.timeout = TEMPO_LIMITE_S
+	# Na Web quem descompacta é o navegador: o corpo já chega aberto, mas o
+	# cabeçalho Content-Encoding: gzip continua lá. Com accept_gzip ligado o
+	# Godot tenta abrir de novo, falha (RESULT_BODY_DECOMPRESS_FAILED) e toda
+	# resposta grande (entrar, aplicar_operacoes) parecia falta de rede.
+	pedido.accept_gzip = not OS.has_feature("web")
 	add_child(pedido)
 	var cabecalhos := PackedStringArray(["apikey: " + chave, "Content-Type: application/json"])
 	if com_token:
@@ -573,15 +606,32 @@ func _pedir(caminho: String, corpo: Dictionary, com_token: bool, metodo: int = H
 	var erro := pedido.request(url + caminho, cabecalhos, metodo, envio)
 	if erro != OK:
 		pedido.queue_free()
-		return {"codigo": 0, "corpo": null}
+		ultima_falha_foi_de_rede = true
+		return {"codigo": 0, "corpo": null, "rede": true}
 	var resposta: Array = await pedido.request_completed
 	pedido.queue_free()
-	if int(resposta[0]) != HTTPRequest.RESULT_SUCCESS:
-		return {"codigo": 0, "corpo": null}
+	var resultado := int(resposta[0])
+	if resultado != HTTPRequest.RESULT_SUCCESS:
+		var de_rede := resultado in RESULTADOS_DE_REDE
+		ultima_falha_foi_de_rede = de_rede
+		if not de_rede:
+			# A resposta chegou, mas o jogo não conseguiu ler: é defeito, não
+			# falta de internet. Vai para a telemetria.
+			_avisar_resposta_ilegivel(caminho, resultado)
+		return {"codigo": 0, "corpo": null, "rede": de_rede}
+	ultima_falha_foi_de_rede = false
 	var texto := (resposta[3] as PackedByteArray).get_string_from_utf8()
 	var json := JSON.new()
 	var lido: Variant = json.data if json.parse(texto) == OK else null
-	return {"codigo": int(resposta[1]), "corpo": lido}
+	return {"codigo": int(resposta[1]), "corpo": lido, "rede": false}
+
+
+func _avisar_resposta_ilegivel(caminho: String, resultado: int) -> void:
+	if caminho.contains("/registrar_"):
+		return
+	var telemetria := get_node_or_null("/root/Telemetria")
+	if telemetria != null:
+		telemetria.erro("resposta ilegível em %s (HTTPRequest result %d)" % [caminho.get_slice("?", 0), resultado], "servidor:resposta", "rede")
 
 
 ## Falha do lado do servidor (4xx fora a sessão vencida, 5xx) vira erro na

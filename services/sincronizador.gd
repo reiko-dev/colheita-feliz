@@ -43,6 +43,9 @@ var fornecer_save := Callable()
 var diferenca_do_relogio := 0.0
 ## A última chamada ao servidor deu certo.
 var conectado := false
+## Quando `conectado` é falso: a internet respondeu, mas o servidor recusou ou
+## mandou algo que o jogo não leu. Falso quando é falta de rede mesmo.
+var falha_do_servidor := false
 ## `entrar()` já respondeu nesta sessão.
 var entrou := false
 ## Alguma chamada já terminou, bem ou mal. Antes disso não dá para dizer que
@@ -173,7 +176,7 @@ func _entrar() -> void:
 	if geracao != _geracao:
 		return
 	if not _chegou(resposta) or typeof(resposta.get("dados")) != TYPE_DICTIONARY:
-		_falhou()
+		_falhou(resposta)
 		return
 	var estado: Dictionary = resposta["dados"]
 	_ler_estado(estado)
@@ -187,7 +190,7 @@ func _entrar() -> void:
 		if geracao != _geracao:
 			return
 		if not _chegou(migracao) or typeof(migracao.get("dados")) != TYPE_DICTIONARY:
-			_falhou()
+			_falhou(migracao)
 			return
 		var resultado: Dictionary = migracao["dados"]
 		if bool(resultado.get("ok", false)):
@@ -211,7 +214,7 @@ func _enviar() -> void:
 	if geracao != _geracao:
 		return
 	if not _chegou(resposta) or typeof(resposta.get("dados")) != TYPE_DICTIONARY:
-		_falhou()
+		_falhou(resposta)
 		return
 	var dados: Dictionary = resposta["dados"]
 	# O lote chegou: sai da fila, tenha sido aceito ou recusado. O que entrou
@@ -247,7 +250,7 @@ func _conferir() -> void:
 	if geracao != _geracao:
 		return
 	if not _chegou(resposta) or typeof(resposta.get("dados")) != TYPE_DICTIONARY:
-		_falhou()
+		_falhou(resposta)
 		return
 	var estado: Dictionary = resposta["dados"]
 	_ler_estado(estado)
@@ -270,7 +273,7 @@ func _enviar_sessao() -> void:
 	if not _chegou(resposta):
 		if _sessao_pendente == null:
 			_sessao_pendente = dados
-		_falhou()
+		_falhou(resposta)
 		return
 	_sessao_enviada = texto
 	_deu_certo()
@@ -296,18 +299,21 @@ func _deu_certo() -> void:
 	tentou = true
 	_falhas_seguidas = 0
 	_espera = 0.0
-	if not conectado:
-		conectado = true
+	conectado = true
+	falha_do_servidor = false
 	situacao_mudou.emit()
 
 
-func _falhou() -> void:
+func _falhou(resposta: Dictionary) -> void:
 	_ocupado = false
 	tentou = true
 	_falhas_seguidas += 1
 	_espera = minf(espera_inicial * pow(2.0, float(_falhas_seguidas - 1)), espera_maxima)
-	if conectado or _falhas_seguidas == 1:
+	# Chegou com ok e sem os dados esperados também é problema do servidor.
+	var do_servidor := String(resposta.get("erro", "")) != "sem_conexao"
+	if conectado or _falhas_seguidas == 1 or do_servidor != falha_do_servidor:
 		conectado = false
+		falha_do_servidor = do_servidor
 		situacao_mudou.emit()
 
 

@@ -97,6 +97,7 @@ func _rodar() -> void:
 	await process_frame
 	await _testar_caminho_feliz()
 	await _testar_sem_rede()
+	await _testar_servidor_com_defeito()
 	await _testar_resposta_perdida()
 	await _testar_fila_sobrevive_a_fechar_o_jogo()
 	await _testar_recusa()
@@ -135,6 +136,30 @@ func _testar_caminho_feliz() -> void:
 	_conferir(_iguais(fazenda, servidor), "aparelho e servidor ficam iguais")
 	_conferir(_recebidos.size() == 2 and not _recebidos[1]["recusa"], "avisa a cena sem recusa")
 	_conferir(Operacoes.resumo(_recebidos[1]["estado"]["fazenda"]) == Operacoes.resumo(fazenda.para_dicionario()), "o estado avisado bate com o aparelho")
+	await _fechar([sinc, servidor])
+
+
+## A internet funciona, mas o servidor falha: o jogo diz isso (não "sem
+## conexão"), guarda as ações e manda tudo quando o servidor volta.
+func _testar_servidor_com_defeito() -> void:
+	_apagar_fila()
+	var servidor := _novo_servidor()
+	servidor.com_defeito = true
+	var sinc := _novo_sincronizador(servidor)
+	var fazenda := Farm.new(_config, _culturas)
+	for x in 2:
+		_jogar(fazenda, sinc, Operacoes.COLOCAR_TERRA, Operacoes.casa(Vector2i(x, 1)))
+	await _esperar(0.4)
+	_conferir(not sinc.conectado and sinc.falha_do_servidor, "servidor com defeito não é chamado de falta de rede")
+	_conferir(sinc.pendentes() == 2, "as ações esperam na fila")
+	servidor.com_defeito = false
+	servidor.fora_do_ar = true
+	_conferir(await _ate(func() -> bool: return not sinc.falha_do_servidor), "sem rede de verdade volta a dizer sem conexão")
+	_conferir(not sinc.conectado, "e continua desconectado")
+	servidor.fora_do_ar = false
+	_conferir(await _ate(func() -> bool: return sinc.entrou and sinc.pendentes() == 0), "quando o servidor volta, a fila esvazia")
+	_conferir(sinc.conectado and not sinc.falha_do_servidor, "e fica conectado")
+	_conferir(servidor.aplicadas.size() == 2 and _iguais(fazenda, servidor), "nada se perdeu")
 	await _fechar([sinc, servidor])
 
 

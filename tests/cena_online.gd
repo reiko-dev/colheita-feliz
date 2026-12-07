@@ -97,6 +97,7 @@ func _rodar() -> void:
 	await process_frame
 	await _testar_jogo_online()
 	await _testar_migracao_do_save()
+	await _testar_conta_que_nunca_respondeu()
 	_apagar_arquivos()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
@@ -199,6 +200,32 @@ func _testar_jogo_online() -> void:
 	_conferir(await _tudo_enviado(), "a venda chega ao servidor")
 	_conferir(_iguais() and _servidor.fazenda.quantidade_colhida("milho") == 0, "a venda vale nos dois lados")
 
+	await _fechar()
+	_servidor.queue_free()
+
+
+## A conta nunca recebeu nada (o servidor falhou em toda resposta, como no
+## defeito do gzip na Web) e o jogador jogou bastante. Quando o servidor volta,
+## o save do aparelho sobe inteiro em vez de refazer a fila numa fazenda nova.
+func _testar_conta_que_nunca_respondeu() -> void:
+	_apagar_arquivos()
+	_servidor = _novo_servidor()
+	_servidor.com_defeito = true
+	await _abrir(_servidor)
+	_cena.call("_ao_pedir_compra", "milho", 3)
+	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(2, 2)), "joga com o servidor falhando")
+	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(3, 2)), "e joga mais")
+	await _ate(func() -> bool: return not _cena.call("_ocupado") and _sinc().tentou and not _sinc().conectado)
+	_conferir(_sinc().pendentes() >= 3, "as ações ficam na fila")
+	var antes := Operacoes.resumo(_fazenda().para_dicionario())
+	await _fechar()
+
+	_servidor.com_defeito = false
+	await _abrir(_servidor)
+	_conferir(await _tudo_enviado(), "com o servidor de volta, entra")
+	_conferir(_servidor.chamadas.count("migrar_save_local") == 1, "o save do aparelho sobe para a conta vazia")
+	_conferir(Operacoes.resumo(_servidor.fazenda.para_dicionario()) == antes, "o servidor fica com o que o jogador fez")
+	_conferir(_iguais(), "aparelho e servidor iguais")
 	await _fechar()
 	_servidor.queue_free()
 
