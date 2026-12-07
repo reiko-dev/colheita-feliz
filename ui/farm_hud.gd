@@ -513,6 +513,41 @@ func tem_janela_aberta() -> bool:
 			or conta.aberta() or aviso_de_convidado.aberta() or saida.aberta() or obra.aberta()
 
 
+## Tecla Esc: fecha só a janela que está por cima de todas, como o X dela, e
+## diz se havia alguma. Sem janela aberta devolve falso e a cena decide o que
+## o Esc faz (largar a semente, sair da ferramenta).
+##
+## A ordem vem da árvore: o último filho visível de `_raiz` é o que aparece na
+## frente. Casos especiais:
+## - confirmação: responde "não";
+## - aviso de convidado: nos detalhes volta ao resumo, no resumo continua como
+##   convidado (o mesmo que o botão Continuar);
+## - tela de saída (Entrar ou Jogar como convidado): não faz nada, porque as
+##   duas saídas dela mexem na sessão e precisam de um toque de verdade;
+## - janela que se segura aberta (a roleta durante um anúncio): fica aberta,
+##   mas o Esc não passa para o jogo.
+func fechar_janela_de_cima() -> bool:
+	for indice in range(_raiz.get_child_count() - 1, -1, -1):
+		var janela := _raiz.get_child(indice) as Control
+		if janela == null or not janela.visible:
+			continue
+		if janela == _confirmacao:
+			responder_confirmacao(false)
+			return true
+		if janela == saida:
+			return true
+		if janela == aviso_de_convidado:
+			if aviso_de_convidado.nos_detalhes():
+				aviso_de_convidado.mostrar_resumo()
+			else:
+				aviso_de_convidado.continuar()
+			return true
+		if janela in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, conta]:
+			janela.call("fechar")
+			return true
+	return false
+
+
 ## Desenha um cursor na tela, para a gravação da demonstração, que não tem mouse.
 ## `ponta` é o ponto do desenho que fica em cima de `posicao`. Textura nula some.
 func definir_cursor_falso(textura: Texture2D, posicao: Vector2 = Vector2.ZERO, ponta: Vector2 = Vector2.ZERO) -> void:
