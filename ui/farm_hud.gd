@@ -58,6 +58,7 @@ const CAMERA: Array[Array] = [
 	["inclinar_cima", "inclinar_cima", "camera.olhar_de_cima"],
 	["inclinar_baixo", "inclinar_baixo", "camera.olhar_de_lado"],
 	["centralizar", "centralizar", "camera.voltar"],
+	["modo", "camera_livre", "camera.modo_livre"],
 	["tela_cheia", "tela_cheia", "camera.tela_cheia"],
 ]
 
@@ -100,6 +101,8 @@ var _culturas: Array = []
 var _semente_escolhida := ""
 var _botoes_de_ferramenta: Dictionary = {}
 var _botao_cancelar: Button
+## Alterna a câmera livre e a que segue o fazendeiro; verde quando segue.
+var _botao_do_modo_da_camera: BotaoDeIcone
 var _botao_do_deposito: BotaoDeIcone
 var _botao_da_loja: BotaoDeIcone
 var _botao_dos_amigos: BotaoDeIcone
@@ -437,6 +440,20 @@ func definir_cancelar_visivel(visivel: bool) -> void:
 
 
 ## Aviso curto no alto da tela, que some sozinho.
+## Mostra no botão qual é o modo da câmera agora.
+func mostrar_modo_da_camera(seguindo: bool) -> void:
+	if _botao_do_modo_da_camera == null:
+		return
+	_botao_do_modo_da_camera.definir_figura(Estilo.icone("camera_seguindo" if seguindo else "camera_livre"), 28.0)
+	_botao_do_modo_da_camera.ativo = seguindo
+	_botao_do_modo_da_camera.tooltip_text = Textos.t("camera.modo_seguindo" if seguindo else "camera.modo_livre")
+
+
+## O botão que alterna o modo da câmera, para os testes.
+func botao_do_modo_da_camera() -> BotaoDeIcone:
+	return _botao_do_modo_da_camera
+
+
 func mostrar_aviso(texto: String) -> void:
 	if _tween_do_aviso != null and _tween_do_aviso.is_valid():
 		_tween_do_aviso.kill()
@@ -697,6 +714,9 @@ func _montar_camera() -> void:
 		botao.tooltip_text = Textos.t(String(item[2]))
 		botao.pressed.connect(func() -> void: pediu_camera.emit(acao))
 		grade.add_child(botao)
+		if acao == "modo":
+			botao.name = "BotaoDoModoDaCamera"
+			_botao_do_modo_da_camera = botao
 	# Opções (som e tutorial) no fim da grade da câmera, sempre à mão.
 	var botao_das_opcoes := BotaoDeIcone.new("opcoes", "", 48.0, 30.0)
 	botao_das_opcoes.name = "BotaoDasOpcoes"

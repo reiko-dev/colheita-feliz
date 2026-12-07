@@ -43,6 +43,10 @@
 		"olhar_de_cima": "Olhar mais de cima",
 		"olhar_de_lado": "Olhar mais de lado",
 		"voltar": "Voltar a câmera",
+		"modo_livre": "Câmera livre. Toque para seguir o fazendeiro",
+		"modo_seguindo": "Câmera seguindo o fazendeiro. Toque para deixar livre",
+		"aviso_livre": "Câmera livre: arraste para passear pela fazenda",
+		"aviso_seguindo": "A câmera agora segue o fazendeiro",
 		"tela_cheia": "Tela cheia"
 	},
 	"hud": {

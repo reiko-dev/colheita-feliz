@@ -83,6 +83,9 @@ jobs:
       - name: Teste das obras por etapas
         run: ~/godot/godot --headless --path . -s tests/cena_obras.gd
 
+      - name: Teste dos modos da câmera
+        run: ~/godot/godot --headless --path . -s tests/cena_camera.gd
+
       - name: Build Web
         run: |
           mkdir -p build/web
