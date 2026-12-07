@@ -26,6 +26,9 @@ var adianto := 0.0
 
 ## Nada chega ao servidor: toda chamada falha.
 var fora_do_ar := false
+## A internet responde, mas o servidor não: toda chamada volta com erro dele
+## (como HTTP 500, ou uma resposta que o jogo não consegue ler).
+var com_defeito := false
 ## As próximas N chamadas são aplicadas, mas a resposta se perde no caminho.
 var respostas_a_perder := 0
 
@@ -83,7 +86,9 @@ func chamar(funcao: String, parametros: Dictionary = {}) -> Dictionary:
 	# A resposta nunca chega no mesmo quadro, como numa rede de verdade.
 	await get_tree().process_frame
 	if fora_do_ar:
-		return {"ok": false, "erro": "sem_rede"}
+		return {"ok": false, "erro": "sem_conexao"}
+	if com_defeito:
+		return {"ok": false, "erro": "resposta_ilegivel"}
 	if motivo_do_encerramento != "":
 		return {"ok": false, "erro": "sem_sessao"}
 	chamadas.append(funcao)
@@ -113,7 +118,7 @@ func estado() -> Dictionary:
 func chamar_funcao(nome: String, _corpo: Dictionary = {}) -> Dictionary:
 	await get_tree().process_frame
 	if fora_do_ar:
-		return {"ok": false, "erro": "sem_rede"}
+		return {"ok": false, "erro": "sem_conexao"}
 	funcoes_chamadas.append(nome)
 	return {"ok": true, "dados": respostas_das_funcoes.get(nome, {"ok": false, "motivo": "stripe_nao_configurado"})}
 

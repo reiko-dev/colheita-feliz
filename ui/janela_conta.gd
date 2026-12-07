@@ -159,7 +159,7 @@ func _process(_delta: float) -> void:
 ## - "jogador": {apelido, codigo_de_amigo}.
 ## - "conta": {anonima, email, google}, como em `Servidor.conta()`. Vazio
 ##   enquanto não se sabe.
-## - "salvamento": "salvo", "enviando" ou "sem_conexao"; "pendentes": quantas
+## - "salvamento": "salvo", "enviando", "sem_conexao" ou "servidor_com_problema"; "pendentes": quantas
 ##   ações faltam enviar; "ultimo_envio": hora por extenso, ou vazio.
 func atualizar(dados: Dictionary) -> void:
 	_dados = dados
@@ -237,6 +237,9 @@ func _reconstruir() -> void:
 		"enviando":
 			_figura_do_salvamento.texture = Estilo.icone("nuvem_enviando")
 			_rotulo_do_salvamento.text = Textos.t("conta.salvamento_enviando", pendentes)
+		"servidor_com_problema":
+			_figura_do_salvamento.texture = Estilo.icone("nuvem_sem")
+			_rotulo_do_salvamento.text = Textos.t("conta.salvamento_servidor_com_problema_com_fila", pendentes) if pendentes > 0 else Textos.t("conta.salvamento_servidor_com_problema")
 		_:
 			_figura_do_salvamento.texture = Estilo.icone("nuvem_sem")
 			_rotulo_do_salvamento.text = Textos.t("conta.salvamento_sem_conexao_com_fila", pendentes) if pendentes > 0 else Textos.t("conta.salvamento_sem_conexao")

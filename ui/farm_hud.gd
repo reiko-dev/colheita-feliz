@@ -299,7 +299,7 @@ func definir_ferramenta(nome: String, dica: String = "") -> void:
 
 
 ## O selo de salvamento, ao lado dos recursos. `estado` é "salvo", "enviando",
-## "sem_conexao" ou vazio (esconde: jogo só no aparelho, ou ainda sem resposta).
+## "sem_conexao", "servidor_com_problema" ou vazio (esconde: jogo só no aparelho, ou ainda sem resposta).
 func definir_salvamento(estado: String, pendentes: int = 0) -> void:
 	_estado_do_salvamento = estado
 	_pilula_da_conexao.visible = estado != ""
@@ -313,6 +313,9 @@ func definir_salvamento(estado: String, pendentes: int = 0) -> void:
 		"sem_conexao":
 			_figura_da_conexao.texture = Estilo.icone("nuvem_sem")
 			_rotulo_da_conexao.text = Textos.t("avisos.sem_conexao_com_fila", pendentes) if pendentes > 0 else Textos.t("avisos.sem_conexao")
+		"servidor_com_problema":
+			_figura_da_conexao.texture = Estilo.icone("nuvem_sem")
+			_rotulo_da_conexao.text = Textos.t("avisos.servidor_com_problema_com_fila", pendentes) if pendentes > 0 else Textos.t("avisos.servidor_com_problema")
 
 
 func estado_do_salvamento() -> String:
@@ -423,7 +426,7 @@ func texto_da_visita() -> String:
 
 
 func texto_da_conexao() -> String:
-	return _rotulo_da_conexao.text if _estado_do_salvamento == "sem_conexao" else ""
+	return _rotulo_da_conexao.text if _estado_do_salvamento in ["sem_conexao", "servidor_com_problema"] else ""
 
 
 ## O botão some sem sair do lugar, para a barra não andar debaixo do dedo.

@@ -273,6 +273,16 @@ func _testar_saida_da_conta() -> void:
 	_conferir(hud.estado_do_salvamento() == "sem_conexao", "e o selo mostra Sem conexão")
 	await _foto("08-sem-conexao")
 	_servidor.fora_do_ar = false
+
+	# Internet ok, servidor com defeito: o selo não culpa a rede.
+	_servidor.com_defeito = true
+	_sinc().conferir_agora()
+	await _ate(func() -> bool: return _sinc().falha_do_servidor)
+	_cena.call("_atualizar_conexao")
+	_conferir(hud.estado_do_salvamento() == "servidor_com_problema", "servidor com defeito mostra Servidor com problema")
+	_conferir(hud.texto_da_conexao().begins_with("Servidor com problema"), "e o texto do selo diz isso")
+	await _foto("08b-servidor-com-problema")
+	_servidor.com_defeito = false
 	_sinc().conferir_agora()
 	await _ate(func() -> bool: return _sinc().conectado)
 

@@ -568,13 +568,14 @@ func _atualizar_conexao() -> void:
 	_mostrar_conta()
 
 
-## "salvo", "enviando", "sem_conexao", ou vazio enquanto não há o que dizer
-## (nenhuma resposta ainda, ou o jogador saiu da conta).
+## "salvo", "enviando", "sem_conexao", "servidor_com_problema" (a internet
+## responde, o servidor não), ou vazio enquanto não há o que dizer (nenhuma
+## resposta ainda, ou o jogador saiu da conta).
 func _estado_do_salvamento() -> String:
 	if _sinc == null or not _sinc.tentou or _sinc.servidor.encerrada() != "":
 		return ""
 	if not _sinc.conectado:
-		return "sem_conexao"
+		return "servidor_com_problema" if _sinc.falha_do_servidor else "sem_conexao"
 	return "enviando" if _sinc.pendentes() > 0 else "salvo"
 
 # --- Amigos, presentes, visita e rega ---
