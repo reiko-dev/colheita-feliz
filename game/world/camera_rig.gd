@@ -14,6 +14,13 @@ const SECAO_DAS_OPCOES := "camera"
 const CHAVE_DO_MODO := "seguir_fazendeiro"
 ## Quanto o ponto livre pode passar da borda da área, em metros.
 const FOLGA_DA_BORDA := 3.0
+## Quantas vezes a câmera pode chegar mais perto do que o limite antigo (9 m).
+const ZOOM_EXTRA := 16.0
+## Quantas vezes a câmera pode ficar mais longe do que o limite antigo.
+const AFASTAMENTO_EXTRA := 16.0
+## O plano de corte próximo acompanha a distância, para nada sumir de perto.
+const CORTE_PROXIMO_MAXIMO := 0.5
+const CORTE_PROXIMO_MINIMO := 0.02
 
 var camera: Camera3D
 ## Quem a câmera acompanha quando está perto.
@@ -66,8 +73,8 @@ func configurar(centro_da_area: Vector3, lado: float) -> void:
 	centro = centro_da_area
 	_meio_lado = lado * 0.5
 	_distancia_padrao = 2.7 * lado
-	distancia_maxima = 3.6 * lado
-	distancia_minima = minf(9.0, _distancia_padrao * 0.5)
+	distancia_maxima = 3.6 * lado * AFASTAMENTO_EXTRA
+	distancia_minima = minf(9.0, _distancia_padrao * 0.5) / ZOOM_EXTRA
 	centralizar(true)
 
 
@@ -166,6 +173,11 @@ func inclinacao_alvo() -> float:
 	return _inclinacao_alvo
 
 
+## Distância atual da câmera até o ponto que ela olha (já suavizada).
+func distancia() -> float:
+	return _distancia
+
+
 func distancia_alvo() -> float:
 	return _distancia_alvo
 
@@ -174,7 +186,12 @@ func _process(delta: float) -> void:
 	var passo := 1.0 - exp(-SUAVIDADE * delta)
 	_giro = lerpf(_giro, _giro_alvo, passo)
 	_inclinacao = lerpf(_inclinacao, _inclinacao_alvo, passo)
-	_distancia = lerpf(_distancia, _distancia_alvo, passo)
+	# A distância anda em escala logarítmica: cada passo de zoom tem a mesma
+	# cara bem longe e bem perto.
+	if _distancia > 0.0 and _distancia_alvo > 0.0:
+		_distancia = exp(lerpf(log(_distancia), log(_distancia_alvo), passo))
+	else:
+		_distancia = _distancia_alvo
 	_foco = _foco.lerp(_alvo(), passo)
 	_posicionar()
 
@@ -204,4 +221,6 @@ func _posicionar() -> void:
 		cos(_inclinacao) * cos(_giro)
 	)
 	camera.position = _foco + direcao * _distancia
+	camera.far = maxf(220.0, _distancia * 3.0)
+	camera.near = clampf(_distancia * 0.04, CORTE_PROXIMO_MINIMO, CORTE_PROXIMO_MAXIMO)
 	camera.look_at_from_position(camera.position, _foco, Vector3.UP)
