@@ -90,6 +90,9 @@ const ALTURA_DA_RECOMPENSA := 1.1
 
 ## Lado do cursor do mouse, em pixels.
 const LADO_DO_CURSOR := 48
+## Lado do cursor de plantio (seta com a planta num disco), em pixels. Os
+## navegadores aceitam cursor de até 128 px.
+const LADO_DO_CURSOR_DE_PLANTIO := 72
 ## Arrasto menor que isto, em pixels, ainda conta como toque.
 const LIMIAR_DE_ARRASTO := 8.0
 const SEM_CASA := Vector2i(-99, -99)
@@ -2292,7 +2295,9 @@ func _dica_da_ferramenta() -> String:
 func _preparar_cursores() -> void:
 	_cursores["nenhuma"] = _cursor_da_textura(Estilo.icone("ponteiro"), Vector2(0.23, 0.11))
 	_cursores["terra"] = _cursor_da_textura(Estilo.icone("pa"), Vector2(0.22, 0.83))
-	_cursores["plantar"] = _cursor_da_textura(Estilo.icone("plantar"), Vector2(0.5, 0.84))
+	_cursores["plantar"] = _cursor_com_planta(Estilo.icone("semente"))
+	if _cursores["plantar"].is_empty():
+		_cursores["plantar"] = _cursor_da_textura(Estilo.icone("plantar"), Vector2(0.5, 0.84))
 	_cursores["colher"] = _cursor_da_textura(Estilo.icone("foice"), Vector2(0.75, 0.2))
 	_cursores["mover"] = _cursor_da_textura(Estilo.icone("mover"), Vector2(0.5, 0.5))
 	_cursores["excluir"] = _cursor_da_textura(Estilo.icone("excluir"), Vector2(0.5, 0.5))
@@ -2363,14 +2368,71 @@ func _fotografar_culturas(culturas: Dictionary) -> void:
 	fotografo.queue_free()
 
 
-## O cursor de plantio é a foto da planta madura da semente escolhida.
+## O cursor de plantio é a seta com a planta madura da semente escolhida num
+## disco ao lado: a ponta da seta marca o tile, e a planta diz o que vai nele.
 func _atualizar_cursor_de_plantio() -> void:
 	var madura := _foto_madura(_cultura_escolhida)
-	var cursor := _cursor_da_textura(madura, Vector2(0.5, 0.92)) if madura != null else {}
+	var cursor := _cursor_com_planta(madura if madura != null else Estilo.icone("semente"))
 	if cursor.is_empty():
 		cursor = _cursor_da_textura(Estilo.icone("plantar"), Vector2(0.5, 0.84))
 	_cursores["plantar"] = cursor
 	_aplicar_cursor()
+
+
+func _cursor_com_planta(planta: Texture2D) -> Dictionary:
+	var seta_tex := Estilo.icone("ponteiro")
+	if planta == null or seta_tex == null:
+		return {}
+	var lado := LADO_DO_CURSOR_DE_PLANTIO
+	var tela := Image.create_empty(lado, lado, false, Image.FORMAT_RGBA8)
+	# Disco creme com aro verde no canto de baixo à direita.
+	var raio := lado * 0.33
+	var centro := Vector2(lado - raio - 1.0, lado - raio - 1.0)
+	var aro := 3.0
+	for y in lado:
+		for x in lado:
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(centro)
+			if d > raio + 0.5:
+				continue
+			var cor := Estilo.VERDE if d > raio - aro else Estilo.CREME
+			cor.a = clampf(raio + 0.5 - d, 0.0, 1.0)
+			tela.set_pixel(x, y, cor)
+	var lado_da_planta := int((raio - aro) * 2.0 * 0.92)
+	var foto := _imagem_rgba(planta, lado_da_planta, true)
+	if foto != null:
+		var canto := Vector2i(centro - Vector2(lado_da_planta, lado_da_planta) * 0.5)
+		tela.blend_rect(foto, Rect2i(Vector2i.ZERO, foto.get_size()), canto)
+	# A seta por cima, no canto de cima à esquerda; a ponta dela é o clique.
+	var lado_da_seta := int(lado * 0.62)
+	var seta := _imagem_rgba(seta_tex, lado_da_seta)
+	if seta != null:
+		tela.blend_rect(seta, Rect2i(Vector2i.ZERO, seta.get_size()), Vector2i.ZERO)
+	return {"textura": ImageTexture.create_from_image(tela), "ponta": Vector2(0.23, 0.11) * float(lado_da_seta)}
+
+
+## A imagem da textura em `lado` x `lado`. Com `recortar`, corta antes a
+## margem transparente, para a planta ocupar o disco todo, sem distorcer.
+func _imagem_rgba(textura: Texture2D, lado: int, recortar: bool = false) -> Image:
+	var imagem := textura.get_image()
+	if imagem == null:
+		return null
+	imagem = imagem.duplicate()
+	if imagem.is_compressed():
+		imagem.decompress()
+	imagem.convert(Image.FORMAT_RGBA8)
+	if recortar:
+		var usado := imagem.get_used_rect()
+		if usado.size.x > 0 and usado.size.y > 0:
+			imagem = imagem.get_region(usado)
+		var escala := float(lado) / float(maxi(imagem.get_width(), imagem.get_height()))
+		var largura := maxi(1, roundi(imagem.get_width() * escala))
+		var altura := maxi(1, roundi(imagem.get_height() * escala))
+		imagem.resize(largura, altura, Image.INTERPOLATE_LANCZOS)
+		var quadro := Image.create_empty(lado, lado, false, Image.FORMAT_RGBA8)
+		quadro.blit_rect(imagem, Rect2i(Vector2i.ZERO, imagem.get_size()), Vector2i((lado - largura) / 2, (lado - altura) / 2))
+		return quadro
+	imagem.resize(lado, lado, Image.INTERPOLATE_LANCZOS)
+	return imagem
 
 
 func _foto_madura(id: String) -> Texture2D:
@@ -2451,8 +2513,10 @@ func _ao_pedir_compra(cultura: String, quantidade: int) -> void:
 	Som.tocar("comprar")
 	_cumprir_dica("comprou")
 	_hud.loja.fechar()
-	# A semente comprada já fica escolhida para plantar.
+	# A semente comprada já fica na mão: a ferramenta Plantar entra em uso, o
+	# cursor mostra a planta e o HUD mostra a semente com o X para largar.
 	_escolher_semente(cultura)
+	_escolher_ferramenta(Ferramenta.PLANTAR)
 	var nome := Textos.t("formas.semente_um") if quantidade == 1 else Textos.t("formas.semente_varias", quantidade)
 	_hud.mostrar_aviso(Textos.t("avisos.comprou_semente", [nome, _nome_minusculo(cultura)]))
 	_atualizar_interface()
@@ -3714,6 +3778,7 @@ func _montar_interface(culturas: Dictionary) -> void:
 	add_child(_hud)
 	_hud.pediu_ferramenta.connect(_ao_pedir_ferramenta)
 	_hud.pediu_semente.connect(_escolher_semente)
+	_hud.pediu_largar_semente.connect(_escolher_ferramenta.bind(Ferramenta.NENHUMA))
 	_hud.arrastou_semente.connect(_ao_arrastar_semente)
 	_hud.soltou_semente.connect(_ao_soltar_semente)
 	_hud.pediu_loja.connect(_abrir_loja)
