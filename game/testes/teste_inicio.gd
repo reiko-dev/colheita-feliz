@@ -251,6 +251,10 @@ var _ponto_do_aperto := Vector2.ZERO
 var _arrastando := false
 var _toques: Dictionary = {}
 var _distancia_dos_toques := 0.0
+## Meio dos dois dedos no último quadro: arrastar com dois dedos gira a câmera.
+var _meio_dos_toques := Vector2.ZERO
+## Arquivo das opções do aparelho (som e modo da câmera).
+var _caminho_das_opcoes := Som.CAMINHO_DAS_OPCOES
 ## Direção que a demonstração manda o personagem andar, no lugar do teclado.
 var _entrada_da_demonstracao := Vector2.ZERO
 
@@ -1379,6 +1383,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 		if _toques.size() >= 2:
 			_arrastando = true
 			_distancia_dos_toques = _distancia_entre_toques()
+			_meio_dos_toques = _meio_entre_toques()
 		return
 	var dedo := evento as InputEventScreenDrag
 	if dedo != null:
@@ -1388,6 +1393,10 @@ func _unhandled_input(evento: InputEvent) -> void:
 			if _distancia_dos_toques > 1.0 and distancia > 1.0:
 				_suporte_da_camera.aproximar(_distancia_dos_toques / distancia)
 			_distancia_dos_toques = distancia
+			# Os dois dedos andando juntos giram e inclinam a câmera.
+			var meio := _meio_entre_toques()
+			_suporte_da_camera.arrastar(meio - _meio_dos_toques)
+			_meio_dos_toques = meio
 		return
 
 	var ampliacao := evento as InputEventMagnifyGesture
@@ -1408,12 +1417,16 @@ func _unhandled_input(evento: InputEvent) -> void:
 		elif (movimento.button_mask & botoes_de_giro) != 0:
 			_suporte_da_camera.arrastar(movimento.relative)
 		elif _apertou and (movimento.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
-			# Arrastar com o botão esquerdo, ou com o dedo, gira a câmera. Um
-			# arrasto curto ainda vale como toque.
+			# Arrastar com o botão esquerdo, ou com o dedo, passeia pela fazenda
+			# na câmera livre e gira em volta do fazendeiro quando ela o segue.
+			# Um arrasto curto ainda vale como toque.
 			if not _arrastando and movimento.position.distance_to(_ponto_do_aperto) > LIMIAR_DE_ARRASTO:
 				_arrastando = true
 			if _arrastando:
-				_suporte_da_camera.arrastar(movimento.relative)
+				if _suporte_da_camera.seguindo:
+					_suporte_da_camera.arrastar(movimento.relative)
+				else:
+					_suporte_da_camera.deslocar(movimento.relative, get_viewport().get_visible_rect().size.y)
 		else:
 			_apertou = false
 		_atualizar_foco(movimento.position)
@@ -1466,6 +1479,15 @@ func _unhandled_input(evento: InputEvent) -> void:
 				_alternar_tela_cheia()
 			KEY_HOME:
 				_suporte_da_camera.centralizar()
+
+
+func _meio_entre_toques() -> Vector2:
+	var pontos := _toques.values()
+	if pontos.size() < 2:
+		return Vector2.ZERO
+	var primeiro: Vector2 = pontos[0]
+	var segundo: Vector2 = pontos[1]
+	return (primeiro + segundo) * 0.5
 
 
 func _distancia_entre_toques() -> float:
@@ -1539,8 +1561,18 @@ func _ao_pedir_camera(acao: String) -> void:
 			_suporte_da_camera.inclinar(deg_to_rad(-10.0))
 		"centralizar":
 			_suporte_da_camera.centralizar()
+		"modo":
+			_alternar_modo_da_camera()
 		"tela_cheia":
 			_alternar_tela_cheia()
+
+
+## Troca entre a câmera livre e a que segue o fazendeiro, e guarda a escolha.
+func _alternar_modo_da_camera() -> void:
+	_suporte_da_camera.seguindo = not _suporte_da_camera.seguindo
+	_suporte_da_camera.salvar_modo(_caminho_das_opcoes)
+	_hud.mostrar_modo_da_camera(_suporte_da_camera.seguindo)
+	_hud.mostrar_aviso(Textos.t("camera.aviso_seguindo" if _suporte_da_camera.seguindo else "camera.aviso_livre"))
 
 
 # --- Toques e ordens ---
@@ -3105,6 +3137,7 @@ func _montar_som(argumentos: PackedStringArray) -> void:
 	for argumento in argumentos:
 		if argumento.begins_with("--opcoes="):
 			caminho = argumento.trim_prefix("--opcoes=")
+	_caminho_das_opcoes = caminho
 	_som = Som.new(caminho)
 	_som.name = "Som"
 	add_child(_som)
@@ -3701,6 +3734,7 @@ func _montar_camera() -> void:
 	_suporte_da_camera = CameraRig.new()
 	_suporte_da_camera.name = "SuporteDaCamera"
 	_suporte_da_camera.seguir = _fazendeiro
+	_suporte_da_camera.carregar_modo(_caminho_das_opcoes)
 	add_child(_suporte_da_camera)
 	_enquadrar_area()
 	_camera = _suporte_da_camera.camera
@@ -3789,6 +3823,7 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.deposito.pediu_melhoria.connect(_ao_pedir_melhoria_do_deposito)
 	_hud.pediu_cancelar.connect(_cancelar_tudo)
 	_hud.pediu_camera.connect(_ao_pedir_camera)
+	_hud.mostrar_modo_da_camera(_suporte_da_camera.seguindo)
 	_hud.respondeu_confirmacao.connect(_ao_responder_confirmacao)
 	_hud.loja.pediu_compra.connect(_ao_pedir_compra)
 	_hud.loja.pediu_item.connect(_ao_pedir_item)

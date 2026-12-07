@@ -1,11 +1,19 @@
 class_name CameraRig
 extends Node3D
 ## Câmera em órbita sobre a fazenda: gira na horizontal, inclina na vertical e
-## aproxima. Longe, olha para o centro da área jogável; perto, acompanha o
-## personagem. Quem usa só pede os movimentos: a suavização é daqui.
+## aproxima. Tem dois modos, que o jogador escolhe no HUD:
+## - livre (padrão): olha para um ponto do chão que o jogador arrasta à vontade,
+##   sem voltar para o personagem;
+## - seguindo: fica sempre centralizada no personagem.
+## Quem usa só pede os movimentos: a suavização é daqui.
 
 const SUAVIDADE := 9.0
 const PIXELS_POR_VOLTA := 900.0
+## Onde a escolha do modo fica guardada no aparelho (o mesmo arquivo do som).
+const SECAO_DAS_OPCOES := "camera"
+const CHAVE_DO_MODO := "seguir_fazendeiro"
+## Quanto o ponto livre pode passar da borda da área, em metros.
+const FOLGA_DA_BORDA := 3.0
 
 var camera: Camera3D
 ## Quem a câmera acompanha quando está perto.
@@ -18,6 +26,15 @@ var inclinacao_maxima := deg_to_rad(80.0)
 ## Com a câmera longe, o alvo recua um pouco na direção dela, para a barra de
 ## baixo não cobrir a borda da área.
 var recuo_do_alvo := 1.2
+## Ligado: a câmera fica centralizada em `seguir`. Desligado: câmera livre.
+var seguindo := false:
+	set(valor):
+		if valor == seguindo:
+			return
+		seguindo = valor
+		if not seguindo:
+			# Solta onde está agora, sem pulo.
+			_ponto_livre = _limitar(_foco - lado_da_camera() * recuo_do_alvo)
 
 var _giro_padrao := deg_to_rad(45.0)
 var _inclinacao_padrao := deg_to_rad(50.0)
@@ -29,6 +46,10 @@ var _inclinacao_alvo := 0.0
 var _distancia := 0.0
 var _distancia_alvo := 0.0
 var _foco := Vector3.ZERO
+## Ponto do chão que a câmera livre olha.
+var _ponto_livre := Vector3.ZERO
+## Metade do lado da área jogável, em metros.
+var _meio_lado := 10.0
 
 
 func _init() -> void:
@@ -43,14 +64,17 @@ func _init() -> void:
 ## `lado` é o maior lado da área jogável, em metros.
 func configurar(centro_da_area: Vector3, lado: float) -> void:
 	centro = centro_da_area
+	_meio_lado = lado * 0.5
 	_distancia_padrao = 2.7 * lado
 	distancia_maxima = 3.6 * lado
 	distancia_minima = minf(9.0, _distancia_padrao * 0.5)
 	centralizar(true)
 
 
-## Volta para a vista inicial. `na_hora` pula a suavização.
+## Volta para a vista inicial: giro, inclinação e distância de começo e, na
+## câmera livre, o meio da área. `na_hora` pula a suavização.
 func centralizar(na_hora: bool = false) -> void:
+	_ponto_livre = centro
 	# Escolhe a volta mais próxima, para não rodopiar depois de vários giros.
 	_giro_alvo = _giro + angle_difference(_giro, _giro_padrao)
 	_inclinacao_alvo = _inclinacao_padrao
@@ -83,6 +107,43 @@ func aproximar(fator: float) -> void:
 func arrastar(pixels: Vector2) -> void:
 	girar(-pixels.x * TAU / PIXELS_POR_VOLTA)
 	inclinar(pixels.y * TAU / PIXELS_POR_VOLTA * 0.6)
+
+
+## Câmera livre: arrasta o chão junto com o dedo ou o mouse. `pixels` é o
+## movimento na tela e `altura_da_tela` a altura da tela, em pixels.
+func deslocar(pixels: Vector2, altura_da_tela: float) -> void:
+	if altura_da_tela <= 0.0:
+		return
+	# Metros por pixel no ponto que a câmera olha.
+	var metros := 2.0 * _distancia * tan(deg_to_rad(camera.fov) * 0.5) / altura_da_tela
+	var frente := Vector3(-sin(_giro), 0.0, -cos(_giro))
+	var direita := Vector3(cos(_giro), 0.0, -sin(_giro))
+	# Na tela, o chão "para o fundo" aparece encurtado pela inclinação.
+	var encurtamento := maxf(sin(_inclinacao), 0.3)
+	var passo := -direita * pixels.x * metros + frente * pixels.y * metros / encurtamento
+	_ponto_livre = _limitar(_ponto_livre + passo)
+
+
+## Ponto do chão que a câmera livre olha.
+func ponto_livre() -> Vector3:
+	return _ponto_livre
+
+
+## Lê o modo guardado no aparelho. Sem nada guardado, fica a câmera livre.
+func carregar_modo(caminho: String) -> void:
+	var arquivo := ConfigFile.new()
+	var valor: Variant = false
+	if arquivo.load(caminho) == OK:
+		valor = arquivo.get_value(SECAO_DAS_OPCOES, CHAVE_DO_MODO, false)
+	seguindo = bool(valor)
+
+
+## Guarda o modo atual, sem mexer no resto do arquivo (som e outras opções).
+func salvar_modo(caminho: String) -> void:
+	var arquivo := ConfigFile.new()
+	arquivo.load(caminho)
+	arquivo.set_value(SECAO_DAS_OPCOES, CHAVE_DO_MODO, seguindo)
+	arquivo.save(caminho)
 
 
 ## Direção no chão para uma entrada de tela: x é a direita e y é para o fundo.
@@ -119,12 +180,21 @@ func _process(delta: float) -> void:
 
 
 func _alvo() -> Vector3:
-	var longe := centro + lado_da_camera() * recuo_do_alvo
-	if seguir == null:
-		return longe
-	var perto := Vector3(seguir.position.x, 0.6, seguir.position.z)
-	var mistura := clampf(inverse_lerp(_distancia_padrao, distancia_minima, _distancia), 0.0, 1.0)
-	return longe.lerp(perto, smoothstep(0.0, 1.0, mistura))
+	if seguindo and seguir != null:
+		return Vector3(seguir.position.x, 0.6, seguir.position.z)
+	# O alvo recua um pouco na direção da câmera, para a barra de baixo não
+	# cobrir a borda da área.
+	return _ponto_livre + lado_da_camera() * recuo_do_alvo
+
+
+## Mantém o ponto livre sobre a área, com uma folga, para não se perder no vazio.
+func _limitar(ponto: Vector3) -> Vector3:
+	var alcance := _meio_lado + FOLGA_DA_BORDA
+	return Vector3(
+		clampf(ponto.x, centro.x - alcance, centro.x + alcance),
+		0.0,
+		clampf(ponto.z, centro.z - alcance, centro.z + alcance)
+	)
 
 
 func _posicionar() -> void:
