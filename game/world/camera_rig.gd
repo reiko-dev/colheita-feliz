@@ -16,6 +16,8 @@ const CHAVE_DO_MODO := "seguir_fazendeiro"
 const FOLGA_DA_BORDA := 3.0
 ## Quantas vezes a câmera pode chegar mais perto do que o limite antigo (9 m).
 const ZOOM_EXTRA := 16.0
+## Quantas vezes a câmera pode ficar mais longe do que o limite antigo.
+const AFASTAMENTO_EXTRA := 16.0
 ## O plano de corte próximo acompanha a distância, para nada sumir de perto.
 const CORTE_PROXIMO_MAXIMO := 0.5
 const CORTE_PROXIMO_MINIMO := 0.02
@@ -71,7 +73,7 @@ func configurar(centro_da_area: Vector3, lado: float) -> void:
 	centro = centro_da_area
 	_meio_lado = lado * 0.5
 	_distancia_padrao = 2.7 * lado
-	distancia_maxima = 3.6 * lado
+	distancia_maxima = 3.6 * lado * AFASTAMENTO_EXTRA
 	distancia_minima = minf(9.0, _distancia_padrao * 0.5) / ZOOM_EXTRA
 	centralizar(true)
 
@@ -171,6 +173,11 @@ func inclinacao_alvo() -> float:
 	return _inclinacao_alvo
 
 
+## Distância atual da câmera até o ponto que ela olha (já suavizada).
+func distancia() -> float:
+	return _distancia
+
+
 func distancia_alvo() -> float:
 	return _distancia_alvo
 
@@ -214,5 +221,6 @@ func _posicionar() -> void:
 		cos(_inclinacao) * cos(_giro)
 	)
 	camera.position = _foco + direcao * _distancia
+	camera.far = maxf(220.0, _distancia * 3.0)
 	camera.near = clampf(_distancia * 0.04, CORTE_PROXIMO_MINIMO, CORTE_PROXIMO_MAXIMO)
 	camera.look_at_from_position(camera.position, _foco, Vector3.UP)

@@ -253,6 +253,8 @@ var _toques: Dictionary = {}
 var _distancia_dos_toques := 0.0
 ## Meio dos dois dedos no último quadro: arrastar com dois dedos gira a câmera.
 var _meio_dos_toques := Vector2.ZERO
+## O sol: o alcance da sombra cresce quando a câmera se afasta.
+var _sol: DirectionalLight3D
 ## Quanto cada clique da roda e cada toque nos botões + e - aproxima. Com o
 ## zoom indo de ~40 m a ~0,6 m, passos maiores evitam dezenas de cliques.
 const PASSO_DA_RODA := 0.85
@@ -1307,6 +1309,7 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	_relogio = _agora()
 	_ler_teclado(delta)
+	_ajustar_sombra_a_distancia()
 	_conduzir_ordem(delta)
 
 	_atualizar_plantas(delta)
@@ -1530,6 +1533,14 @@ func _ler_teclado(delta: float) -> void:
 		_fazendeiro.parar()
 		_marcador_do_destino.visible = false
 	_fazendeiro.direcao_manual = _suporte_da_camera.direcao_no_chao(entrada)
+
+
+## Perto, a sombra fica nítida (alcance de 60 m); longe, o alcance acompanha a
+## câmera, para as construções não perderem a sombra.
+func _ajustar_sombra_a_distancia() -> void:
+	if _sol == null or _suporte_da_camera == null:
+		return
+	_sol.directional_shadow_max_distance = maxf(60.0, _suporte_da_camera.distancia() * 1.6)
 
 
 func _eixo(positiva: Key, negativa: Key) -> float:
@@ -3576,6 +3587,7 @@ func _montar_ambiente() -> void:
 	sol.directional_shadow_max_distance = 60.0
 	sol.rotation_degrees = Vector3(-42.0, -55.0, 0.0)
 	add_child(sol)
+	_sol = sol
 
 
 ## Chão único. A máscara cobre o mapa inteiro (os terrenos do jogador e os que
@@ -3607,7 +3619,8 @@ func _montar_chao() -> void:
 	_material_do_chao.set_shader_parameter("deslocamento_sulco", passo * 0.5)
 
 	var plano := PlaneMesh.new()
-	plano.size = Vector2(140.0, 140.0)
+	# Grande o bastante para a câmera bem afastada não ver a borda do chão.
+	plano.size = Vector2(4000.0, 4000.0)
 
 	var chao := MeshInstance3D.new()
 	chao.name = "Chao"
