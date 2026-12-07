@@ -1466,20 +1466,11 @@ func _unhandled_input(evento: InputEvent) -> void:
 	if tecla != null and tecla.pressed and not tecla.echo:
 		match tecla.physical_keycode:
 			KEY_ESCAPE:
-				if _hud.confirmacao_aberta():
-					_hud.responder_confirmacao(false)
-				elif _hud.loja.aberta():
-					_hud.loja.fechar()
-				elif _hud.deposito.aberta():
-					_hud.deposito.fechar()
-				elif _hud.conta.aberta():
-					_hud.conta.fechar()
-				elif _hud.amigos.aberta():
-					_hud.amigos.fechar()
-				elif _hud.missoes.aberta():
-					_hud.missoes.fechar()
-				else:
+				# Com janela aberta, o Esc fecha só a de cima e para aí. Sem
+				# janela, larga a semente ou a ferramenta da mão.
+				if not _hud.fechar_janela_de_cima():
 					_escolher_ferramenta(Ferramenta.NENHUMA)
+				get_viewport().set_input_as_handled()
 			KEY_R:
 				_ao_pedir_girar()
 			KEY_F11:

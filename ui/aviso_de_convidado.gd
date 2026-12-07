@@ -85,6 +85,12 @@ func mostrar_resumo() -> void:
 	_painel.reset_size()
 
 
+## O mesmo que o botão "Continuar como convidado".
+func continuar() -> void:
+	fechar()
+	continuou.emit()
+
+
 func nos_detalhes() -> bool:
 	return visible and _detalhes.visible
 
@@ -98,22 +104,20 @@ func _botoes(lado_a_lado: bool) -> BoxContainer:
 	entrar.pressed.connect(func() -> void:
 		fechar()
 		pediu_entrar.emit())
-	var continuar := CartaoFlutuante.botao_de_contorno(Textos.t("convidado.continuar"))
-	continuar.name = "Continuar"
-	continuar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	continuar.pressed.connect(func() -> void:
-		fechar()
-		continuou.emit())
+	var botao_continuar := CartaoFlutuante.botao_de_contorno(Textos.t("convidado.continuar"))
+	botao_continuar.name = "Continuar"
+	botao_continuar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	botao_continuar.pressed.connect(continuar)
 	if lado_a_lado:
 		entrar.add_theme_font_size_override("font_size", 16)
-		continuar.add_theme_font_size_override("font_size", 16)
+		botao_continuar.add_theme_font_size_override("font_size", 16)
 		entrar.custom_minimum_size.y = 52.0
-		continuar.custom_minimum_size.y = 52.0
-		caixa.add_child(continuar)
+		botao_continuar.custom_minimum_size.y = 52.0
+		caixa.add_child(botao_continuar)
 		caixa.add_child(entrar)
 	else:
 		caixa.add_child(entrar)
-		caixa.add_child(continuar)
+		caixa.add_child(botao_continuar)
 	return caixa
 
 
