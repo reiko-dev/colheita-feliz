@@ -10,6 +10,8 @@ extends CanvasLayer
 
 signal pediu_ferramenta(nome: String)
 signal pediu_semente(cultura: String)
+## O X do indicador da semente: larga a semente e volta para a mão livre.
+signal pediu_largar_semente
 ## O jogador pegou uma semente do seletor e está levando até os tiles.
 signal arrastou_semente(cultura: String, ponto: Vector2)
 signal soltou_semente(cultura: String, ponto: Vector2)
@@ -99,6 +101,11 @@ var _ferramenta_atual := ""
 var _culturas: Array = []
 var _semente_escolhida := ""
 var _botoes_de_ferramenta: Dictionary = {}
+var _semente_na_mao: PanelContainer
+var _figura_da_semente_na_mao: TextureRect
+var _nome_da_semente_na_mao: Label
+var _contagem_da_semente_na_mao: Label
+var _selo_da_contagem: PanelContainer
 var _botao_cancelar: Button
 var _botao_do_deposito: BotaoDeIcone
 var _botao_da_loja: BotaoDeIcone
@@ -296,6 +303,7 @@ func definir_ferramenta(nome: String, dica: String = "") -> void:
 	_dica.visible = dica != "" and not _em_edicao
 	_ferramenta_atual = nome
 	_seletor.visible = nome == "plantar" and _culturas.size() > 1 and not _em_visita and not _em_edicao
+	_atualizar_semente_na_mao()
 
 
 ## O selo de salvamento, ao lado dos recursos. `estado` é "salvo", "enviando",
@@ -387,6 +395,7 @@ func definir_edicao(texto: String, pode_girar: bool = false, pode_guardar: bool 
 	_barra_de_ferramentas.visible = not _em_visita and not _em_edicao
 	if _em_edicao:
 		_seletor.visible = false
+		_semente_na_mao.visible = false
 		_botao_colher_tudo.visible = false
 		_dica.visible = false
 
@@ -413,6 +422,7 @@ func definir_visita(texto: String) -> void:
 	if _em_visita:
 		_faixa_da_edicao.visible = false
 		_seletor.visible = false
+		_semente_na_mao.visible = false
 		_botao_colher_tudo.visible = false
 		_dica.visible = false
 
@@ -718,6 +728,8 @@ func _montar_ferramentas() -> void:
 	coluna.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	coluna.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 14)
 
+	_montar_semente_na_mao(coluna)
+
 	_dica = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.MARROM_ESCURO, 18), 18.0, 8.0))
 	_dica.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dica.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -806,6 +818,91 @@ func _montar_ferramentas() -> void:
 	definir_cancelar_visivel(false)
 
 
+## Indicador da semente na mão: foto da planta, nome, quantas sementes sobram
+## e um X para largar. Aparece sempre que a ferramenta Plantar está em uso, com
+## mouse ou com toque, para ficar claro o que o próximo toque vai plantar.
+func _montar_semente_na_mao(coluna: VBoxContainer) -> void:
+	var estilo := Estilo.com_margem(Estilo.caixa(Estilo.CREME, 26, 4, Estilo.VERDE_ESCURO), 10.0, 6.0)
+	estilo.border_color = Estilo.VERDE
+	estilo.border_width_left = 3
+	estilo.border_width_top = 3
+	estilo.border_width_right = 3
+	_semente_na_mao = Estilo.painel(estilo)
+	_semente_na_mao.name = "SementeNaMao"
+	_semente_na_mao.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_semente_na_mao.mouse_filter = Control.MOUSE_FILTER_STOP
+	_semente_na_mao.visible = false
+	coluna.add_child(_semente_na_mao)
+
+	var linha := HBoxContainer.new()
+	linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	linha.add_theme_constant_override("separation", 10)
+	_semente_na_mao.add_child(linha)
+
+	# A foto fica num disco verde-claro, para destacar do fundo creme.
+	var disco := Estilo.painel(Estilo.caixa(Estilo.VERDE_CLARO, 26))
+	disco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	disco.custom_minimum_size = Vector2(52.0, 52.0)
+	linha.add_child(disco)
+	_figura_da_semente_na_mao = Estilo.imagem(Estilo.icone("semente"), 48.0)
+	disco.add_child(_figura_da_semente_na_mao)
+
+	var textos := VBoxContainer.new()
+	textos.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	textos.alignment = BoxContainer.ALIGNMENT_CENTER
+	textos.add_theme_constant_override("separation", -2)
+	linha.add_child(textos)
+	textos.add_child(Estilo.rotulo(Textos.t("hud.plantando"), 14, Estilo.VERDE_TEXTO, true))
+	_nome_da_semente_na_mao = Estilo.rotulo("", 20, Estilo.MARROM_ESCURO, true)
+	textos.add_child(_nome_da_semente_na_mao)
+
+	_selo_da_contagem = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.VERDE, 12), 10.0, 3.0))
+	_selo_da_contagem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_selo_da_contagem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	linha.add_child(_selo_da_contagem)
+	_contagem_da_semente_na_mao = Estilo.rotulo("", 15, Color.WHITE, true)
+	_selo_da_contagem.add_child(_contagem_da_semente_na_mao)
+
+	var largar := BotaoDeIcone.new("fechar", "", 44.0, 24.0)
+	largar.name = "LargarSemente"
+	largar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	largar.tooltip_text = Textos.t("hud.largar_semente_dica")
+	largar.pressed.connect(func() -> void: pediu_largar_semente.emit())
+	linha.add_child(largar)
+
+
+func _atualizar_semente_na_mao() -> void:
+	if _semente_na_mao == null:
+		return
+	var cultura := {}
+	for item: Dictionary in _culturas:
+		if String(item["id"]) == _semente_escolhida:
+			cultura = item
+	_semente_na_mao.visible = _ferramenta_atual == "plantar" and not cultura.is_empty() \
+			and not _em_visita and not _em_edicao
+	if cultura.is_empty():
+		return
+	var foto: Texture2D = cultura.get("foto")
+	_figura_da_semente_na_mao.texture = foto if foto != null else Estilo.icone("semente")
+	_nome_da_semente_na_mao.text = String(cultura["nome"])
+	var sementes := int(cultura["sementes"])
+	if sementes <= 0:
+		_contagem_da_semente_na_mao.text = Textos.t("hud.sem_sementes")
+	elif sementes == 1:
+		_contagem_da_semente_na_mao.text = Textos.t("formas.semente_um")
+	else:
+		_contagem_da_semente_na_mao.text = Textos.t("formas.semente_varias", sementes)
+	_selo_da_contagem.add_theme_stylebox_override("panel", Estilo.com_margem(Estilo.caixa(Estilo.VERDE if sementes > 0 else Estilo.CORAL, 12), 10.0, 3.0))
+
+
+## O que o indicador da semente mostra, ou texto vazio se ele está escondido.
+## Os testes usam isso.
+func texto_da_semente_na_mao() -> String:
+	if _semente_na_mao == null or not _semente_na_mao.visible:
+		return ""
+	return "%s · %s" % [_nome_da_semente_na_mao.text, _contagem_da_semente_na_mao.text]
+
+
 ## Um botão por cultura com a foto da planta madura, o nome e quantas
 ## sementes sobram. A semente escolhida fica verde. Sem semente, o botão
 ## continua tocável: a recusa explica que falta comprar.
@@ -835,6 +932,7 @@ func _reconstruir_seletor() -> void:
 		botao.ativo = id == _semente_escolhida
 		botao.modulate.a = 1.0 if sementes > 0 or botao.ativo else 0.6
 	_seletor.visible = _ferramenta_atual == "plantar" and _culturas.size() > 1
+	_atualizar_semente_na_mao()
 
 
 ## Arrastar a semente: o aperto começa no botão dela, e a figura segue o dedo

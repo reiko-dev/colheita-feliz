@@ -233,6 +233,18 @@ func _rodar() -> void:
 	await _foto("11-loja")
 	_cena.call("_ao_pedir_compra", "milho", 2)
 	_conferir(fazenda.moedas == moedas - 10 and fazenda.quantidade_de_sementes("milho") == 2, "compra 2 sementes de milho")
+	# A semente comprada fica na mão: ferramenta Plantar, indicador no HUD e
+	# cursor com a planta.
+	_conferir(int(_cena.get("_ferramenta")) == 2, "depois da compra a ferramenta Plantar fica em uso")
+	_conferir(hud.texto_da_semente_na_mao() == "Milho · 2 sementes", "o HUD mostra a semente na mão (%s)" % hud.texto_da_semente_na_mao())
+	var cursor_de_plantio: Dictionary = (_cena.get("_cursores") as Dictionary).get("plantar", {})
+	_conferir(not cursor_de_plantio.is_empty() and (cursor_de_plantio["textura"] as Texture2D).get_width() == 72, "o cursor de plantio é a seta com a planta")
+	await _esperar(0.4)
+	await _foto("11b-semente-na-mao")
+	var largar := hud.find_child("LargarSemente", true, false) as Button
+	_conferir(largar != null and largar.is_visible_in_tree(), "o indicador tem o X para largar a semente")
+	largar.pressed.emit()
+	_conferir(int(_cena.get("_ferramenta")) == 0 and hud.texto_da_semente_na_mao() == "", "o X larga a semente e esconde o indicador")
 	moedas = fazenda.moedas
 	_cena.call("_ao_pedir_compra", "milho", 999)
 	_conferir(fazenda.moedas == moedas and fazenda.quantidade_de_sementes("milho") == 2, "compra sem saldo não acontece")
