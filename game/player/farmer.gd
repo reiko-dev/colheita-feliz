@@ -76,6 +76,7 @@ var direcao_manual := Vector3.ZERO
 ## pode andar). Sem isso, anda para qualquer lugar.
 var prender := Callable()
 ## Recebe um ponto e diz se dá para pisar ali no passeio pelo teclado.
+## Plantação deixa; celeiro e construções não.
 var pode_pisar := Callable()
 ## Ligado enquanto ele executa uma ação parado.
 var trabalhando: bool:
@@ -226,13 +227,15 @@ func _seguir_caminho(delta: float) -> void:
 
 
 ## Anda o que o teclado pediu. Se o ponto não deixa pisar, tenta escorregar
-## por um eixo só.
+## por um eixo só. Se ele já está num lugar onde não se pisa (uma construção
+## caiu em cima dele), anda livre até sair: nunca fica preso.
 func _andar_pelo_teclado(passo: Vector3) -> void:
+	var preso_onde_esta: bool = pode_pisar.is_valid() and not pode_pisar.call(position)
 	for tentativa: Vector3 in [passo, Vector3(passo.x, 0.0, 0.0), Vector3(0.0, 0.0, passo.z)]:
 		if tentativa.length_squared() < 0.0000001:
 			continue
 		var destino := _prender(position + tentativa)
-		if not pode_pisar.is_valid() or pode_pisar.call(destino):
+		if preso_onde_esta or not pode_pisar.is_valid() or pode_pisar.call(destino):
 			position = Vector3(destino.x, 0.0, destino.z)
 			return
 

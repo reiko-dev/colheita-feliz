@@ -156,6 +156,9 @@ func _rodar() -> void:
 	await _esperar(0.6)
 	await _foto("03-plantado")
 
+	# 3b. Setas: ele atravessa a plantação e não fica preso dentro dela.
+	await _testar_setas_na_plantacao(fazenda, casas)
+
 	# 4 e 5. Crescimento pelo relógio: nada maduro antes, tudo maduro depois.
 	_conferir(fazenda.casas_maduras(_cena.get("_relogio")).is_empty(), "recém-plantado não está maduro")
 	_conferir(not _cena.call("_pedir", "colher", casas[0]), "recusa colher planta que ainda cresce")
@@ -390,3 +393,78 @@ func _rodar() -> void:
 	LocalSaveRepository.new(SAVE).apagar()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
+
+
+## Aperta (ou solta) a tecla física, como o teclado de verdade.
+func _tecla(tecla: Key, apertada: bool) -> void:
+	var evento := InputEventKey.new()
+	evento.physical_keycode = tecla
+	evento.keycode = tecla
+	evento.pressed = apertada
+	Input.parse_input_event(evento)
+
+
+## Segura a tecla por `segundos`, chamando `a_cada_quadro` em cada quadro.
+func _segurar(tecla: Key, segundos: float, a_cada_quadro: Callable = Callable()) -> void:
+	_tecla(tecla, true)
+	var limite := Time.get_ticks_msec() + int(segundos * 1000.0)
+	while Time.get_ticks_msec() < limite:
+		await process_frame
+		if a_cada_quadro.is_valid():
+			a_cada_quadro.call()
+	_tecla(tecla, false)
+	await process_frame
+	await process_frame
+
+
+## Pelas setas o fazendeiro passa por cima da plantação. Construção barra o
+## passo, mas quem está dentro de uma sai andando.
+func _testar_setas_na_plantacao(fazenda: Farm, plantadas: Array[Vector2i]) -> void:
+	var fazendeiro: Farmer = _cena.get("_fazendeiro")
+	var tamanho: float = _cena.get("_tamanho")
+	var centro := func(casa: Vector2i) -> Vector3:
+		return Vector3((casa.x + 0.5) * tamanho, 0.0, (casa.y + 0.5) * tamanho)
+	var casa_de := func(ponto: Vector3) -> Vector2i:
+		return Vector2i(floori(ponto.x / tamanho), floori(ponto.z / tamanho))
+	_conferir(not _cena.call("_ocupado"), "sem fila antes de andar pelas setas")
+
+	# Dentro de uma casa plantada, cada seta tira ele do lugar.
+	for tecla: Key in [KEY_RIGHT, KEY_LEFT, KEY_UP, KEY_DOWN]:
+		fazendeiro.position = centro.call(plantadas[0])
+		var antes := fazendeiro.position
+		await _segurar(tecla, 0.35)
+		_conferir(fazendeiro.position.distance_to(antes) > 0.4, "a seta %s anda dentro da plantação" % OS.get_keycode_string(tecla))
+
+	# Atravessa o bloco 2 x 2 plantado de ponta a ponta.
+	var rumo: Vector3 = (_cena.get("_suporte_da_camera") as Object).call("direcao_no_chao", Vector2(1.0, 0.0))
+	var meio: Vector3 = (centro.call(plantadas[0]) + centro.call(plantadas[3])) * 0.5
+	rumo = rumo.normalized()
+	fazendeiro.position = meio - rumo * tamanho * 2.0
+	_conferir(fazenda.estado_da_casa(casa_de.call(fazendeiro.position)) != Farm.Estado.PLANTADO, "a travessia começa fora da plantação")
+	var pisou_na_roca := [false]
+	await _segurar(KEY_RIGHT, 3.6 * tamanho / fazendeiro.velocidade, func() -> void:
+		if fazenda.estado_da_casa(casa_de.call(fazendeiro.position)) == Farm.Estado.PLANTADO:
+			pisou_na_roca[0] = true)
+	_conferir(pisou_na_roca[0], "pela seta ele entra na plantação")
+	_conferir((fazendeiro.position - meio).dot(rumo) > tamanho * 1.2, "e sai do outro lado")
+
+	# Construção: não entra pela seta, e quem ficou dentro sai.
+	var poco := Vector2i(1, 4)
+	fazenda.guardados["poco"] = fazenda.quantos_guardados("poco") + 1
+	_conferir(fazenda.colocar_objeto("poco", poco)["ok"], "põe um poço para o teste das setas")
+	fazendeiro.position = centro.call(poco)
+	for tecla: Key in [KEY_RIGHT, KEY_DOWN, KEY_LEFT, KEY_UP]:
+		if not fazenda.casa_tem_objeto(casa_de.call(fazendeiro.position)):
+			break
+		await _segurar(tecla, 0.8)
+	_conferir(not fazenda.casa_tem_objeto(casa_de.call(fazendeiro.position)), "quem está dentro de uma construção sai pelas setas")
+	var para_o_poco: Vector3 = (_cena.get("_suporte_da_camera") as Object).call("direcao_no_chao", Vector2(-1.0, 0.0))
+	fazendeiro.position = centro.call(poco) - para_o_poco.normalized() * tamanho * 1.2
+	var entrou := [false]
+	await _segurar(KEY_LEFT, 1.0, func() -> void:
+		if fazenda.casa_tem_objeto(casa_de.call(fazendeiro.position)):
+			entrou[0] = true)
+	_conferir(not entrou[0], "pela seta ele não entra na construção")
+	_conferir(fazendeiro.position.distance_to(centro.call(poco)) < tamanho * 1.0, "mas chega encostado nela")
+	fazenda.guardar_objeto(poco)
+	fazenda.guardados["poco"] = fazenda.quantos_guardados("poco") - 1
