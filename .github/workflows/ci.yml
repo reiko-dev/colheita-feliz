@@ -83,6 +83,9 @@ jobs:
       - name: Teste das obras por etapas
         run: ~/godot/godot --headless --path . -s tests/cena_obras.gd
 
+      - name: Teste do celeiro dentro das casas ocupadas
+        run: ~/godot/godot --headless --path . -s tests/cena_celeiro.gd
+
       - name: Teste dos modos da câmera
         run: ~/godot/godot --headless --path . -s tests/cena_camera.gd
 
