@@ -2817,6 +2817,12 @@ func _casa_bloqueada(casa: Vector2i) -> bool:
 			or _fazenda.casa_tem_objeto(casa)
 
 
+## Verdadeiro se o passeio pelo teclado não entra na casa: o celeiro e as
+## construções. Plantação não segura o passo: pelas setas ele atravessa a roça.
+func _casa_barra_o_passo(casa: Vector2i) -> bool:
+	return _fazenda.casa_e_do_deposito(casa) or _fazenda.casa_tem_objeto(casa)
+
+
 ## Pontos por onde o personagem passa para chegar a `destino` sem pisar na
 ## plantação. `alvo` é a casa da ordem (ou a do destino, no passeio): ela e a
 ## casa onde ele está valem como livres. Sem caminho, vai em linha reta.
@@ -3769,7 +3775,7 @@ func _montar_fazendeiro() -> void:
 	_fazendeiro.rotation.y = deg_to_rad(45.0)
 	# Ele anda livre até perto da cerca, não passa dela e não pisa na plantação.
 	_fazendeiro.prender = _prender_na_area
-	_fazendeiro.pode_pisar = func(ponto: Vector3) -> bool: return not _casa_bloqueada(_casa_do_ponto(ponto))
+	_fazendeiro.pode_pisar = func(ponto: Vector3) -> bool: return not _casa_barra_o_passo(_casa_do_ponto(ponto))
 	_fazendeiro.chegou.connect(_ao_chegar)
 	_fazendeiro.golpe_de_enxada.connect(_ao_golpear_a_terra)
 	add_child(_fazendeiro)
