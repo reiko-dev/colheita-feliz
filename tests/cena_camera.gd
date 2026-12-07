@@ -212,6 +212,52 @@ func _rodar() -> void:
 	rig.centralizar()
 	_conferir(rig.ponto_livre().distance_to(rig.centro) < 0.01, "Voltar a câmera leva a livre ao meio da área")
 
+	# 10. Zoom: chega 16 vezes mais perto do que o limite antigo (9 m).
+	await _zoom(rig)
+
 	await _fechar()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
+
+
+func _roda(para_cima: bool, vezes: int) -> void:
+	var meio := root.get_visible_rect().size * 0.5
+	for i in vezes:
+		var evento := InputEventMouseButton.new()
+		evento.button_index = MOUSE_BUTTON_WHEEL_UP if para_cima else MOUSE_BUTTON_WHEEL_DOWN
+		evento.pressed = true
+		evento.position = meio
+		evento.global_position = meio
+		root.push_input(evento, true)
+		await process_frame
+
+
+func _zoom(rig: CameraRig) -> void:
+	var camera: Camera3D = _cena.get("_camera")
+	var antigo := minf(9.0, rig.get("_distancia_padrao") * 0.5)
+	_conferir(is_equal_approx(rig.distancia_minima * CameraRig.ZOOM_EXTRA, antigo), "o limite de perto é 1/16 do antigo")
+	# Seguindo o fazendeiro, a roda leva até o limite novo.
+	rig.seguindo = true
+	await _roda(true, 40)
+	_conferir(is_equal_approx(rig.distancia_alvo(), rig.distancia_minima), "a roda chega até o limite novo de perto")
+	await _esperar(2.0)
+	var olho := camera.global_position.distance_to(rig.get("_foco"))
+	_conferir(absf(olho - rig.distancia_minima) < 0.05, "a câmera chega de fato ao limite novo")
+	_conferir(camera.near < 0.05, "de perto, o plano de corte também chega perto")
+	_conferir(camera.global_position.y > 0.05, "de perto, a câmera não entra no chão")
+	await _foto("06-zoom-maximo-no-fazendeiro")
+	# Um meio-termo: 4 vezes mais perto do que o limite antigo.
+	rig.aproximar(4.0)
+	await _esperar(1.5)
+	await _foto("07-zoom-4x-no-fazendeiro")
+	# Câmera livre, bem perto do celeiro.
+	rig.seguindo = false
+	await _roda(true, 40)
+	await _esperar(1.5)
+	_conferir(rig.distancia_alvo() < 1.0, "a câmera livre também chega perto")
+	await _foto("08-zoom-maximo-livre")
+	# E volta até o mais longe.
+	await _roda(false, 60)
+	_conferir(is_equal_approx(rig.distancia_alvo(), rig.distancia_maxima), "a roda volta até o mais longe")
+	await _esperar(2.0)
+	_conferir(is_equal_approx(camera.near, CameraRig.CORTE_PROXIMO_MAXIMO), "longe, o plano de corte volta ao normal")

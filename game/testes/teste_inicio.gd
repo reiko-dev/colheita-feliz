@@ -253,6 +253,10 @@ var _toques: Dictionary = {}
 var _distancia_dos_toques := 0.0
 ## Meio dos dois dedos no último quadro: arrastar com dois dedos gira a câmera.
 var _meio_dos_toques := Vector2.ZERO
+## Quanto cada clique da roda e cada toque nos botões + e - aproxima. Com o
+## zoom indo de ~40 m a ~0,6 m, passos maiores evitam dezenas de cliques.
+const PASSO_DA_RODA := 0.85
+const PASSO_DO_BOTAO := 0.7
 ## Arquivo das opções do aparelho (som e modo da câmera).
 var _caminho_das_opcoes := Som.CAMINHO_DAS_OPCOES
 ## Direção que a demonstração manda o personagem andar, no lugar do teclado.
@@ -1437,10 +1441,10 @@ func _unhandled_input(evento: InputEvent) -> void:
 		match botao.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
 				if botao.pressed:
-					_suporte_da_camera.aproximar(0.9)
+					_suporte_da_camera.aproximar(PASSO_DA_RODA)
 			MOUSE_BUTTON_WHEEL_DOWN:
 				if botao.pressed:
-					_suporte_da_camera.aproximar(1.0 / 0.9)
+					_suporte_da_camera.aproximar(1.0 / PASSO_DA_RODA)
 			MOUSE_BUTTON_LEFT:
 				if botao.pressed:
 					_apertou = true
@@ -1516,7 +1520,7 @@ func _ler_teclado(delta: float) -> void:
 			_suporte_da_camera.inclinar(inclinacao * 0.9 * delta)
 		var aproximacao := _eixo(KEY_X, KEY_Z)
 		if aproximacao != 0.0:
-			_suporte_da_camera.aproximar(pow(2.2, aproximacao * delta))
+			_suporte_da_camera.aproximar(pow(3.2, aproximacao * delta))
 
 	# O personagem só anda livre quando não tem ordem para cumprir.
 	if entrada == Vector2.ZERO or _ocupado():
@@ -1548,9 +1552,9 @@ func _alternar_tela_cheia() -> void:
 func _ao_pedir_camera(acao: String) -> void:
 	match acao:
 		"zoom_mais":
-			_suporte_da_camera.aproximar(0.8)
+			_suporte_da_camera.aproximar(PASSO_DO_BOTAO)
 		"zoom_menos":
-			_suporte_da_camera.aproximar(1.25)
+			_suporte_da_camera.aproximar(1.0 / PASSO_DO_BOTAO)
 		"girar_esq":
 			_suporte_da_camera.girar(deg_to_rad(-30.0))
 		"girar_dir":
