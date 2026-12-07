@@ -29,6 +29,7 @@ func _init() -> void:
 	texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	pixel_size = 0.85 / float(LADO_PX)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	layers = CameraRig.CAMADA_DA_INTERFACE
 
 
 ## `foto` é a foto da planta madura; nula usa o ícone de estrela.

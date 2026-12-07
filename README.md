@@ -41,6 +41,7 @@ Política de privacidade, termos de uso e a página pública de exclusão de con
 | Aproximar e afastar | Roda do mouse, pinça ou dois dedos no trackpad | Z e X |
 | Voltar a câmera | Botão de centralizar | Home |
 | Tela cheia | Botão de tela cheia | F11 |
+| Modo foto (esconde toda a interface) | Botão da câmera fotográfica; para sair, tocar na tela e depois em "Sair do modo foto" | H ou F2 liga e desliga; Esc sai |
 | Largar a ferramenta, fechar a loja | Tocar de novo na ferramenta | Esc |
 
 Ferramentas da barra: Terra (pá), Plantar, Colher (foice), Mover e Excluir. Cada uma troca o cursor do mouse.

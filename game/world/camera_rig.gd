@@ -21,6 +21,10 @@ const AFASTAMENTO_EXTRA := 16.0
 ## O plano de corte próximo acompanha a distância, para nada sumir de perto.
 const CORTE_PROXIMO_MAXIMO := 0.5
 const CORTE_PROXIMO_MINIMO := 0.02
+## Camada de desenho das coisas do jogo que flutuam no mundo (placas "À venda",
+## selos de colheita, placa da obra, selo de produção). O modo foto tira essa
+## camada da câmera, sem mexer na visibilidade que cada uma controla.
+const CAMADA_DA_INTERFACE := 1 << 19
 
 var camera: Camera3D
 ## Quem a câmera acompanha quando está perto.
@@ -137,6 +141,11 @@ func ponto_livre() -> Vector3:
 
 
 ## Lê o modo guardado no aparelho. Sem nada guardado, fica a câmera livre.
+## Liga ou desliga, nesta câmera, a camada das coisas do jogo no mundo.
+func mostrar_interface_no_mundo(mostrar: bool) -> void:
+	camera.set_cull_mask_value(20, mostrar)
+
+
 func carregar_modo(caminho: String) -> void:
 	var arquivo := ConfigFile.new()
 	var valor: Variant = false
