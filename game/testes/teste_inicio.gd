@@ -418,8 +418,13 @@ func _abrir_servidor(argumentos: PackedStringArray) -> void:
 
 ## O save do aparelho que ainda não passou pelo servidor, para subir na
 ## primeira entrada da conta. Vazio se não há progresso de antes da conta.
+## Também sobe quando há ações na fila: o jogador jogou nesta conta e o
+## servidor nunca respondeu (a conta segue vazia, revisão 0). Sem isso a fila
+## seria refeita em cima de uma fazenda nova, com o relógio de agora, e quase
+## tudo seria recusado. O Sincronizador só usa o save se a revisão for 0.
 func _save_para_migrar() -> Dictionary:
-	if not _save_existia or _save_ja_online:
+	var jogou_sem_resposta := _sinc != null and _sinc.pendentes() > 0
+	if not jogou_sem_resposta and (not _save_existia or _save_ja_online):
 		return {}
 	var sessao := {"cultura_escolhida": _cultura_escolhida, "dicas": _dicas}
 	return SaveData.montar(_fazenda_do_jogador().para_dicionario(), sessao, _agora())
