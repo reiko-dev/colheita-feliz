@@ -1427,7 +1427,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 		if _toques.size() >= 2:
 			var distancia := _distancia_entre_toques()
 			if _distancia_dos_toques > 1.0 and distancia > 1.0:
-				_suporte_da_camera.aproximar(_distancia_dos_toques / distancia)
+				_aproximar_camera(_distancia_dos_toques / distancia)
 			_distancia_dos_toques = distancia
 			# Os dois dedos andando juntos giram e inclinam a câmera.
 			var meio := _meio_entre_toques()
@@ -1437,11 +1437,11 @@ func _unhandled_input(evento: InputEvent) -> void:
 
 	var ampliacao := evento as InputEventMagnifyGesture
 	if ampliacao != null:
-		_suporte_da_camera.aproximar(1.0 / maxf(0.01, ampliacao.factor))
+		_aproximar_camera(1.0 / maxf(0.01, ampliacao.factor))
 		return
 	var rolagem := evento as InputEventPanGesture
 	if rolagem != null:
-		_suporte_da_camera.aproximar(1.0 + clampf(rolagem.delta.y, -4.0, 4.0) * 0.04)
+		_aproximar_camera(1.0 + clampf(rolagem.delta.y, -4.0, 4.0) * 0.04)
 		return
 
 	var movimento := evento as InputEventMouseMotion
@@ -1473,10 +1473,10 @@ func _unhandled_input(evento: InputEvent) -> void:
 		match botao.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
 				if botao.pressed:
-					_suporte_da_camera.aproximar(PASSO_DA_RODA)
+					_aproximar_camera(PASSO_DA_RODA)
 			MOUSE_BUTTON_WHEEL_DOWN:
 				if botao.pressed:
-					_suporte_da_camera.aproximar(1.0 / PASSO_DA_RODA)
+					_aproximar_camera(1.0 / PASSO_DA_RODA)
 			MOUSE_BUTTON_LEFT:
 				if botao.pressed:
 					_apertou = true
@@ -1523,6 +1523,15 @@ func _unhandled_input(evento: InputEvent) -> void:
 				_suporte_da_camera.centralizar()
 
 
+## Zoom pedido pelo jogador (roda, pinça, gesto do trackpad, teclas Z e X,
+## botões + e -). Com uma janela de diálogo aberta o zoom do jogo fica parado:
+## a roda e os dedos servem só para a janela (rolar a lista, por exemplo).
+func _aproximar_camera(fator: float) -> void:
+	if _hud.tem_janela_aberta():
+		return
+	_suporte_da_camera.aproximar(fator)
+
+
 func _meio_entre_toques() -> Vector2:
 	var pontos := _toques.values()
 	if pontos.size() < 2:
@@ -1565,7 +1574,7 @@ func _ler_teclado(delta: float) -> void:
 			_suporte_da_camera.inclinar(inclinacao * 0.9 * delta)
 		var aproximacao := _eixo(KEY_X, KEY_Z)
 		if aproximacao != 0.0:
-			_suporte_da_camera.aproximar(pow(3.2, aproximacao * delta))
+			_aproximar_camera(pow(3.2, aproximacao * delta))
 
 	# O personagem só anda livre quando não tem ordem para cumprir.
 	if entrada == Vector2.ZERO or _ocupado():
@@ -1647,9 +1656,9 @@ func _alternar_tela_cheia() -> void:
 func _ao_pedir_camera(acao: String) -> void:
 	match acao:
 		"zoom_mais":
-			_suporte_da_camera.aproximar(PASSO_DO_BOTAO)
+			_aproximar_camera(PASSO_DO_BOTAO)
 		"zoom_menos":
-			_suporte_da_camera.aproximar(1.0 / PASSO_DO_BOTAO)
+			_aproximar_camera(1.0 / PASSO_DO_BOTAO)
 		"girar_esq":
 			_suporte_da_camera.girar(deg_to_rad(-30.0))
 		"girar_dir":
