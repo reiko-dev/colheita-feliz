@@ -237,10 +237,18 @@ func _rodar() -> void:
 	_cena.call("_abrir_loja")
 	await _esperar(0.5)
 	await _foto("11-loja")
-	_cena.call("_ao_pedir_compra", "milho", 2)
-	_conferir(fazenda.moedas == moedas - 10 and fazenda.quantidade_de_sementes("milho") == 2, "compra 2 sementes de milho")
-	# A semente comprada fica na mão: ferramenta Plantar, indicador no HUD e
-	# cursor com a planta.
+	_cena.call("_ao_pedir_compra", "milho", 1)
+	_conferir(fazenda.moedas == moedas - 5 and fazenda.quantidade_de_sementes("milho") == 1, "compra 1 semente de milho")
+	# A Feirinha continua aberta depois de comprar, para comprar de novo.
+	_conferir(hud.loja.aberta(), "a Feirinha continua aberta depois de comprar")
+	_conferir(int(_cena.get("_ferramenta")) == 0, "com a Feirinha aberta a semente ainda não vai para a mão")
+	_cena.call("_ao_pedir_compra", "milho", 1)
+	_conferir(hud.loja.aberta() and fazenda.moedas == moedas - 10 and fazenda.quantidade_de_sementes("milho") == 2, "a segunda compra seguida também passa, com a loja aberta")
+	await _esperar(0.4)
+	await _foto("11a-loja-aberta-depois-de-comprar")
+	hud.loja.fechar()
+	# Ao fechar, a semente comprada fica na mão: ferramenta Plantar, indicador
+	# no HUD e cursor com a planta.
 	_conferir(int(_cena.get("_ferramenta")) == 2, "depois da compra a ferramenta Plantar fica em uso")
 	_conferir(hud.texto_da_semente_na_mao() == "Milho · 2 sementes", "o HUD mostra a semente na mão (%s)" % hud.texto_da_semente_na_mao())
 	var cursor_de_plantio: Dictionary = (_cena.get("_cursores") as Dictionary).get("plantar", {})
