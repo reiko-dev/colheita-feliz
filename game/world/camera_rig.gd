@@ -21,6 +21,9 @@ const AFASTAMENTO_EXTRA := 16.0
 ## O plano de corte próximo acompanha a distância, para nada sumir de perto.
 const CORTE_PROXIMO_MAXIMO := 0.5
 const CORTE_PROXIMO_MINIMO := 0.02
+## Rolagem pela borda da tela (câmera livre, mouse): velocidade máxima em
+## alturas de tela por segundo. Assim anda igual perto e longe.
+const VELOCIDADE_DA_BORDA := 0.9
 ## Camada de desenho das coisas do jogo que flutuam no mundo (placas "À venda",
 ## selos de colheita, placa da obra, selo de produção). O modo foto tira essa
 ## camada da câmera, sem mexer na visibilidade que cada uma controla.
@@ -133,6 +136,16 @@ func deslocar(pixels: Vector2, altura_da_tela: float) -> void:
 	var encurtamento := maxf(sin(_inclinacao), 0.3)
 	var passo := -direita * pixels.x * metros + frente * pixels.y * metros / encurtamento
 	_ponto_livre = _limitar(_ponto_livre + passo)
+
+
+## Câmera livre: o mouse encostado na borda leva a câmera para aquele lado.
+## `direcao` está na tela (x para a direita, y para baixo), com tamanho até 1.
+func rolar_pela_borda(direcao: Vector2, delta: float, altura_da_tela: float) -> void:
+	if seguindo or direcao == Vector2.ZERO:
+		return
+	# Mesmo caminho do arrasto, ao contrário: arrastar puxa o chão, a borda
+	# empurra a câmera.
+	deslocar(-direcao.limit_length(1.0) * VELOCIDADE_DA_BORDA * altura_da_tela * delta, altura_da_tela)
 
 
 ## Ponto do chão que a câmera livre olha.

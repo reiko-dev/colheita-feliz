@@ -18,8 +18,8 @@ extends Node3D
 ## operação (SaveRepository): fechar e abrir de novo mostra tudo como estava,
 ## com o que amadureceu nesse tempo.
 ##
-## Sem ordem na fila, o personagem anda livre: toque na grama ou use WASD e as
-## setas. A câmera gira, inclina e aproxima (ver game/world/camera_rig.gd).
+## Sem ordem na fila, o personagem anda livre: toque na grama ou use as setas
+## (e WASD, com a câmera seguindo; na câmera livre, WASD move a câmera). A câmera gira, inclina e aproxima (ver game/world/camera_rig.gd).
 ##
 ## Argumentos depois de `--`: `--demo` roda a demonstração sozinha, para
 ## gravar; `--sem-save` não lê nem grava o save; `--save=<caminho>` usa outro
@@ -95,6 +95,12 @@ const LADO_DO_CURSOR := 48
 const LADO_DO_CURSOR_DE_PLANTIO := 72
 ## Arrasto menor que isto, em pixels, ainda conta como toque.
 const LIMIAR_DE_ARRASTO := 8.0
+## Faixa da borda da janela que leva a câmera livre, em fração da largura (nos
+## lados) e da altura (em cima e embaixo).
+const FAIXA_DA_BORDA := 0.05
+## Bem na entrada da faixa a câmera já anda com esta fração da velocidade; no
+## fim da janela, com toda.
+const BORDA_FORCA_MINIMA := 0.35
 const SEM_CASA := Vector2i(-99, -99)
 
 enum Fase { PARADO, ANDANDO, TRABALHANDO }
@@ -250,6 +256,11 @@ var _cursores: Dictionary = {}
 
 # Toque e arrasto.
 var _apertou := false
+## Onde está o mouse de verdade (não o emulado pelo toque), para a rolagem pela
+## borda. `_ponteiro_na_janela` cai quando o mouse sai ou a janela perde o foco.
+var _ponteiro := Vector2.ZERO
+var _ponteiro_na_janela := false
+var _botoes_do_ponteiro := 0
 var _ponto_do_aperto := Vector2.ZERO
 var _arrastando := false
 var _toques: Dictionary = {}
@@ -331,6 +342,10 @@ func _ready() -> void:
 
 
 func _notification(o_que: int) -> void:
+	# Mouse fora da janela, ou janela sem foco: a borda não leva a câmera.
+	if o_que == NOTIFICATION_WM_MOUSE_EXIT or o_que == NOTIFICATION_WM_WINDOW_FOCUS_OUT \
+			or o_que == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_ponteiro_na_janela = false
 	# Fechar a janela, sair do aplicativo ou mandar para o fundo: salva antes.
 	if o_que == NOTIFICATION_WM_CLOSE_REQUEST or o_que == NOTIFICATION_APPLICATION_PAUSED \
 			or o_que == NOTIFICATION_WM_GO_BACK_REQUEST or o_que == NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -1312,6 +1327,7 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	_relogio = _agora()
 	_ler_teclado(delta)
+	_rolar_pela_borda(delta)
 	_ajustar_sombra_a_distancia()
 	_conduzir_ordem(delta)
 
@@ -1376,6 +1392,18 @@ func _conferir_o_que_muda_sozinho() -> void:
 	_hud.definir_colher_tudo(_maduras_sem_ordem().size())
 	if not _dicas.get("cresceu", false) and _alguma_casa_madura():
 		_cumprir_dica("cresceu")
+
+
+## Guarda onde o mouse está antes da interface consumir o movimento: a
+## rolagem pela borda precisa saber dele também em cima do HUD.
+func _input(evento: InputEvent) -> void:
+	var movimento := evento as InputEventMouseMotion
+	if movimento == null:
+		return
+	# O toque também gera movimento de mouse (emulado): esse não rola a borda.
+	_ponteiro_na_janela = movimento.device != InputEvent.DEVICE_ID_EMULATION
+	_ponteiro = movimento.position
+	_botoes_do_ponteiro = movimento.button_mask
 
 
 func _unhandled_input(evento: InputEvent) -> void:
@@ -1524,15 +1552,22 @@ func _distancia_entre_toques() -> float:
 	return primeiro.distance_to(segundo)
 
 
-## Teclado: WASD e setas andam, Q e E giram a câmera, R e F inclinam, Z e X
-## aproximam e afastam.
+## Teclado: as setas andam com o fazendeiro; WASD também anda quando a câmera
+## segue o fazendeiro e, na câmera livre, passeia com a câmera. Q e E giram a
+## câmera, R e F inclinam, Z e X aproximam e afastam.
 func _ler_teclado(delta: float) -> void:
 	var entrada := _entrada_da_demonstracao
 	if not _demonstracao and not _hud.tem_janela_aberta():
-		entrada = Vector2(
-			_eixo(KEY_D, KEY_A) + _eixo(KEY_RIGHT, KEY_LEFT),
-			_eixo(KEY_W, KEY_S) + _eixo(KEY_UP, KEY_DOWN)
-		).limit_length(1.0)
+		var wasd := Vector2(_eixo(KEY_D, KEY_A), _eixo(KEY_W, KEY_S))
+		var setas := Vector2(_eixo(KEY_RIGHT, KEY_LEFT), _eixo(KEY_UP, KEY_DOWN))
+		if _suporte_da_camera.seguindo:
+			entrada = (wasd + setas).limit_length(1.0)
+		else:
+			# Câmera livre: WASD passeia com a câmera (como a borda da tela) e
+			# as setas continuam andando com o fazendeiro.
+			entrada = setas.limit_length(1.0)
+			if wasd != Vector2.ZERO:
+				_suporte_da_camera.rolar_pela_borda(Vector2(wasd.x, -wasd.y), delta, get_viewport().get_visible_rect().size.y)
 		var giro := _eixo(KEY_E, KEY_Q)
 		if giro != 0.0:
 			_suporte_da_camera.girar(giro * 1.8 * delta)
@@ -1551,6 +1586,48 @@ func _ler_teclado(delta: float) -> void:
 		_fazendeiro.parar()
 		_marcador_do_destino.visible = false
 	_fazendeiro.direcao_manual = _suporte_da_camera.direcao_no_chao(entrada)
+
+
+## Câmera livre no computador: o mouse na faixa da borda da janela (5% de cada
+## lado) leva a câmera para lá, mais rápido quanto mais perto do fim da janela.
+func _rolar_pela_borda(delta: float) -> void:
+	var direcao := _direcao_da_borda()
+	if direcao != Vector2.ZERO:
+		_suporte_da_camera.rolar_pela_borda(direcao, delta, get_viewport().get_visible_rect().size.y)
+
+
+func _direcao_da_borda() -> Vector2:
+	if _demonstracao or not _ponteiro_na_janela or _suporte_da_camera.seguindo:
+		return Vector2.ZERO
+	# Arrastando ou girando, quem manda é o arrasto.
+	if _botoes_do_ponteiro != 0 or _toques.size() > 0 or _hud.tem_janela_aberta():
+		return Vector2.ZERO
+	# Em cima de um botão do HUD (a barra de baixo, os da câmera), não rola:
+	# senão a câmera fugiria enquanto o jogador escolhe uma ferramenta.
+	var sobre := get_viewport().gui_get_hovered_control()
+	if sobre != null and sobre.mouse_filter == Control.MOUSE_FILTER_STOP:
+		return Vector2.ZERO
+	var tela := get_viewport().get_visible_rect().size
+	if tela.x <= 0.0 or tela.y <= 0.0:
+		return Vector2.ZERO
+	return Vector2(
+		_forca_da_borda(_ponteiro.x, tela.x),
+		_forca_da_borda(_ponteiro.y, tela.y)
+	).limit_length(1.0)
+
+
+## -1 a 1 num eixo: negativo no começo (esquerda, em cima), positivo no fim.
+func _forca_da_borda(posicao: float, tamanho: float) -> float:
+	var faixa := tamanho * FAIXA_DA_BORDA
+	if posicao < 0.0 or posicao > tamanho or faixa <= 0.0:
+		return 0.0
+	var antes := faixa - posicao
+	var depois := posicao - (tamanho - faixa)
+	if antes > 0.0:
+		return -lerpf(BORDA_FORCA_MINIMA, 1.0, antes / faixa)
+	if depois > 0.0:
+		return lerpf(BORDA_FORCA_MINIMA, 1.0, depois / faixa)
+	return 0.0
 
 
 ## Perto, a sombra fica nítida (alcance de 60 m); longe, o alcance acompanha a
