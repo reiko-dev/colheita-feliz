@@ -16,7 +16,8 @@
   export_presets.cfg (tools/gerar_apk.sh desfaz depois do export).
 
 Versão e build sobem sozinhos a cada release (regra do Vitor, 2026-12-08):
-- build = número de commits até o commit publicado (`git rev-list --count`).
+- build = número de commits até o commit publicado (`git rev-list --count`)
+  mais DESLOCAMENTO_DO_BUILD.
   Só cresce no main, é o mesmo no CI e no Mac, e vira o version/code do
   Android. Precisa do histórico completo (checkout com fetch-depth: 0).
 - versão = application/config/version (MAJOR.MINOR, ex. "0.1") + "." + build,
@@ -49,8 +50,15 @@ def versao_do_projeto():
     return f"{int(partes[0])}.{int(partes[1])}"
 
 
+# Somado à contagem de commits. Em 08/12/2026 a versão 0.1.124 saiu de um
+# branch (124 commits) que depois entrou no main como um commit só, e o main
+# ficou em 114. O deslocamento mantém o build do main acima do que já foi
+# publicado. Nunca diminua este número.
+DESLOCAMENTO_DO_BUILD = 10
+
+
 def numero_do_build():
-    """Commits até HEAD. Recusa clone raso, que daria um número errado."""
+    """Commits até HEAD mais o deslocamento. Recusa clone raso, que daria um número errado."""
     try:
         raso = subprocess.check_output(["git", "rev-parse", "--is-shallow-repository"], cwd=RAIZ, text=True).strip()
         contagem = subprocess.check_output(["git", "rev-list", "--count", "HEAD"], cwd=RAIZ, text=True).strip()
@@ -58,7 +66,7 @@ def numero_do_build():
         raise SystemExit("ERRO: o build number vem do git; rode dentro do clone do repositório.")
     if raso == "true":
         raise SystemExit("ERRO: clone raso. O build number precisa do histórico inteiro (git fetch --unshallow ou fetch-depth: 0).")
-    return int(contagem)
+    return int(contagem) + DESLOCAMENTO_DO_BUILD
 
 
 def commit_atual():
