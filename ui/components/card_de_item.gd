@@ -35,7 +35,15 @@ func _init(icone: Texture2D = null, nome: String = "", valor: String = "", moeda
 	_figura.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var rotulo := Pecas.rotulo(nome, Tokens.LETRA_ITEM if lado.x >= 150.0 else 18)
 	rotulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	rotulo.clip_text = true
+	if lado.x < 150.0 and nome.length() > 9:
+		# Nome comprido em card estreito: letra menor, em até duas linhas.
+		rotulo.add_theme_font_size_override("font_size", 14)
+		rotulo.add_theme_constant_override("line_spacing", -3)
+		rotulo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rotulo.max_lines_visible = 2
+		rotulo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	else:
+		rotulo.clip_text = true
 	coluna.add_child(rotulo)
 	if motivo_da_tranca != "":
 		# Indisponível: ícone dessaturado e o motivo por escrito, com contraste.
