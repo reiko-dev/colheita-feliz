@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cdctwwkyqfqog"
-path="res://.godot/imported/shop_board.png-6c82f83121b98896a3d9cecacaa7f58c.ctex"
+uid="uid://bj5ogedod64jj"
+path="res://.godot/imported/cat_buildings.png-7a1d49b7a4c93eb40e46c22acbd228dc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/feirinha/shop_board.png"
-dest_files=["res://.godot/imported/shop_board.png-6c82f83121b98896a3d9cecacaa7f58c.ctex"]
+source_file="res://assets/ui/feirinha/cat_buildings.png"
+dest_files=["res://.godot/imported/cat_buildings.png-7a1d49b7a4c93eb40e46c22acbd228dc.ctex"]
 
 [params]
 

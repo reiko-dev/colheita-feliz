@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bax86srlpa170"
-path="res://.godot/imported/shop_bracket.png-ce3d8339c23a3885db050a1a31eb0034.ctex"
+uid="uid://byt7u8cmxmsfa"
+path="res://.godot/imported/stat_basket.png-9c0fc2465f208f164d04c9d61c2453da.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/feirinha/shop_bracket.png"
-dest_files=["res://.godot/imported/shop_bracket.png-ce3d8339c23a3885db050a1a31eb0034.ctex"]
+source_file="res://assets/ui/feirinha/stat_basket.png"
+dest_files=["res://.godot/imported/stat_basket.png-9c0fc2465f208f164d04c9d61c2453da.ctex"]
 
 [params]
 

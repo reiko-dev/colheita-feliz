@@ -266,18 +266,15 @@ static func card(r: float = Tokens.RAIO_CARD) -> MaterialDeUI:
 	return material._com_aro_claro(1.5)._com_sombra(2.5, 6.0, 0.22)
 
 
-## Card escolhido: mesma altura, aro dourado aceso como o da ferramenta ativa.
+## Card escolhido: mesma altura, aro verde-floresta com um clarão dourado em volta.
 static func card_escolhido(r: float = Tokens.RAIO_CARD) -> MaterialDeUI:
 	var material := card(r)
 	material.cores = [Color("fbeed6"), Color("f1dfc0")]
 	material.aro = 3.0
-	material.cores_do_aro = [Color("fff0a0"), Color("f7c63a"), Color("e9ab25"), Color("f7c63a"), Color("ffe68a")]
-	material.paradas_do_aro = [0.0, 0.2, 0.55, 0.85, 1.0]
-	material.reflexos = true
-	material.luz_de_dentro = Color(1.0, 0.82, 0.3, 0.3)
-	material.luz_de_dentro_tamanho = 6.0
-	material.halo = Color(1.0, 0.82, 0.25, 0.7)
-	material.halo_tamanho = 9.0
+	material.cores_do_aro = [Color("3f7a4c"), Tokens.FLORESTA]
+	material.paradas_do_aro = [0.0, 1.0]
+	material.halo = Color(1.0, 0.8, 0.25, 0.85)
+	material.halo_tamanho = 7.0
 	return material
 
 

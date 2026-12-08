@@ -337,87 +337,148 @@ func _figura_solta(textura: Texture2D, posicao: Vector2, tamanho: Vector2, espel
 	return figura
 
 
+## Botão redondo de virar página, com a seta desenhada.
+func _seta(para_a_direita: bool) -> Button:
+	var botao := Button.new()
+	botao.custom_minimum_size = Vector2(44.0, 44.0)
+	for estado: String in ["normal", "hover", "pressed"]:
+		var material := MaterialDeUI.ferramenta(estado)
+		material.raio = Tokens.CAPSULA
+		botao.add_theme_stylebox_override(estado, material)
+	Pecas.dar_vida(botao)
+	var lado := 1.0 if para_a_direita else -1.0
+	botao.draw.connect(func() -> void:
+		var centro := botao.size * 0.5 + Vector2(lado * 1.5, 0.0)
+		var pontos := PackedVector2Array([centro + Vector2(-4.5 * lado, -7.5), centro + Vector2(3.5 * lado, 0.0), centro + Vector2(-4.5 * lado, 7.5)])
+		botao.draw_polyline(pontos, Tokens.TEXTO_NO_CLARO, 3.4, true))
+	return botao
+
+
+## Fio dourado com um losango na ponta de dentro, dos dois lados do nome.
+func _fio(losango_na_direita: bool) -> Control:
+	var fio := Control.new()
+	fio.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fio.custom_minimum_size.y = 12.0
+	fio.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	fio.draw.connect(func() -> void:
+		var y := fio.size.y * 0.5
+		var ponta := fio.size.x - 6.0 if losango_na_direita else 6.0
+		var fim := 0.0 if losango_na_direita else fio.size.x
+		fio.draw_line(Vector2(ponta, y), Vector2(fim, y), Color(Tokens.OURO, 0.0), 1.5, true)
+		var pontos := PackedVector2Array([Vector2(ponta, y), Vector2(fim, y)])
+		fio.draw_polyline_colors(pontos, PackedColorArray([Tokens.OURO, Color(Tokens.OURO, 0.0)]), 1.6, true)
+		var l := 4.0
+		fio.draw_colored_polygon(PackedVector2Array([Vector2(ponta - l, y), Vector2(ponta, y - l), Vector2(ponta + l, y), Vector2(ponta, y + l)]), Tokens.OURO))
+	return fio
+
+
 func _pagina_da_feirinha() -> void:
 	_por(_recursos(6, 333, 1000, "1.250", "12"), Vector2(28.0, 6.0))
 	var veu := ColorRect.new()
 	veu.color = Tokens.VEU
 	_por(veu, Vector2.ZERO, size)
 
-	var largura := 1048.0
-	var altura := 548.0
+	var largura := 1084.0
+	var altura := 542.0
 	var x := (size.x - largura) * 0.5
-	var y := 152.0
-	var painel := Pecas.painel(MaterialDeUI.painel().com_margens(30.0, 34.0, 24.0, 22.0))
+	var y := 150.0
+	var painel := Pecas.painel(MaterialDeUI.painel().com_margens(14.0, 18.0, 12.0, 14.0))
 	_por(painel, Vector2(x, y), Vector2(largura, altura))
-	var corpo := _coluna(12)
-	painel.add_child(corpo)
+	var colunas := _linha(10)
+	painel.add_child(colunas)
+	var folha := _arte("leaf_single")
+	var ramo := _arte("leaf_sprig")
 
-	var abas := _linha(8)
-	corpo.add_child(abas)
-	for nome: String in ["Sementes", "Construções", "Materiais", "Decoração", "Expansões", "Ferramentas"]:
-		abas.add_child(Pecas.pilula(nome, nome == "Sementes", 42.0))
+	# Lateral: as categorias, uma embaixo da outra, cada uma com o seu ícone.
+	var lateral := _coluna(9)
+	lateral.custom_minimum_size.x = 200.0
+	colunas.add_child(lateral)
+	var respiro := Control.new()
+	respiro.custom_minimum_size.y = 6.0
+	lateral.add_child(respiro)
+	var categorias: Array[Array] = [
+		["tool_plant", "Sementes"], ["cat_buildings", "Construções"], ["cat_materials", "Materiais"],
+		["cat_decor", "Decoração"], ["cat_expansions", "Expansões"], ["cat_tools", "Ferramentas"],
+	]
+	for categoria: Array in categorias:
+		var figura := Tokens.icone_3d(String(categoria[0]))
+		if figura == null:
+			figura = _arte(String(categoria[0]))
+		var botao := BotaoDeCategoria.new(figura, String(categoria[1]))
+		botao.selecionado = String(categoria[1]) == "Sementes"
+		lateral.add_child(botao)
+	var enfeite_da_lateral := Pecas.imagem(_arte("leaf_flourish"), 0.0)
+	enfeite_da_lateral.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	enfeite_da_lateral.custom_minimum_size = Vector2(150.0, 30.0)
+	lateral.add_child(enfeite_da_lateral)
 
-	var colunas := _linha(16)
-	colunas.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	corpo.add_child(colunas)
-
-	var esquerda := _coluna(8)
-	esquerda.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	colunas.add_child(esquerda)
-	var filtros := _linha(6)
-	esquerda.add_child(filtros)
+	# Meio: filtros, grade de cards e paginação, dentro de um quadro próprio.
+	var quadro := Pecas.painel(MaterialDeUI.card().com_margens(12.0, 12.0, 12.0, 10.0))
+	quadro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	colunas.add_child(quadro)
+	var meio := _coluna(8)
+	quadro.add_child(meio)
+	var filtros := _linha(8)
+	meio.add_child(filtros)
 	for nome: String in ["Todas", "Frutas", "Hortaliças", "Grãos"]:
 		filtros.add_child(Pecas.pilula(nome, nome == "Todas", 34.0))
-	# Fio dourado com um raminho no meio, fechando a linha dos filtros.
-	var enfeite := Control.new()
-	enfeite.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	enfeite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	filtros.add_child(enfeite)
-	var ramo := _arte("shop_laurel")
-	enfeite.draw.connect(func() -> void:
-		var meio := enfeite.size * 0.5
-		var cor := Color(Tokens.OURO, 0.75)
-		enfeite.draw_line(Vector2(18.0, meio.y), Vector2(meio.x - 18.0, meio.y), cor, 1.5, true)
-		enfeite.draw_line(Vector2(meio.x + 18.0, meio.y), Vector2(enfeite.size.x - 18.0, meio.y), cor, 1.5, true)
-		if ramo != null:
-			enfeite.draw_texture_rect(ramo, Rect2(meio - Vector2(13.0, 13.0), Vector2(26.0, 26.0)), false)
-		else:
-			enfeite.draw_circle(meio, 3.0, cor, true, -1.0, true))
-	var rolagem := ScrollContainer.new()
-	rolagem.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	esquerda.add_child(rolagem)
-	var margem := MarginContainer.new()
-	for lado: String in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		margem.add_theme_constant_override(lado, 8)
-	rolagem.add_child(margem)
+	var ponta := Pecas.imagem(ramo, 34.0)
+	ponta.custom_minimum_size.x = 70.0
+	ponta.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	ponta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	filtros.add_child(ponta)
 	var grade := GridContainer.new()
 	grade.columns = 4
-	grade.add_theme_constant_override("h_separation", 10)
-	grade.add_theme_constant_override("v_separation", 10)
-	margem.add_child(grade)
+	grade.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grade.add_theme_constant_override("h_separation", 8)
+	grade.add_theme_constant_override("v_separation", 8)
+	meio.add_child(grade)
 	var moeda := _icone("currency_gold", "moeda")
-	var tabua := _arte("shop_board")
 	var itens: Array[Array] = [
 		["milho", "Milho", "5", ""], ["alface", "Alface", "9", ""], ["rabanete", "Rabanete", "18", ""], ["cenoura", "Cenoura", "36", ""],
 		["tomate", "Tomate", "60", ""], ["batata", "Batata", "96", ""], ["morango", "Morango", "152", "Nível 7"], ["trigo", "Trigo", "222", "Nível 9"],
 	]
 	for item: Array in itens:
-		var card := CardDeItem.new(_foto(String(item[0])), String(item[1]), String(item[2]), moeda, String(item[3]), Vector2(144.0, 178.0))
-		card.definir_base(tabua)
-		card.escolhido = String(item[0]) == "cenoura"
+		var card := CardDeItem.new(_foto(String(item[0])), String(item[1]), String(item[2]), moeda, String(item[3]), Vector2(113.0, 192.0))
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.escolhido = String(item[0]) == "milho"
 		grade.add_child(card)
+		if card.escolhido and folha != null:
+			# A folhinha no canto marca o card escolhido.
+			var marca := Pecas.imagem(folha, 34.0)
+			card.add_child(marca)
+			marca.position = Vector2(-9.0, -11.0)
+			marca.size = Vector2(34.0, 34.0)
+	var paginas := _linha(18)
+	paginas.alignment = BoxContainer.ALIGNMENT_CENTER
+	meio.add_child(paginas)
+	var ramo_esquerdo := Pecas.imagem(ramo, 44.0)
+	ramo_esquerdo.custom_minimum_size.x = 84.0
+	ramo_esquerdo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	ramo_esquerdo.flip_h = true
+	paginas.add_child(ramo_esquerdo)
+	paginas.add_child(_seta(false))
+	var pagina := Pecas.rotulo("1 / 2", 20)
+	pagina.custom_minimum_size.x = 64.0
+	pagina.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	paginas.add_child(pagina)
+	paginas.add_child(_seta(true))
+	var ramo_direito := Pecas.imagem(ramo, 44.0)
+	ramo_direito.custom_minimum_size.x = 84.0
+	ramo_direito.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	paginas.add_child(ramo_direito)
 
 	# Detalhe do item escolhido.
-	var detalhe := Pecas.painel(MaterialDeUI.card().com_margem(14.0, 14.0))
-	detalhe.custom_minimum_size.x = 372.0
+	var detalhe := Pecas.painel(MaterialDeUI.card().com_margens(13.0, 13.0, 13.0, 14.0))
+	detalhe.custom_minimum_size.x = 358.0
 	colunas.add_child(detalhe)
 	var coluna := _coluna(7)
 	detalhe.add_child(coluna)
 	var palco := Control.new()
-	palco.custom_minimum_size.y = 150.0
+	palco.custom_minimum_size.y = 184.0
+	palco.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	coluna.add_child(palco)
-	var cenario := _arte("shop_stage")
+	var cenario := _arte("shop_stage_2")
 	if cenario != null:
 		var fundo := Pecas.imagem(cenario, 0.0)
 		fundo.stretch_mode = TextureRect.STRETCH_SCALE
@@ -427,29 +488,29 @@ func _pagina_da_feirinha() -> void:
 		var liso := Pecas.painel(MaterialDeUI.rebaixo(16.0, Color("f0dcae")))
 		palco.add_child(liso)
 		liso.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var produto := Pecas.imagem(_foto("cenoura"), 0.0)
+	var produto := Pecas.imagem(_foto("milho"), 0.0)
 	palco.add_child(produto)
-	produto.anchor_left = 0.3
-	produto.anchor_right = 0.7
-	produto.anchor_top = 0.1
-	produto.anchor_bottom = 0.96
-	var categoria := Pecas.painel(MaterialDeUI.rebaixo(100.0).com_margens(8.0, 2.0, 12.0, 2.0))
-	categoria.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	var linha_da_categoria := _linha(5)
-	categoria.add_child(linha_da_categoria)
-	if ramo != null:
-		linha_da_categoria.add_child(Pecas.imagem(ramo, 20.0))
-	linha_da_categoria.add_child(Pecas.rotulo("Hortaliças", Tokens.LETRA_LEGENDA, Tokens.TEXTO_NO_CLARO, Tokens.PESO_FORTE))
-	coluna.add_child(categoria)
-	coluna.add_child(Pecas.rotulo("Cenoura", 26))
+	produto.anchor_left = 0.24
+	produto.anchor_right = 0.76
+	produto.anchor_top = 0.03
+	produto.anchor_bottom = 0.93
+	var categoria_do_item := _linha(5)
+	categoria_do_item.alignment = BoxContainer.ALIGNMENT_CENTER
+	if folha != null:
+		categoria_do_item.add_child(Pecas.imagem(folha, 20.0))
+	categoria_do_item.add_child(Pecas.rotulo("Grãos", 15, Tokens.TEXTO_NO_CLARO, Tokens.PESO_FORTE))
+	coluna.add_child(categoria_do_item)
+	var nome_do_item := _linha(12)
+	nome_do_item.add_child(_fio(true))
+	nome_do_item.add_child(Pecas.rotulo("Milho", 30))
+	nome_do_item.add_child(_fio(false))
+	coluna.add_child(nome_do_item)
 	var numeros := _linha(6)
 	coluna.add_child(numeros)
 	numeros.add_child(_numero("Cresce em", "5 min", _arte("stat_sprout")))
-	numeros.add_child(_numero("Colhe", "9 por tile", _arte("stat_crate")))
+	var cesta := _arte("stat_basket")
+	numeros.add_child(_numero("Colhe", "9 por tile", cesta if cesta != null else _arte("stat_crate")))
 	numeros.add_child(_numero("XP", "+4", _arte("stat_star")))
-	var espaco := Control.new()
-	espaco.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	coluna.add_child(espaco)
 	var quantidade := _linha(6)
 	coluna.add_child(quantidade)
 	quantidade.add_child(Pecas.pilula("−", false, 38.0))
@@ -463,64 +524,43 @@ func _pagina_da_feirinha() -> void:
 	quantidade.add_child(folga)
 	for atalho: String in ["×5", "×10", "Máx"]:
 		quantidade.add_child(Pecas.pilula(atalho, false, 38.0))
-	var comprar := Pecas.botao_de_acao("Comprar por 108", false)
+	var comprar := Pecas.botao_de_acao("", false)
 	comprar.custom_minimum_size.y = 58.0
-	comprar.add_theme_font_size_override("font_size", 24)
-	comprar.icon = moeda
-	comprar.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	comprar.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	comprar.expand_icon = true
-	comprar.add_theme_constant_override("icon_max_width", 32)
+	var dizeres := _linha(10)
+	dizeres.alignment = BoxContainer.ALIGNMENT_CENTER
+	dizeres.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	comprar.add_child(dizeres)
+	dizeres.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dizeres.add_child(Pecas.rotulo_no_escuro("Comprar por 15", 24))
+	var moeda_do_botao := Pecas.imagem(moeda, 32.0)
+	moeda_do_botao.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dizeres.add_child(moeda_do_botao)
 	coluna.add_child(comprar)
 
-	# Toldo listrado por cima do alto da janela, com as mãos-francesas de madeira.
+	# Toldo listrado por cima do alto da janela.
 	var toldo := _arte("shop_awning")
-	var suporte := _arte("shop_bracket")
-	var base_do_toldo := y + 26.0
-	if suporte != null:
-		_figura_solta(suporte, Vector2(x - 8.0, base_do_toldo - 30.0), Vector2(54.0, 54.0))
-		_figura_solta(suporte, Vector2(x + largura - 46.0, base_do_toldo - 30.0), Vector2(54.0, 54.0), true)
+	var base_do_toldo := y + 4.0
 	if toldo != null:
-		var largura_do_toldo := largura + 44.0
+		var largura_do_toldo := largura + 30.0
 		var altura_do_toldo := largura_do_toldo * float(toldo.get_height()) / float(toldo.get_width())
-		var figura := _figura_solta(toldo, Vector2(x - 22.0, base_do_toldo + 20.0 - altura_do_toldo), Vector2(largura_do_toldo, altura_do_toldo))
-		figura.stretch_mode = TextureRect.STRETCH_SCALE
-	# Ganchinhos dourados que penduram as abas no toldo.
-	var ganchos := Control.new()
-	ganchos.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_por(ganchos, Vector2.ZERO, size)
-	ganchos.draw.connect(func() -> void:
-		for aba: Control in abas.get_children():
-			var caixa := aba.get_global_rect()
-			var afastamento := minf(22.0, caixa.size.x * 0.22)
-			for gx: float in [caixa.position.x + afastamento, caixa.end.x - afastamento]:
-				var topo := Vector2(gx, base_do_toldo - 8.0)
-				var pe := Vector2(gx, caixa.position.y + 2.0)
-				ganchos.draw_line(topo + Vector2(0.8, 0.8), pe + Vector2(0.8, 0.8), Color(Tokens.SOMBRA, 0.35), 3.0, true)
-				ganchos.draw_line(topo, pe, Tokens.OURO, 2.5, true)
-				ganchos.draw_circle(pe, 3.4, Tokens.OURO_SOMBRA, true, -1.0, true)
-				ganchos.draw_circle(pe, 2.6, Tokens.OURO_BRILHO, true, -1.0, true))
-	abas.sort_children.connect(ganchos.queue_redraw)
-	get_tree().process_frame.connect(ganchos.queue_redraw, CONNECT_ONE_SHOT)
+		var figura_do_toldo := _figura_solta(toldo, Vector2(x - 15.0, base_do_toldo + 20.0 - altura_do_toldo), Vector2(largura_do_toldo, altura_do_toldo))
+		figura_do_toldo.stretch_mode = TextureRect.STRETCH_SCALE
 
-	# Placa do título sobre um fundo verde, com um ramo dourado de cada lado.
-	var largura_da_placa := 330.0
+	# Placa do título com folhas: um maço de cada lado e uma folha junto ao nome.
+	var largura_da_placa := 352.0
 	var centro := Vector2(size.x * 0.5, base_do_toldo - 44.0)
-	var fundo_da_placa := StyleBoxFlat.new()
-	fundo_da_placa.bg_color = Tokens.FLORESTA
-	fundo_da_placa.set_corner_radius_all(40)
-	fundo_da_placa.corner_detail = 12
-	fundo_da_placa.shadow_color = Color(Tokens.SOMBRA, 0.3)
-	fundo_da_placa.shadow_size = 6
-	fundo_da_placa.shadow_offset = Vector2(0.0, 3.0)
-	_por(Pecas.painel(fundo_da_placa), centro - Vector2(largura_da_placa * 0.5 + 58.0, 34.0), Vector2(largura_da_placa + 116.0, 68.0))
-	if ramo != null:
-		_figura_solta(ramo, centro + Vector2(-largura_da_placa * 0.5 - 50.0, -20.0), Vector2(40.0, 40.0), true)
-		_figura_solta(ramo, centro + Vector2(largura_da_placa * 0.5 + 10.0, -20.0), Vector2(40.0, 40.0))
-	var placa := PlacaDeTitulo.new("Feirinha")
-	_por(placa, centro - Vector2(largura_da_placa * 0.5, Tokens.ALTURA_DA_PLACA * 0.5))
-	var fechar := BotaoFechar.new()
-	_por(fechar, Vector2(x + largura - 62.0, y - 44.0))
+	var maco := _arte("leaf_cluster")
+	if maco != null:
+		_figura_solta(maco, centro + Vector2(-largura_da_placa * 0.5 - 40.0, -32.0), Vector2(64.0, 64.0))
+		_figura_solta(maco, centro + Vector2(largura_da_placa * 0.5 - 24.0, -32.0), Vector2(64.0, 64.0), true)
+	var placa := PlacaDeTitulo.new("Feirinha", false, largura_da_placa)
+	placa.custom_minimum_size.y = 76.0
+	_por(placa, centro - Vector2(largura_da_placa * 0.5, 38.0))
+	if folha != null:
+		_figura_solta(folha, centro + Vector2(-140.0, -17.0), Vector2(34.0, 34.0))
+		_figura_solta(folha, centro + Vector2(106.0, -17.0), Vector2(34.0, 34.0), true)
+	var fechar := BotaoFechar.new(48.0)
+	_por(fechar, Vector2(x + largura - 44.0, y - 68.0))
 
 
 # --- Página 4: componentes e estados ---

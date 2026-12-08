@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dhxwg1217c576"
-path="res://.godot/imported/stat_crate.png-046d3709dc6b1a2a57b11c5a149ec968.ctex"
+uid="uid://cus0jbxsryv8t"
+path="res://.godot/imported/cat_decor.png-b2cbe026d41a5fe920a25b2d3533cca7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/feirinha/stat_crate.png"
-dest_files=["res://.godot/imported/stat_crate.png-046d3709dc6b1a2a57b11c5a149ec968.ctex"]
+source_file="res://assets/ui/feirinha/cat_decor.png"
+dest_files=["res://.godot/imported/cat_decor.png-b2cbe026d41a5fe920a25b2d3533cca7.ctex"]
 
 [params]
 
