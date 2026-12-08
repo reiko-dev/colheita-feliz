@@ -176,6 +176,7 @@ var _suporte_da_camera: CameraRig
 var _fazendeiro: Farmer
 var _hud: FarmHud
 var _indicador: ActionIndicator
+var _camada_do_indicador: CanvasLayer
 var _cerca: Cerca
 var _cenario: Cenario
 var _celeiro: Celeiro
@@ -1457,8 +1458,13 @@ func _unhandled_input(evento: InputEvent) -> void:
 					# O toque vale na soltura, e só se não virou arrasto.
 					_apertou = false
 					if not _arrastando:
-						_atualizar_foco(botao.position)
-						_ao_tocar(botao.position)
+						if _hud.em_modo_foto():
+							# No modo foto, tocar não mexe na fazenda: só
+							# mostra o botão de sair por uns segundos.
+							_hud.mostrar_saida_da_foto()
+						else:
+							_atualizar_foco(botao.position)
+							_ao_tocar(botao.position)
 		get_viewport().set_input_as_handled()
 		return
 
@@ -1467,9 +1473,19 @@ func _unhandled_input(evento: InputEvent) -> void:
 		match tecla.physical_keycode:
 			KEY_ESCAPE:
 				# Com janela aberta, o Esc fecha só a de cima e para aí. Sem
-				# janela, larga a semente ou a ferramenta da mão.
-				if not _hud.fechar_janela_de_cima():
+				# janela, sai do modo foto; fora dele, larga a semente ou a
+				# ferramenta da mão.
+				if _hud.fechar_janela_de_cima():
+					pass
+				elif _hud.em_modo_foto():
+					_hud.sair_do_modo_foto()
+				else:
 					_escolher_ferramenta(Ferramenta.NENHUMA)
+				get_viewport().set_input_as_handled()
+			KEY_H, KEY_F2:
+				# Modo foto: esconde e mostra a interface. Não liga por cima
+				# de uma janela aberta.
+				_hud.alternar_modo_foto()
 				get_viewport().set_input_as_handled()
 			KEY_R:
 				_ao_pedir_girar()
@@ -1571,6 +1587,23 @@ func _ao_pedir_camera(acao: String) -> void:
 			_alternar_modo_da_camera()
 		"tela_cheia":
 			_alternar_tela_cheia()
+		"foto":
+			_hud.entrar_no_modo_foto()
+
+
+## Modo foto: o HUD some sozinho; aqui some o que é do jogo no mundo (placas
+## "À venda", selos, marcadores da fila, indicador de ação, grade, cursor da
+## ferramenta). A ferramenta e o que estava na mão continuam escolhidos e
+## voltam ao sair.
+func _ao_mudar_modo_foto(ligado: bool) -> void:
+	_camada_do_indicador.visible = not ligado
+	_suporte_da_camera.mostrar_interface_no_mundo(not ligado)
+	_raiz_dos_marcadores.visible = not ligado
+	var grade := not ligado and (_ferramenta == Ferramenta.TERRA or _ferramenta == Ferramenta.MOVER \
+			or not _na_mao.is_empty() or _comprando_casa)
+	_animar_grade(1.0 if grade else 0.0)
+	_aplicar_cursor()
+	_atualizar_fantasma()
 
 
 ## Troca entre a câmera livre e a que segue o fazendeiro, e guarda a escolha.
@@ -2357,6 +2390,9 @@ func _aplicar_cursor() -> void:
 	if _demonstracao:
 		return
 	var cursor := _cursor_atual()
+	if _hud != null and _hud.em_modo_foto():
+		# No modo foto a ferramenta continua escolhida, mas o cursor dela some.
+		cursor = {}
 	if _ferramenta == Ferramenta.NENHUMA or cursor.is_empty():
 		# Sem ferramenta, vale a seta do sistema.
 		Input.set_custom_mouse_cursor(null)
@@ -2956,6 +2992,7 @@ func _atualizar_placas() -> void:
 		contorno.material_override = material
 		contorno.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		contorno.position.y = 0.03
+		contorno.layers = CameraRig.CAMADA_DA_INTERFACE
 		raiz.add_child(contorno)
 
 		var placa := Sprite3D.new()
@@ -2965,6 +3002,7 @@ func _atualizar_placas() -> void:
 		placa.pixel_size = 1.5 / 128.0
 		placa.position.y = 0.75
 		placa.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		placa.layers = CameraRig.CAMADA_DA_INTERFACE
 		raiz.add_child(placa)
 
 		var texto := Label3D.new()
@@ -2978,6 +3016,7 @@ func _atualizar_placas() -> void:
 		texto.outline_modulate = Color("4a2e1a")
 		texto.pixel_size = 0.011
 		texto.position.y = 2.55
+		texto.layers = CameraRig.CAMADA_DA_INTERFACE
 		raiz.add_child(texto)
 		_placas[id] = raiz
 
@@ -3326,6 +3365,12 @@ func _atualizar_fantasma() -> void:
 	if mostrar:
 		var centro := _centro_da_casa(_casa_em_foco)
 		_fantasma.position = Vector3(centro.x, 0.04, centro.z)
+	# No modo foto não aparece nada do jogo: nem a casa em foco, nem o item na mão.
+	var foto := _hud.em_modo_foto()
+	if foto:
+		_fantasma.visible = false
+	if _previa != null:
+		_previa.visible = not foto
 		_material_do_fantasma.set_shader_parameter("cor", cor)
 		_material_do_fantasma.set_shader_parameter("preenchimento", preenchimento)
 
@@ -3816,6 +3861,7 @@ func _montar_interface(culturas: Dictionary) -> void:
 	camada.name = "IndicadorDeAcao"
 	camada.layer = 1
 	add_child(camada)
+	_camada_do_indicador = camada
 	_indicador = ActionIndicator.new()
 	camada.add_child(_indicador)
 
@@ -3835,6 +3881,7 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.deposito.pediu_melhoria.connect(_ao_pedir_melhoria_do_deposito)
 	_hud.pediu_cancelar.connect(_cancelar_tudo)
 	_hud.pediu_camera.connect(_ao_pedir_camera)
+	_hud.mudou_modo_foto.connect(_ao_mudar_modo_foto)
 	_hud.mostrar_modo_da_camera(_suporte_da_camera.seguindo)
 	_hud.respondeu_confirmacao.connect(_ao_responder_confirmacao)
 	_hud.loja.pediu_compra.connect(_ao_pedir_compra)
