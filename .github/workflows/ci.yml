@@ -89,6 +89,9 @@ jobs:
       - name: Teste dos modos da câmera
         run: ~/godot/godot --headless --path . -s tests/cena_camera.gd
 
+      - name: Teste da câmera livre pela borda da tela e pelo WASD
+        run: ~/godot/godot --headless --path . -s tests/cena_borda.gd
+
       - name: Teste da tecla Esc nas janelas
         run: ~/godot/godot --headless --path . -s tests/cena_esc.gd
 
