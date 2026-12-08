@@ -10,8 +10,8 @@ extends Node
 ## do livro de operações do servidor. Aqui entra só o que o servidor não vê
 ## (abrir o jogo, tempo de carga, janelas, erros).
 ##
-## Liga e desliga por data/operacao.json. A versão, o commit e o ambiente vêm
-## de data/build.json, que o CI grava no build.
+## Liga e desliga por data/operacao.json. A versão, o build, o commit e o
+## ambiente vêm de data/build.json (ver VersaoDoJogo), que o build grava.
 
 const CAMINHO_DA_CONFIG := "res://data/operacao.json"
 const CAMINHO_DO_BUILD := "res://data/build.json"
@@ -26,6 +26,7 @@ var envio_a_cada_s := 30.0
 var sessao := ""
 var plataforma := ""
 var versao := "dev"
+var numero_do_build := 0
 var commit := ""
 var ambiente := "local"
 
@@ -146,15 +147,11 @@ func _ler_config() -> void:
 			analytics_ligado = bool(dados.get("analytics", true))
 			erros_ligado = bool(dados.get("erros", true))
 			envio_a_cada_s = maxf(5.0, float(dados.get("envio_a_cada_s", 30.0)))
-	versao = String(ProjectSettings.get_setting("application/config/version", "dev"))
-	if versao == "":
-		versao = "dev"
-	if FileAccess.file_exists(CAMINHO_DO_BUILD):
-		var build: Variant = JSON.parse_string(FileAccess.get_file_as_string(CAMINHO_DO_BUILD))
-		if typeof(build) == TYPE_DICTIONARY:
-			versao = String(build.get("versao", versao))
-			commit = String(build.get("commit", ""))
-			ambiente = String(build.get("ambiente", ambiente))
+	var build := VersaoDoJogo.ler(CAMINHO_DO_BUILD)
+	versao = String(build["versao"])
+	numero_do_build = int(build["build"])
+	commit = String(build["commit"])
+	ambiente = String(build["ambiente"])
 
 
 static func _plataforma() -> String:

@@ -3,6 +3,7 @@ extends JanelaBase
 ## Opções do jogo: volume da música, dos efeitos e dos sons do campo, mudo, e
 ## o tutorial (ver de novo ou pular). Para quem o servidor liberou como
 ## testador, uma seção "Testes" com verba na hora (moedas, Gemas, nível).
+## No rodapé, a versão e o build (VersaoDoJogo).
 ##
 ## A janela só mostra e avisa: quem guarda é o Som (volume) e a cena
 ## (tutorial).
@@ -20,6 +21,7 @@ var _botao_pular: Button
 var _atualizando := false
 var _secao_de_testes: VBoxContainer
 var _botoes_de_teste: Dictionary = {}
+var _versao: Label
 
 
 func _init() -> void:
@@ -79,6 +81,13 @@ func _init() -> void:
 		linha_de_testes.add_child(botao)
 		_botoes_de_teste[pacote] = botao
 
+	# Versão e build no rodapé, para o jogador dizer qual versão tem ao
+	# relatar um problema. Mesmo texto da tela de abertura.
+	_versao = Estilo.rotulo(VersaoDoJogo.texto(VersaoDoJogo.ler()), 14, Estilo.CINZA, false)
+	_versao.name = "Versao"
+	_versao.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_corpo.add_child(_versao)
+
 
 ## Mostra os valores atuais. `opcoes` vem do Som; `tutorial_ativo` diz se o
 ## botão de pular aparece.
@@ -118,6 +127,10 @@ func deslizante(chave: String) -> HSlider:
 
 func botao_mudo() -> CheckButton:
 	return _mudo
+
+
+func rotulo_da_versao() -> Label:
+	return _versao
 
 
 func _titulo_de_secao(texto: String) -> Label:
