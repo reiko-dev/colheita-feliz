@@ -1,6 +1,6 @@
 extends SceneTree
-## Teste do painel da loja na cena: o botão Máx e a vitrine 3D (semente
-## crescendo pelas fases, construção girando, palco parado com a loja fechada).
+## Teste do painel da loja na cena: o botão Máx, a semente como imagem no palco e a
+## vitrine 3D (construção girando, palco parado com a loja fechada).
 ##
 ## Uso, depois de importar o projeto uma vez:
 ##   godot --path . -s tests/cena_loja.gd
@@ -112,29 +112,16 @@ func _rodar() -> void:
 	loja.selecionar("milho")
 	loja.escolher_maximo()
 
-	# --- Vitrine da semente: cresce e passa pelas fases ---
-	print("cena_loja: Vitrine da semente: cresce e passa pelas fases")
-	_conferir(vitrine.is_inside_tree() and vitrine.tem_conteudo(), "a semente aparece no palco 3D")
-	var fases_vistas := {}
-	var limite := Time.get_ticks_msec() + 9000
-	while Time.get_ticks_msec() < limite:
-		fases_vistas[vitrine.fase()] = true
-		await process_frame
-	var quantas := (Regras.culturas()["milho"]["fases"] as Array).size()
-	_conferir(fases_vistas.size() >= quantas, "o milho passa pelas %d fases em loop (viu %d)" % [quantas, fases_vistas.size()])
-
+	# --- Semente no palco: imagem do produto, sem 3D ---
+	print("cena_loja: Semente no palco: imagem do produto")
+	_conferir(not vitrine.is_inside_tree(), "a semente não usa o palco 3D")
 	if _fotos != "":
-		loja.definir_quantidade(1)
-		for i in 3:
-			await _ate(func() -> bool: return vitrine.fase() == i, 8.0)
-			await _esperar(0.45)
-			await _foto("loja-milho-fase-%d" % (i + 1))
-		loja.escolher_maximo()
-		await _foto("loja-maximo")
+		await _esperar(0.3)
+		await _foto("loja-milho")
 		loja.selecionar("abobora")
-		await _ate(func() -> bool: return vitrine.fase() == 2, 8.0)
-		await _esperar(0.4)
-		await _foto("loja-abobora")
+		await _esperar(0.3)
+		await _foto("loja-abobora-trancada")
+		loja.selecionar("milho")
 
 	# Sem moedas para uma semente: Máx apagado.
 	print("cena_loja: Sem moedas para uma semente: Máx apagado.")

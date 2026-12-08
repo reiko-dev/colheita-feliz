@@ -1,6 +1,7 @@
 class_name JanelaOpcoes
 extends JanelaBase
-## Opções do jogo: volume da música, dos efeitos e dos sons do campo, mudo, e
+## Opções do jogo: volume da música, dos efeitos e dos sons do campo, mudo,
+## dicas de ação (interface) e
 ## o tutorial (ver de novo ou pular). Para quem o servidor liberou como
 ## testador, uma seção "Testes" com verba na hora (moedas, Gemas, nível).
 ## No rodapé, a versão e o build (VersaoDoJogo).
@@ -17,6 +18,7 @@ signal pediu_verba_de_teste(pacote: String)
 var _barras: Dictionary = {}
 var _rotulos_de_porcento: Dictionary = {}
 var _mudo: CheckButton
+var _dicas_de_acao: CheckButton
 var _botao_pular: Button
 var _atualizando := false
 var _secao_de_testes: VBoxContainer
@@ -42,6 +44,21 @@ func _init() -> void:
 		if not _atualizando:
 			mudou.emit("mudo", ligado))
 	_corpo.add_child(_mudo)
+
+	_corpo.add_child(_titulo_de_secao(Textos.t("opcoes.interface")))
+	_dicas_de_acao = CheckButton.new()
+	_dicas_de_acao.name = "DicasDeAcao"
+	_dicas_de_acao.text = Textos.t("opcoes.dicas_de_acao")
+	_dicas_de_acao.tooltip_text = Textos.t("opcoes.dicas_de_acao_dica")
+	_dicas_de_acao.focus_mode = Control.FOCUS_NONE
+	_dicas_de_acao.add_theme_font_override("font", Estilo.fonte_forte())
+	_dicas_de_acao.add_theme_font_size_override("font_size", 18)
+	for estado: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		_dicas_de_acao.add_theme_color_override(estado, Estilo.MARROM_ESCURO)
+	_dicas_de_acao.toggled.connect(func(ligado: bool) -> void:
+		if not _atualizando:
+			mudou.emit("dicas_de_acao", ligado))
+	_corpo.add_child(_dicas_de_acao)
 
 	_corpo.add_child(_titulo_de_secao(Textos.t("opcoes.tutorial")))
 	var botoes := HBoxContainer.new()
@@ -98,6 +115,7 @@ func mostrar(opcoes: Dictionary, tutorial_ativo: bool) -> void:
 		(_barras[chave] as HSlider).value = valor * 100.0
 		(_rotulos_de_porcento[chave] as Label).text = "%d%%" % roundi(valor * 100.0)
 	_mudo.button_pressed = bool(opcoes.get("mudo", false))
+	_dicas_de_acao.button_pressed = bool(opcoes.get("dicas_de_acao", true))
 	_botao_pular.visible = tutorial_ativo
 	_atualizando = false
 
@@ -127,6 +145,10 @@ func deslizante(chave: String) -> HSlider:
 
 func botao_mudo() -> CheckButton:
 	return _mudo
+
+
+func botao_das_dicas_de_acao() -> CheckButton:
+	return _dicas_de_acao
 
 
 func rotulo_da_versao() -> Label:

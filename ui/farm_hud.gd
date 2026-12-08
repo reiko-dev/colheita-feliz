@@ -46,6 +46,8 @@ const COR_PENDENTE := Color("e6d5b0")
 const ALTURA_DO_AVISO := 78.0
 ## Quanto tempo o botão de sair do modo foto fica na tela depois de um toque.
 const TEMPO_DA_SAIDA_DA_FOTO := 3.0
+## Quanto tempo a dica da ferramenta (snackbar) fica na tela, em segundos.
+const TEMPO_DA_DICA_DE_ACAO := 3.0
 ## Quanto tempo a dica do modo foto fica na tela ao entrar.
 const TEMPO_DA_DICA_DA_FOTO := 2.5
 ## Ferramentas da barra: nome que vai no sinal, ícone e chave do rótulo (data/textos.json).
@@ -58,14 +60,12 @@ const FERRAMENTAS: Array[Array] = [
 	["excluir", "excluir", "ferramentas.excluir"],
 ]
 ## Botões da câmera, em duas colunas: ação que vai no sinal, ícone e chave da dica (data/textos.json).
+## Girar, inclinar e centralizar saíram da grade (Vitor, 2026-12-08): arrastar,
+## dois dedos, teclado e a câmera que segue o fazendeiro já fazem isso. As ações
+## continuam existindo em `pediu_camera`.
 const CAMERA: Array[Array] = [
 	["zoom_mais", "mais", "camera.aproximar"],
 	["zoom_menos", "menos", "camera.afastar"],
-	["girar_esq", "girar_esq", "camera.girar_esquerda"],
-	["girar_dir", "girar_dir", "camera.girar_direita"],
-	["inclinar_cima", "inclinar_cima", "camera.olhar_de_cima"],
-	["inclinar_baixo", "inclinar_baixo", "camera.olhar_de_lado"],
-	["centralizar", "centralizar", "camera.voltar"],
 	["modo", "camera_livre", "camera.modo_livre"],
 	["tela_cheia", "tela_cheia", "camera.tela_cheia"],
 	["foto", "foto", "camera.modo_foto"],
@@ -138,8 +138,19 @@ var _faixa_da_visita: PanelContainer
 var _rotulo_da_visita: Label
 var _em_visita := false
 var _botao_colher_tudo: Button
+var _maduros := 0
+## Dica da ferramenta em uso, em estilo snackbar: aparece ao trocar de ação e
+## some sozinha depois de TEMPO_DA_DICA_DE_ACAO. Pode ser desligada nas Opções.
 var _dica: PanelContainer
 var _rotulo_da_dica: Label
+var _dicas_de_acao_ligadas := true
+## A dica atual sem os números (a contagem de sementes muda a cada plantio e
+## não deve fazer a dica voltar).
+var _assinatura_da_dica := ""
+var _tween_da_dica: Tween
+## O seletor de sementes se recolhe depois do primeiro plantio com a semente
+## escolhida; volta ao pegar Plantar de novo ou tocar no indicador da semente.
+var _seletor_recolhido := false
 var _aviso: PanelContainer
 ## Semente que o jogador está arrastando ("" se nenhuma) e a figura que segue o dedo.
 var _semente_no_ar := ""
@@ -299,25 +310,125 @@ func atualizar_culturas(culturas: Array, escolhida: String) -> void:
 	_reconstruir_seletor()
 
 
-## Mostra o botão "Colher tudo" quando há tile maduro esperando.
+## Mostra o botão "Colher tudo" quando há tile maduro esperando e a
+## ferramenta Colher está na mão.
 func definir_colher_tudo(maduros: int) -> void:
-	if _em_visita:
-		_botao_colher_tudo.visible = false
-		return
-	_botao_colher_tudo.visible = maduros > 1 and not _em_edicao
+	_maduros = maduros
 	_botao_colher_tudo.text = Textos.t("ferramentas.colher_tudo_contagem", maduros)
+	_atualizar_colher_tudo()
 
 
-## Destaca a ferramenta em uso na barra e mostra a dica dela. Dica vazia some.
+func _atualizar_colher_tudo() -> void:
+	_botao_colher_tudo.visible = _maduros > 1 and _ferramenta_atual == "colher" \
+			and not _em_visita and not _em_edicao
+
+
+## Destaca a ferramenta em uso na barra e mostra a dica dela como snackbar.
+## A dica só aparece quando muda de sentido (outra ferramenta, outra semente,
+## outro passo do Mover); só a contagem mudando atualiza o texto sem reabrir.
 func definir_ferramenta(nome: String, dica: String = "") -> void:
 	for chave: String in _botoes_de_ferramenta:
 		var botao: BotaoDeIcone = _botoes_de_ferramenta[chave]
 		botao.ativo = chave == nome
-	_rotulo_da_dica.text = dica
-	_dica.visible = dica != "" and not _em_edicao
 	_ferramenta_atual = nome
-	_seletor.visible = nome == "plantar" and _culturas.size() > 1 and not _em_visita and not _em_edicao
+	_rotulo_da_dica.text = dica
+	var assinatura := _sem_numeros(nome + "|" + dica) if dica != "" else ""
+	if assinatura != _assinatura_da_dica:
+		_assinatura_da_dica = assinatura
+		if assinatura == "" or _em_edicao or _em_visita or not _dicas_de_acao_ligadas:
+			_esconder_dica_de_acao()
+		else:
+			_mostrar_dica_de_acao()
+	_atualizar_seletor()
+	_atualizar_colher_tudo()
 	_atualizar_semente_na_mao()
+
+
+## Liga ou desliga as dicas de ação (opção "Dicas de ação" nas Opções).
+func definir_dicas_de_acao(ligadas: bool) -> void:
+	_dicas_de_acao_ligadas = ligadas
+	if not ligadas:
+		_esconder_dica_de_acao()
+
+
+func dicas_de_acao_ligadas() -> bool:
+	return _dicas_de_acao_ligadas
+
+
+## Texto da dica de ação na tela, ou vazio se ela não está aparecendo.
+func texto_da_dica_de_acao() -> String:
+	return _rotulo_da_dica.text if _dica.visible else ""
+
+
+## Abre o seletor de sementes (ao pegar Plantar ou tocar no indicador).
+func abrir_seletor_de_sementes() -> void:
+	_seletor_recolhido = false
+	_atualizar_seletor()
+
+
+## Recolhe o seletor: chamado depois do primeiro plantio com a semente escolhida.
+func recolher_seletor_de_sementes() -> void:
+	_seletor_recolhido = true
+	_atualizar_seletor()
+
+
+func seletor_de_sementes_visivel() -> bool:
+	return _seletor.visible
+
+
+func _mostrar_dica_de_acao() -> void:
+	if _tween_da_dica != null and _tween_da_dica.is_valid():
+		_tween_da_dica.kill()
+	_dica.visible = true
+	_dica.modulate.a = 0.0
+	_tween_da_dica = create_tween()
+	_tween_da_dica.tween_property(_dica, "modulate:a", 1.0, 0.18)
+	_tween_da_dica.tween_interval(TEMPO_DA_DICA_DE_ACAO)
+	_tween_da_dica.tween_property(_dica, "modulate:a", 0.0, 0.35)
+	_tween_da_dica.tween_callback(func() -> void: _dica.visible = false)
+
+
+func _esconder_dica_de_acao() -> void:
+	if _tween_da_dica != null and _tween_da_dica.is_valid():
+		_tween_da_dica.kill()
+	_dica.visible = false
+
+
+static func _sem_numeros(texto: String) -> String:
+	var limpo := ""
+	for letra in texto:
+		if not (letra >= "0" and letra <= "9"):
+			limpo += letra
+	return limpo
+
+
+## Só as sementes que o jogador tem; some na visita, na edição e depois do
+## primeiro plantio com a semente escolhida. Sem nenhuma semente, some também.
+func _atualizar_seletor() -> void:
+	# Durante o arrasto o botão de origem não pode sumir: ele segura o mouse
+	# até soltar. A arrumação vem depois de soltar.
+	if _semente_no_ar != "":
+		return
+	var com_semente := 0
+	for cultura: Dictionary in _culturas:
+		var id := String(cultura["id"])
+		var tem := int(cultura["sementes"]) > 0
+		if _botoes_de_semente.has(id):
+			(_botoes_de_semente[id] as Control).visible = tem
+		if tem:
+			com_semente += 1
+	# Acabou a semente escolhida: o seletor volta para escolher outra.
+	if _seletor_recolhido and _sementes_de(_semente_escolhida) <= 0:
+		_seletor_recolhido = false
+	_seletor.visible = _ferramenta_atual == "plantar" and com_semente > 0 and not _seletor_recolhido \
+			and not _em_visita and not _em_edicao
+
+
+func _sementes_de(id: String) -> int:
+	for cultura: Dictionary in _culturas:
+		if String(cultura["id"]) == id:
+			return int(cultura["sementes"])
+	return 0
 
 
 ## O selo de salvamento, ao lado dos recursos. `estado` é "salvo", "enviando",
@@ -412,7 +523,8 @@ func definir_edicao(texto: String, pode_girar: bool = false, pode_guardar: bool 
 		_seletor.visible = false
 		_semente_na_mao.visible = false
 		_botao_colher_tudo.visible = false
-		_dica.visible = false
+		_esconder_dica_de_acao()
+		_assinatura_da_dica = ""
 
 
 func em_edicao() -> bool:
@@ -440,7 +552,8 @@ func definir_visita(texto: String) -> void:
 		_seletor.visible = false
 		_semente_na_mao.visible = false
 		_botao_colher_tudo.visible = false
-		_dica.visible = false
+		_esconder_dica_de_acao()
+		_assinatura_da_dica = ""
 
 
 func em_visita() -> bool:
@@ -761,14 +874,17 @@ func _montar_ferramentas() -> void:
 	coluna.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	coluna.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 14)
 
-	_montar_semente_na_mao(coluna)
-
+	# A dica (snackbar) fica no alto da coluna: ao sumir, nada embaixo se mexe.
 	_dica = Pecas.dica("")
+	_dica.name = "DicaDeAcao"
+	_dica.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dica.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_dica.visible = false
 	coluna.add_child(_dica)
 	_rotulo_da_dica = _dica.get_child(0)
 	_rotulo_da_dica.add_theme_font_size_override("font_size", 17)
+
+	_montar_semente_na_mao(coluna)
 
 	_seletor = HBoxContainer.new()
 	_seletor.name = "SeletorDeSementes"
@@ -874,6 +990,14 @@ func _montar_semente_na_mao(coluna: VBoxContainer) -> void:
 	_semente_na_mao.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_semente_na_mao.mouse_filter = Control.MOUSE_FILTER_STOP
 	_semente_na_mao.visible = false
+	_semente_na_mao.tooltip_text = Textos.t("hud.trocar_semente_dica")
+	_semente_na_mao.gui_input.connect(func(evento: InputEvent) -> void:
+		var clique := evento as InputEventMouseButton
+		if clique != null and clique.pressed and clique.button_index == MOUSE_BUTTON_LEFT:
+			if _seletor_recolhido:
+				abrir_seletor_de_sementes()
+			else:
+				recolher_seletor_de_sementes())
 	coluna.add_child(_semente_na_mao)
 
 	var linha := HBoxContainer.new()
@@ -949,8 +1073,8 @@ func texto_da_semente_na_mao() -> String:
 
 
 ## Um botão por cultura com a foto da planta madura, o nome e quantas
-## sementes sobram. A semente escolhida fica verde. Sem semente, o botão
-## continua tocável: a recusa explica que falta comprar.
+## sementes sobram. A semente escolhida fica verde. Cultura sem semente não
+## aparece (ver _atualizar_seletor).
 func _reconstruir_seletor() -> void:
 	var ids: Array[String] = []
 	for cultura: Dictionary in _culturas:
@@ -977,8 +1101,7 @@ func _reconstruir_seletor() -> void:
 		botao.definir_texto(Textos.t("hud.semente_rotulo", [String(cultura["nome"]), sementes]))
 		botao.tooltip_text = Textos.t("hud.semente_dica", [String(cultura["nome"]), sementes])
 		botao.ativo = id == _semente_escolhida
-		botao.modulate.a = 1.0 if sementes > 0 or botao.ativo else 0.6
-	_seletor.visible = _ferramenta_atual == "plantar" and _culturas.size() > 1
+	_atualizar_seletor()
 	_atualizar_semente_na_mao()
 
 
@@ -995,6 +1118,7 @@ func _ao_mexer_na_semente(evento: InputEvent, id: String, botao: Control) -> voi
 			_semente_no_ar = ""
 			_figura_no_ar.visible = false
 			soltou_semente.emit(cultura, clique.global_position)
+			_atualizar_seletor()
 		return
 	var movimento := evento as InputEventMouseMotion
 	if movimento == null or (movimento.button_mask & MOUSE_BUTTON_MASK_LEFT) == 0:
