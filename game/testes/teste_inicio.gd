@@ -115,6 +115,8 @@ var _config: Dictionary = {}
 var _culturas: Dictionary = {}
 ## Semente que a ferramenta Plantar usa agora.
 var _cultura_escolhida := CULTURA_INICIAL
+## Última semente comprada com a Feirinha aberta: vai para a mão quando ela fechar.
+var _semente_da_compra := ""
 ## Fotos das fases de cada cultura (id -> Array de Texture2D), para a loja,
 ## o seletor de sementes e o cursor de plantio.
 var _fotos: Dictionary = {}
@@ -2328,6 +2330,9 @@ func _escolher_ferramenta(ferramenta: Ferramenta) -> void:
 	if not _visita.is_empty():
 		# Na fazenda de um amigo não há ferramenta: só regar.
 		ferramenta = Ferramenta.NENHUMA
+	# Escolher outra ferramenta (ou nenhuma) descarta a semente que esperava
+	# a Feirinha fechar para ir para a mão.
+	_semente_da_compra = ""
 	_sair_da_edicao()
 	_movendo_deposito = false
 	_ferramenta = ferramenta
@@ -2580,6 +2585,30 @@ func _abrir_deposito() -> void:
 	_hud.deposito.abrir()
 
 
+## A semente comprada fica na mão: a ferramenta Plantar entra em uso, o
+## cursor mostra a planta e o HUD mostra a semente com o X para largar.
+func _por_semente_comprada_na_mao() -> void:
+	var cultura := _semente_da_compra
+	_semente_da_compra = ""
+	if cultura == "" or not _visita.is_empty():
+		return
+	_escolher_semente(cultura)
+	_escolher_ferramenta(Ferramenta.PLANTAR)
+
+
+## A Feirinha fechou (X, toque fora ou Esc): a última semente comprada nela
+## vai para a mão. Quem fecha a loja para abrir outra coisa escolhe uma
+## ferramenta antes, e isso descarta a semente pendente.
+func _ao_fechar_loja() -> void:
+	_por_semente_comprada_na_mao()
+
+
+## A loja vai fechar para outra coisa ir para a mão (construção, decoração,
+## expansão): a semente comprada antes não entra no lugar dela.
+func _largar_semente_da_compra() -> void:
+	_semente_da_compra = ""
+
+
 func _ao_pedir_compra(cultura: String, quantidade: int) -> void:
 	var id_op := _novo_id()
 	var resultado := _fazenda.comprar_semente(cultura, quantidade, _relogio, id_op)
@@ -2589,11 +2618,12 @@ func _ao_pedir_compra(cultura: String, quantidade: int) -> void:
 	_enviar(Operacoes.COMPRAR_SEMENTE, {"cultura": cultura, "quantidade": quantidade}, id_op)
 	Som.tocar("comprar")
 	_cumprir_dica("comprou")
-	_hud.loja.fechar()
-	# A semente comprada já fica na mão: a ferramenta Plantar entra em uso, o
-	# cursor mostra a planta e o HUD mostra a semente com o X para largar.
-	_escolher_semente(cultura)
-	_escolher_ferramenta(Ferramenta.PLANTAR)
+	# A Feirinha continua aberta, para comprar várias coisas seguidas. A última
+	# semente comprada vai para a mão quando a loja fechar (ver
+	# _ao_fechar_loja); comprada com a loja fechada, vai para a mão na hora.
+	_semente_da_compra = cultura
+	if not _hud.loja.aberta():
+		_por_semente_comprada_na_mao()
 	var nome := Textos.t("formas.semente_um") if quantidade == 1 else Textos.t("formas.semente_varias", quantidade)
 	_hud.mostrar_aviso(Textos.t("avisos.comprou_semente", [nome, _nome_minusculo(cultura)]))
 	_atualizar_interface()
@@ -3894,6 +3924,7 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.mostrar_modo_da_camera(_suporte_da_camera.seguindo)
 	_hud.respondeu_confirmacao.connect(_ao_responder_confirmacao)
 	_hud.loja.pediu_compra.connect(_ao_pedir_compra)
+	_hud.loja.fechou.connect(_ao_fechar_loja)
 	_hud.loja.pediu_item.connect(_ao_pedir_item)
 	_hud.loja.pediu_colocar.connect(_ao_pedir_colocar)
 	_hud.obra.pediu_entregar.connect(_ao_pedir_entregar)
@@ -4637,6 +4668,7 @@ func _ao_pedir_item(aba: String, id: String) -> void:
 				if not consulta["ok"]:
 					_hud.mostrar_aviso(_texto_da_recusa(consulta))
 					return
+				_largar_semente_da_compra()
 				_hud.loja.fechar()
 				_por_na_mao(id, 0, SEM_CASA, true)
 				return
@@ -4649,6 +4681,7 @@ func _ao_pedir_item(aba: String, id: String) -> void:
 			Som.tocar("comprar")
 			_salvar()
 			# O item comprado já vem para a mão: o jogador escolhe onde pôr.
+			_largar_semente_da_compra()
 			_hud.loja.fechar()
 			_por_na_mao(id, 0, SEM_CASA)
 		ABA_FERRAMENTAS:
@@ -4663,6 +4696,7 @@ func _ao_pedir_item(aba: String, id: String) -> void:
 			_atualizar_interface()
 			_salvar()
 		ABA_EXPANSOES:
+			_largar_semente_da_compra()
 			_hud.loja.fechar()
 			if id == ITEM_CASA:
 				_entrar_na_compra_de_casa()
@@ -4673,6 +4707,7 @@ func _ao_pedir_item(aba: String, id: String) -> void:
 func _ao_pedir_colocar(id: String) -> void:
 	if _fazenda.quantos_guardados(id) <= 0:
 		return
+	_largar_semente_da_compra()
 	_hud.loja.fechar()
 	_por_na_mao(id, 0, SEM_CASA)
 
@@ -4848,6 +4883,9 @@ func _rodar_demonstracao() -> void:
 		await _esperar(0.5)
 	await _esperar(0.9)
 	_hud.loja.confirmar_compra()
+	await _esperar(0.8)
+	# A Feirinha fica aberta depois da compra; a demonstração fecha.
+	_hud.loja.fechar()
 
 	await _esperar(1.0)
 	_escolher_ferramenta(Ferramenta.PLANTAR)
