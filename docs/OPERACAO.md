@@ -50,7 +50,8 @@ A chave secreta do Supabase nunca vai para `dev`/`producao` nem para o jogo: `co
 
 Toda release (Web de dev ou de produção, e todo APK) sai com versão e build novos, sem passo manual (pedido do Vitor, 08/12/2026):
 
-- **Build** = número de commits até o commit publicado (`git rev-list --count HEAD`). Cresce a cada merge no `main`, é igual no CI e no Mac e vira o `version/code` do Android, que a Play Store exige crescente.
+- **Build** = número de commits até o commit publicado (`git rev-list --count HEAD`) mais `DESLOCAMENTO_DO_BUILD` de `tools/configurar_build.py` (hoje 10). Cresce a cada merge no `main`, é igual no CI e no Mac e vira o `version/code` do Android, que a Play Store exige crescente.
+- **Publique sempre do `main`.** Um branch tem mais commits que o `main` depois do squash; a 0.1.124 saiu de um branch e por isso existe o deslocamento. Se um dia for preciso publicar de um branch, mescle com merge commit, não com squash.
 - **Versão** = `MAJOR.MINOR` de `application/config/version` no `project.godot` (hoje `0.1`) + `.build`, por exemplo `0.1.412`. Para subir `MAJOR` ou `MINOR`, troque só esse campo.
 - `tools/configurar_build.py` calcula as duas, grava `data/build.json` (vira `/versao.json` na Web) e redesenha a tela de abertura `assets/ui/abertura.png` com `tools/abertura.py`: a arte `tools/abertura/fundo.png` com a versão numa etiqueta embaixo (Pillow, fonte Nunito em `tools/fontes/`). Com `--android` também grava `version/code` e `version/name` no preset Android.
 - O jogo mostra "Versão 0.1.412 · build 412" na tela de abertura e no rodapé das **Opções** (" · prévia" no ambiente `dev`; "local" quando roda pelo editor).
