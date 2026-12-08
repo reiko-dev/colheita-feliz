@@ -1,0 +1,58 @@
+class_name CardDeItem
+extends Button
+## Card de item da loja: ícone 3D, nome e cápsula de preço. Todos do mesmo
+## tamanho; o escolhido ganha aro verde sem mudar de altura, e o trancado fica
+## dessaturado e diz o motivo.
+
+var escolhido := false:
+	set(valor):
+		escolhido = valor
+		_aplicar()
+
+var _figura: TextureRect
+
+
+func _init(icone: Texture2D = null, nome: String = "", valor: String = "", moeda: Texture2D = null, motivo_da_tranca: String = "", lado: Vector2 = Vector2(163.0, 199.0)) -> void:
+	custom_minimum_size = lado
+	var coluna := VBoxContainer.new()
+	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coluna.alignment = BoxContainer.ALIGNMENT_CENTER
+	coluna.add_theme_constant_override("separation", 2)
+	add_child(coluna)
+	coluna.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
+	_figura = Pecas.imagem(icone, lado.y * 0.48)
+	_figura.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_figura.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	coluna.add_child(_figura)
+	var rotulo := Pecas.rotulo(nome, Tokens.LETRA_ITEM if lado.x >= 150.0 else 18)
+	rotulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rotulo.clip_text = true
+	coluna.add_child(rotulo)
+	if motivo_da_tranca != "":
+		# Indisponível: ícone dessaturado e o motivo por escrito, com contraste.
+		_figura.modulate = Color(0.62, 0.6, 0.56, 0.7)
+		var faixa := Pecas.painel(MaterialDeUI.rebaixo(100.0).com_margem(12.0, 3.0))
+		faixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		faixa.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var linha := HBoxContainer.new()
+		linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		linha.add_theme_constant_override("separation", 4)
+		faixa.add_child(linha)
+		linha.add_child(Pecas.imagem(Estilo.icone("cadeado"), 20.0))
+		linha.add_child(Pecas.rotulo(motivo_da_tranca, Tokens.LETRA_CORPO, Tokens.TEXTO_NO_CLARO))
+		coluna.add_child(faixa)
+	else:
+		var pilula := Pecas.preco(valor, moeda, Tokens.LETRA_PRECO if lado.x >= 150.0 else 20)
+		pilula.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		pilula.custom_minimum_size.x = lado.x * 0.72
+		coluna.add_child(pilula)
+	Pecas.dar_vida(self)
+	_aplicar()
+
+
+func _aplicar() -> void:
+	for estado: String in ["normal", "hover", "pressed"]:
+		var material := MaterialDeUI.card_escolhido() if escolhido else MaterialDeUI.card()
+		if estado == "hover" and not escolhido:
+			material.cores = [Color("f9e8cc"), Color("eedabb")]
+		add_theme_stylebox_override(estado, material)

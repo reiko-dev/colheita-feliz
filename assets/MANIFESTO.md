@@ -127,3 +127,13 @@ Para mudar um som, mexa na função dele em `tools/gerar_sons.py`, rode o script
 - Passar os 4 ícones novos (foice, deposito e placa) para o arquivo do Figma.
 - Trocar a cerca por modelo de verdade.
 - A interface usa a fonte padrão do Godot engrossada. O mockup da loja usa Fredoka e Nunito (licença OFL); para ficar igual, falta colocar os arquivos das fontes no repositório.
+
+## Interface Modern Organic (2026-12-08)
+
+Direção de arte em `docs/ui/COLHEITA_ART_DIRECTION_UI.md`, com a imagem de referência ao lado.
+
+| Arquivo | O que é | Origem | Status |
+| --- | --- | --- | --- |
+| `assets/ui/fontes/Nunito.ttf` | Fonte da interface (variável, pesos 200 a 1000) | Google Fonts, The Nunito Project Authors. Licença SIL OFL 1.1 em `assets/ui/fontes/OFL.txt` | final |
+| `assets/ui/icones3d/tool_*.png`, `currency_*.png`, `hud_*.png` | 12 ícones 3D da HUD (botas, pá, broto, foice, setas, lixeira, moeda, gema, celeiro, banca, missões, amigos), 256 px com transparência | Gerados pelo Codex CLI (geração de imagem da OpenAI) no Mac do Vitor em 2026-12-08, com a imagem de referência como estilo. Mestres de 1024 px fora do repositório | amostra para aprovação |
+| `ui/showcase/fundo_do_quintal.jpg` | Fundo da vitrine de componentes | Captura do próprio jogo no modo foto | final |
