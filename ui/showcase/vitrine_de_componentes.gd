@@ -110,17 +110,8 @@ func _icone(nome_3d: String, antigo: String = "") -> Texture2D:
 	return textura
 
 
-## Ícone de produto da cultura (gerado no estilo da referência); sem ele, cai
-## na foto do modelo 3D do jogo.
-const PRODUTOS := {
-	"milho": "crop_corn", "alface": "crop_lettuce", "rabanete": "crop_radish", "cenoura": "crop_carrot",
-	"tomate": "crop_tomato", "batata": "crop_potato", "morango": "crop_strawberry", "trigo": "crop_wheat",
-	"abobora": "crop_pumpkin", "arroz": "crop_rice",
-}
-
-
 func _foto(id: String) -> Texture2D:
-	var produto := Tokens.icone_3d(String(PRODUTOS.get(id, "")))
+	var produto := Tokens.icone_de_cultura(id)
 	if produto != null:
 		return produto
 	return _fotos.get(id, Estilo.icone("semente"))

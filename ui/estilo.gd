@@ -1,32 +1,32 @@
 class_name Estilo
 extends RefCounted
-## Cores e peças visuais da interface, no estilo "Feirinha": creme, marrom,
-## verde e coral, com cantos bem redondos e um lábio embaixo dos botões.
+## Cores e peças visuais das janelas que ainda não migraram para o design
+## system Modern Organic (`Tokens`, `MaterialDeUI`, `Pecas`). A paleta e a
+## fonte já são as novas; as peças novas nascem em ui/components.
 ## Os ícones saem de assets/ui/icones (ver assets/MANIFESTO.md).
 
-const CREME := Color("fbf6ea")
-const CREME_ESCURO := Color("f0e5cb")
-const PALHA := Color("f6eedb")
-const AREIA := Color("d9c79d")
-const BORDA := Color("efe4c9")
-const MARROM := Color("7a4a2a")
-const MARROM_ESCURO := Color("4a2e1a")
-const CINZA := Color("6b604a")
-const VERDE := Color("3f8a24")
-const VERDE_ESCURO := Color("2a5e17")
-const VERDE_CLARO := Color("e5f3d8")
-const VERDE_TEXTO := Color("2f6e1a")
+const CREME := Color("f4e0c1")
+const CREME_ESCURO := Color("e8d1b2")
+const PALHA := Color("eed2b5")
+const AREIA := Color("c9ab82")
+const BORDA := Color("e0c098")
+const MARROM := Color("5c391c")
+const MARROM_ESCURO := Color("492b14")
+const CINZA := Color("6d5036")
+const VERDE := Color("326b32")
+const VERDE_ESCURO := Color("234929")
+const VERDE_CLARO := Color("dbe8c4")
+const VERDE_TEXTO := Color("2c5f2d")
 const GRAMA := Color("bfe3a0")
-const CORAL := Color("e0664c")
-const CORAL_ESCURO := Color("b94a34")
-const SOL := Color("f6c244")
-const SOL_ESCURO := Color("c98f1a")
-const TOLDO_CLARO := Color("fff4e0")
+const CORAL := Color("e83a35")
+const CORAL_ESCURO := Color("a8231f")
+const SOL := Color("f7cb70")
+const SOL_ESCURO := Color("c9952a")
+const TOLDO_CLARO := Color("fff6e7")
 const VEU := Color(0.13, 0.18, 0.09, 0.62)
 
 const CAMINHO_DOS_ICONES := "res://assets/ui/icones/%s.png"
 
-static var _fonte_forte: FontVariation
 static var _icones: Dictionary = {}
 
 
@@ -36,13 +36,9 @@ static func icone(nome: String) -> Texture2D:
 	return _icones[nome]
 
 
-## A fonte padrão engrossada, para títulos e botões.
+## A fonte dos títulos e botões: Nunito em peso 800.
 static func fonte_forte() -> Font:
-	if _fonte_forte == null:
-		_fonte_forte = FontVariation.new()
-		_fonte_forte.base_font = ThemeDB.fallback_font
-		_fonte_forte.variation_embolden = 0.85
-	return _fonte_forte
+	return Tokens.fonte(Tokens.PESO_EXTRA)
 
 
 ## Caixa de cantos redondos. `labio` é a faixa mais escura embaixo, em pixels.
@@ -100,19 +96,44 @@ static func imagem(textura: Texture2D, lado: float) -> TextureRect:
 	return figura
 
 
-## Botão de texto com lábio. `cor` é o fundo e `cor_do_labio` a faixa de baixo.
-static func botao_de_texto(texto: String, cor: Color, cor_do_labio: Color, cor_do_texto: Color) -> Button:
+## Botão de texto. A cor escolhe o material: verde é a ação principal,
+## coral é a ação sem volta e o resto é botão secundário creme.
+static func botao_de_texto(texto: String, cor: Color, _cor_do_labio: Color, cor_do_texto: Color) -> Button:
 	var botao := Button.new()
 	botao.text = texto
 	botao.focus_mode = Control.FOCUS_NONE
 	botao.custom_minimum_size = Vector2(0.0, 46.0)
 	botao.add_theme_font_override("font", fonte_forte())
 	botao.add_theme_font_size_override("font_size", 18)
+	var tipo := "secundario"
+	if cor.is_equal_approx(VERDE) or cor.is_equal_approx(VERDE_ESCURO):
+		tipo = "acao"
+	elif cor.is_equal_approx(CORAL) or cor.is_equal_approx(CORAL_ESCURO):
+		tipo = "perigo"
+	var cor_final := cor_do_texto if tipo == "secundario" or tipo == "ouro" else Tokens.TEXTO_NO_ESCURO
+	if cor.is_equal_approx(SOL):
+		tipo = "ouro"
+		cor_final = Tokens.TEXTO_NO_CLARO
 	for estado: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		botao.add_theme_color_override(estado, cor_do_texto)
-	botao.add_theme_color_override("font_disabled_color", CINZA)
-	botao.add_theme_stylebox_override("normal", com_margem(caixa(cor, 14, 4, cor_do_labio), 20.0, 8.0))
-	botao.add_theme_stylebox_override("hover", com_margem(caixa(cor.lightened(0.06), 14, 4, cor_do_labio), 20.0, 8.0))
-	botao.add_theme_stylebox_override("pressed", com_margem(caixa(cor.darkened(0.08), 14, 2, cor_do_labio), 20.0, 8.0))
-	botao.add_theme_stylebox_override("disabled", com_margem(caixa(Color("e9e1cc"), 14), 20.0, 8.0))
+		botao.add_theme_color_override(estado, cor_final)
+	botao.add_theme_color_override("font_disabled_color", Color("8f8674"))
+	for estado: String in ["normal", "hover", "pressed", "disabled"]:
+		botao.add_theme_stylebox_override(estado, material_de_botao(tipo, estado))
+	Pecas.dar_vida(botao)
 	return botao
+
+
+## O material de um botão de texto, por tipo ("acao", "perigo", "ouro" ou
+## "secundario") e estado.
+static func material_de_botao(tipo: String, estado: String) -> StyleBox:
+	var material: MaterialDeUI
+	match tipo:
+		"acao":
+			material = MaterialDeUI.acao(estado)
+		"perigo":
+			material = MaterialDeUI.perigo(estado if estado != "disabled" else "normal")
+		"ouro":
+			material = MaterialDeUI.preco()
+		_:
+			material = MaterialDeUI.secundario(estado)
+	return material.com_margem(20.0, 6.0)

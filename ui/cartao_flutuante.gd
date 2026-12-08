@@ -84,10 +84,8 @@ static func paragrafo(texto: String, tamanho: int = 17) -> Label:
 
 
 static func botao_principal(texto: String) -> Button:
-	var botao := Estilo.botao_de_texto(texto, Estilo.VERDE_TEXTO, Color("1f4c10"), Color.WHITE)
+	var botao := Estilo.botao_de_texto(texto, Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE)
 	botao.custom_minimum_size.y = 54.0
-	for estado: String in ["normal", "hover", "pressed"]:
-		(botao.get_theme_stylebox(estado) as StyleBoxFlat).set_corner_radius_all(16)
 	return botao
 
 

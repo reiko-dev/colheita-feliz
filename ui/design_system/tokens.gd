@@ -133,3 +133,16 @@ static func icone_3d(nome: String) -> Texture2D:
 		var caminho := CAMINHO_DOS_ICONES_3D % nome
 		_icones[nome] = load(caminho) as Texture2D if ResourceLoader.exists(caminho) else null
 	return _icones[nome]
+
+
+## Ícone de produto de cada cultura (a espiga, a cenoura), no estilo da
+## interface. Cultura sem ícone devolve nulo e quem chama usa a foto do modelo.
+const ICONES_DAS_CULTURAS := {
+	"milho": "crop_corn", "alface": "crop_lettuce", "rabanete": "crop_radish", "cenoura": "crop_carrot",
+	"tomate": "crop_tomato", "batata": "crop_potato", "morango": "crop_strawberry", "trigo": "crop_wheat",
+	"abobora": "crop_pumpkin", "arroz": "crop_rice",
+}
+
+
+static func icone_de_cultura(id: String) -> Texture2D:
+	return icone_3d(String(ICONES_DAS_CULTURAS.get(id, "")))
