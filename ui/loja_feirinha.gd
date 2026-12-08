@@ -680,7 +680,7 @@ func _fio(losango_na_direita: bool) -> Control:
 
 
 func _numero(pai: Control, titulo: String, valor: String, figura: Texture2D = null) -> void:
-	var caixa := Pecas.painel(MaterialDeUI.rebaixo(12.0).com_margem(8.0, 5.0))
+	var caixa := Pecas.painel(MaterialDeUI.chip(14.0).com_margens(8.0, 5.0, 8.0, 7.0))
 	caixa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pai.add_child(caixa)
 	var linha := HBoxContainer.new()

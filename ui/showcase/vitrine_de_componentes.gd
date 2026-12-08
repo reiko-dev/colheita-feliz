@@ -310,7 +310,7 @@ func _pagina_da_hud_completa() -> void:
 # --- Página 3: a Feirinha completa ---
 
 func _numero(titulo: String, valor: String, figura: Texture2D = null) -> PanelContainer:
-	var caixa := Pecas.painel(MaterialDeUI.rebaixo(12.0).com_margem(8.0, 5.0))
+	var caixa := Pecas.painel(MaterialDeUI.chip(14.0).com_margens(8.0, 5.0, 8.0, 7.0))
 	caixa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var linha := _linha(6)
 	linha.alignment = BoxContainer.ALIGNMENT_CENTER

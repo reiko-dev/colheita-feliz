@@ -278,6 +278,14 @@ static func card_escolhido(r: float = Tokens.RAIO_CARD) -> MaterialDeUI:
 	return material
 
 
+## Chip elevado dentro de um card (os números do item na Feirinha): um tom
+## mais claro que o card, com brilho em cima e sombra curta embaixo.
+static func chip(r: float = 14.0) -> MaterialDeUI:
+	var material := _novo(r, [Tokens.CARD_TOPO.lightened(0.45), Tokens.CARD_TOPO.lerp(Tokens.CARD_BASE, 0.6)], [0.0, 1.0])
+	material.brilho = Color(Color.WHITE, 0.75)
+	return material._com_aro_claro(1.5)._com_sombra(3.0, 6.0, 0.3)
+
+
 ## Miolo rebaixado dentro de um card ou painel (palco, trilho, campo).
 static func rebaixo(r: float = 14.0, cor: Color = Color("dcc09a")) -> MaterialDeUI:
 	var material := _novo(r, [cor.darkened(0.05), cor], [0.0, 0.35])
