@@ -184,6 +184,7 @@ func _init() -> void:
 	_raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_raiz)
 	_raiz.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(AjusteDoTeclado.new(self))
 
 	_montar_balao()
 	_montar_recursos()

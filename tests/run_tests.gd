@@ -44,6 +44,7 @@ func _init() -> void:
 	_testar_dados_da_fase_3()
 	_testar_obras()
 	_testar_dados_das_obras()
+	_testar_ajuste_do_teclado()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -2220,3 +2221,13 @@ func _testar_dados_das_obras() -> void:
 	var achados: Dictionary = Regras.jogo()["construcoes"]["achados"]
 	for id: String in achados["materiais"]:
 		_conferir(not fazenda.dados_do_material(id).is_empty(), "achado %s é um material que existe" % id)
+
+
+func _testar_ajuste_do_teclado() -> void:
+	# Sem teclado, nada sobe.
+	_conferir(_perto(AjusteDoTeclado.deslocamento_para(400.0, 720.0, 0.0, 1.0), 0.0), "teclado fechado não sobe a interface")
+	# Campo bem acima do teclado: nada sobe.
+	_conferir(_perto(AjusteDoTeclado.deslocamento_para(200.0, 720.0, 300.0, 1.0), 0.0), "campo visível não sobe a interface")
+	# Teclado de 600 px da janela com escala 0,5 = 300 px da interface: topo em 420.
+	# Campo com base em 500 sobe 500 + folga - 420.
+	_conferir(_perto(AjusteDoTeclado.deslocamento_para(500.0, 720.0, 600.0, 0.5), 80.0 + AjusteDoTeclado.FOLGA), "campo coberto sobe até ficar acima do teclado")
