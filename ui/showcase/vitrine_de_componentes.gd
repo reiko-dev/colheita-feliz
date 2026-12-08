@@ -13,11 +13,21 @@ extends Control
 
 const FUNDO := "res://ui/showcase/fundo_do_quintal.jpg"
 const PAGINAS := 4
+## Opções de encaixe do toldo da Feirinha (`-- --toldo=N`): arte, quanto sobra
+## de cada lado da janela e quanto a barra de babados cai por cima dela.
+const TOLDOS: Array[Dictionary] = [
+	{"arte": "shop_awning_a", "sobra": 12.0, "queda": 10.0},
+	{"arte": "shop_awning_b", "sobra": 0.0, "queda": 14.0},
+	{"arte": "shop_awning_c", "sobra": 20.0, "queda": 24.0},
+]
+## Folga transparente em volta do toldo no arquivo (para a sombra), na largura de 1600.
+const FOLGA_DO_TOLDO := 28.0
 const FERRAMENTAS: Array[Array] = [
 	["tool_walk", "ponteiro", "Andar"], ["tool_soil", "pa", "Terra"], ["tool_plant", "plantar", "Plantar"],
 	["tool_harvest", "foice", "Colher"], ["tool_move", "mover", "Mover"], ["tool_delete", "excluir", "Excluir"],
 ]
 
+var _toldo := 1
 var _pagina := 1
 var _palco: Control
 var _fotos: Dictionary = {}
@@ -27,6 +37,8 @@ func _ready() -> void:
 	for argumento in OS.get_cmdline_user_args():
 		if argumento.begins_with("--pagina="):
 			_pagina = clampi(int(argumento.trim_prefix("--pagina=")), 1, PAGINAS)
+		if argumento.begins_with("--toldo="):
+			_toldo = clampi(int(argumento.trim_prefix("--toldo=")), 1, TOLDOS.size())
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var fundo := TextureRect.new()
 	fundo.texture = load(FUNDO)
@@ -378,11 +390,14 @@ func _pagina_da_feirinha() -> void:
 	veu.color = Tokens.VEU
 	_por(veu, Vector2.ZERO, size)
 
+	var encaixe: Dictionary = TOLDOS[_toldo - 1]
+	var queda := float(encaixe["queda"])
 	var largura := 1084.0
-	var altura := 542.0
+	var altura := 520.0 + queda
 	var x := (size.x - largura) * 0.5
-	var y := 160.0
-	var painel := Pecas.painel(MaterialDeUI.painel().com_margens(14.0, 18.0, 12.0, 14.0))
+	var y := 166.0
+	# A janela sobe por trás do toldo; a margem de cima cresce com a queda dele.
+	var painel := Pecas.painel(MaterialDeUI.painel().com_margens(14.0, 12.0 + queda, 12.0, 14.0))
 	_por(painel, Vector2(x, y), Vector2(largura, altura))
 	var colunas := _linha(10)
 	painel.add_child(colunas)
@@ -439,7 +454,7 @@ func _pagina_da_feirinha() -> void:
 		["tomate", "Tomate", "60", ""], ["batata", "Batata", "96", ""], ["morango", "Morango", "152", "Nível 7"], ["trigo", "Trigo", "222", "Nível 9"],
 	]
 	for item: Array in itens:
-		var card := CardDeItem.new(_foto(String(item[0])), String(item[1]), String(item[2]), moeda, String(item[3]), Vector2(113.0, 192.0))
+		var card := CardDeItem.new(_foto(String(item[0])), String(item[1]), String(item[2]), moeda, String(item[3]), Vector2(113.0, 184.0))
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.escolhido = String(item[0]) == "milho"
 		grade.add_child(card)
@@ -548,18 +563,24 @@ func _pagina_da_feirinha() -> void:
 	painel.position.x = x
 	painel.size.x = largura
 
-	# Toldo listrado por cima do alto da janela.
-	var toldo := _arte("shop_awning")
-	var base_do_toldo := y + 4.0
+	# Toldo listrado: cai por cima do alto da janela, que sobe por trás dele.
+	var toldo := _arte(String(encaixe["arte"]))
+	if toldo == null:
+		toldo = _arte("shop_awning_a")
+	var pe_do_toldo := y + queda
+	var altura_do_toldo := 70.0
 	if toldo != null:
-		var largura_do_toldo := largura + 30.0
-		var altura_do_toldo := largura_do_toldo * float(toldo.get_height()) / float(toldo.get_width())
-		var figura_do_toldo := _figura_solta(toldo, Vector2(x - 15.0, base_do_toldo + 20.0 - altura_do_toldo), Vector2(largura_do_toldo, altura_do_toldo))
+		var largura_do_toldo := largura + float(encaixe["sobra"]) * 2.0
+		var escala := largura_do_toldo / 1600.0
+		var borda := FOLGA_DO_TOLDO * escala
+		var tamanho := Vector2(toldo.get_width(), toldo.get_height()) * escala
+		altura_do_toldo = tamanho.y - borda * 2.0
+		var figura_do_toldo := _figura_solta(toldo, Vector2(x - float(encaixe["sobra"]) - borda, pe_do_toldo + borda - tamanho.y), tamanho)
 		figura_do_toldo.stretch_mode = TextureRect.STRETCH_SCALE
 
 	# Placa do título com folhas: um maço de cada lado e uma folha junto ao nome.
 	var largura_da_placa := 352.0
-	var centro := Vector2(size.x * 0.5, base_do_toldo - 44.0)
+	var centro := Vector2(size.x * 0.5, pe_do_toldo - altura_do_toldo * 0.5 - 8.0)
 	var maco := _arte("leaf_cluster")
 	if maco != null:
 		_figura_solta(maco, centro + Vector2(-largura_da_placa * 0.5 - 40.0, -32.0), Vector2(64.0, 64.0))
@@ -571,7 +592,7 @@ func _pagina_da_feirinha() -> void:
 		_figura_solta(folha, centro + Vector2(-140.0, -17.0), Vector2(34.0, 34.0))
 		_figura_solta(folha, centro + Vector2(106.0, -17.0), Vector2(34.0, 34.0), true)
 	var fechar := BotaoFechar.new(48.0)
-	_por(fechar, Vector2(x + largura - 44.0, y - 68.0))
+	_por(fechar, Vector2(x + largura - 58.0, centro.y - 24.0))
 
 
 # --- Página 4: componentes e estados ---

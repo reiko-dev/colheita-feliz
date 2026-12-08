@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://w354gs4mbd4d"
-path="res://.godot/imported/shop_awning.png-ffda9c93b0f632a54b92ac838b87a466.ctex"
+uid="uid://bpqko8ggsnwnw"
+path="res://.godot/imported/shop_awning_c.png-22705e536406939bef97fbbccc63ca79.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/feirinha/shop_awning.png"
-dest_files=["res://.godot/imported/shop_awning.png-ffda9c93b0f632a54b92ac838b87a466.ctex"]
+source_file="res://assets/ui/feirinha/shop_awning_c.png"
+dest_files=["res://.godot/imported/shop_awning_c.png-22705e536406939bef97fbbccc63ca79.ctex"]
 
 [params]
 
