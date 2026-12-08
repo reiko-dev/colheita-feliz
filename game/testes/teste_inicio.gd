@@ -214,6 +214,9 @@ var _objeto_a_guardar := SEM_CASA
 var _terrenos_do_cenario := "?"
 ## O arrasto de semente em curso já plantou em algum tile.
 var _plantou_no_arrasto := false
+## Opções de interface no mesmo arquivo do som (user://opcoes.cfg).
+const SECAO_DA_INTERFACE := "interface"
+const CHAVE_DAS_DICAS_DE_ACAO := "dicas_de_acao"
 var _material_do_chao: ShaderMaterial
 # id do terreno à venda -> Node3D com a placa e o contorno.
 var _placas: Dictionary = {}
@@ -1915,6 +1918,8 @@ func _pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA) -> bool:
 		# A semente sai da escolha feita na hora do toque, mesmo que o jogador
 		# troque de semente antes de o personagem chegar.
 		ordem["cultura"] = _cultura_escolhida
+		# Primeiro plantio com a semente escolhida: o seletor sai da frente.
+		_hud.recolher_seletor_de_sementes()
 	if tipo == ACAO_MOVER:
 		ordem["destino"] = destino
 		ordem["marcador_do_destino"] = _criar_marcador(destino)
@@ -2419,6 +2424,8 @@ func _escolher_ferramenta(ferramenta: Ferramenta) -> void:
 			if _sementes_livres(id) > 0:
 				_escolher_semente(id)
 				break
+	if ferramenta == Ferramenta.PLANTAR:
+		_hud.abrir_seletor_de_sementes()
 	_origem_do_movimento = SEM_CASA
 	# A grade aparece quando a escolha é de casa: colocar e mover.
 	_animar_grade(1.0 if ferramenta == Ferramenta.TERRA or ferramenta == Ferramenta.MOVER else 0.0)
@@ -3313,7 +3320,9 @@ func _abrir_opcoes() -> void:
 	_hud.loja.fechar()
 	_hud.deposito.fechar()
 	_hud.missoes.fechar()
-	_hud.opcoes.mostrar(_som.opcoes, not Tutorial.encerrado(_dicas))
+	var opcoes := _som.opcoes.duplicate()
+	opcoes[CHAVE_DAS_DICAS_DE_ACAO] = _hud.dicas_de_acao_ligadas()
+	_hud.opcoes.mostrar(opcoes, not Tutorial.encerrado(_dicas))
 	_hud.opcoes.abrir()
 	_conferir_testador()
 
@@ -3349,7 +3358,23 @@ func _ao_pedir_verba_de_teste(pacote: String) -> void:
 
 
 func _ao_mudar_opcao(chave: String, valor: Variant) -> void:
+	if chave == CHAVE_DAS_DICAS_DE_ACAO:
+		_hud.definir_dicas_de_acao(bool(valor))
+		var arquivo := ConfigFile.new()
+		arquivo.load(_caminho_das_opcoes)
+		arquivo.set_value(SECAO_DA_INTERFACE, CHAVE_DAS_DICAS_DE_ACAO, bool(valor))
+		arquivo.save(_caminho_das_opcoes)
+		return
 	_som.definir(chave, valor)
+
+
+## Lê do aparelho se as dicas de ação (snackbar da ferramenta) estão ligadas.
+func _carregar_opcoes_da_interface() -> void:
+	var arquivo := ConfigFile.new()
+	var ligadas := true
+	if arquivo.load(_caminho_das_opcoes) == OK:
+		ligadas = bool(arquivo.get_value(SECAO_DA_INTERFACE, CHAVE_DAS_DICAS_DE_ACAO, true))
+	_hud.definir_dicas_de_acao(ligadas)
 
 
 ## Cada batida da enxada: o som e um pouco de terra espirrando na casa.
@@ -3984,6 +4009,7 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud = FarmHud.new()
 	_hud.name = "Hud"
 	add_child(_hud)
+	_carregar_opcoes_da_interface()
 	_hud.pediu_ferramenta.connect(_ao_pedir_ferramenta)
 	_hud.pediu_semente.connect(_escolher_semente)
 	_hud.pediu_largar_semente.connect(_escolher_ferramenta.bind(Ferramenta.NENHUMA))
