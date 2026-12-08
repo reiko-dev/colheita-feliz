@@ -46,12 +46,23 @@ Settings → Environments → (ambiente) → Variables / Secrets.
 
 A chave secreta do Supabase nunca vai para `dev`/`producao` nem para o jogo: `configurar_build.py` para o build se a chave pública parecer secreta.
 
+## Versão e build
+
+Toda release (Web de dev ou de produção, e todo APK) sai com versão e build novos, sem passo manual (pedido do Vitor, 08/12/2026):
+
+- **Build** = número de commits até o commit publicado (`git rev-list --count HEAD`). Cresce a cada merge no `main`, é igual no CI e no Mac e vira o `version/code` do Android, que a Play Store exige crescente.
+- **Versão** = `MAJOR.MINOR` de `application/config/version` no `project.godot` (hoje `0.1`) + `.build`, por exemplo `0.1.412`. Para subir `MAJOR` ou `MINOR`, troque só esse campo.
+- `tools/configurar_build.py` calcula as duas, grava `data/build.json` (vira `/versao.json` na Web) e redesenha a tela de abertura `assets/ui/abertura.png` com `tools/abertura.py` (Pillow, fonte Nunito em `tools/fontes/`). Com `--android` também grava `version/code` e `version/name` no preset Android.
+- O jogo mostra "Versão 0.1.412 · build 412" na tela de abertura e no rodapé das **Opções** (" · prévia" no ambiente `dev`; "local" quando roda pelo editor).
+- O checkout precisa do histórico completo (`fetch-depth: 0`); em clone raso o script para com erro em vez de gerar um número errado.
+- **APK**: `tools/gerar_apk.sh dev debug` (ou `producao release`). Ele configura, exporta e devolve `export_presets.cfg` e a tela de abertura como estavam.
+
 ## Publicar uma versão
 
 1. Tudo no `main` e verde no CI. Baixe o build de dev do `main` (Actions → Publicar Web → artefato `web-dev`) e jogue.
 2. Migrações novas? Rode **Publicar banco** em `producao` com "simular" ligado, confira a lista, e rode de novo com "simular" desligado. O GitHub pede a sua aprovação e faz um backup antes.
-3. Crie a tag: no GitHub, Releases → Draft a new release → tag `v0.2.0` (por exemplo) → Publish. O **Publicar Web** roda, pede a aprovação e publica.
-4. Confira `https://<site>/versao.json`: deve mostrar a versão e o commit novos.
+3. Veja a versão do commit que vai sair: `/versao.json` da prévia (se ela já tem esse commit) ou `python3 tools/configurar_build.py --ambiente dev --sem-abertura` num clone completo, no commit certo. Crie a tag com ela: no GitHub, Releases → Draft a new release → tag `v0.1.412` (por exemplo) → Publish. O **Publicar Web** roda, pede a aprovação e publica. Tag que não bate com a versão do commit faz o build parar, com a tag certa na mensagem.
+4. Confira `https://<site>/versao.json`: deve mostrar a versão, o build e o commit novos. Abra o jogo e veja a mesma versão na tela de abertura e nas Opções.
 
 Ordem importa: banco antes do cliente. As migrações precisam aceitar o cliente antigo enquanto ele ainda está aberto nos navegadores.
 

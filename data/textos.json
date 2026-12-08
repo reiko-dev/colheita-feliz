@@ -750,6 +750,11 @@
 		"teste_recusado": "Esta conta não está liberada para testes.",
 		"teste_sem_conexao": "Sem conexão. Tente de novo em instantes."
 	},
+	"versao": {
+		"build": "Versão %s · build %d",
+		"local": "Versão %s · local",
+		"previa": " · prévia"
+	},
 	"obra": {
 		"placa": "Obra %d/%d",
 		"titulo": "Obra: %s",

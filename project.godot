@@ -12,9 +12,11 @@ config_version=5
 
 config/name="Colheita Feliz"
 config/description="Fazenda casual 3D para Web e Android."
-config/version="0.1.0"
+config/version="0.1"
 run/main_scene="res://game/testes/teste_inicio.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/bg_color=Color(0.9843137, 0.9647059, 0.91764706, 1)
+boot_splash/image="res://assets/ui/abertura.png"
 
 [autoload]
 

@@ -45,6 +45,7 @@ func _init() -> void:
 	_testar_obras()
 	_testar_dados_das_obras()
 	_testar_ajuste_do_teclado()
+	_testar_versao_do_jogo()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -2231,3 +2232,22 @@ func _testar_ajuste_do_teclado() -> void:
 	# Teclado de 600 px da janela com escala 0,5 = 300 px da interface: topo em 420.
 	# Campo com base em 500 sobe 500 + folga - 420.
 	_conferir(_perto(AjusteDoTeclado.deslocamento_para(500.0, 720.0, 600.0, 0.5), 80.0 + AjusteDoTeclado.FOLGA), "campo coberto sobe até ficar acima do teclado")
+
+
+func _testar_versao_do_jogo() -> void:
+	var caminho := "user://teste_build.json"
+	var arquivo := FileAccess.open(caminho, FileAccess.WRITE)
+	arquivo.store_string(JSON.stringify({"versao": "0.1.412", "build": 412, "commit": "abc", "ambiente": "producao"}))
+	arquivo.close()
+	var lido := VersaoDoJogo.ler(caminho)
+	_conferir(lido["versao"] == "0.1.412" and int(lido["build"]) == 412, "versão e build saem do build.json")
+	_conferir(VersaoDoJogo.texto(lido) == "Versão 0.1.412 · build 412", "texto da versão em produção")
+	lido["ambiente"] = "dev"
+	_conferir(VersaoDoJogo.texto(lido) == "Versão 0.1.412 · build 412 · prévia", "texto da versão na prévia")
+	DirAccess.remove_absolute(caminho)
+	var local := VersaoDoJogo.ler("user://nao_existe.json")
+	_conferir(int(local["build"]) == 0 and local["ambiente"] == "local", "sem build.json o build é local")
+	_conferir(VersaoDoJogo.texto(local) == "Versão %s · local" % ProjectSettings.get_setting("application/config/version"), "texto da versão local")
+	var janela := JanelaOpcoes.new()
+	_conferir(janela.rotulo_da_versao() != null and janela.rotulo_da_versao().text.begins_with("Versão "), "as Opções mostram a versão")
+	janela.free()
