@@ -13,12 +13,10 @@ extends Control
 
 const FUNDO := "res://ui/showcase/fundo_do_quintal.jpg"
 const PAGINAS := 4
-## Opções de encaixe do toldo da Feirinha (`-- --toldo=N`): arte, quanto sobra
-## de cada lado da janela e quanto a barra de babados cai por cima dela.
+## Encaixe do toldo da Feirinha, escolhido pelo Vitor: sobra de cada lado da
+## janela e quanto a barra de babados cai por cima dela.
 const TOLDOS: Array[Dictionary] = [
-	{"arte": "shop_awning_a", "sobra": 12.0, "queda": 10.0},
-	{"arte": "shop_awning_b", "sobra": 0.0, "queda": 14.0},
-	{"arte": "shop_awning_c", "sobra": 20.0, "queda": 24.0},
+	{"arte": "shop_awning", "sobra": 12.0, "queda": 10.0},
 ]
 ## Folga transparente em volta do toldo no arquivo (para a sombra), na largura de 1600.
 const FOLGA_DO_TOLDO := 28.0
@@ -566,7 +564,7 @@ func _pagina_da_feirinha() -> void:
 	# Toldo listrado: cai por cima do alto da janela, que sobe por trás dele.
 	var toldo := _arte(String(encaixe["arte"]))
 	if toldo == null:
-		toldo = _arte("shop_awning_a")
+		toldo = _arte("shop_awning")
 	var pe_do_toldo := y + queda
 	var altura_do_toldo := 70.0
 	if toldo != null:
