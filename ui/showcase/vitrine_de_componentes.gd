@@ -381,7 +381,7 @@ func _pagina_da_feirinha() -> void:
 	var largura := 1084.0
 	var altura := 542.0
 	var x := (size.x - largura) * 0.5
-	var y := 150.0
+	var y := 160.0
 	var painel := Pecas.painel(MaterialDeUI.painel().com_margens(14.0, 18.0, 12.0, 14.0))
 	_por(painel, Vector2(x, y), Vector2(largura, altura))
 	var colunas := _linha(10)
@@ -522,8 +522,12 @@ func _pagina_da_feirinha() -> void:
 	var folga := Control.new()
 	folga.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	quantidade.add_child(folga)
-	for atalho: String in ["×5", "×10", "Máx"]:
-		quantidade.add_child(Pecas.pilula(atalho, false, 38.0))
+	# Os atalhos somam à quantidade que já está escolhida (3 e "+5" dá 8).
+	for atalho: String in ["+5", "+10", "+100", "Máx"]:
+		var soma := Pecas.pilula(atalho, false, 38.0)
+		for estado: String in ["normal", "hover", "pressed"]:
+			soma.add_theme_stylebox_override(estado, MaterialDeUI.pilula(false, estado).com_margem(11.0, 4.0))
+		quantidade.add_child(soma)
 	var comprar := Pecas.botao_de_acao("", false)
 	comprar.custom_minimum_size.y = 58.0
 	var dizeres := _linha(10)
@@ -536,6 +540,13 @@ func _pagina_da_feirinha() -> void:
 	moeda_do_botao.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	dizeres.add_child(moeda_do_botao)
 	coluna.add_child(comprar)
+
+	# A janela pode ter crescido com o conteúdo: mede de novo e centraliza, para
+	# o toldo cobrir a largura inteira dela.
+	largura = maxf(largura, painel.get_combined_minimum_size().x)
+	x = (size.x - largura) * 0.5
+	painel.position.x = x
+	painel.size.x = largura
 
 	# Toldo listrado por cima do alto da janela.
 	var toldo := _arte("shop_awning")
