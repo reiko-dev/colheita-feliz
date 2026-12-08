@@ -3,12 +3,16 @@
 
 O Godot mostra essa imagem enquanto carrega, no navegador e no Android. Ela
 é um PNG fixo dentro do pacote, então a versão tem de estar desenhada nela:
-tools/configurar_build.py chama `desenhar` a cada build. A cor de fundo é a
-mesma de application/boot_splash/bg_color no project.godot, para a imagem
-emendar com as bordas em qualquer proporção de tela.
+tools/configurar_build.py chama `desenhar` a cada build.
+
+A arte é tools/abertura/fundo.png (16:9, escolhida pelo Vitor em 08/12/2026,
+nome provisório "Coleta Feliz"); a versão vai numa etiqueta na grama, embaixo.
+Para trocar a arte, substitua o fundo: a faixa de baixo (~15%) deve ficar
+livre. A cor das bordas (application/boot_splash/bg_color no project.godot)
+é o verde escuro da grama, para telas que não são 16:9.
 
 Precisa do Pillow (pip install pillow). A fonte é a Nunito (SIL OFL 1.1, em
-tools/fontes/, com .gdignore para o Godot não importar).
+tools/fontes/). As pastas têm .gdignore para o Godot não importar.
 
     python3 tools/abertura.py saida.png 0.1.412 412 dev
 
@@ -19,14 +23,11 @@ A imagem do repositório (sem build, para quem roda pelo editor) sai com
 import sys
 from pathlib import Path
 
-LARGURA, ALTURA = 1920, 1080
-FUNDO = (251, 246, 234)          # Estilo.CREME (fbf6ea)
-MARROM_ESCURO = (74, 46, 26)     # Estilo.MARROM_ESCURO
-CINZA = (107, 96, 74)            # Estilo.CINZA
-VERDE = (63, 138, 36)            # Estilo.VERDE
-VERDE_ESCURO = (42, 94, 23)
-SOL = (246, 194, 68)             # Estilo.SOL
-GRAMA = (191, 227, 160)          # Estilo.GRAMA
+PASTA = Path(__file__).resolve().parent
+FUNDO = PASTA / "abertura" / "fundo.png"
+FONTE = PASTA / "fontes" / "Nunito_800ExtraBold.ttf"
+CREME = (251, 246, 234)
+ETIQUETA = (42, 30, 12, 150)
 
 
 def texto_da_versao(versao, build, ambiente):
@@ -39,41 +40,28 @@ def texto_da_versao(versao, build, ambiente):
     return texto
 
 
-FONTES = Path(__file__).resolve().parent / "fontes"
-
-
-def _fonte(arquivo, tamanho):
-    from PIL import ImageFont
-
-    return ImageFont.truetype(str(FONTES / arquivo), tamanho)
-
-
-def _centralizado(desenho, y, texto, fonte, cor):
-    caixa = desenho.textbbox((0, 0), texto, font=fonte)
-    x = (LARGURA - (caixa[2] - caixa[0])) / 2 - caixa[0]
-    desenho.text((x, y), texto, font=fonte, fill=cor)
-
-
 def desenhar(saida, versao, build, ambiente):
     try:
-        from PIL import Image, ImageDraw
+        from PIL import Image, ImageDraw, ImageFont
     except ImportError as erro:
         raise SystemExit("ERRO: a tela de abertura precisa do Pillow (pip install pillow).") from erro
 
-    imagem = Image.new("RGB", (LARGURA, ALTURA), FUNDO)
-    desenho = ImageDraw.Draw(imagem)
-    cx = LARGURA / 2
+    imagem = Image.open(FUNDO).convert("RGBA")
+    largura, altura = imagem.size
+    fonte = ImageFont.truetype(str(FONTE), round(altura * 0.034))
+    texto = texto_da_versao(versao, build, ambiente)
 
-    # Sol nascendo atrás de um morrinho de grama, com um broto no alto.
-    desenho.ellipse((cx - 170, 250, cx + 170, 590), fill=SOL)
-    desenho.ellipse((cx - 440, 440, cx + 440, 760), fill=GRAMA)
-    desenho.rectangle((cx - 450, 560, cx + 450, 770), fill=FUNDO)
-    desenho.line((cx, 450, cx, 370), fill=VERDE_ESCURO, width=14)
-    desenho.ellipse((cx - 100, 335, cx - 4, 390), fill=VERDE)
-    desenho.ellipse((cx + 4, 315, cx + 100, 370), fill=VERDE)
-
-    _centralizado(desenho, 600, "Colheita Feliz", _fonte("Nunito_800ExtraBold.ttf", 132), MARROM_ESCURO)
-    _centralizado(desenho, 790, texto_da_versao(versao, build, ambiente), _fonte("Nunito_700Bold.ttf", 46), CINZA)
+    camada = Image.new("RGBA", imagem.size, (0, 0, 0, 0))
+    desenho = ImageDraw.Draw(camada)
+    caixa = desenho.textbbox((0, 0), texto, font=fonte)
+    w, h = caixa[2] - caixa[0], caixa[3] - caixa[1]
+    folga_x, folga_y = h * 0.9, h * 0.5
+    cx, cy = largura / 2, altura * 0.925
+    desenho.rounded_rectangle(
+        (cx - w / 2 - folga_x, cy - h / 2 - folga_y, cx + w / 2 + folga_x, cy + h / 2 + folga_y),
+        radius=h, fill=ETIQUETA)
+    desenho.text((cx - w / 2 - caixa[0], cy - h / 2 - caixa[1]), texto, font=fonte, fill=CREME)
+    imagem = Image.alpha_composite(imagem, camada).convert("RGB")
 
     saida = Path(saida)
     saida.parent.mkdir(parents=True, exist_ok=True)

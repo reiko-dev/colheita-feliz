@@ -52,7 +52,7 @@ Toda release (Web de dev ou de produção, e todo APK) sai com versão e build n
 
 - **Build** = número de commits até o commit publicado (`git rev-list --count HEAD`). Cresce a cada merge no `main`, é igual no CI e no Mac e vira o `version/code` do Android, que a Play Store exige crescente.
 - **Versão** = `MAJOR.MINOR` de `application/config/version` no `project.godot` (hoje `0.1`) + `.build`, por exemplo `0.1.412`. Para subir `MAJOR` ou `MINOR`, troque só esse campo.
-- `tools/configurar_build.py` calcula as duas, grava `data/build.json` (vira `/versao.json` na Web) e redesenha a tela de abertura `assets/ui/abertura.png` com `tools/abertura.py` (Pillow, fonte Nunito em `tools/fontes/`). Com `--android` também grava `version/code` e `version/name` no preset Android.
+- `tools/configurar_build.py` calcula as duas, grava `data/build.json` (vira `/versao.json` na Web) e redesenha a tela de abertura `assets/ui/abertura.png` com `tools/abertura.py`: a arte `tools/abertura/fundo.png` com a versão numa etiqueta embaixo (Pillow, fonte Nunito em `tools/fontes/`). Com `--android` também grava `version/code` e `version/name` no preset Android.
 - O jogo mostra "Versão 0.1.412 · build 412" na tela de abertura e no rodapé das **Opções** (" · prévia" no ambiente `dev`; "local" quando roda pelo editor).
 - O checkout precisa do histórico completo (`fetch-depth: 0`); em clone raso o script para com erro em vez de gerar um número errado.
 - **APK**: `tools/gerar_apk.sh dev debug` (ou `producao release`). Ele configura, exporta e devolve `export_presets.cfg` e a tela de abertura como estavam.
