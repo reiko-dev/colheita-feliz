@@ -60,14 +60,12 @@ const FERRAMENTAS: Array[Array] = [
 	["excluir", "excluir", "ferramentas.excluir"],
 ]
 ## Botões da câmera, em duas colunas: ação que vai no sinal, ícone e chave da dica (data/textos.json).
+## Girar, inclinar e centralizar saíram da grade (Vitor, 2026-12-08): arrastar,
+## dois dedos, teclado e a câmera que segue o fazendeiro já fazem isso. As ações
+## continuam existindo em `pediu_camera`.
 const CAMERA: Array[Array] = [
 	["zoom_mais", "mais", "camera.aproximar"],
 	["zoom_menos", "menos", "camera.afastar"],
-	["girar_esq", "girar_esq", "camera.girar_esquerda"],
-	["girar_dir", "girar_dir", "camera.girar_direita"],
-	["inclinar_cima", "inclinar_cima", "camera.olhar_de_cima"],
-	["inclinar_baixo", "inclinar_baixo", "camera.olhar_de_lado"],
-	["centralizar", "centralizar", "camera.voltar"],
 	["modo", "camera_livre", "camera.modo_livre"],
 	["tela_cheia", "tela_cheia", "camera.tela_cheia"],
 	["foto", "foto", "camera.modo_foto"],
