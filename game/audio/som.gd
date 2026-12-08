@@ -181,6 +181,10 @@ func _tocador_em_laco(fluxo: AudioStream, barramento: String) -> AudioStreamPlay
 	return tocador
 
 
+## Os barramentos vêm de default_bus_layout.tres. Criar barramento com o jogo
+## rodando quebra o som na Web: o Godot monta no Web Audio um laço entre o
+## Master e o primeiro barramento novo, e o navegador cala o laço inteiro.
+## Isto só cobre quem rodar sem o arquivo (não deve acontecer).
 func _criar_barramentos() -> void:
 	for nome: String in [BARRAMENTO_MUSICA, BARRAMENTO_EFEITOS, BARRAMENTO_AMBIENTE]:
 		if AudioServer.get_bus_index(nome) >= 0:
