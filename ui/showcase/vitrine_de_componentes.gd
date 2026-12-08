@@ -308,87 +308,145 @@ func _pagina_da_hud_completa() -> void:
 
 # --- Página 3: a Feirinha completa ---
 
-func _numero(titulo: String, valor: String) -> PanelContainer:
-	var caixa := Pecas.painel(MaterialDeUI.rebaixo(12.0).com_margem(10.0, 5.0))
+func _numero(titulo: String, valor: String, figura: Texture2D = null) -> PanelContainer:
+	var caixa := Pecas.painel(MaterialDeUI.rebaixo(12.0).com_margem(8.0, 5.0))
 	caixa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var coluna := _coluna(-2)
-	caixa.add_child(coluna)
-	coluna.add_child(Pecas.rotulo(titulo, 13, Tokens.TEXTO_FRACO_NO_CLARO, Tokens.PESO_SEMI))
-	coluna.add_child(Pecas.rotulo(valor, 17))
+	var linha := _linha(6)
+	linha.alignment = BoxContainer.ALIGNMENT_CENTER
+	caixa.add_child(linha)
+	if figura != null:
+		linha.add_child(Pecas.imagem(figura, 32.0))
+	var coluna := _coluna(-3)
+	linha.add_child(coluna)
+	coluna.add_child(Pecas.rotulo(titulo, 12, Tokens.TEXTO_FRACO_NO_CLARO, Tokens.PESO_FORTE))
+	coluna.add_child(Pecas.rotulo(valor, 16))
 	return caixa
 
 
+## Arte própria da Feirinha (toldo, tábua, palco, ramos). Sem o arquivo, a
+## peça simplesmente não aparece.
+func _arte(nome: String) -> Texture2D:
+	var caminho := "res://assets/ui/feirinha/%s.png" % nome
+	return load(caminho) as Texture2D if ResourceLoader.exists(caminho) else null
+
+
+func _figura_solta(textura: Texture2D, posicao: Vector2, tamanho: Vector2, espelhada: bool = false) -> TextureRect:
+	var figura := Pecas.imagem(textura, 0.0)
+	figura.flip_h = espelhada
+	_por(figura, posicao, tamanho)
+	return figura
+
+
 func _pagina_da_feirinha() -> void:
-	_por(_recursos(6, 333, 1000, "1.250", "12"), Vector2(28.0, 8.0))
+	_por(_recursos(6, 333, 1000, "1.250", "12"), Vector2(28.0, 6.0))
 	var veu := ColorRect.new()
 	veu.color = Tokens.VEU
 	_por(veu, Vector2.ZERO, size)
 
-	var largura := 1080.0
-	var altura := 584.0
+	var largura := 1048.0
+	var altura := 548.0
 	var x := (size.x - largura) * 0.5
-	var y := 112.0
-	var painel := Pecas.painel(MaterialDeUI.painel().com_margens(24.0, 44.0, 24.0, 24.0))
+	var y := 152.0
+	var painel := Pecas.painel(MaterialDeUI.painel().com_margens(30.0, 34.0, 24.0, 22.0))
 	_por(painel, Vector2(x, y), Vector2(largura, altura))
-	var corpo := _coluna(14)
+	var corpo := _coluna(12)
 	painel.add_child(corpo)
 
 	var abas := _linha(8)
 	corpo.add_child(abas)
 	for nome: String in ["Sementes", "Construções", "Materiais", "Decoração", "Expansões", "Ferramentas"]:
-		abas.add_child(Pecas.pilula(nome, nome == "Sementes"))
+		abas.add_child(Pecas.pilula(nome, nome == "Sementes", 42.0))
 
-	var colunas := _linha(20)
+	var colunas := _linha(16)
 	colunas.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	corpo.add_child(colunas)
 
-	var esquerda := _coluna(12)
+	var esquerda := _coluna(8)
 	esquerda.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	colunas.add_child(esquerda)
 	var filtros := _linha(6)
 	esquerda.add_child(filtros)
 	for nome: String in ["Todas", "Frutas", "Hortaliças", "Grãos"]:
-		filtros.add_child(Pecas.pilula(nome, nome == "Todas", 32.0))
+		filtros.add_child(Pecas.pilula(nome, nome == "Todas", 34.0))
+	# Fio dourado com um raminho no meio, fechando a linha dos filtros.
+	var enfeite := Control.new()
+	enfeite.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	enfeite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	filtros.add_child(enfeite)
+	var ramo := _arte("shop_laurel")
+	enfeite.draw.connect(func() -> void:
+		var meio := enfeite.size * 0.5
+		var cor := Color(Tokens.OURO, 0.75)
+		enfeite.draw_line(Vector2(18.0, meio.y), Vector2(meio.x - 18.0, meio.y), cor, 1.5, true)
+		enfeite.draw_line(Vector2(meio.x + 18.0, meio.y), Vector2(enfeite.size.x - 18.0, meio.y), cor, 1.5, true)
+		if ramo != null:
+			enfeite.draw_texture_rect(ramo, Rect2(meio - Vector2(13.0, 13.0), Vector2(26.0, 26.0)), false)
+		else:
+			enfeite.draw_circle(meio, 3.0, cor, true, -1.0, true))
 	var rolagem := ScrollContainer.new()
 	rolagem.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	esquerda.add_child(rolagem)
 	var margem := MarginContainer.new()
 	for lado: String in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		margem.add_theme_constant_override(lado, 6)
+		margem.add_theme_constant_override(lado, 8)
 	rolagem.add_child(margem)
 	var grade := GridContainer.new()
 	grade.columns = 4
-	grade.add_theme_constant_override("h_separation", 12)
-	grade.add_theme_constant_override("v_separation", 12)
+	grade.add_theme_constant_override("h_separation", 10)
+	grade.add_theme_constant_override("v_separation", 10)
 	margem.add_child(grade)
 	var moeda := _icone("currency_gold", "moeda")
+	var tabua := _arte("shop_board")
 	var itens: Array[Array] = [
 		["milho", "Milho", "5", ""], ["alface", "Alface", "9", ""], ["rabanete", "Rabanete", "18", ""], ["cenoura", "Cenoura", "36", ""],
 		["tomate", "Tomate", "60", ""], ["batata", "Batata", "96", ""], ["morango", "Morango", "152", "Nível 7"], ["trigo", "Trigo", "222", "Nível 9"],
 	]
 	for item: Array in itens:
-		var card := CardDeItem.new(_foto(String(item[0])), String(item[1]), String(item[2]), moeda, String(item[3]), Vector2(150.0, 180.0))
+		var card := CardDeItem.new(_foto(String(item[0])), String(item[1]), String(item[2]), moeda, String(item[3]), Vector2(144.0, 178.0))
+		card.definir_base(tabua)
 		card.escolhido = String(item[0]) == "cenoura"
 		grade.add_child(card)
 
 	# Detalhe do item escolhido.
-	var detalhe := Pecas.painel(MaterialDeUI.card().com_margem(16.0, 16.0))
-	detalhe.custom_minimum_size.x = 332.0
+	var detalhe := Pecas.painel(MaterialDeUI.card().com_margem(14.0, 14.0))
+	detalhe.custom_minimum_size.x = 372.0
 	colunas.add_child(detalhe)
-	var coluna := _coluna(8)
+	var coluna := _coluna(7)
 	detalhe.add_child(coluna)
-	var palco := Pecas.painel(MaterialDeUI.rebaixo(16.0, Color("cfe0a8")))
+	var palco := Control.new()
 	palco.custom_minimum_size.y = 150.0
-	palco.add_child(Pecas.imagem(_foto("cenoura"), 136.0))
 	coluna.add_child(palco)
-	coluna.add_child(Pecas.rotulo("Hortaliças", Tokens.LETRA_LEGENDA, Tokens.TEXTO_FRACO_NO_CLARO, Tokens.PESO_FORTE))
+	var cenario := _arte("shop_stage")
+	if cenario != null:
+		var fundo := Pecas.imagem(cenario, 0.0)
+		fundo.stretch_mode = TextureRect.STRETCH_SCALE
+		palco.add_child(fundo)
+		fundo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	else:
+		var liso := Pecas.painel(MaterialDeUI.rebaixo(16.0, Color("f0dcae")))
+		palco.add_child(liso)
+		liso.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var produto := Pecas.imagem(_foto("cenoura"), 0.0)
+	palco.add_child(produto)
+	produto.anchor_left = 0.3
+	produto.anchor_right = 0.7
+	produto.anchor_top = 0.1
+	produto.anchor_bottom = 0.96
+	var categoria := Pecas.painel(MaterialDeUI.rebaixo(100.0).com_margens(8.0, 2.0, 12.0, 2.0))
+	categoria.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var linha_da_categoria := _linha(5)
+	categoria.add_child(linha_da_categoria)
+	if ramo != null:
+		linha_da_categoria.add_child(Pecas.imagem(ramo, 20.0))
+	linha_da_categoria.add_child(Pecas.rotulo("Hortaliças", Tokens.LETRA_LEGENDA, Tokens.TEXTO_NO_CLARO, Tokens.PESO_FORTE))
+	coluna.add_child(categoria)
 	coluna.add_child(Pecas.rotulo("Cenoura", 26))
 	var numeros := _linha(6)
 	coluna.add_child(numeros)
-	numeros.add_child(_numero("Cresce em", "5 min"))
-	numeros.add_child(_numero("Colhe", "9 por tile"))
-	numeros.add_child(_numero("XP", "+4"))
+	numeros.add_child(_numero("Cresce em", "5 min", _arte("stat_sprout")))
+	numeros.add_child(_numero("Colhe", "9 por tile", _arte("stat_crate")))
+	numeros.add_child(_numero("XP", "+4", _arte("stat_star")))
 	var espaco := Control.new()
 	espaco.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	coluna.add_child(espaco)
@@ -415,10 +473,54 @@ func _pagina_da_feirinha() -> void:
 	comprar.add_theme_constant_override("icon_max_width", 32)
 	coluna.add_child(comprar)
 
+	# Toldo listrado por cima do alto da janela, com as mãos-francesas de madeira.
+	var toldo := _arte("shop_awning")
+	var suporte := _arte("shop_bracket")
+	var base_do_toldo := y + 26.0
+	if suporte != null:
+		_figura_solta(suporte, Vector2(x - 8.0, base_do_toldo - 30.0), Vector2(54.0, 54.0))
+		_figura_solta(suporte, Vector2(x + largura - 46.0, base_do_toldo - 30.0), Vector2(54.0, 54.0), true)
+	if toldo != null:
+		var largura_do_toldo := largura + 44.0
+		var altura_do_toldo := largura_do_toldo * float(toldo.get_height()) / float(toldo.get_width())
+		var figura := _figura_solta(toldo, Vector2(x - 22.0, base_do_toldo + 20.0 - altura_do_toldo), Vector2(largura_do_toldo, altura_do_toldo))
+		figura.stretch_mode = TextureRect.STRETCH_SCALE
+	# Ganchinhos dourados que penduram as abas no toldo.
+	var ganchos := Control.new()
+	ganchos.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_por(ganchos, Vector2.ZERO, size)
+	ganchos.draw.connect(func() -> void:
+		for aba: Control in abas.get_children():
+			var caixa := aba.get_global_rect()
+			var afastamento := minf(22.0, caixa.size.x * 0.22)
+			for gx: float in [caixa.position.x + afastamento, caixa.end.x - afastamento]:
+				var topo := Vector2(gx, base_do_toldo - 8.0)
+				var pe := Vector2(gx, caixa.position.y + 2.0)
+				ganchos.draw_line(topo + Vector2(0.8, 0.8), pe + Vector2(0.8, 0.8), Color(Tokens.SOMBRA, 0.35), 3.0, true)
+				ganchos.draw_line(topo, pe, Tokens.OURO, 2.5, true)
+				ganchos.draw_circle(pe, 3.4, Tokens.OURO_SOMBRA, true, -1.0, true)
+				ganchos.draw_circle(pe, 2.6, Tokens.OURO_BRILHO, true, -1.0, true))
+	abas.sort_children.connect(ganchos.queue_redraw)
+	get_tree().process_frame.connect(ganchos.queue_redraw, CONNECT_ONE_SHOT)
+
+	# Placa do título sobre um fundo verde, com um ramo dourado de cada lado.
+	var largura_da_placa := 330.0
+	var centro := Vector2(size.x * 0.5, base_do_toldo - 44.0)
+	var fundo_da_placa := StyleBoxFlat.new()
+	fundo_da_placa.bg_color = Tokens.FLORESTA
+	fundo_da_placa.set_corner_radius_all(40)
+	fundo_da_placa.corner_detail = 12
+	fundo_da_placa.shadow_color = Color(Tokens.SOMBRA, 0.3)
+	fundo_da_placa.shadow_size = 6
+	fundo_da_placa.shadow_offset = Vector2(0.0, 3.0)
+	_por(Pecas.painel(fundo_da_placa), centro - Vector2(largura_da_placa * 0.5 + 58.0, 34.0), Vector2(largura_da_placa + 116.0, 68.0))
+	if ramo != null:
+		_figura_solta(ramo, centro + Vector2(-largura_da_placa * 0.5 - 50.0, -20.0), Vector2(40.0, 40.0), true)
+		_figura_solta(ramo, centro + Vector2(largura_da_placa * 0.5 + 10.0, -20.0), Vector2(40.0, 40.0))
 	var placa := PlacaDeTitulo.new("Feirinha")
-	_por(placa, Vector2((size.x - 330.0) * 0.5, y - Tokens.ALTURA_DA_PLACA * 0.55))
+	_por(placa, centro - Vector2(largura_da_placa * 0.5, Tokens.ALTURA_DA_PLACA * 0.5))
 	var fechar := BotaoFechar.new()
-	_por(fechar, Vector2(x + largura - 34.0, y - 12.0))
+	_por(fechar, Vector2(x + largura - 62.0, y - 44.0))
 
 
 # --- Página 4: componentes e estados ---
