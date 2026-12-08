@@ -274,7 +274,8 @@ func _rodar() -> void:
 	_conferir(fazenda.quantos_guardados("lamparina") == 1 and not fazenda.casa_tem_objeto(Vector2i(1, 0)), "o botão Guardar tira o item do terreno")
 	_cena.call("_escolher_ferramenta", 0)
 
-	# 7. Produção: o galinheiro rende com o tempo e o toque recolhe.
+	# 7. Produção: o galinheiro rende com o tempo e o toque com Colher recolhe.
+	_cena.call("_escolher_ferramenta", 3)
 	_tocar_na_casa(Vector2i(0, 3))
 	_conferir(fazenda.moedas == _servidor.fazenda.moedas, "sem produção pronta, o toque não rende nada")
 	# O relógio do jogo segue o do servidor a cada conferência.
@@ -285,6 +286,11 @@ func _rodar() -> void:
 	_conferir(no_galinheiro.producao_mostrada() == 2, "o selo mostra os 2 ovos prontos")
 	await _foto("08-galinheiro-com-ovos")
 	var antes := fazenda.moedas
+	# Com Andar o toque não recolhe: recolher é colheita e pede Colher.
+	_cena.call("_escolher_ferramenta", 0)
+	_tocar_na_casa(Vector2i(0, 3))
+	_conferir(fazenda.moedas == antes and no_galinheiro.producao_mostrada() == 2, "com Andar, tocar no galinheiro não recolhe os ovos")
+	_cena.call("_escolher_ferramenta", 3)
 	_tocar_na_casa(Vector2i(0, 3))
 	_conferir(fazenda.moedas == antes + 2 * int((fazenda.dados_do_objeto("galinheiro")["producao"] as Dictionary)["moedas"]), "recolher os ovos rende as moedas")
 	_conferir(await _tudo_enviado(), "mover, guardar e recolher chegam ao servidor")

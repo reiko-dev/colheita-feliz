@@ -1634,18 +1634,12 @@ func _ao_tocar(ponto_da_tela: Vector2) -> void:
 			_ao_tocar_sem_ferramenta(ponto_da_tela)
 
 
-## Sem ferramenta, o toque faz o que a casa pede: plantar na terra vazia,
-## colher o que está plantado ou, na grama, andar até lá.
+## Com Andar (sem ferramenta), o toque só leva o fazendeiro até lá: na grama,
+## na terra ou na plantação. Preparar, plantar e colher pedem a ferramenta da
+## ação escolhida na barra (pedido do Vitor, 2026-12-07).
 func _ao_tocar_sem_ferramenta(ponto_da_tela: Vector2) -> void:
-	var estado := _fazenda.estado_da_casa(_casa_em_foco) if _tem_foco else Farm.Estado.LIVRE
-	match estado:
-		Farm.Estado.TERRA:
-			_pedir(ACAO_PLANTAR, _casa_em_foco)
-		Farm.Estado.PLANTADO:
-			_pedir(ACAO_COLHER, _casa_em_foco)
-		_:
-			if not _ocupado():
-				_andar_ate(_ponto_no_chao(ponto_da_tela))
+	if not _ocupado():
+		_andar_ate(_ponto_no_chao(ponto_da_tela))
 
 
 func _ao_tocar_para_mover() -> void:
@@ -3047,12 +3041,16 @@ func _atualizar_dica() -> void:
 			var vazia := _primeira_casa(Farm.Estado.TERRA)
 			if vazia == SEM_CASA or _ocupado():
 				_hud.esconder_dica()
+			elif _ferramenta != Ferramenta.PLANTAR:
+				_hud.mostrar_dica(Textos.t("dicas.escolha_plantar"), _hud.ponto_do_botao("plantar"))
 			else:
 				_hud.mostrar_dica(Textos.t("dicas.toque_para_plantar"), _camera.unproject_position(_centro_da_casa(vazia) + Vector3.UP * 0.4))
 		"colheu":
 			var maduras := _maduras_sem_ordem()
 			if maduras.is_empty():
 				_hud.esconder_dica()
+			elif _ferramenta != Ferramenta.COLHER:
+				_hud.mostrar_dica(Textos.t("dicas.escolha_colher"), _hud.ponto_do_botao("colher"))
 			else:
 				var altura := _altura_madura(_dados_da_cultura(_fazenda.cultura_da_casa(maduras[0]))) + 1.25
 				_hud.mostrar_dica(Textos.t("dicas.pronto_para_colher"), _camera.unproject_position(_centro_da_casa(maduras[0]) + Vector3.UP * altura))
@@ -3289,8 +3287,8 @@ func _atualizar_fantasma() -> void:
 				preenchimento = 0.34
 				mostrar = tem_tile
 			_:
-				# Sem ferramenta, só destaca casas em que dá para agir.
-				mostrar = tem_tile
+				# Com Andar o toque só leva o fazendeiro: nada a destacar.
+				mostrar = false
 
 	_fantasma.scale = Vector3.ONE
 	if _movendo_deposito and _tem_foco and not _hud.tem_janela_aberta():
@@ -4021,10 +4019,14 @@ func _ao_tocar_no_objeto(canto: Vector2i) -> void:
 				Textos.t("confirmacao.guardar_texto"), Textos.t("confirmacao.guardar_sim"), "deposito", false
 			)
 		_:
+			# A obra abre a janela dela com qualquer ferramenta. Recolher a
+			# produção (ovos, etc.) é colheita: só com a ferramenta Colher.
 			if _fazenda.em_obra(canto):
 				_abrir_obra(canto)
-			elif _fazenda.dados_do_objeto(tipo).has("producao"):
+			elif _fazenda.dados_do_objeto(tipo).has("producao") and _ferramenta == Ferramenta.COLHER:
 				_coletar_producao(canto)
+			elif _fazenda.dados_do_objeto(tipo).has("producao"):
+				_hud.mostrar_aviso(Textos.t("avisos.producao_pede_colher", _nome_do_objeto(tipo)))
 			else:
 				_hud.mostrar_aviso(Textos.t("avisos.objeto_tocado", _nome_do_objeto(tipo)))
 
@@ -4833,11 +4835,13 @@ func _rodar_demonstracao() -> void:
 	while not casas.all(func(casa: Vector2i) -> bool: return _fazenda.esta_madura(casa, _relogio)):
 		await get_tree().process_frame
 	await _esperar(1.2)
+	_escolher_ferramenta(Ferramenta.COLHER)
 	for casa: Vector2i in [casas[0], casas[1]]:
 		await _focar(casa, 0.5)
 		_pedir(ACAO_COLHER, casa)
 	_tem_foco = false
 	await _esperar_ficar_livre()
+	_escolher_ferramenta(Ferramenta.NENHUMA)
 
 	# Vender: abre o depósito e vende tudo de uma vez.
 	await _esperar(1.2)
