@@ -84,6 +84,7 @@ func definir_obra(etapa: int, total: int = 0) -> void:
 		_placa.modulate = Color("fff4e0")
 		_placa.outline_modulate = Color("4a2e1a")
 		_placa.pixel_size = 0.009
+		_placa.layers = CameraRig.CAMADA_DA_INTERFACE
 		add_child(_placa)
 	_placa.visible = true
 	_placa.text = Textos.t("obra.placa", [etapa + 1, maxi(total, etapa + 1)])
@@ -147,6 +148,7 @@ func definir_producao(quantas: int, textura: Texture2D = null) -> void:
 		figura.no_depth_test = true
 		figura.pixel_size = 0.7 / 128.0
 		figura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		figura.layers = CameraRig.CAMADA_DA_INTERFACE
 		_selo.add_child(figura)
 		_rotulo_do_selo = Label3D.new()
 		_rotulo_do_selo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -158,6 +160,7 @@ func definir_producao(quantas: int, textura: Texture2D = null) -> void:
 		_rotulo_do_selo.outline_modulate = Color("4a2e1a")
 		_rotulo_do_selo.pixel_size = 0.009
 		_rotulo_do_selo.position = Vector3(0.0, 0.5, 0.0)
+		_rotulo_do_selo.layers = CameraRig.CAMADA_DA_INTERFACE
 		_selo.add_child(_rotulo_do_selo)
 	_selo.visible = true
 	_rotulo_do_selo.text = str(quantas)

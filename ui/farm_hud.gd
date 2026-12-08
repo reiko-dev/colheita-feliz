@@ -30,6 +30,8 @@ signal pediu_season
 signal pediu_gemas
 signal pediu_opcoes
 signal pediu_conta
+## O modo foto ligou ou desligou (pelo botão, pela tecla ou sozinho).
+signal mudou_modo_foto(ligado: bool)
 ## Modo de edição (objeto na mão ou compra de casa): girar, guardar e sair.
 signal pediu_girar
 signal pediu_guardar
@@ -42,6 +44,10 @@ const COR_ATUAL := Color("f2b544")
 const COR_PENDENTE := Color("e6d5b0")
 ## Distância do aviso até o alto da tela.
 const ALTURA_DO_AVISO := 78.0
+## Quanto tempo o botão de sair do modo foto fica na tela depois de um toque.
+const TEMPO_DA_SAIDA_DA_FOTO := 3.0
+## Quanto tempo a dica do modo foto fica na tela ao entrar.
+const TEMPO_DA_DICA_DA_FOTO := 2.5
 ## Ferramentas da barra: nome que vai no sinal, ícone e chave do rótulo (data/textos.json).
 const FERRAMENTAS: Array[Array] = [
 	["nenhuma", "ponteiro", "ferramentas.andar"],
@@ -62,6 +68,7 @@ const CAMERA: Array[Array] = [
 	["centralizar", "centralizar", "camera.voltar"],
 	["modo", "camera_livre", "camera.modo_livre"],
 	["tela_cheia", "tela_cheia", "camera.tela_cheia"],
+	["foto", "foto", "camera.modo_foto"],
 ]
 
 var loja: LojaFeirinha
@@ -157,6 +164,12 @@ var _texto_do_balao := ""
 var _tempo := 0.0
 var _celebracao: Control
 var _botao_das_opcoes: BotaoDeIcone
+var _modo_foto := false
+var _camada_da_foto: Control
+var _saida_da_foto: Button
+var _dica_da_foto: PanelContainer
+var _tween_da_saida_da_foto: Tween
+var _tween_da_dica_da_foto: Tween
 
 
 func _init() -> void:
@@ -251,6 +264,8 @@ func _init() -> void:
 	_cursor_falso.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cursor_falso.visible = false
 	_raiz.add_child(_cursor_falso)
+
+	_montar_modo_foto()
 
 
 # --- O que a cena manda mostrar ---
@@ -1229,6 +1244,10 @@ func _montar_balao() -> void:
 
 func _process(delta: float) -> void:
 	_tempo += delta
+	# Uma janela que abre sozinha no modo foto (aviso de convidado, sessão
+	# vencida, subida de nível) não pode ficar escondida: a interface volta.
+	if _modo_foto and tem_janela_aberta():
+		sair_do_modo_foto()
 
 
 # --- Recompensas ---
@@ -1372,3 +1391,120 @@ func _montar_celebracao() -> void:
 	_celebracao.visible = false
 	_raiz.add_child(_celebracao)
 	_celebracao.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+# --- Modo foto ---
+
+## O modo foto esconde a interface inteira para tirar fotos da fazenda. A
+## câmera continua: arrastar, girar, zoom e seguir o fazendeiro. Sai pela tecla
+## H, pelo Esc, ou tocando na tela, que mostra por alguns segundos um botão
+## discreto de sair.
+func _montar_modo_foto() -> void:
+	# Fica fora de `_raiz`, que é o que some, e não segura toque nenhum: o
+	# toque passa para a cena, que move a câmera ou chama mostrar_saida_da_foto.
+	_camada_da_foto = Control.new()
+	_camada_da_foto.name = "ModoFoto"
+	_camada_da_foto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_camada_da_foto.visible = false
+	add_child(_camada_da_foto)
+	_camada_da_foto.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	_saida_da_foto = Estilo.botao_de_texto(Textos.t("foto.sair"), Estilo.CREME, Estilo.AREIA, Estilo.MARROM_ESCURO)
+	_saida_da_foto.name = "SairDoModoFoto"
+	# O ícone vai já no tamanho final: o original de 128 px esticaria o botão.
+	var figura := Estilo.icone("fechar").get_image()
+	figura.resize(20, 20, Image.INTERPOLATE_LANCZOS)
+	_saida_da_foto.icon = ImageTexture.create_from_image(figura)
+	_saida_da_foto.add_theme_constant_override("h_separation", 10)
+	_saida_da_foto.pressed.connect(sair_do_modo_foto)
+	_camada_da_foto.add_child(_saida_da_foto)
+	_saida_da_foto.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_saida_da_foto.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+	_esconder_saida_da_foto_agora()
+
+	_dica_da_foto = Estilo.painel(Estilo.com_margem(Estilo.caixa(Color(Estilo.MARROM_ESCURO, 0.78), 18), 16.0, 8.0))
+	_dica_da_foto.name = "DicaDoModoFoto"
+	_dica_da_foto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dica_da_foto.add_child(Estilo.rotulo(Textos.t("foto.dica"), 16, Estilo.CREME, true))
+	_camada_da_foto.add_child(_dica_da_foto)
+	_dica_da_foto.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_dica_da_foto.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 16)
+
+
+## Liga o modo foto. Não liga por cima de uma janela aberta: ela precisa do
+## jogador. Devolve se ligou.
+func entrar_no_modo_foto() -> bool:
+	if _modo_foto:
+		return true
+	if tem_janela_aberta():
+		return false
+	_modo_foto = true
+	esconder_dica()
+	_raiz.visible = false
+	_camada_da_foto.visible = true
+	_esconder_saida_da_foto_agora()
+	# A dica aparece e some sozinha, para não sair nas fotos.
+	if _tween_da_dica_da_foto != null:
+		_tween_da_dica_da_foto.kill()
+	_dica_da_foto.visible = true
+	_dica_da_foto.modulate.a = 1.0
+	_tween_da_dica_da_foto = create_tween()
+	_tween_da_dica_da_foto.tween_interval(TEMPO_DA_DICA_DA_FOTO)
+	_tween_da_dica_da_foto.tween_property(_dica_da_foto, "modulate:a", 0.0, 0.5)
+	_tween_da_dica_da_foto.tween_callback(func() -> void: _dica_da_foto.visible = false)
+	mudou_modo_foto.emit(true)
+	return true
+
+
+func sair_do_modo_foto() -> void:
+	if not _modo_foto:
+		return
+	_modo_foto = false
+	if _tween_da_dica_da_foto != null:
+		_tween_da_dica_da_foto.kill()
+	_esconder_saida_da_foto_agora()
+	_camada_da_foto.visible = false
+	_raiz.visible = true
+	mudou_modo_foto.emit(false)
+
+
+func alternar_modo_foto() -> void:
+	if _modo_foto:
+		sair_do_modo_foto()
+	else:
+		entrar_no_modo_foto()
+
+
+func em_modo_foto() -> bool:
+	return _modo_foto
+
+
+## Um toque na tela no modo foto: mostra o botão de sair por alguns segundos.
+func mostrar_saida_da_foto() -> void:
+	if not _modo_foto:
+		return
+	if _tween_da_saida_da_foto != null:
+		_tween_da_saida_da_foto.kill()
+	_saida_da_foto.visible = true
+	_saida_da_foto.mouse_filter = Control.MOUSE_FILTER_STOP
+	_saida_da_foto.modulate.a = 1.0
+	_tween_da_saida_da_foto = create_tween()
+	_tween_da_saida_da_foto.tween_interval(TEMPO_DA_SAIDA_DA_FOTO)
+	_tween_da_saida_da_foto.tween_property(_saida_da_foto, "modulate:a", 0.0, 0.4)
+	_tween_da_saida_da_foto.tween_callback(_esconder_saida_da_foto_agora)
+
+
+func saida_da_foto_visivel() -> bool:
+	return _modo_foto and _saida_da_foto.visible and _saida_da_foto.modulate.a > 0.0
+
+
+## O botão de sair do modo foto, para os testes.
+func botao_de_sair_da_foto() -> Button:
+	return _saida_da_foto
+
+
+func _esconder_saida_da_foto_agora() -> void:
+	if _tween_da_saida_da_foto != null:
+		_tween_da_saida_da_foto.kill()
+	_saida_da_foto.visible = false
+	_saida_da_foto.mouse_filter = Control.MOUSE_FILTER_IGNORE

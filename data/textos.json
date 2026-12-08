@@ -47,7 +47,12 @@
 		"modo_seguindo": "Câmera seguindo o fazendeiro. Toque para deixar livre",
 		"aviso_livre": "Câmera livre: arraste para passear pela fazenda",
 		"aviso_seguindo": "A câmera agora segue o fazendeiro",
-		"tela_cheia": "Tela cheia"
+		"tela_cheia": "Tela cheia",
+		"modo_foto": "Modo foto: esconde a interface (tecla H)"
+	},
+	"foto": {
+		"sair": "Sair do modo foto",
+		"dica": "Modo foto: toque na tela ou aperte H para voltar"
 	},
 	"hud": {
 		"nivel": "Nível",
