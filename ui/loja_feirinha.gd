@@ -15,8 +15,8 @@ extends Control
 ##   nulo), numeros ([[título, valor], ...]), botao ({"texto", "ativo"}) e,
 ##   se houver, segundo_botao ({"texto"}), modelo (caminho do GLB) e altura.
 ##
-## O palco mostra o item em 3D (Vitrine3D): a semente cresce pelas fases em
-## loop, e o que tem modelo gira devagar. Sem modelo, fica a foto.
+## Semente aparece no palco como a imagem do produto. Construção ou decoração
+## com modelo aparece em 3D (Vitrine3D), girando devagar. Sem modelo, fica a foto.
 
 signal pediu_compra(cultura: String, quantidade: int)
 ## Compra de um item que não é semente (construção, decoração, expansão, ferramenta).
@@ -80,8 +80,6 @@ var _linha_das_paginas: HBoxContainer
 var _detalhe: VBoxContainer
 ## Um palco 3D só, que passa de painel em painel quando o detalhe é refeito.
 var _vitrine: Vitrine3D
-## Rótulos das fases sob a planta; o da fase que está na tela fica aceso.
-var _rotulos_das_fases: Array[PanelContainer] = []
 
 
 func _init() -> void:
@@ -175,7 +173,6 @@ func _init() -> void:
 	_vitrine.name = "Vitrine3D"
 	_vitrine.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_vitrine.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_vitrine.fase_mudou.connect(_acender_fase)
 
 	# O toldo cai por cima do alto da janela e passa um pouco de cada lado.
 	if toldo != null:
@@ -822,7 +819,6 @@ func _montar_detalhe() -> void:
 	# O palco 3D sai antes de o painel ser desfeito; volta se o item tiver modelo.
 	if _vitrine.get_parent() != null:
 		_vitrine.get_parent().remove_child(_vitrine)
-	_rotulos_das_fases.clear()
 	_esvaziar(_detalhe)
 	if _aba != "Sementes":
 		_montar_detalhe_generico()
@@ -836,36 +832,10 @@ func _montar_detalhe() -> void:
 	var id := String(item["id"])
 	var disponivel: bool = item.get("disponivel", false)
 
+	# Semente no palco é sempre a imagem do produto sobre a tábua da banca
+	# (Vitor, 2026-12-08: sem modelo 3D nem fases na Feirinha).
 	var palco := _palco(184.0, true)
-	var fases: Array = item.get("fases", [])
-	if disponivel and not (Regras.culturas().get(id, {}) as Dictionary).is_empty():
-		_vitrine.mostrar_cultura(id)
-		# Os nomes das fases ficam no pé do palco, sob a planta, e acendem
-		# conforme ela cresce.
-		var sobre := VBoxContainer.new()
-		sobre.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sobre.add_theme_constant_override("separation", 2)
-		palco.add_child(sobre)
-		sobre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		sobre.add_child(_vitrine)
-		var linha_das_fases := HBoxContainer.new()
-		linha_das_fases.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		linha_das_fases.alignment = BoxContainer.ALIGNMENT_CENTER
-		linha_das_fases.add_theme_constant_override("separation", 6)
-		sobre.add_child(linha_das_fases)
-		for i in fases.size():
-			var pilula := Pecas.painel(_material_da_fase(false))
-			pilula.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			pilula.add_child(Pecas.rotulo(String(fases[i]), 13))
-			linha_das_fases.add_child(pilula)
-			_rotulos_das_fases.append(pilula)
-		var rodape := Control.new()
-		rodape.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		rodape.custom_minimum_size.y = 8.0
-		sobre.add_child(rodape)
-		_acender_fase(_vitrine.fase())
-	else:
-		_foto_no_palco(palco, _foto_da_semente(id))
+	_foto_no_palco(palco, _foto_da_semente(id))
 
 	_categoria_e_nome(String(item.get("categoria", "")), String(item.get("nome", id)))
 
@@ -950,24 +920,6 @@ func _atalho(texto: String, margem: float, apagado: bool) -> Button:
 	if apagado:
 		botao.modulate = Color(1.0, 1.0, 1.0, 0.55)
 	return botao
-
-
-func _material_da_fase(acesa: bool) -> StyleBox:
-	if acesa:
-		return MaterialDeUI.dica().com_margem(10.0, 1.0)
-	return MaterialDeUI.card(Tokens.CAPSULA).com_margem(10.0, 1.0)
-
-
-## Acende o rótulo da fase que a planta está mostrando.
-func _acender_fase(indice: int) -> void:
-	for i in _rotulos_das_fases.size():
-		var pilula := _rotulos_das_fases[i]
-		if not is_instance_valid(pilula):
-			continue
-		var acesa := i == indice
-		pilula.add_theme_stylebox_override("panel", _material_da_fase(acesa))
-		var rotulo := pilula.get_child(0) as Label
-		rotulo.add_theme_color_override("font_color", Tokens.TEXTO_NO_ESCURO if acesa else Tokens.TEXTO_NO_CLARO)
 
 
 # --- Apoio ---

@@ -1,8 +1,8 @@
 class_name CardDeItem
 extends Button
 ## Card de item da loja: ícone 3D, nome e cápsula de preço. Todos do mesmo
-## tamanho; o escolhido ganha aro verde sem mudar de altura, e o trancado fica
-## dessaturado e diz o motivo.
+## tamanho; o escolhido ganha aro verde sem mudar de altura, e o trancado ganha
+## um cadeado sobre o ícone e diz o motivo, sem passar da largura do card.
 
 var escolhido := false:
 	set(valor):
@@ -46,18 +46,38 @@ func _init(icone: Texture2D = null, nome: String = "", valor: String = "", moeda
 		rotulo.clip_text = true
 	coluna.add_child(rotulo)
 	if motivo_da_tranca != "":
-		# Indisponível: ícone dessaturado e o motivo por escrito, com contraste.
-		_figura.modulate = Color(0.74, 0.71, 0.66, 1.0)
-		var faixa := Pecas.painel(MaterialDeUI.rebaixo(100.0).com_margem(12.0, 3.0))
+		# Indisponível: o ícone fica com a cor cheia e ganha um cadeado dourado
+		# no canto; embaixo, o motivo numa pílula do tamanho da de preço.
+		var selo := Pecas.painel(MaterialDeUI.preco().com_margem(5.0, 5.0))
+		selo.name = "Cadeado"
+		selo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		selo.add_child(Pecas.imagem(Estilo.icone("cadeado"), 22.0 if lado.x >= 150.0 else 18.0))
+		nicho.add_child(selo)
+		selo.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE)
+		selo.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		selo.position.x -= 2.0
+		var faixa := Pecas.painel(MaterialDeUI.rebaixo(100.0).com_margem(8.0, 3.0))
+		faixa.name = "Tranca"
 		faixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		faixa.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		var linha := HBoxContainer.new()
-		linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		linha.add_theme_constant_override("separation", 4)
-		faixa.add_child(linha)
-		linha.add_child(Pecas.imagem(Estilo.icone("cadeado"), 20.0))
-		linha.add_child(Pecas.rotulo(motivo_da_tranca, Tokens.LETRA_CORPO, Tokens.TEXTO_NO_CLARO))
-		coluna.add_child(faixa)
+		faixa.custom_minimum_size.x = lado.x * 0.72
+		faixa.clip_contents = true
+		var motivo := Pecas.rotulo(motivo_da_tranca, Tokens.LETRA_CORPO if lado.x >= 150.0 else 15, Tokens.TEXTO_NO_CLARO)
+		motivo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		motivo.clip_text = true
+		motivo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		motivo.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		motivo.custom_minimum_size.x = 0.0
+		faixa.add_child(motivo)
+		# Uma pílula de preço invisível embaixo dá a mesma altura dos outros
+		# cards, para o nome não descer.
+		var lugar := MarginContainer.new()
+		lugar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lugar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var molde := Pecas.preco("0", moeda, Tokens.LETRA_PRECO if lado.x >= 150.0 else 20)
+		molde.modulate.a = 0.0
+		lugar.add_child(molde)
+		lugar.add_child(faixa)
+		coluna.add_child(lugar)
 	else:
 		var pilula := Pecas.preco(valor, moeda, Tokens.LETRA_PRECO if lado.x >= 150.0 else 20)
 		pilula.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
