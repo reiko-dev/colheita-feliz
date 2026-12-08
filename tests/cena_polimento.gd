@@ -155,8 +155,10 @@ func _primeira_sessao() -> void:
 
 	# Plantar.
 	_conferir(_cena.call("_passo_atual_do_tutorial") == "plantou", "depois da terra, o passo é plantar")
-	_conferir(hud.texto_da_dica() == Textos.t("dicas.toque_para_plantar"), "a dica aponta a terra pronta")
+	_conferir(hud.texto_da_dica() == Textos.t("dicas.escolha_plantar"), "sem Plantar na mão, a dica aponta o botão Plantar")
 	_cena.call("_escolher_ferramenta", 2)
+	await _quadros()
+	_conferir(hud.texto_da_dica() == Textos.t("dicas.toque_para_plantar"), "com Plantar na mão, a dica aponta a terra pronta")
 	for casa in casas:
 		_cena.call("_pedir", "plantar", casa)
 	_conferir(await _ate(func() -> bool: return fazendeiro.animacao_atual() == "plantar"), "plantar usa a animação de plantar")
@@ -170,7 +172,10 @@ func _primeira_sessao() -> void:
 	_cena.call("_escolher_ferramenta", 0)
 	await _quadros()
 	_conferir(_cena.call("_passo_atual_do_tutorial") == "colheu", "depois de plantar, o passo é colher")
-	_conferir(hud.texto_da_dica() == Textos.t("dicas.pronto_para_colher"), "a dica aponta a planta pronta")
+	_conferir(hud.texto_da_dica() == Textos.t("dicas.escolha_colher"), "com Andar, a dica aponta o botão Colher")
+	_cena.call("_escolher_ferramenta", 3)
+	await _quadros()
+	_conferir(hud.texto_da_dica() == Textos.t("dicas.pronto_para_colher"), "com Colher na mão, a dica aponta a planta pronta")
 	_cena.call("_ao_pedir_colher_tudo")
 	await _livre()
 	_conferir(_tocou("colher") >= 2, "colher toca o som")
