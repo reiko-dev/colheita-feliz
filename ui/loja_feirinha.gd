@@ -1,7 +1,8 @@
 class_name LojaFeirinha
 extends Control
-## A loja do jogo, no estilo "Feirinha": toldo listrado, abas, filtros, grade
-## de cards e um painel com as fases da cultura, a quantidade e o Comprar.
+## A loja do jogo, a "Feirinha", no visual Modern Organic: toldo listrado verde
+## e creme, placa com folhas, categorias em botões na lateral, grade de cards
+## com páginas e, à direita, o detalhe do item com palco, quantidade e Comprar.
 ##
 ## Não conhece as regras: recebe os itens e o saldo, e avisa a compra por sinal.
 ## Cada item é um dicionário:
@@ -14,8 +15,8 @@ extends Control
 ##   nulo), numeros ([[título, valor], ...]), botao ({"texto", "ativo"}) e,
 ##   se houver, segundo_botao ({"texto"}), modelo (caminho do GLB) e altura.
 ##
-## O painel da direita mostra o item em 3D (Vitrine3D): a semente cresce pelas
-## fases em loop, e o que tem modelo gira devagar. Sem modelo, fica a foto.
+## O palco mostra o item em 3D (Vitrine3D): a semente cresce pelas fases em
+## loop, e o que tem modelo gira devagar. Sem modelo, fica a foto.
 
 signal pediu_compra(cultura: String, quantidade: int)
 ## Compra de um item que não é semente (construção, decoração, expansão, ferramenta).
@@ -24,13 +25,31 @@ signal pediu_item(aba: String, id: String)
 signal pediu_colocar(id: String)
 signal fechou
 
-const LARGURA := 1140.0
-const ALTURA := 670.0
-const ALTURA_DO_TOLDO := 58.0
-const FAIXAS_DO_TOLDO := 19
+const LARGURA := 1084.0
+## Altura da janela, sem contar o toldo.
+const ALTURA := 530.0
 const COLUNAS := 4
-const QUANTIDADE_MAXIMA := 99
-const ATALHOS_DE_QUANTIDADE: Array[int] = [1, 5, 10]
+const LINHAS := 2
+const QUANTIDADE_MAXIMA := 999
+## Cada atalho SOMA à quantidade que já está escolhida (3 e "+5" dá 8).
+const ATALHOS_DE_QUANTIDADE: Array[int] = [5, 10, 100]
+
+## O toldo é uma arte de 1600 px de pano com uma folga transparente em volta.
+const PANO_DO_TOLDO := 1600.0
+const FOLGA_DO_TOLDO := 28.0
+## Quanto o toldo passa de cada lado da janela e quanto cai por cima dela.
+const SOBRA_DO_TOLDO := 12.0
+const QUEDA_DO_TOLDO := 10.0
+const LARGURA_DA_PLACA := 352.0
+const ARTES := "res://assets/ui/feirinha/%s.png"
+const ICONES_DAS_ABAS := {
+	"Sementes": "tool_plant",
+	"Construções": "cat_buildings",
+	"Materiais": "cat_materials",
+	"Decoração": "cat_decor",
+	"Expansões": "cat_expansions",
+	"Ferramentas": "cat_tools",
+}
 
 var _abas: Array = ["Sementes"]
 var _filtros: Array = ["Todas"]
@@ -48,53 +67,21 @@ var _aba := "Sementes"
 var _filtro := "Todas"
 var _selecionado := ""
 var _quantidade := 1
+## Página da grade em cada aba.
+var _paginas: Dictionary = {}
 
-var _rotulo_moedas: Label
-var _rotulo_gemas: Label
-var _linha_de_abas: HBoxContainer
+var _moldura: Control
+var _painel: PanelContainer
+var _lateral: VBoxContainer
 var _linha_de_filtros: HBoxContainer
 var _grade: GridContainer
-var _rolagem: ScrollContainer
 var _vazio: Label
+var _linha_das_paginas: HBoxContainer
 var _detalhe: VBoxContainer
 ## Um palco 3D só, que passa de painel em painel quando o detalhe é refeito.
 var _vitrine: Vitrine3D
 ## Rótulos das fases sob a planta; o da fase que está na tela fica aceso.
 var _rotulos_das_fases: Array[PanelContainer] = []
-
-
-## Faixas e ondas do toldo. As duas faixas das pontas são da cor de base, que
-## já vem com os cantos redondos do painel.
-class Toldo:
-	extends Control
-
-	func _draw() -> void:
-		var largura := size.x
-		var altura := LojaFeirinha.ALTURA_DO_TOLDO
-		var faixa := largura / float(LojaFeirinha.FAIXAS_DO_TOLDO)
-		var onda := 15.0
-		draw_style_box(_base(), Rect2(0.0, 0.0, largura, altura))
-		for i in LojaFeirinha.FAIXAS_DO_TOLDO:
-			var clara := i % 2 == 1
-			var cor := Estilo.TOLDO_CLARO if clara else Estilo.CORAL
-			var x := faixa * i
-			if clara:
-				draw_rect(Rect2(x, 0.0, faixa, altura), cor)
-			# A onda de baixo de cada faixa.
-			var pontos := PackedVector2Array()
-			for passo in 25:
-				var angulo := PI * passo / 24.0
-				pontos.append(Vector2(x + faixa * 0.5 - cos(angulo) * faixa * 0.5, altura - 0.5 + sin(angulo) * onda))
-			draw_colored_polygon(pontos, cor)
-			# O contorno suavizado tira o serrilhado da curva.
-			draw_polyline(pontos, cor, 1.5, true)
-
-	func _base() -> StyleBoxFlat:
-		var base := StyleBoxFlat.new()
-		base.bg_color = Estilo.CORAL
-		base.corner_radius_top_left = 28
-		base.corner_radius_top_right = 28
-		return base
 
 
 func _init() -> void:
@@ -104,85 +91,84 @@ func _init() -> void:
 	# O véu fecha a loja quando o toque cai fora dela.
 	var veu := ColorRect.new()
 	veu.name = "Veu"
-	veu.color = Estilo.VEU
+	veu.color = Tokens.VEU
 	veu.mouse_filter = Control.MOUSE_FILTER_STOP
 	veu.gui_input.connect(_ao_tocar_no_veu)
 	add_child(veu)
 	veu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+	var toldo := _arte("shop_awning")
+	var escala := (LARGURA + SOBRA_DO_TOLDO * 2.0) / PANO_DO_TOLDO
+	var borda := FOLGA_DO_TOLDO * escala
+	var altura_da_arte := (toldo.get_height() if toldo != null else 216) * escala
+	# O que se vê do toldo, do alto até a barra de baixo.
+	var altura_do_toldo := altura_da_arte - borda * 2.0
+	# A janela sobe por trás do toldo: começa `QUEDA_DO_TOLDO` acima do pé dele.
+	var alto_da_janela := altura_do_toldo - QUEDA_DO_TOLDO
+
+	# Fica um pouco abaixo do meio, para o toldo não cobrir os contadores do alto.
 	var centro := CenterContainer.new()
 	centro.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(centro)
 	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	centro.offset_top = 52.0
+	_moldura = Control.new()
+	_moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_moldura.custom_minimum_size = Vector2(LARGURA, alto_da_janela + ALTURA)
+	centro.add_child(_moldura)
 
-	var painel := Panel.new()
-	painel.name = "Painel"
-	painel.custom_minimum_size = Vector2(LARGURA, ALTURA)
-	painel.add_theme_stylebox_override("panel", Estilo.caixa(Estilo.CREME, 28, 6))
-	centro.add_child(painel)
-
-	var toldo := Toldo.new()
-	toldo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	painel.add_child(toldo)
-	toldo.position = Vector2.ZERO
-	toldo.size = Vector2(LARGURA, ALTURA_DO_TOLDO + 16.0)
-
-	_montar_cabecalho(painel)
-
-	var corpo := VBoxContainer.new()
-	corpo.add_theme_constant_override("separation", 0)
-	painel.add_child(corpo)
-	corpo.position = Vector2(28.0, ALTURA_DO_TOLDO + 30.0)
-	corpo.size = Vector2(LARGURA - 56.0, ALTURA - ALTURA_DO_TOLDO - 30.0 - 30.0)
-
-	_linha_de_abas = HBoxContainer.new()
-	_linha_de_abas.add_theme_constant_override("separation", 6)
-	corpo.add_child(_linha_de_abas)
-	var linha_das_abas := ColorRect.new()
-	linha_das_abas.color = Estilo.VERDE
-	linha_das_abas.custom_minimum_size.y = 4.0
-	corpo.add_child(linha_das_abas)
-
-	var respiro := Control.new()
-	respiro.custom_minimum_size.y = 14.0
-	corpo.add_child(respiro)
+	_painel = Pecas.painel(MaterialDeUI.painel().com_margens(14.0, 12.0 + QUEDA_DO_TOLDO, 12.0, 14.0))
+	_painel.name = "Painel"
+	_painel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_moldura.add_child(_painel)
+	_painel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_painel.offset_top = alto_da_janela
 
 	var colunas := HBoxContainer.new()
-	colunas.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	colunas.add_theme_constant_override("separation", 20)
-	corpo.add_child(colunas)
+	colunas.add_theme_constant_override("separation", 10)
+	_painel.add_child(colunas)
 
-	var esquerda := VBoxContainer.new()
-	esquerda.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	esquerda.add_theme_constant_override("separation", 14)
-	colunas.add_child(esquerda)
+	# Lateral: as categorias, uma embaixo da outra, cada uma com o seu ícone.
+	_lateral = VBoxContainer.new()
+	_lateral.custom_minimum_size.x = 200.0
+	_lateral.add_theme_constant_override("separation", 9)
+	colunas.add_child(_lateral)
+
+	# Meio: filtros, grade de cards e páginas, dentro de um quadro próprio.
+	var quadro := Pecas.painel(MaterialDeUI.card().com_margens(12.0, 12.0, 12.0, 10.0))
+	quadro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	colunas.add_child(quadro)
+	var meio := VBoxContainer.new()
+	meio.add_theme_constant_override("separation", 8)
+	quadro.add_child(meio)
 	_linha_de_filtros = HBoxContainer.new()
 	_linha_de_filtros.add_theme_constant_override("separation", 8)
-	esquerda.add_child(_linha_de_filtros)
-	_rolagem = ScrollContainer.new()
-	_rolagem.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	esquerda.add_child(_rolagem)
+	meio.add_child(_linha_de_filtros)
 	_grade = GridContainer.new()
 	_grade.columns = COLUNAS
-	_grade.add_theme_constant_override("h_separation", 12)
-	_grade.add_theme_constant_override("v_separation", 12)
-	_rolagem.add_child(_grade)
-	_vazio = Estilo.rotulo("", 18, Estilo.CINZA)
+	_grade.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_grade.add_theme_constant_override("h_separation", 8)
+	_grade.add_theme_constant_override("v_separation", 8)
+	meio.add_child(_grade)
+	_vazio = Pecas.rotulo("", 18, Tokens.TEXTO_FRACO_NO_CLARO, Tokens.PESO_SEMI)
 	_vazio.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_vazio.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_vazio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_vazio.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_vazio.visible = false
-	esquerda.add_child(_vazio)
+	meio.add_child(_vazio)
+	_linha_das_paginas = HBoxContainer.new()
+	_linha_das_paginas.alignment = BoxContainer.ALIGNMENT_CENTER
+	_linha_das_paginas.custom_minimum_size.y = 44.0
+	_linha_das_paginas.add_theme_constant_override("separation", 18)
+	meio.add_child(_linha_das_paginas)
 
-	var painel_do_detalhe := Estilo.painel(
-		Estilo.com_margem(Estilo.caixa_com_borda(Color.WHITE, 22, Estilo.BORDA, 3), 16.0, 16.0)
-	)
-	painel_do_detalhe.custom_minimum_size.x = 330.0
+	# Direita: o detalhe do item escolhido.
+	var painel_do_detalhe := Pecas.painel(MaterialDeUI.card().com_margens(13.0, 13.0, 13.0, 14.0))
+	painel_do_detalhe.custom_minimum_size.x = 358.0
 	colunas.add_child(painel_do_detalhe)
 	_detalhe = VBoxContainer.new()
-	_detalhe.add_theme_constant_override("separation", 8)
+	_detalhe.add_theme_constant_override("separation", 7)
 	painel_do_detalhe.add_child(_detalhe)
 
 	_vitrine = Vitrine3D.new()
@@ -190,6 +176,52 @@ func _init() -> void:
 	_vitrine.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_vitrine.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_vitrine.fase_mudou.connect(_acender_fase)
+
+	# O toldo cai por cima do alto da janela e passa um pouco de cada lado.
+	if toldo != null:
+		var pano := Pecas.imagem(toldo, 0.0)
+		pano.stretch_mode = TextureRect.STRETCH_SCALE
+		_moldura.add_child(pano)
+		pano.anchor_right = 1.0
+		pano.offset_left = -SOBRA_DO_TOLDO - borda
+		pano.offset_right = SOBRA_DO_TOLDO + borda
+		pano.offset_top = -borda
+		pano.offset_bottom = altura_da_arte - borda
+
+	# Placa do título com folhas: um maço de cada lado e uma folha junto ao nome.
+	var meio_do_toldo := altura_do_toldo * 0.5 - 8.0
+	var enfeites := Control.new()
+	enfeites.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_moldura.add_child(enfeites)
+	enfeites.anchor_left = 0.5
+	enfeites.anchor_right = 0.5
+	enfeites.offset_top = meio_do_toldo
+	enfeites.offset_bottom = meio_do_toldo
+	var maco := _arte("leaf_cluster")
+	if maco != null:
+		_solta(enfeites, maco, Vector2(-LARGURA_DA_PLACA * 0.5 - 40.0, -32.0), 64.0, false)
+		_solta(enfeites, maco, Vector2(LARGURA_DA_PLACA * 0.5 - 24.0, -32.0), 64.0, true)
+	var placa := PlacaDeTitulo.new(Textos.t("loja.titulo"), false, LARGURA_DA_PLACA)
+	placa.custom_minimum_size.y = 76.0
+	enfeites.add_child(placa)
+	placa.position = Vector2(-LARGURA_DA_PLACA * 0.5, -38.0)
+	placa.size = Vector2(LARGURA_DA_PLACA, 76.0)
+	var folha := _arte("leaf_single")
+	if folha != null:
+		_solta(enfeites, folha, Vector2(-140.0, -17.0), 34.0, false)
+		_solta(enfeites, folha, Vector2(106.0, -17.0), 34.0, true)
+
+	var fechar_botao := BotaoFechar.new(48.0)
+	fechar_botao.name = "Fechar"
+	fechar_botao.tooltip_text = Textos.t("comum.fechar")
+	fechar_botao.pressed.connect(fechar)
+	_moldura.add_child(fechar_botao)
+	fechar_botao.anchor_left = 1.0
+	fechar_botao.anchor_right = 1.0
+	fechar_botao.offset_left = -58.0
+	fechar_botao.offset_right = -10.0
+	fechar_botao.offset_top = meio_do_toldo - 24.0
+	fechar_botao.offset_bottom = meio_do_toldo + 24.0
 
 
 # --- O que a cena manda ---
@@ -244,8 +276,6 @@ func atualizar_saldo(moedas: int, gemas: int = 0, nivel: int = 1) -> void:
 	_moedas = moedas
 	_gemas = gemas
 	_nivel = nivel
-	_rotulo_moedas.text = str(moedas)
-	_rotulo_gemas.text = str(gemas)
 	if mudou_de_nivel:
 		_reconstruir()
 	elif visible:
@@ -254,6 +284,7 @@ func atualizar_saldo(moedas: int, gemas: int = 0, nivel: int = 1) -> void:
 
 func abrir() -> void:
 	_quantidade = 1
+	_mostrar_a_pagina_de(_selecionado if _aba == "Sementes" else String(_selecionados.get(_aba, "")))
 	_reconstruir()
 	visible = true
 
@@ -272,16 +303,23 @@ func aberta() -> bool:
 func selecionar(id: String) -> void:
 	if _aba != "Sementes":
 		_selecionados[_aba] = id
+		_mostrar_a_pagina_de(id)
 		_reconstruir()
 		return
 	_selecionado = id
 	_quantidade = 1
+	_mostrar_a_pagina_de(id)
 	_reconstruir()
 
 
 func definir_quantidade(quantidade: int) -> void:
 	_quantidade = clampi(quantidade, 1, QUANTIDADE_MAXIMA)
 	_montar_detalhe()
+
+
+## Mesmo efeito de tocar num atalho: soma à quantidade que já está escolhida.
+func somar_quantidade(quanto: int) -> void:
+	definir_quantidade(_quantidade + quanto)
 
 
 ## O máximo de unidades da semente escolhida que as moedas pagam, até o teto
@@ -323,58 +361,19 @@ func confirmar_compra() -> void:
 
 # --- Montagem ---
 
-func _montar_cabecalho(painel: Control) -> void:
-	var linha := HBoxContainer.new()
-	linha.add_theme_constant_override("separation", 10)
-	painel.add_child(linha)
-	linha.position = Vector2(24.0, 8.0)
-	linha.size = Vector2(LARGURA - 48.0, 46.0)
-
-	var titulo := _pilula()
-	linha.add_child(titulo)
-	var linha_do_titulo := HBoxContainer.new()
-	linha_do_titulo.add_theme_constant_override("separation", 10)
-	titulo.add_child(linha_do_titulo)
-	var selo := Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.VERDE, 17), 4.0, 4.0))
-	selo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	selo.add_child(Estilo.imagem(Estilo.icone("plantar"), 26.0))
-	linha_do_titulo.add_child(selo)
-	linha_do_titulo.add_child(Estilo.rotulo(Textos.t("loja.titulo"), 26, Estilo.MARROM, true))
-
-	var espaco := Control.new()
-	espaco.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	linha.add_child(espaco)
-
-	_rotulo_moedas = _saldo(linha, "moeda", Textos.t("comum.moedinhas"))
-	_rotulo_gemas = _saldo(linha, "gema", Textos.t("comum.gemas"))
-
-	var fechar_botao := BotaoDeIcone.new("fechar", "", 46.0, 24.0)
-	fechar_botao.tooltip_text = Textos.t("comum.fechar")
-	fechar_botao.pressed.connect(fechar)
-	linha.add_child(fechar_botao)
+## Arte própria da Feirinha (toldo, palco, folhas). Sem o arquivo, a peça não
+## aparece.
+func _arte(nome: String) -> Texture2D:
+	var caminho := ARTES % nome
+	return load(caminho) as Texture2D if ResourceLoader.exists(caminho) else null
 
 
-func _pilula() -> PanelContainer:
-	var estilo := Estilo.caixa(Estilo.CREME, 23, 3)
-	estilo.content_margin_left = 8.0
-	estilo.content_margin_right = 20.0
-	estilo.content_margin_top = 4.0
-	estilo.content_margin_bottom = 7.0
-	return Estilo.painel(estilo)
-
-
-func _saldo(pai: Control, nome_do_icone: String, dica: String) -> Label:
-	var caixa := _pilula()
-	caixa.tooltip_text = dica
-	caixa.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pai.add_child(caixa)
-	var linha := HBoxContainer.new()
-	linha.add_theme_constant_override("separation", 8)
-	caixa.add_child(linha)
-	linha.add_child(Estilo.imagem(Estilo.icone(nome_do_icone), 28.0))
-	var rotulo := Estilo.rotulo("0", 20, Estilo.MARROM, true)
-	linha.add_child(rotulo)
-	return rotulo
+func _solta(pai: Control, textura: Texture2D, posicao: Vector2, lado: float, espelhada: bool) -> void:
+	var figura := Pecas.imagem(textura, 0.0)
+	figura.flip_h = espelhada
+	pai.add_child(figura)
+	figura.position = posicao
+	figura.size = Vector2(lado, lado)
 
 
 func _reconstruir() -> void:
@@ -391,330 +390,402 @@ func _esvaziar(no: Node) -> void:
 
 
 func _montar_abas() -> void:
-	_esvaziar(_linha_de_abas)
+	_esvaziar(_lateral)
+	var respiro := Control.new()
+	respiro.custom_minimum_size.y = 6.0
+	_lateral.add_child(respiro)
 	for nome: String in _abas:
-		var ativa := nome == _aba
-		var botao := Button.new()
-		botao.text = nome
+		var figura := Tokens.icone_3d(String(ICONES_DAS_ABAS.get(nome, "hud_market")))
+		if figura == null:
+			figura = _arte(String(ICONES_DAS_ABAS.get(nome, "")))
+		var botao := BotaoDeCategoria.new(figura, nome)
+		botao.name = "Aba_" + nome
 		botao.focus_mode = Control.FOCUS_NONE
-		botao.custom_minimum_size = Vector2(0.0, 42.0)
-		botao.add_theme_font_override("font", Estilo.fonte_forte())
-		botao.add_theme_font_size_override("font_size", 16)
-		var cor_do_texto := Color.WHITE if ativa else Estilo.MARROM
-		for estado: String in ["font_color", "font_hover_color", "font_pressed_color"]:
-			botao.add_theme_color_override(estado, cor_do_texto)
-		var estilo := _estilo_da_aba(Estilo.VERDE if ativa else Estilo.CREME_ESCURO)
-		botao.add_theme_stylebox_override("normal", estilo)
-		botao.add_theme_stylebox_override("pressed", estilo)
-		botao.add_theme_stylebox_override("hover", _estilo_da_aba(Estilo.VERDE if ativa else Estilo.BORDA))
+		botao.selecionado = nome == _aba
 		botao.pressed.connect(_ao_escolher_aba.bind(nome))
-		_linha_de_abas.add_child(botao)
-
-
-func _estilo_da_aba(cor: Color) -> StyleBoxFlat:
-	var estilo := StyleBoxFlat.new()
-	estilo.bg_color = cor
-	estilo.corner_radius_top_left = 14
-	estilo.corner_radius_top_right = 14
-	estilo.content_margin_left = 16.0
-	estilo.content_margin_right = 16.0
-	return estilo
+		_lateral.add_child(botao)
+	var enfeite := Pecas.imagem(_arte("leaf_flourish"), 0.0)
+	enfeite.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	enfeite.custom_minimum_size = Vector2(150.0, 30.0)
+	_lateral.add_child(enfeite)
 
 
 func _montar_filtros() -> void:
 	_esvaziar(_linha_de_filtros)
 	_linha_de_filtros.visible = _aba == "Sementes"
 	for nome: String in _filtros:
-		var ativo := nome == _filtro
-		var botao := Button.new()
-		botao.text = nome
+		var botao := Pecas.pilula(nome, nome == _filtro, 34.0)
 		botao.focus_mode = Control.FOCUS_NONE
-		botao.custom_minimum_size = Vector2(0.0, 34.0)
-		botao.add_theme_font_size_override("font_size", 15)
-		var cor_do_texto := Estilo.TOLDO_CLARO if ativo else Estilo.CINZA
-		for estado: String in ["font_color", "font_hover_color", "font_pressed_color"]:
-			botao.add_theme_color_override(estado, cor_do_texto)
-		var estilo: StyleBoxFlat
-		if ativo:
-			estilo = Estilo.caixa(Estilo.MARROM, 17)
-		else:
-			estilo = Estilo.caixa_com_borda(Color.WHITE, 17, Color("e6dcc4"), 2)
-		Estilo.com_margem(estilo, 16.0, 4.0)
-		for estado: String in ["normal", "hover", "pressed"]:
-			botao.add_theme_stylebox_override(estado, estilo)
 		botao.pressed.connect(_ao_escolher_filtro.bind(nome))
 		_linha_de_filtros.add_child(botao)
+	var ramo := Pecas.imagem(_arte("leaf_sprig"), 34.0)
+	ramo.custom_minimum_size.x = 70.0
+	ramo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	ramo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_linha_de_filtros.add_child(ramo)
+
+
+## Os itens que a grade mostra agora, em todas as páginas.
+func _itens_da_grade() -> Array:
+	if _aba != "Sementes":
+		return _itens_por_aba.get(_aba, [])
+	return _itens.filter(
+		func(item: Dictionary) -> bool: return _filtro == "Todas" or item.get("categoria", "") == _filtro
+	)
+
+
+func _por_pagina() -> int:
+	return COLUNAS * LINHAS
+
+
+func _quantas_paginas() -> int:
+	return maxi(1, ceili(_itens_da_grade().size() / float(_por_pagina())))
+
+
+func _pagina() -> int:
+	return clampi(int(_paginas.get(_aba, 0)), 0, _quantas_paginas() - 1)
+
+
+## Página da grade, a partir de 0. Para os testes.
+func pagina() -> int:
+	return _pagina()
+
+
+func ir_para_a_pagina(numero: int) -> void:
+	_paginas[_aba] = clampi(numero, 0, _quantas_paginas() - 1)
+	_montar_grade()
+
+
+## Leva a grade para a página onde está o item.
+func _mostrar_a_pagina_de(id: String) -> void:
+	var itens := _itens_da_grade()
+	for i in itens.size():
+		if String((itens[i] as Dictionary).get("id", "")) == id:
+			_paginas[_aba] = i / _por_pagina()
+			return
 
 
 func _montar_grade() -> void:
 	_esvaziar(_grade)
+	var itens := _itens_da_grade()
+	_grade.visible = not itens.is_empty()
+	_vazio.visible = itens.is_empty()
 	if _aba != "Sementes":
-		var genericos: Array = _itens_por_aba.get(_aba, [])
-		_rolagem.visible = not genericos.is_empty()
-		_vazio.visible = genericos.is_empty()
 		_vazio.text = Textos.t("loja.aba_vazia")
-		if not genericos.is_empty() and _item_generico().is_empty():
-			_selecionados[_aba] = String(genericos[0].get("id", ""))
-		for item: Dictionary in genericos:
-			_grade.add_child(_criar_card_generico(item))
-		return
-	var visiveis := _itens.filter(
-		func(item: Dictionary) -> bool: return _filtro == "Todas" or item.get("categoria", "") == _filtro
-	)
-	_rolagem.visible = not visiveis.is_empty()
-	_vazio.visible = visiveis.is_empty()
-	_vazio.text = Textos.t("loja.filtro_vazio", _filtro.to_lower())
-	for item: Dictionary in visiveis:
-		_grade.add_child(_criar_card(item))
+		if not itens.is_empty() and _item_generico().is_empty():
+			_selecionados[_aba] = String(itens[0].get("id", ""))
+	else:
+		_vazio.text = Textos.t("loja.filtro_vazio", _filtro.to_lower())
+	var primeira := _pagina() * _por_pagina()
+	for i in range(primeira, mini(primeira + _por_pagina(), itens.size())):
+		var item: Dictionary = itens[i]
+		_grade.add_child(_criar_card(item) if _aba == "Sementes" else _criar_card_generico(item))
+	# Com menos cards que colunas, lugares vazios seguram a largura dos outros.
+	for i in range(_grade.get_child_count(), COLUNAS):
+		var lugar := Control.new()
+		lugar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lugar.custom_minimum_size.x = 113.0
+		lugar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_grade.add_child(lugar)
+	_montar_paginas()
+
+
+func _montar_paginas() -> void:
+	_esvaziar(_linha_das_paginas)
+	var ramo := _arte("leaf_sprig")
+	var ramo_esquerdo := Pecas.imagem(ramo, 44.0)
+	ramo_esquerdo.custom_minimum_size.x = 84.0
+	ramo_esquerdo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	ramo_esquerdo.flip_h = true
+	_linha_das_paginas.add_child(ramo_esquerdo)
+	var quantas := _quantas_paginas()
+	if quantas > 1:
+		var atual := _pagina()
+		var anterior := _seta(false, atual > 0)
+		anterior.name = "PaginaAnterior"
+		anterior.tooltip_text = Textos.t("loja.pagina_anterior")
+		anterior.pressed.connect(func() -> void: ir_para_a_pagina(_pagina() - 1))
+		_linha_das_paginas.add_child(anterior)
+		var numero := Pecas.rotulo(Textos.t("loja.pagina", [atual + 1, quantas]), 20)
+		numero.custom_minimum_size.x = 64.0
+		numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_linha_das_paginas.add_child(numero)
+		var proxima := _seta(true, atual < quantas - 1)
+		proxima.name = "ProximaPagina"
+		proxima.tooltip_text = Textos.t("loja.proxima_pagina")
+		proxima.pressed.connect(func() -> void: ir_para_a_pagina(_pagina() + 1))
+		_linha_das_paginas.add_child(proxima)
+	var ramo_direito := Pecas.imagem(ramo, 44.0)
+	ramo_direito.custom_minimum_size.x = 84.0
+	ramo_direito.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_linha_das_paginas.add_child(ramo_direito)
+
+
+## Botão redondo de virar página, com a seta desenhada.
+func _seta(para_a_direita: bool, ativa: bool) -> Button:
+	var botao := Button.new()
+	botao.focus_mode = Control.FOCUS_NONE
+	botao.disabled = not ativa
+	botao.custom_minimum_size = Vector2(44.0, 44.0)
+	for estado: String in ["normal", "hover", "pressed", "disabled"]:
+		var material := MaterialDeUI.ferramenta("normal" if estado == "disabled" else estado)
+		material.raio = Tokens.CAPSULA
+		botao.add_theme_stylebox_override(estado, material)
+	if not ativa:
+		botao.modulate = Color(1.0, 1.0, 1.0, 0.45)
+	Pecas.dar_vida(botao)
+	var lado := 1.0 if para_a_direita else -1.0
+	botao.draw.connect(func() -> void:
+		var centro := botao.size * 0.5 + Vector2(lado * 1.5, 0.0)
+		var pontos := PackedVector2Array([centro + Vector2(-4.5 * lado, -7.5), centro + Vector2(3.5 * lado, 0.0), centro + Vector2(-4.5 * lado, 7.5)])
+		botao.draw_polyline(pontos, Tokens.TEXTO_NO_CLARO, 3.4, true))
+	return botao
+
+
+## O card de um item, já ligado à escolha. O escolhido ganha a folhinha no canto.
+func _card(id: String, figura: Texture2D, nome: String, valor: String, com_moeda: bool, motivo: String, escolhido: bool) -> CardDeItem:
+	var card := CardDeItem.new(figura, nome, valor, _moeda() if com_moeda else null, motivo, Vector2(113.0, 184.0))
+	card.name = "Card_" + id
+	card.focus_mode = Control.FOCUS_NONE
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.escolhido = escolhido
+	card.pressed.connect(selecionar.bind(id))
+	var folha := _arte("leaf_single")
+	if escolhido and folha != null:
+		var marca := Pecas.imagem(folha, 34.0)
+		card.add_child(marca)
+		marca.position = Vector2(-9.0, -11.0)
+		marca.size = Vector2(34.0, 34.0)
+	return card
+
+
+func _moeda() -> Texture2D:
+	var moeda := Tokens.icone_3d("currency_gold")
+	return moeda if moeda != null else Estilo.icone("moeda")
 
 
 func _criar_card(item: Dictionary) -> Control:
 	var id := String(item["id"])
 	var disponivel: bool = item.get("disponivel", false)
-	var escolhido := id == _selecionado
-
-	var botao := Button.new()
-	botao.focus_mode = Control.FOCUS_NONE
-	botao.custom_minimum_size = Vector2(172.0, 204.0)
-	var borda := Estilo.VERDE if escolhido else Estilo.BORDA
-	var estilo := Estilo.caixa_com_borda(Color.WHITE, 18, borda, 3)
-	for estado: String in ["normal", "pressed"]:
-		botao.add_theme_stylebox_override(estado, estilo)
-	botao.add_theme_stylebox_override(
-		"hover", Estilo.caixa_com_borda(Color.WHITE, 18, Estilo.VERDE if escolhido else Estilo.AREIA, 3)
-	)
-	botao.pressed.connect(selecionar.bind(id))
-
-	var margem := MarginContainer.new()
-	margem.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for lado: String in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		margem.add_theme_constant_override(lado, 10)
-	botao.add_child(margem)
-	margem.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-	var coluna := VBoxContainer.new()
-	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	coluna.add_theme_constant_override("separation", 5)
-	margem.add_child(coluna)
-
-	# Miniatura: a planta madura, ou o saquinho de semente enquanto não tem foto.
-	var moldura := Estilo.painel(Estilo.caixa(Color("f3e9cf"), 14))
-	moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	moldura.custom_minimum_size.y = 100.0
-	coluna.add_child(moldura)
-	var figura := Estilo.imagem(_miniatura(id, -1), 92.0)
-	var falta_nivel := disponivel and _falta_nivel(item)
-	if not disponivel or falta_nivel:
-		figura.modulate = Color(1.0, 1.0, 1.0, 0.55)
-	moldura.add_child(figura)
-	if not disponivel or falta_nivel:
-		var tranca := Estilo.painel(Estilo.caixa(Color(0.16, 0.14, 0.09, 0.55), 14))
-		tranca.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		moldura.add_child(tranca)
-		var coluna_da_tranca := VBoxContainer.new()
-		coluna_da_tranca.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		coluna_da_tranca.alignment = BoxContainer.ALIGNMENT_CENTER
-		coluna_da_tranca.add_theme_constant_override("separation", 2)
-		tranca.add_child(coluna_da_tranca)
-		var cadeado := Estilo.imagem(Estilo.icone("cadeado"), 36.0)
-		cadeado.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		coluna_da_tranca.add_child(cadeado)
-		var em_breve := Estilo.rotulo(Textos.t("loja.nivel_minimo", int(item.get("nivel_minimo", 1))) if falta_nivel else Textos.t("comum.em_breve"), 14, Color.WHITE, true)
-		em_breve.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		coluna_da_tranca.add_child(em_breve)
-
-	coluna.add_child(Estilo.rotulo(String(item.get("nome", id)), 17, Estilo.MARROM_ESCURO, true))
-
-	var linha := HBoxContainer.new()
-	linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	linha.add_theme_constant_override("separation", 5)
-	coluna.add_child(linha)
+	var motivo := ""
+	if not disponivel:
+		motivo = Textos.t("comum.em_breve")
+	elif _falta_nivel(item):
+		motivo = Textos.t("loja.nivel_minimo", int(item.get("nivel_minimo", 1)))
+	var card := _card(id, _foto_da_semente(id), String(item.get("nome", id)), str(int(item.get("preco", 0))), true, motivo, id == _selecionado)
 	if disponivel:
-		linha.add_child(Estilo.imagem(Estilo.icone("relogio"), 18.0))
-		linha.add_child(Estilo.rotulo(_tempo_por_extenso(float(item.get("tempo_s", 0.0))), 14, Estilo.CINZA))
-		var espaco := Control.new()
-		espaco.custom_minimum_size.x = 6.0
-		linha.add_child(espaco)
-		linha.add_child(Estilo.imagem(_miniatura(id, -1), 18.0))
-		linha.add_child(Estilo.rotulo(Textos.t("loja.colhe", int(item.get("colheita", 0))), 14, Estilo.CINZA))
-	else:
-		linha.add_child(Estilo.rotulo(String(item.get("categoria", "")), 14, Estilo.CINZA))
-
-	var rodape := Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.PALHA, 10), 10.0, 4.0))
-	rodape.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	coluna.add_child(rodape)
-	var linha_do_rodape := HBoxContainer.new()
-	linha_do_rodape.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	linha_do_rodape.alignment = BoxContainer.ALIGNMENT_END
-	linha_do_rodape.add_theme_constant_override("separation", 5)
-	rodape.add_child(linha_do_rodape)
-	if disponivel:
-		linha_do_rodape.add_child(Estilo.imagem(Estilo.icone("moeda"), 20.0))
-		linha_do_rodape.add_child(Estilo.rotulo(str(int(item.get("preco", 0))), 17, Estilo.MARROM, true))
-	else:
-		linha_do_rodape.add_child(Estilo.rotulo(Textos.t("loja.sem_preco"), 14, Estilo.CINZA))
-	return botao
+		card.tooltip_text = "%s · %s" % [_tempo_por_extenso(float(item.get("tempo_s", 0.0))), Textos.t("loja.colhe", int(item.get("colheita", 0)))]
+	return card
 
 
 func _criar_card_generico(item: Dictionary) -> Control:
 	var id := String(item["id"])
-	var escolhido := id == String(_selecionados.get(_aba, ""))
-	var trancado := _falta_nivel(item)
+	var motivo := Textos.t("loja.nivel_minimo", int(item.get("nivel_minimo", 1))) if _falta_nivel(item) else ""
+	var tem_preco := int(item.get("preco", -1)) >= 0
+	var valor := str(int(item.get("preco", 0))) if tem_preco else String(item.get("rodape", ""))
+	var card := _card(id, _foto_generica(item), String(item.get("nome", id)), valor, tem_preco, motivo, id == String(_selecionados.get(_aba, "")))
+	# "Você tem 2", "Você já tem": uma etiqueta no alto do card.
+	var selo := String(item.get("selo", ""))
+	if selo != "":
+		card.tooltip_text = selo
+		var etiqueta := Pecas.painel(MaterialDeUI.dica().com_margem(7.0, 1.0))
+		etiqueta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		etiqueta.add_child(Pecas.rotulo_no_escuro(selo, 11, Tokens.PESO_FORTE))
+		card.add_child(etiqueta)
+		etiqueta.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE)
+		etiqueta.offset_top = 5.0
+		etiqueta.offset_bottom = 5.0
+	return card
 
-	var botao := Button.new()
-	botao.name = "Card_" + id
-	botao.focus_mode = Control.FOCUS_NONE
-	botao.custom_minimum_size = Vector2(172.0, 204.0)
-	var borda := Estilo.VERDE if escolhido else Estilo.BORDA
-	var estilo := Estilo.caixa_com_borda(Color.WHITE, 18, borda, 3)
-	for estado: String in ["normal", "pressed"]:
-		botao.add_theme_stylebox_override(estado, estilo)
-	botao.add_theme_stylebox_override(
-		"hover", Estilo.caixa_com_borda(Color.WHITE, 18, Estilo.VERDE if escolhido else Estilo.AREIA, 3)
-	)
-	botao.pressed.connect(selecionar.bind(id))
 
-	var margem := MarginContainer.new()
-	margem.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for lado: String in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		margem.add_theme_constant_override(lado, 10)
-	botao.add_child(margem)
-	margem.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var coluna := VBoxContainer.new()
-	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	coluna.add_theme_constant_override("separation", 5)
-	margem.add_child(coluna)
+# --- O detalhe ---
 
-	var moldura := Estilo.painel(Estilo.caixa(Color("f3e9cf"), 14))
-	moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	moldura.custom_minimum_size.y = 100.0
-	coluna.add_child(moldura)
-	var figura := Estilo.imagem(_foto_generica(item), 92.0)
-	if trancado:
-		figura.modulate = Color(1.0, 1.0, 1.0, 0.55)
-	moldura.add_child(figura)
-	if trancado:
-		var tranca := Estilo.painel(Estilo.caixa(Color(0.16, 0.14, 0.09, 0.55), 14))
-		tranca.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		moldura.add_child(tranca)
-		var coluna_da_tranca := VBoxContainer.new()
-		coluna_da_tranca.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		coluna_da_tranca.alignment = BoxContainer.ALIGNMENT_CENTER
-		coluna_da_tranca.add_theme_constant_override("separation", 2)
-		tranca.add_child(coluna_da_tranca)
-		var cadeado := Estilo.imagem(Estilo.icone("cadeado"), 36.0)
-		cadeado.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		coluna_da_tranca.add_child(cadeado)
-		var nivel := Estilo.rotulo(Textos.t("loja.nivel_minimo", int(item.get("nivel_minimo", 1))), 14, Color.WHITE, true)
-		nivel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		coluna_da_tranca.add_child(nivel)
+func _aviso_no_detalhe(texto: String) -> void:
+	var aviso := Pecas.rotulo(texto, 17, Tokens.TEXTO_FRACO_NO_CLARO, Tokens.PESO_SEMI)
+	aviso.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	aviso.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	aviso.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_detalhe.add_child(aviso)
 
-	var nome := Estilo.rotulo(String(item.get("nome", id)), 16, Estilo.MARROM_ESCURO, true)
-	nome.clip_text = true
-	coluna.add_child(nome)
-	var categoria := Estilo.rotulo(String(item.get("selo", item.get("categoria", ""))), 14, Estilo.CINZA)
-	categoria.clip_text = true
-	coluna.add_child(categoria)
 
-	var rodape := Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.PALHA, 10), 10.0, 4.0))
-	rodape.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	coluna.add_child(rodape)
-	var linha_do_rodape := HBoxContainer.new()
-	linha_do_rodape.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	linha_do_rodape.alignment = BoxContainer.ALIGNMENT_END
-	linha_do_rodape.add_theme_constant_override("separation", 5)
-	rodape.add_child(linha_do_rodape)
-	if int(item.get("preco", -1)) >= 0:
-		linha_do_rodape.add_child(Estilo.imagem(Estilo.icone("moeda"), 20.0))
-		linha_do_rodape.add_child(Estilo.rotulo(str(int(item.get("preco", 0))), 17, Estilo.MARROM, true))
+## O palco do item: a banca da feira ao fundo e, por cima, o que o item mostrar.
+func _palco(altura: float, cresce: bool) -> Control:
+	var palco := Control.new()
+	palco.custom_minimum_size.y = altura
+	if cresce:
+		palco.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_detalhe.add_child(palco)
+	var cenario := _arte("shop_stage_2")
+	if cenario != null:
+		var fundo := Pecas.imagem(cenario, 0.0)
+		fundo.stretch_mode = TextureRect.STRETCH_SCALE
+		palco.add_child(fundo)
+		fundo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	else:
-		linha_do_rodape.add_child(Estilo.rotulo(String(item.get("rodape", "")), 14, Estilo.CINZA))
-	return botao
+		var liso := Pecas.painel(MaterialDeUI.rebaixo(16.0, Color("f0dcae")))
+		palco.add_child(liso)
+		liso.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return palco
+
+
+func _foto_no_palco(palco: Control, textura: Texture2D) -> void:
+	var produto := Pecas.imagem(textura, 0.0)
+	palco.add_child(produto)
+	produto.anchor_left = 0.24
+	produto.anchor_right = 0.76
+	produto.anchor_top = 0.03
+	produto.anchor_bottom = 0.93
+
+
+## Categoria com a folhinha e, embaixo, o nome entre dois fios dourados.
+func _categoria_e_nome(categoria: String, nome: String) -> void:
+	var linha_da_categoria := HBoxContainer.new()
+	linha_da_categoria.alignment = BoxContainer.ALIGNMENT_CENTER
+	linha_da_categoria.add_theme_constant_override("separation", 5)
+	var folha := _arte("leaf_single")
+	if folha != null:
+		linha_da_categoria.add_child(Pecas.imagem(folha, 20.0))
+	linha_da_categoria.add_child(Pecas.rotulo(categoria, 15, Tokens.TEXTO_NO_CLARO, Tokens.PESO_FORTE))
+	_detalhe.add_child(linha_da_categoria)
+	var linha_do_nome := HBoxContainer.new()
+	linha_do_nome.add_theme_constant_override("separation", 12)
+	linha_do_nome.add_child(_fio(true))
+	# Nome comprido encolhe a letra para caber entre os fios.
+	var tamanho := 30
+	if nome.length() > 18:
+		tamanho = 20
+	elif nome.length() > 12:
+		tamanho = 24
+	linha_do_nome.add_child(Pecas.rotulo(nome, tamanho))
+	linha_do_nome.add_child(_fio(false))
+	_detalhe.add_child(linha_do_nome)
+
+
+## Fio dourado com um losango na ponta de dentro, dos dois lados do nome.
+func _fio(losango_na_direita: bool) -> Control:
+	var fio := Control.new()
+	fio.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fio.custom_minimum_size = Vector2(18.0, 12.0)
+	fio.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	fio.draw.connect(func() -> void:
+		var y := fio.size.y * 0.5
+		var ponta := fio.size.x - 6.0 if losango_na_direita else 6.0
+		var fim := 0.0 if losango_na_direita else fio.size.x
+		var pontos := PackedVector2Array([Vector2(ponta, y), Vector2(fim, y)])
+		fio.draw_polyline_colors(pontos, PackedColorArray([Tokens.OURO, Color(Tokens.OURO, 0.0)]), 1.6, true)
+		var l := 4.0
+		fio.draw_colored_polygon(PackedVector2Array([Vector2(ponta - l, y), Vector2(ponta, y - l), Vector2(ponta + l, y), Vector2(ponta, y + l)]), Tokens.OURO))
+	return fio
+
+
+func _numero(pai: Control, titulo: String, valor: String, figura: Texture2D = null) -> void:
+	var caixa := Pecas.painel(MaterialDeUI.chip(14.0).com_margens(8.0, 5.0, 8.0, 7.0))
+	caixa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pai.add_child(caixa)
+	var linha := HBoxContainer.new()
+	linha.alignment = BoxContainer.ALIGNMENT_CENTER
+	linha.add_theme_constant_override("separation", 6)
+	caixa.add_child(linha)
+	if figura != null:
+		linha.add_child(Pecas.imagem(figura, 32.0))
+	var coluna := VBoxContainer.new()
+	coluna.add_theme_constant_override("separation", -3)
+	linha.add_child(coluna)
+	coluna.add_child(Pecas.rotulo(titulo, 12, Tokens.TEXTO_FRACO_NO_CLARO, Tokens.PESO_FORTE))
+	coluna.add_child(Pecas.rotulo(valor, 16 if figura != null else 15))
+
+
+## Botão principal do detalhe. Com `moeda`, o texto vem seguido da moedinha.
+func _botao_de_comprar(texto: String, moeda: bool, ativo: bool) -> Button:
+	var comprar := Pecas.botao_de_acao("" if moeda else texto)
+	comprar.name = "Comprar"
+	comprar.focus_mode = Control.FOCUS_NONE
+	comprar.custom_minimum_size.y = 58.0
+	comprar.disabled = not ativo
+	if not ativo:
+		comprar.add_theme_font_size_override("font_size", 18)
+		comprar.modulate = Color(1.0, 1.0, 1.0, 0.7)
+	if moeda:
+		var dizeres := HBoxContainer.new()
+		dizeres.alignment = BoxContainer.ALIGNMENT_CENTER
+		dizeres.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dizeres.add_theme_constant_override("separation", 10)
+		comprar.add_child(dizeres)
+		dizeres.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		dizeres.add_child(Pecas.rotulo_no_escuro(texto, 24 if texto.length() <= 18 else 19))
+		var figura := Pecas.imagem(_moeda(), 32.0)
+		figura.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		dizeres.add_child(figura)
+	comprar.pressed.connect(confirmar_compra)
+	return comprar
 
 
 func _montar_detalhe_generico() -> void:
 	var item := _item_generico()
 	if item.is_empty():
-		var aviso := Estilo.rotulo(Textos.t("loja.escolha_item"), 17, Estilo.CINZA)
-		aviso.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		aviso.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		aviso.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_detalhe.add_child(aviso)
+		_aviso_no_detalhe(Textos.t("loja.escolha_item"))
 		return
-	var palco := Estilo.painel(Estilo.caixa(Estilo.GRAMA, 16))
 	# Item com lista (obra) tem mais texto: o palco encolhe para caber.
-	palco.custom_minimum_size.y = 170.0 if (item.get("lista", []) as Array).is_empty() else 118.0
-	_detalhe.add_child(palco)
+	var tem_lista := not (item.get("lista", []) as Array).is_empty()
+	var palco := _palco(104.0 if tem_lista else 120.0, not tem_lista)
 	var modelo := String(item.get("modelo", ""))
 	if modelo != "" and ResourceLoader.exists(modelo):
 		_vitrine.mostrar_modelo(modelo, float(item.get("altura", 1.0)))
 		palco.add_child(_vitrine)
+		_vitrine.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	else:
-		palco.add_child(Estilo.imagem(_foto_generica(item), 150.0))
+		_foto_no_palco(palco, _foto_generica(item))
 
-	var etiqueta := Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CREME_ESCURO, 12), 10.0, 2.0))
-	etiqueta.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	etiqueta.add_child(Estilo.rotulo(String(item.get("categoria", "")), 13, Estilo.MARROM, true))
-	_detalhe.add_child(etiqueta)
-	var nome := Estilo.rotulo(String(item.get("nome", "")), 24, Estilo.MARROM_ESCURO, true)
-	nome.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detalhe.add_child(nome)
-	var descricao := Estilo.rotulo(String(item.get("descricao", "")), 15, Estilo.CINZA)
+	_categoria_e_nome(String(item.get("categoria", "")), String(item.get("nome", "")))
+	var descricao := Pecas.rotulo(String(item.get("descricao", "")), 15, Tokens.TEXTO_FRACO_NO_CLARO, Tokens.PESO_SEMI)
 	descricao.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	descricao.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	descricao.visible = descricao.text != ""
 	_detalhe.add_child(descricao)
 
 	var numeros: Array = item.get("numeros", [])
 	if not numeros.is_empty():
 		var linha := HBoxContainer.new()
-		linha.add_theme_constant_override("separation", 8)
+		linha.add_theme_constant_override("separation", 6)
 		_detalhe.add_child(linha)
-		for i in numeros.size():
-			var par: Array = numeros[i]
-			_numero(linha, String(par[0]), String(par[1]), i == numeros.size() - 1)
+		for par: Array in numeros:
+			_numero(linha, String(par[0]), String(par[1]))
 
 	# Lista curta debaixo dos números: os materiais de cada etapa de uma obra.
 	var lista: Array = item.get("lista", [])
-	if not lista.is_empty():
-		var quadro := Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.PALHA, 12), 10.0, 6.0))
+	if tem_lista:
+		var quadro := Pecas.painel(MaterialDeUI.rebaixo(12.0).com_margem(10.0, 6.0))
 		quadro.name = "Lista"
 		_detalhe.add_child(quadro)
 		var coluna := VBoxContainer.new()
-		coluna.add_theme_constant_override("separation", 1)
+		coluna.add_theme_constant_override("separation", 0)
 		quadro.add_child(coluna)
-		coluna.add_child(Estilo.rotulo(String(item.get("lista_titulo", "")), 13, Estilo.MARROM, true))
+		coluna.add_child(Pecas.rotulo(String(item.get("lista_titulo", "")), 13))
 		for texto: Variant in lista:
-			var linha_da_lista := Estilo.rotulo(String(texto), 13, Estilo.MARROM_ESCURO)
+			var linha_da_lista := Pecas.rotulo(String(texto), 13, Tokens.TEXTO_NO_CLARO, Tokens.PESO_SEMI)
 			linha_da_lista.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			coluna.add_child(linha_da_lista)
-
-	var espaco := Control.new()
-	espaco.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_detalhe.add_child(espaco)
+		var espaco := Control.new()
+		espaco.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_detalhe.add_child(espaco)
 
 	var segundo: Dictionary = item.get("segundo_botao", {})
 	if not segundo.is_empty():
-		var colocar := Estilo.botao_de_texto(String(segundo.get("texto", "")), Estilo.SOL, Estilo.SOL_ESCURO, Estilo.MARROM_ESCURO)
+		var colocar := Pecas.botao_secundario(String(segundo.get("texto", "")))
 		colocar.name = "Colocar"
+		colocar.focus_mode = Control.FOCUS_NONE
+		colocar.custom_minimum_size.y = 44.0
+		colocar.add_theme_font_size_override("font_size", 17)
 		colocar.pressed.connect(colocar_selecionado)
 		_detalhe.add_child(colocar)
 
 	var botao: Dictionary = item.get("botao", {})
-	var comprar := Estilo.botao_de_texto(String(botao.get("texto", "")), Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE)
-	comprar.name = "Comprar"
-	comprar.custom_minimum_size.y = 52.0
 	if _falta_nivel(item):
-		comprar.text = Textos.t("loja.libera_no_nivel", int(item.get("nivel_minimo", 1)))
-		comprar.disabled = true
-	elif not bool(botao.get("ativo", false)):
-		comprar.disabled = true
-	elif bool(botao.get("moeda", false)):
-		comprar.icon = Estilo.icone("moeda")
-		comprar.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		comprar.add_theme_constant_override("icon_max_width", 26)
-		comprar.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	comprar.pressed.connect(confirmar_compra)
-	_detalhe.add_child(comprar)
+		_detalhe.add_child(_botao_de_comprar(Textos.t("loja.libera_no_nivel", int(item.get("nivel_minimo", 1))), false, false))
+	else:
+		var ativo := bool(botao.get("ativo", false))
+		_detalhe.add_child(_botao_de_comprar(String(botao.get("texto", "")), ativo and bool(botao.get("moeda", false)), ativo))
 
 
 ## Mesmo efeito de tocar no segundo botão do item escolhido.
@@ -742,6 +813,11 @@ func _foto_generica(item: Dictionary) -> Texture2D:
 	return Estilo.icone(String(item.get("icone", "loja")))
 
 
+func _foto_da_semente(id: String) -> Texture2D:
+	var produto := Tokens.icone_de_cultura(id)
+	return produto if produto != null else _miniatura(id, -1)
+
+
 func _montar_detalhe() -> void:
 	# O palco 3D sai antes de o painel ser desfeito; volta se o item tiver modelo.
 	if _vitrine.get_parent() != null:
@@ -750,23 +826,17 @@ func _montar_detalhe() -> void:
 	_esvaziar(_detalhe)
 	if _aba != "Sementes":
 		_montar_detalhe_generico()
+		_acertar_largura()
 		return
 	var item := _item(_selecionado)
 	if item.is_empty():
-		var aviso := Estilo.rotulo(Textos.t("loja.escolha"), 17, Estilo.CINZA)
-		aviso.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		aviso.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		aviso.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_detalhe.add_child(aviso)
+		_aviso_no_detalhe(Textos.t("loja.escolha"))
 		return
 
 	var id := String(item["id"])
 	var disponivel: bool = item.get("disponivel", false)
 
-	var palco := Estilo.painel(Estilo.caixa(Estilo.GRAMA, 16))
-	palco.custom_minimum_size.y = 190.0
-	_detalhe.add_child(palco)
+	var palco := _palco(184.0, true)
 	var fases: Array = item.get("fases", [])
 	if disponivel and not (Regras.culturas().get(id, {}) as Dictionary).is_empty():
 		_vitrine.mostrar_cultura(id)
@@ -776,6 +846,7 @@ func _montar_detalhe() -> void:
 		sobre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sobre.add_theme_constant_override("separation", 2)
 		palco.add_child(sobre)
+		sobre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		sobre.add_child(_vitrine)
 		var linha_das_fases := HBoxContainer.new()
 		linha_das_fases.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -783,9 +854,9 @@ func _montar_detalhe() -> void:
 		linha_das_fases.add_theme_constant_override("separation", 6)
 		sobre.add_child(linha_das_fases)
 		for i in fases.size():
-			var pilula := Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.PALHA, 11), 10.0, 1.0))
+			var pilula := Pecas.painel(_material_da_fase(false))
 			pilula.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			pilula.add_child(Estilo.rotulo(String(fases[i]), 13, Estilo.CINZA, true))
+			pilula.add_child(Pecas.rotulo(String(fases[i]), 13))
 			linha_das_fases.add_child(pilula)
 			_rotulos_das_fases.append(pilula)
 		var rodape := Control.new()
@@ -794,51 +865,43 @@ func _montar_detalhe() -> void:
 		sobre.add_child(rodape)
 		_acender_fase(_vitrine.fase())
 	else:
-		palco.add_child(Estilo.imagem(_miniatura(id, -1), 150.0))
+		_foto_no_palco(palco, _foto_da_semente(id))
 
-	var etiqueta := Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CREME_ESCURO, 12), 10.0, 2.0))
-	etiqueta.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	etiqueta.add_child(Estilo.rotulo(String(item.get("categoria", "")), 13, Estilo.MARROM, true))
-	_detalhe.add_child(etiqueta)
-	_detalhe.add_child(Estilo.rotulo(String(item.get("nome", id)), 24, Estilo.MARROM_ESCURO, true))
+	_categoria_e_nome(String(item.get("categoria", "")), String(item.get("nome", id)))
 
 	if not disponivel:
-		var texto := Estilo.rotulo(Textos.t("loja.indisponivel"), 16, Estilo.CINZA)
+		var texto := Pecas.rotulo(Textos.t("loja.indisponivel"), 16, Tokens.TEXTO_FRACO_NO_CLARO, Tokens.PESO_SEMI)
 		texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		texto.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_detalhe.add_child(texto)
-		var trancado := Estilo.botao_de_texto(Textos.t("comum.em_breve"), Estilo.CREME_ESCURO, Estilo.AREIA, Estilo.CINZA)
-		trancado.disabled = true
-		_detalhe.add_child(trancado)
+		_detalhe.add_child(_botao_de_comprar(Textos.t("comum.em_breve"), false, false))
+		_acertar_largura()
 		return
 
 	var preco := int(item.get("preco", 0))
 	var numeros := HBoxContainer.new()
-	numeros.add_theme_constant_override("separation", 8)
+	numeros.add_theme_constant_override("separation", 6)
 	_detalhe.add_child(numeros)
-	_numero(numeros, Textos.t("loja.cresce_em"), _tempo_por_extenso(float(item.get("tempo_s", 0.0))), false)
-	_numero(numeros, Textos.t("loja.colhe_titulo"), Textos.t("loja.por_tile", int(item.get("colheita", 0))), false)
-	_numero(numeros, Textos.t("loja.xp"), "+%d" % int(item.get("xp", 0)), false)
-	# Moeda em ícone, não por extenso: com preço de três dígitos a linha não cabe.
-	_numero(numeros, Textos.t("loja.cada_uma"), str(preco), true, "moeda")
+	_numero(numeros, Textos.t("loja.cresce_em"), _tempo_por_extenso(float(item.get("tempo_s", 0.0))), _arte("stat_sprout"))
+	_numero(numeros, Textos.t("loja.colhe_titulo"), Textos.t("loja.por_tile", int(item.get("colheita", 0))), _arte("stat_basket"))
+	_numero(numeros, Textos.t("loja.xp"), "+%d" % int(item.get("xp", 0)), _arte("stat_star"))
 
-	var espaco := Control.new()
-	espaco.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_detalhe.add_child(espaco)
-
-	# Quantidade: menos, número, mais e os atalhos.
+	# Quantidade: menos, número, mais e os atalhos, que somam ao que já está.
 	var linha_da_quantidade := HBoxContainer.new()
-	linha_da_quantidade.add_theme_constant_override("separation", 4)
+	linha_da_quantidade.add_theme_constant_override("separation", 5)
 	_detalhe.add_child(linha_da_quantidade)
-	var menos := BotaoDeIcone.new("menos", "", 36.0, 20.0)
+	var menos := _atalho("−", 14.0, _quantidade <= 1)
+	menos.name = "Menos"
 	menos.tooltip_text = Textos.t("loja.menos")
 	menos.pressed.connect(func() -> void: definir_quantidade(_quantidade - 1))
 	linha_da_quantidade.add_child(menos)
-	var numero := Estilo.rotulo(str(_quantidade), 22, Estilo.MARROM_ESCURO, true)
-	numero.custom_minimum_size.x = 34.0
+	var numero := Pecas.rotulo(str(_quantidade), 24 if _quantidade < 100 else 21)
+	numero.name = "Quantidade"
+	numero.custom_minimum_size.x = 40.0
 	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	linha_da_quantidade.add_child(numero)
-	var mais := BotaoDeIcone.new("mais", "", 36.0, 20.0)
+	var mais := _atalho("+", 14.0, _quantidade >= QUANTIDADE_MAXIMA)
+	mais.name = "Mais"
 	mais.tooltip_text = Textos.t("loja.mais")
 	mais.pressed.connect(func() -> void: definir_quantidade(_quantidade + 1))
 	linha_da_quantidade.add_child(mais)
@@ -847,50 +910,52 @@ func _montar_detalhe() -> void:
 	linha_da_quantidade.add_child(meio)
 	var maximo := quantidade_maxima()
 	for atalho in ATALHOS_DE_QUANTIDADE:
-		var botao := _atalho(Textos.t("loja.atalho", atalho), atalho == _quantidade, false)
-		botao.pressed.connect(definir_quantidade.bind(atalho))
+		var botao := _atalho(Textos.t("loja.atalho", atalho), 9.0, _quantidade >= QUANTIDADE_MAXIMA)
+		botao.name = "Somar%d" % atalho
+		botao.tooltip_text = Textos.t("loja.atalho_dica", atalho)
+		botao.pressed.connect(somar_quantidade.bind(atalho))
 		linha_da_quantidade.add_child(botao)
 	# Máx: o máximo que as moedas pagam. Sem moedas nem para uma, fica apagado.
-	var botao_maximo := _atalho(Textos.t("loja.maximo"), maximo > 1 and _quantidade == maximo and not ATALHOS_DE_QUANTIDADE.has(maximo), maximo < 1)
+	var botao_maximo := _atalho(Textos.t("loja.maximo"), 9.0, maximo < 1)
 	botao_maximo.name = "Maximo"
 	botao_maximo.tooltip_text = Textos.t("loja.maximo_dica", maximo) if maximo >= 1 else Textos.t("loja.maximo_sem_moedas")
 	botao_maximo.pressed.connect(escolher_maximo)
 	linha_da_quantidade.add_child(botao_maximo)
 
 	var total := preco * _quantidade
-	var comprar := Estilo.botao_de_texto("", Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE)
-	comprar.custom_minimum_size.y = 52.0
 	if _falta_nivel(item):
-		comprar.text = Textos.t("loja.libera_no_nivel", int(item.get("nivel_minimo", 1)))
-		comprar.disabled = true
+		_detalhe.add_child(_botao_de_comprar(Textos.t("loja.libera_no_nivel", int(item.get("nivel_minimo", 1))), false, false))
 	elif total > _moedas:
-		comprar.text = Textos.t("loja.faltam", _moedas_por_extenso(total - _moedas))
-		comprar.disabled = true
+		_detalhe.add_child(_botao_de_comprar(Textos.t("loja.faltam", _moedas_por_extenso(total - _moedas)), false, false))
 	else:
-		comprar.text = Textos.t("loja.comprar_por", total)
-		comprar.icon = Estilo.icone("moeda")
-		comprar.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		comprar.add_theme_constant_override("icon_max_width", 26)
-		comprar.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	comprar.pressed.connect(confirmar_compra)
-	_detalhe.add_child(comprar)
+		_detalhe.add_child(_botao_de_comprar(Textos.t("loja.comprar_por", total), true, true))
+	_acertar_largura()
 
 
-func _atalho(texto: String, ativo: bool, apagado: bool) -> Button:
-	var botao := Button.new()
-	botao.text = texto
+## Conteúdo mais largo que o previsto alarga a janela inteira, para o toldo
+## continuar cobrindo a largura toda dela.
+func _acertar_largura() -> void:
+	_moldura.custom_minimum_size.x = maxf(LARGURA, _painel.get_combined_minimum_size().x)
+
+
+## Pílula da linha da quantidade.
+func _atalho(texto: String, margem: float, apagado: bool) -> Button:
+	var botao := Pecas.pilula(texto, false, 38.0)
 	botao.focus_mode = Control.FOCUS_NONE
 	botao.disabled = apagado
-	botao.custom_minimum_size = Vector2(38.0, 36.0)
-	botao.add_theme_font_size_override("font_size", 14)
-	var cor_do_texto := Color.WHITE if ativo else Estilo.MARROM
-	for estado: String in ["font_color", "font_hover_color", "font_pressed_color"]:
-		botao.add_theme_color_override(estado, cor_do_texto)
-	botao.add_theme_color_override("font_disabled_color", Estilo.CINZA)
-	var estilo := Estilo.com_margem(Estilo.caixa(Estilo.MARROM if ativo else Estilo.CREME_ESCURO, 12), 7.0, 2.0)
+	botao.add_theme_font_size_override("font_size", 16)
+	botao.add_theme_color_override("font_disabled_color", Tokens.TEXTO_FRACO_NO_CLARO)
 	for estado: String in ["normal", "hover", "pressed", "disabled"]:
-		botao.add_theme_stylebox_override(estado, estilo)
+		botao.add_theme_stylebox_override(estado, MaterialDeUI.pilula(false, "normal" if estado == "disabled" else estado).com_margem(margem, 4.0))
+	if apagado:
+		botao.modulate = Color(1.0, 1.0, 1.0, 0.55)
 	return botao
+
+
+func _material_da_fase(acesa: bool) -> StyleBox:
+	if acesa:
+		return MaterialDeUI.dica().com_margem(10.0, 1.0)
+	return MaterialDeUI.card(Tokens.CAPSULA).com_margem(10.0, 1.0)
 
 
 ## Acende o rótulo da fase que a planta está mostrando.
@@ -900,34 +965,9 @@ func _acender_fase(indice: int) -> void:
 		if not is_instance_valid(pilula):
 			continue
 		var acesa := i == indice
-		pilula.add_theme_stylebox_override(
-			"panel", Estilo.com_margem(Estilo.caixa(Estilo.VERDE if acesa else Estilo.PALHA, 11), 10.0, 1.0)
-		)
+		pilula.add_theme_stylebox_override("panel", _material_da_fase(acesa))
 		var rotulo := pilula.get_child(0) as Label
-		rotulo.add_theme_color_override("font_color", Color.WHITE if acesa else Estilo.CINZA)
-
-
-func _numero(pai: Control, titulo: String, valor: String, destaque: bool, icone: String = "") -> void:
-	var caixa := Estilo.painel(
-		Estilo.com_margem(Estilo.caixa(Estilo.VERDE_CLARO if destaque else Estilo.PALHA, 12), 8.0, 6.0)
-	)
-	caixa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pai.add_child(caixa)
-	var coluna := VBoxContainer.new()
-	coluna.add_theme_constant_override("separation", 0)
-	caixa.add_child(coluna)
-	coluna.add_child(Estilo.rotulo(titulo, 12, Estilo.CINZA))
-	var rotulo := Estilo.rotulo(valor, 15, Estilo.VERDE_TEXTO if destaque else Estilo.MARROM_ESCURO, true)
-	if icone == "":
-		coluna.add_child(rotulo)
-		return
-	var linha := HBoxContainer.new()
-	linha.add_theme_constant_override("separation", 4)
-	coluna.add_child(linha)
-	var figura := Estilo.imagem(Estilo.icone(icone), 17.0)
-	figura.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	linha.add_child(figura)
-	linha.add_child(rotulo)
+		rotulo.add_theme_color_override("font_color", Tokens.TEXTO_NO_ESCURO if acesa else Tokens.TEXTO_NO_CLARO)
 
 
 # --- Apoio ---
@@ -974,6 +1014,7 @@ func _ao_escolher_aba(nome: String) -> void:
 
 func _ao_escolher_filtro(nome: String) -> void:
 	_filtro = nome
+	_paginas[_aba] = 0
 	_reconstruir()
 
 

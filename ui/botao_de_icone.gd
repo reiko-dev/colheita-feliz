@@ -1,7 +1,15 @@
 class_name BotaoDeIcone
 extends Button
-## Botão quadrado com um ícone e, se quiser, um nome embaixo. Fica verde quando
-## `ativo` está ligado: é assim que a barra mostra a ferramenta em uso.
+## Botão quadrado com um ícone e, se quiser, um nome embaixo. Creme quando
+## neutro; verde-floresta com aro dourado aceso quando `ativo` está ligado: é
+## assim que a barra mostra a ferramenta em uso.
+
+## Ícones que já têm versão 3D (assets/ui/icones3d). Os outros seguem vetoriais.
+const ICONES_3D := {
+	"ponteiro": "tool_walk", "pa": "tool_soil", "plantar": "tool_plant", "foice": "tool_harvest",
+	"mover": "tool_move", "excluir": "tool_delete", "deposito": "hud_barn", "loja": "hud_market",
+	"missoes": "hud_missions", "amigos": "hud_friends", "moeda": "currency_gold", "gema": "currency_gem",
+}
 
 var ativo := false:
 	set(valor):
@@ -10,6 +18,7 @@ var ativo := false:
 
 var _rotulo: Label
 var _raio := 18
+var _lado := 72.0
 var _coluna: VBoxContainer
 var _figura: TextureRect
 
@@ -17,25 +26,30 @@ var _figura: TextureRect
 func _init(nome_do_icone: String = "", texto: String = "", lado: float = 72.0, lado_do_icone: float = 40.0) -> void:
 	focus_mode = Control.FOCUS_NONE
 	custom_minimum_size = Vector2(lado, lado)
-	_raio = roundi(lado * 0.26)
+	_lado = lado
+	_raio = roundi(lado * 0.2)
 
 	var coluna := VBoxContainer.new()
 	_coluna = coluna
 	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	coluna.alignment = BoxContainer.ALIGNMENT_CENTER
-	coluna.add_theme_constant_override("separation", 0)
+	coluna.add_theme_constant_override("separation", -2)
 	add_child(coluna)
 	coluna.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	coluna.offset_bottom = -4.0
+	coluna.offset_bottom = -3.0
 
 	if nome_do_icone != "":
-		_figura = Estilo.imagem(Estilo.icone(nome_do_icone), lado_do_icone)
+		var em_3d := Tokens.icone_3d(String(ICONES_3D.get(nome_do_icone, "")))
+		# O ícone 3D traz a sombra dentro do quadro: ganha um pouco mais de lado.
+		_figura = Estilo.imagem(em_3d, lado_do_icone * 1.22) if em_3d != null else Estilo.imagem(Estilo.icone(nome_do_icone), lado_do_icone)
 		_figura.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		coluna.add_child(_figura)
 	if texto != "":
-		_rotulo = Estilo.rotulo(texto, 13, Estilo.MARROM, true)
+		_rotulo = Pecas.rotulo(texto, 14 if lado >= 80.0 else 13)
 		_rotulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_rotulo.clip_text = true
 		coluna.add_child(_rotulo)
+	Pecas.dar_vida(self)
 	_aplicar_estilo()
 
 
@@ -61,11 +75,15 @@ func definir_texto(texto: String) -> void:
 
 
 func _aplicar_estilo() -> void:
-	var cor := Estilo.VERDE if ativo else Estilo.CREME
-	var labio := Estilo.VERDE_ESCURO if ativo else Estilo.AREIA
-	add_theme_stylebox_override("normal", Estilo.caixa(cor, _raio, 4, labio))
-	add_theme_stylebox_override("hover", Estilo.caixa(cor.lightened(0.08) if ativo else Color.WHITE, _raio, 4, labio))
-	add_theme_stylebox_override("pressed", Estilo.caixa(cor.darkened(0.06), _raio, 2, labio))
-	add_theme_stylebox_override("disabled", Estilo.caixa(Estilo.CREME_ESCURO, _raio, 4, labio))
+	for estado: String in ["normal", "hover", "pressed", "disabled"]:
+		var material := MaterialDeUI.ferramenta_selecionada(estado) if ativo else MaterialDeUI.ferramenta(estado)
+		material.raio = float(_raio)
+		if ativo:
+			# Em botão pequeno o aro e o clarão encolhem junto.
+			var escala := clampf(_lado / 100.0, 0.5, 1.0)
+			material.aro = maxf(2.0, material.aro * escala)
+			material.halo_tamanho *= escala
+			material.luz_de_dentro_tamanho *= escala
+		add_theme_stylebox_override(estado, material)
 	if _rotulo != null:
-		_rotulo.add_theme_color_override("font_color", Color.WHITE if ativo else Estilo.MARROM)
+		_rotulo.add_theme_color_override("font_color", Tokens.TEXTO_NO_ESCURO if ativo else Tokens.TEXTO_NO_CLARO)

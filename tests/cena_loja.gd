@@ -94,6 +94,24 @@ func _rodar() -> void:
 	var botao_maximo := loja.find_child("Maximo", true, false) as Button
 	_conferir(botao_maximo != null and not botao_maximo.disabled, "o botão Máx aparece no painel")
 
+	# --- Atalhos que somam e páginas ---
+	print("cena_loja: Atalhos que somam e páginas")
+	loja.definir_quantidade(3)
+	loja.somar_quantidade(5)
+	_conferir(loja.quantidade() == 8, "com 3 escolhidas, o +5 leva a 8")
+	var botao_de_somar := loja.find_child("Somar10", true, false) as Button
+	_conferir(botao_de_somar != null and botao_de_somar.text == "+10", "o atalho aparece como +10")
+	botao_de_somar.pressed.emit()
+	_conferir(loja.quantidade() == 18, "tocar em +10 soma 10 ao que já estava")
+	loja.somar_quantidade(5000)
+	_conferir(loja.quantidade() == LojaFeirinha.QUANTIDADE_MAXIMA, "a soma para no teto da loja")
+	loja.selecionar("milho")
+	_conferir(loja.pagina() == 0 and loja.find_child("Card_milho", true, false) != null, "o milho fica na primeira página")
+	loja.selecionar("abobora")
+	_conferir(loja.pagina() == 1 and loja.find_child("Card_abobora", true, false) != null and loja.find_child("Card_milho", true, false) == null, "escolher a abóbora leva a grade para a segunda página")
+	loja.selecionar("milho")
+	loja.escolher_maximo()
+
 	# --- Vitrine da semente: cresce e passa pelas fases ---
 	print("cena_loja: Vitrine da semente: cresce e passa pelas fases")
 	_conferir(vitrine.is_inside_tree() and vitrine.tem_conteudo(), "a semente aparece no palco 3D")

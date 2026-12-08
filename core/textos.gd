@@ -41,6 +41,26 @@ static func numero_curto(valor: int) -> String:
 	return ("%.2f" % (floorf(milhoes * 100.0) / 100.0)).replace(".", ",") + " mi"
 
 
+## Número abreviado com K, M e B, para onde o espaço é curto (o XP do nível):
+## 333 fica "333", 1.500 vira "1,5K", 2.000 "2K", 2.340.000 "2,3M" e
+## 1.000.000.000 "1B". Corta para baixo, para nunca mostrar mais do que há.
+static func numero_abreviado(valor: int) -> String:
+	var absoluto := absi(valor)
+	var sinal := "-" if valor < 0 else ""
+	for faixa: Array in [[1000000000, "B"], [1000000, "M"], [1000, "K"]]:
+		var base: int = faixa[0]
+		if absoluto >= base:
+			@warning_ignore("integer_division")
+			var decimos := absoluto / (base / 10)
+			@warning_ignore("integer_division")
+			var inteiro := decimos / 10
+			var resto := decimos % 10
+			if resto == 0 or inteiro >= 100:
+				return "%s%d%s" % [sinal, inteiro, faixa[1]]
+			return "%s%d,%d%s" % [sinal, inteiro, resto, faixa[1]]
+	return sinal + str(absoluto)
+
+
 static func _com_pontos(valor: int) -> String:
 	var digitos := str(absi(valor))
 	var partes: PackedStringArray = []

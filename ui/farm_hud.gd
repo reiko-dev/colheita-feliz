@@ -96,9 +96,8 @@ var _estado_do_salvamento := ""
 var _pilula_da_conta: Control
 var _rotulo_da_conta: Label
 var _ponto_da_conta: Control
-var _rotulo_do_nivel: Label
-var _rotulo_do_xp: Label
-var _barra_de_xp: ProgressBar
+var _nivel_e_xp: NivelEXp
+var _lugares: GridContainer
 var _pilula_de_moedas: Control
 var _moedas_mostradas := -1
 var _tween_das_moedas: Tween
@@ -122,7 +121,7 @@ var _botao_da_loja: BotaoDeIcone
 var _botao_dos_amigos: BotaoDeIcone
 var _selo_dos_amigos: PanelContainer
 var _rotulo_do_selo_dos_amigos: Label
-var _barra_de_ferramentas: HBoxContainer
+var _barra_de_ferramentas: Control
 var _botao_das_missoes: BotaoDeIcone
 var _botao_das_gemas: BotaoDeIcone
 var _atalhos: VBoxContainer
@@ -176,6 +175,7 @@ func _init() -> void:
 	layer = 2
 
 	var tema := Theme.new()
+	tema.default_font = Tokens.fonte(Tokens.PESO_FORTE)
 	tema.default_font_size = 17
 
 	_raiz = Control.new()
@@ -284,12 +284,7 @@ func atualizar_recursos(dados: Dictionary) -> void:
 		_tween_das_moedas = create_tween()
 		_tween_das_moedas.tween_method(_definir_moedas_mostradas, _moedas_mostradas, moedas, 0.5)
 	_rotulo_gemas.text = Textos.numero_curto(int(dados.get("gemas", 0)))
-	_rotulo_do_nivel.text = str(int(dados.get("nivel", 1)))
-	var para_subir := maxi(1, int(dados.get("xp_para_subir", 1)))
-	var xp := int(dados.get("xp", 0))
-	_barra_de_xp.max_value = para_subir
-	_barra_de_xp.value = xp
-	_rotulo_do_xp.text = Textos.t("hud.xp", [xp, para_subir])
+	_nivel_e_xp.mostrar(int(dados.get("nivel", 1)), int(dados.get("xp", 0)), int(dados.get("xp_para_subir", 1)), is_inside_tree())
 	var capacidade := int(dados.get("capacidade", 0))
 	var guardado := int(dados.get("deposito", 0))
 	_botao_do_deposito.definir_texto("%d/%d" % [guardado, capacidade] if capacidade > 0 else Textos.t("ferramentas.deposito"))
@@ -412,6 +407,7 @@ func definir_edicao(texto: String, pode_girar: bool = false, pode_guardar: bool 
 	_botao_girar.visible = pode_girar
 	_botao_guardar.visible = pode_guardar
 	_barra_de_ferramentas.visible = not _em_visita and not _em_edicao
+	_lugares.visible = _barra_de_ferramentas.visible
 	if _em_edicao:
 		_seletor.visible = false
 		_semente_na_mao.visible = false
@@ -438,6 +434,7 @@ func definir_visita(texto: String) -> void:
 	_rotulo_da_visita.text = texto
 	_faixa_da_visita.visible = _em_visita
 	_barra_de_ferramentas.visible = not _em_visita and not _em_edicao
+	_lugares.visible = _barra_de_ferramentas.visible
 	if _em_visita:
 		_faixa_da_edicao.visible = false
 		_seletor.visible = false
@@ -499,11 +496,8 @@ func mostrar_aviso(texto: String) -> void:
 ## `perigo` deixa o botão do sim vermelho (para o que não tem volta).
 func pedir_confirmacao(titulo: String, texto: String, rotulo_do_sim: String, nome_do_icone: String = "excluir", perigo: bool = true) -> void:
 	_icone_da_confirmacao.texture = Estilo.icone(nome_do_icone)
-	var cor := Estilo.CORAL if perigo else Estilo.VERDE
-	var labio := Estilo.CORAL_ESCURO if perigo else Estilo.VERDE_ESCURO
-	_botao_confirmar.add_theme_stylebox_override("normal", Estilo.com_margem(Estilo.caixa(cor, 14, 4, labio), 20.0, 8.0))
-	_botao_confirmar.add_theme_stylebox_override("hover", Estilo.com_margem(Estilo.caixa(cor.lightened(0.06), 14, 4, labio), 20.0, 8.0))
-	_botao_confirmar.add_theme_stylebox_override("pressed", Estilo.com_margem(Estilo.caixa(cor.darkened(0.08), 14, 2, labio), 20.0, 8.0))
+	for estado: String in ["normal", "hover", "pressed"]:
+		_botao_confirmar.add_theme_stylebox_override(estado, Estilo.material_de_botao("perigo" if perigo else "acao", estado))
 	_titulo_da_confirmacao.text = titulo
 	_texto_da_confirmacao.text = texto
 	_botao_confirmar.text = rotulo_do_sim
@@ -577,68 +571,40 @@ func definir_cursor_falso(textura: Texture2D, posicao: Vector2 = Vector2.ZERO, p
 # --- Montagem ---
 
 func _montar_recursos() -> void:
+	# No canto de cima à esquerda: o nível com a barra de XP e, embaixo, a
+	# conta e o salvamento.
+	var topo := VBoxContainer.new()
+	topo.name = "Topo"
+	topo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	topo.add_theme_constant_override("separation", 6)
+	_raiz.add_child(topo)
+	topo.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 14)
+	_nivel_e_xp = NivelEXp.new()
+	_nivel_e_xp.name = "Nivel"
+	_nivel_e_xp.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	topo.add_child(_nivel_e_xp)
+	var linha_da_conta := HBoxContainer.new()
+	linha_da_conta.name = "ContaESalvamento"
+	linha_da_conta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	linha_da_conta.add_theme_constant_override("separation", 8)
+	topo.add_child(linha_da_conta)
+
+	# No canto de cima à direita: moedas e gemas.
 	var linha := HBoxContainer.new()
 	linha.name = "Recursos"
 	linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	linha.add_theme_constant_override("separation", 10)
-	# Duas linhas no canto: os recursos e, embaixo, a conta e o salvamento.
-	var topo := VBoxContainer.new()
-	topo.name = "Topo"
-	topo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	topo.add_theme_constant_override("separation", 8)
-	_raiz.add_child(topo)
-	topo.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 16)
-	topo.add_child(linha)
-	var linha_da_conta := HBoxContainer.new()
-	linha_da_conta.name = "ContaESalvamento"
-	linha_da_conta.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	linha_da_conta.add_theme_constant_override("separation", 10)
-	topo.add_child(linha_da_conta)
-
-	# Nível: a estrela com o número e, ao lado, a barra de XP.
-	var estilo := Estilo.caixa(Estilo.CREME, 22, 3)
-	estilo.content_margin_left = 8.0
-	estilo.content_margin_right = 14.0
-	estilo.content_margin_top = 5.0
-	estilo.content_margin_bottom = 8.0
-	var pilula := Estilo.painel(estilo)
-	pilula.name = "Nivel"
-	pilula.tooltip_text = Textos.t("hud.nivel_dica")
-	linha.add_child(pilula)
-	var conteudo := HBoxContainer.new()
-	conteudo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	conteudo.add_theme_constant_override("separation", 8)
-	pilula.add_child(conteudo)
-	var estrela := Estilo.imagem(Estilo.icone("estrela"), 34.0)
-	conteudo.add_child(estrela)
-	var coluna := VBoxContainer.new()
-	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	coluna.alignment = BoxContainer.ALIGNMENT_CENTER
-	coluna.add_theme_constant_override("separation", 1)
-	conteudo.add_child(coluna)
-	var linha_do_nivel := HBoxContainer.new()
-	linha_do_nivel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	linha_do_nivel.add_theme_constant_override("separation", 8)
-	coluna.add_child(linha_do_nivel)
-	linha_do_nivel.add_child(Estilo.rotulo(Textos.t("hud.nivel"), 15, Estilo.MARROM, true))
-	_rotulo_do_nivel = Estilo.rotulo("1", 19, Estilo.MARROM_ESCURO, true)
-	_rotulo_do_nivel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	linha_do_nivel.add_child(_rotulo_do_nivel)
-	_rotulo_do_xp = Estilo.rotulo(Textos.t("hud.xp_inicial"), 13, Estilo.CINZA, true)
-	linha_do_nivel.add_child(_rotulo_do_xp)
-	_barra_de_xp = ProgressBar.new()
-	_barra_de_xp.show_percentage = false
-	_barra_de_xp.custom_minimum_size = Vector2(132.0, 10.0)
-	_barra_de_xp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_barra_de_xp.add_theme_stylebox_override("background", Estilo.caixa(Estilo.CREME_ESCURO, 5))
-	_barra_de_xp.add_theme_stylebox_override("fill", Estilo.caixa(Color("f2b544"), 5))
-	coluna.add_child(_barra_de_xp)
+	_raiz.add_child(linha)
+	linha.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	linha.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+	linha.offset_top = 22.0
+	linha.offset_bottom = 22.0 + Tokens.ALTURA_DO_CONTADOR
 
 	_rotulo_moedas = _criar_recurso(linha, "moeda", Textos.t("comum.moedinhas"))
 	_pilula_de_moedas = _rotulo_moedas.get_parent().get_parent()
 	_rotulo_gemas = _criar_recurso(linha, "gema", Textos.t("comum.gemas"))
 	# O "+" ao lado das Gemas abre a loja de Gemas. Só aparece com servidor.
-	_botao_das_gemas = BotaoDeIcone.new("mais", "", 36.0, 20.0)
+	_botao_das_gemas = BotaoDeIcone.new("mais", "", 32.0, 18.0)
 	_botao_das_gemas.name = "BotaoDasGemas"
 	_botao_das_gemas.tooltip_text = Textos.t("hud.gemas_dica")
 	_botao_das_gemas.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -660,7 +626,7 @@ func _montar_recursos() -> void:
 	ponto.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ponto.custom_minimum_size = Vector2(12.0, 12.0)
 	ponto.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ponto.add_theme_stylebox_override("panel", Estilo.caixa(Estilo.CORAL, 6))
+	ponto.add_theme_stylebox_override("panel", Estilo.caixa(Tokens.PERIGO, 6))
 	ponto.visible = false
 	(_rotulo_da_conta.get_parent() as Control).add_child(ponto)
 	_ponto_da_conta = ponto
@@ -674,12 +640,9 @@ func _montar_recursos() -> void:
 
 ## Pílula do alto que se toca (abre a conta): devolve [pílula, figura, rótulo].
 func _criar_pilula_de_toque(pai: Control, nome: String, icone: String, lado: float, dica: String) -> Array:
-	var estilo := Estilo.caixa(Estilo.CREME, 22, 3)
-	estilo.content_margin_left = 10.0
-	estilo.content_margin_right = 14.0
-	estilo.content_margin_top = 4.0
-	estilo.content_margin_bottom = 7.0
-	var pilula := Estilo.painel(estilo)
+	var material := MaterialDeUI.ferramenta()
+	material.raio = Tokens.CAPSULA
+	var pilula := Estilo.painel(material.com_margens(10.0, 3.0, 14.0, 4.0))
 	pilula.name = nome
 	pilula.tooltip_text = dica
 	pilula.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -696,7 +659,7 @@ func _criar_pilula_de_toque(pai: Control, nome: String, icone: String, lado: flo
 	pilula.add_child(conteudo)
 	var figura := Estilo.imagem(Estilo.icone(icone), lado)
 	conteudo.add_child(figura)
-	var rotulo := Estilo.rotulo("", 14, Estilo.MARROM, true)
+	var rotulo := Pecas.rotulo("", 14, Tokens.TEXTO_NO_CLARO, Tokens.PESO_FORTE)
 	conteudo.add_child(rotulo)
 	return [pilula, figura, rotulo]
 
@@ -712,6 +675,8 @@ func _montar_atalhos() -> void:
 	_raiz.add_child(_atalhos)
 	_atalhos.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_atalhos.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+	# Ficam embaixo das moedas e gemas, que moram no mesmo canto.
+	_atalhos.offset_top = 22.0 + Tokens.ALTURA_DO_CONTADOR + 12.0
 	for item: Array in [
 		["roleta", "ferramentas.roleta", pediu_roleta, "BotaoDaRoleta"],
 		["trofeu", "ferramentas.rankings", pediu_rankings, "BotaoDosRankings"],
@@ -723,13 +688,8 @@ func _montar_atalhos() -> void:
 		botao.pressed.connect(func() -> void: sinal.emit())
 		_atalhos.add_child(botao)
 		if String(item[0]) == "passe":
-			_selo_da_season = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CORAL, 11), 7.0, 1.0))
-			_selo_da_season.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_selo_da_season.visible = false
-			botao.add_child(_selo_da_season)
-			_selo_da_season.position = Vector2(-8.0, -6.0)
-			_rotulo_do_selo_da_season = Estilo.rotulo("", 13, Color.WHITE, true)
-			_selo_da_season.add_child(_rotulo_do_selo_da_season)
+			_selo_da_season = _criar_selo(botao, Vector2(-10.0, -8.0))
+			_rotulo_do_selo_da_season = _selo_da_season.get_node("Valor")
 
 
 func _definir_moedas_mostradas(valor: int) -> void:
@@ -738,24 +698,26 @@ func _definir_moedas_mostradas(valor: int) -> void:
 
 
 func _criar_recurso(pai: Control, nome_do_icone: String, dica: String) -> Label:
-	var estilo := Estilo.caixa(Estilo.CREME, 22, 3)
-	estilo.content_margin_left = 8.0
-	estilo.content_margin_right = 16.0
-	estilo.content_margin_top = 5.0
-	estilo.content_margin_bottom = 8.0
-	var pilula := Estilo.painel(estilo)
+	var figura := Tokens.icone_3d(String(BotaoDeIcone.ICONES_3D.get(nome_do_icone, "")))
+	var pilula := Pecas.contador(figura if figura != null else Estilo.icone(nome_do_icone), "0")
 	pilula.tooltip_text = dica
 	pilula.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pai.add_child(pilula)
-	var linha := HBoxContainer.new()
-	linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	linha.add_theme_constant_override("separation", 8)
-	pilula.add_child(linha)
-	linha.add_child(Estilo.imagem(Estilo.icone(nome_do_icone), 30.0))
-	var rotulo := Estilo.rotulo("0", 20, Estilo.MARROM, true)
-	rotulo.custom_minimum_size.x = 26.0
-	linha.add_child(rotulo)
+	var rotulo: Label = pilula.find_child("Valor", true, false)
+	rotulo.custom_minimum_size.x = 44.0
 	return rotulo
+
+
+## Selo vermelho de notificação, no canto de um botão. Nasce escondido.
+func _criar_selo(dono: Control, posicao: Vector2) -> PanelContainer:
+	var selo := Pecas.selo("")
+	selo.custom_minimum_size = Vector2(24.0, 24.0)
+	selo.add_theme_stylebox_override("panel", MaterialDeUI.selo().com_margens(6.0, 0.0, 6.0, 1.0))
+	(selo.get_node("Valor") as Label).add_theme_font_size_override("font_size", 14)
+	selo.visible = false
+	dono.add_child(selo)
+	selo.position = posicao
+	return selo
 
 
 func _montar_camera() -> void:
@@ -771,7 +733,7 @@ func _montar_camera() -> void:
 	grade.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
 	for item: Array in CAMERA:
 		var acao := String(item[0])
-		var botao := BotaoDeIcone.new(String(item[1]), "", 48.0, 28.0)
+		var botao := BotaoDeIcone.new(String(item[1]), "", 46.0, 26.0)
 		botao.tooltip_text = Textos.t(String(item[2]))
 		botao.pressed.connect(func() -> void: pediu_camera.emit(acao))
 		grade.add_child(botao)
@@ -779,7 +741,7 @@ func _montar_camera() -> void:
 			botao.name = "BotaoDoModoDaCamera"
 			_botao_do_modo_da_camera = botao
 	# Opções (som e tutorial) no fim da grade da câmera, sempre à mão.
-	var botao_das_opcoes := BotaoDeIcone.new("opcoes", "", 48.0, 30.0)
+	var botao_das_opcoes := BotaoDeIcone.new("opcoes", "", 46.0, 28.0)
 	botao_das_opcoes.name = "BotaoDasOpcoes"
 	botao_das_opcoes.tooltip_text = Textos.t("opcoes.titulo")
 	botao_das_opcoes.pressed.connect(func() -> void: pediu_opcoes.emit())
@@ -801,13 +763,12 @@ func _montar_ferramentas() -> void:
 
 	_montar_semente_na_mao(coluna)
 
-	_dica = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.MARROM_ESCURO, 18), 18.0, 8.0))
-	_dica.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dica = Pecas.dica("")
 	_dica.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_dica.visible = false
 	coluna.add_child(_dica)
-	_rotulo_da_dica = Estilo.rotulo("", 17, Estilo.TOLDO_CLARO)
-	_dica.add_child(_rotulo_da_dica)
+	_rotulo_da_dica = _dica.get_child(0)
+	_rotulo_da_dica.add_theme_font_size_override("font_size", 17)
 
 	_seletor = HBoxContainer.new()
 	_seletor.name = "SeletorDeSementes"
@@ -827,78 +788,88 @@ func _montar_ferramentas() -> void:
 	_botao_colher_tudo.pressed.connect(func() -> void: pediu_colher_tudo.emit())
 	coluna.add_child(_botao_colher_tudo)
 
+	# A barra: as ferramentas numa bandeja creme no centro. O "Cancelar" fica
+	# fora da bandeja, e um vão igual do outro lado mantém a bandeja no meio.
+	var faixa := HBoxContainer.new()
+	faixa.name = "Barra"
+	faixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	faixa.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	faixa.add_theme_constant_override("separation", 10)
+	coluna.add_child(faixa)
+	var contrapeso := Control.new()
+	contrapeso.custom_minimum_size.x = 76.0
+	contrapeso.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	faixa.add_child(contrapeso)
+	var bandeja := Pecas.painel(MaterialDeUI.bandeja().com_margem(8.0, 8.0))
+	bandeja.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	faixa.add_child(bandeja)
 	var barra := HBoxContainer.new()
 	barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	barra.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	barra.add_theme_constant_override("separation", 10)
-	coluna.add_child(barra)
+	barra.add_theme_constant_override("separation", 7)
+	bandeja.add_child(barra)
 
 	for item: Array in FERRAMENTAS:
 		var nome := String(item[0])
-		var botao := BotaoDeIcone.new(String(item[1]), Textos.t(String(item[2])), 76.0, 42.0)
+		var botao := BotaoDeIcone.new(String(item[1]), Textos.t(String(item[2])), 84.0, 44.0)
 		botao.pressed.connect(func() -> void: pediu_ferramenta.emit(nome))
 		barra.add_child(botao)
 		_botoes_de_ferramenta[nome] = botao
+	_barra_de_ferramentas = faixa
 
-	var espaco := Control.new()
-	espaco.custom_minimum_size.x = 8.0
-	espaco.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	barra.add_child(espaco)
+	_botao_cancelar = BotaoDeIcone.new("fechar", Textos.t("ferramentas.cancelar"), 76.0, 30.0)
+	_botao_cancelar.tooltip_text = Textos.t("ferramentas.cancelar_dica")
+	_botao_cancelar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_botao_cancelar.pressed.connect(func() -> void: pediu_cancelar.emit())
+	faixa.add_child(_botao_cancelar)
+	definir_cancelar_visivel(false)
 
-	_botao_do_deposito = BotaoDeIcone.new("deposito", Textos.t("ferramentas.deposito"), 76.0, 42.0)
-	_botao_do_deposito.name = "BotaoDoDeposito"
-	_botao_do_deposito.pressed.connect(func() -> void: pediu_deposito.emit())
-	barra.add_child(_botao_do_deposito)
+	# Os lugares do quintal (Feirinha, Depósito, Missões, Amigos), em grade no
+	# canto de baixo à esquerda.
+	_lugares = GridContainer.new()
+	_lugares.name = "Lugares"
+	_lugares.columns = 2
+	_lugares.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lugares.add_theme_constant_override("h_separation", 8)
+	_lugares.add_theme_constant_override("v_separation", 8)
+	_raiz.add_child(_lugares)
+	_lugares.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_lugares.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 16)
 
-	_botao_da_loja = BotaoDeIcone.new("loja", Textos.t("ferramentas.loja"), 76.0, 42.0)
+	_botao_da_loja = BotaoDeIcone.new("loja", Textos.t("ferramentas.loja"), 84.0, 44.0)
 	_botao_da_loja.name = "BotaoDaLoja"
 	_botao_da_loja.pressed.connect(func() -> void: pediu_loja.emit())
-	barra.add_child(_botao_da_loja)
+	_lugares.add_child(_botao_da_loja)
 
-	_botao_das_missoes = BotaoDeIcone.new("estrela", Textos.t("ferramentas.missoes"), 76.0, 42.0)
+	_botao_do_deposito = BotaoDeIcone.new("deposito", Textos.t("ferramentas.deposito"), 84.0, 44.0)
+	_botao_do_deposito.name = "BotaoDoDeposito"
+	_botao_do_deposito.pressed.connect(func() -> void: pediu_deposito.emit())
+	_lugares.add_child(_botao_do_deposito)
+
+	_botao_das_missoes = BotaoDeIcone.new("missoes", Textos.t("ferramentas.missoes"), 84.0, 44.0)
 	_botao_das_missoes.name = "BotaoDasMissoes"
 	_botao_das_missoes.pressed.connect(func() -> void: pediu_missoes.emit())
-	barra.add_child(_botao_das_missoes)
-	_selo_das_missoes = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CORAL, 11), 7.0, 1.0))
-	_selo_das_missoes.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_selo_das_missoes.visible = false
-	_botao_das_missoes.add_child(_selo_das_missoes)
-	_selo_das_missoes.position = Vector2(50.0, -6.0)
-	_rotulo_do_selo_das_missoes = Estilo.rotulo("", 13, Color.WHITE, true)
-	_selo_das_missoes.add_child(_rotulo_do_selo_das_missoes)
+	_lugares.add_child(_botao_das_missoes)
+	_selo_das_missoes = _criar_selo(_botao_das_missoes, Vector2(64.0, -8.0))
+	_rotulo_do_selo_das_missoes = _selo_das_missoes.get_node("Valor")
 
 	# Amigos: só aparece quando o jogo está ligado ao servidor.
-	_botao_dos_amigos = BotaoDeIcone.new("amigos", Textos.t("ferramentas.amigos"), 76.0, 42.0)
+	_botao_dos_amigos = BotaoDeIcone.new("amigos", Textos.t("ferramentas.amigos"), 84.0, 44.0)
 	_botao_dos_amigos.name = "BotaoDosAmigos"
 	_botao_dos_amigos.visible = false
 	_botao_dos_amigos.pressed.connect(func() -> void: pediu_amigos.emit())
-	barra.add_child(_botao_dos_amigos)
-	_selo_dos_amigos = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CORAL, 11), 7.0, 1.0))
-	_selo_dos_amigos.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_selo_dos_amigos.visible = false
-	_botao_dos_amigos.add_child(_selo_dos_amigos)
-	_selo_dos_amigos.position = Vector2(50.0, -6.0)
-	_rotulo_do_selo_dos_amigos = Estilo.rotulo("", 13, Color.WHITE, true)
-	_selo_dos_amigos.add_child(_rotulo_do_selo_dos_amigos)
-	_barra_de_ferramentas = barra
-
-	_botao_cancelar = BotaoDeIcone.new("fechar", Textos.t("ferramentas.cancelar"), 76.0, 34.0)
-	_botao_cancelar.tooltip_text = Textos.t("ferramentas.cancelar_dica")
-	_botao_cancelar.pressed.connect(func() -> void: pediu_cancelar.emit())
-	barra.add_child(_botao_cancelar)
-	definir_cancelar_visivel(false)
+	_lugares.add_child(_botao_dos_amigos)
+	_selo_dos_amigos = _criar_selo(_botao_dos_amigos, Vector2(64.0, -8.0))
+	_rotulo_do_selo_dos_amigos = _selo_dos_amigos.get_node("Valor")
 
 
 ## Indicador da semente na mão: foto da planta, nome, quantas sementes sobram
 ## e um X para largar. Aparece sempre que a ferramenta Plantar está em uso, com
 ## mouse ou com toque, para ficar claro o que o próximo toque vai plantar.
 func _montar_semente_na_mao(coluna: VBoxContainer) -> void:
-	var estilo := Estilo.com_margem(Estilo.caixa(Estilo.CREME, 26, 4, Estilo.VERDE_ESCURO), 10.0, 6.0)
-	estilo.border_color = Estilo.VERDE
-	estilo.border_width_left = 3
-	estilo.border_width_top = 3
-	estilo.border_width_right = 3
-	_semente_na_mao = Estilo.painel(estilo)
+	var material := MaterialDeUI.card_escolhido(Tokens.CAPSULA)
+	material.halo_tamanho = 0.0
+	material._com_sombra(3.0, 7.0, 0.24)
+	_semente_na_mao = Estilo.painel(material.com_margens(8.0, 5.0, 8.0, 5.0))
 	_semente_na_mao.name = "SementeNaMao"
 	_semente_na_mao.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_semente_na_mao.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -911,7 +882,7 @@ func _montar_semente_na_mao(coluna: VBoxContainer) -> void:
 	_semente_na_mao.add_child(linha)
 
 	# A foto fica num disco verde-claro, para destacar do fundo creme.
-	var disco := Estilo.painel(Estilo.caixa(Estilo.VERDE_CLARO, 26))
+	var disco := Estilo.painel(MaterialDeUI.rebaixo(26.0, Color("cfe0a8")))
 	disco.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	disco.custom_minimum_size = Vector2(52.0, 52.0)
 	linha.add_child(disco)
@@ -923,15 +894,15 @@ func _montar_semente_na_mao(coluna: VBoxContainer) -> void:
 	textos.alignment = BoxContainer.ALIGNMENT_CENTER
 	textos.add_theme_constant_override("separation", -2)
 	linha.add_child(textos)
-	textos.add_child(Estilo.rotulo(Textos.t("hud.plantando"), 14, Estilo.VERDE_TEXTO, true))
-	_nome_da_semente_na_mao = Estilo.rotulo("", 20, Estilo.MARROM_ESCURO, true)
+	textos.add_child(Pecas.rotulo(Textos.t("hud.plantando"), 14, Tokens.SUCESSO, Tokens.PESO_FORTE))
+	_nome_da_semente_na_mao = Pecas.rotulo("", 20)
 	textos.add_child(_nome_da_semente_na_mao)
 
-	_selo_da_contagem = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.VERDE, 12), 10.0, 3.0))
+	_selo_da_contagem = Estilo.painel(MaterialDeUI.pilula(true).com_margem(12.0, 3.0))
 	_selo_da_contagem.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_selo_da_contagem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	linha.add_child(_selo_da_contagem)
-	_contagem_da_semente_na_mao = Estilo.rotulo("", 15, Color.WHITE, true)
+	_contagem_da_semente_na_mao = Pecas.rotulo_no_escuro("", 15)
 	_selo_da_contagem.add_child(_contagem_da_semente_na_mao)
 
 	var largar := BotaoDeIcone.new("fechar", "", 44.0, 24.0)
@@ -953,7 +924,9 @@ func _atualizar_semente_na_mao() -> void:
 			and not _em_visita and not _em_edicao
 	if cultura.is_empty():
 		return
-	var foto: Texture2D = cultura.get("foto")
+	var foto: Texture2D = Tokens.icone_de_cultura(_semente_escolhida)
+	if foto == null:
+		foto = cultura.get("foto")
 	_figura_da_semente_na_mao.texture = foto if foto != null else Estilo.icone("semente")
 	_nome_da_semente_na_mao.text = String(cultura["nome"])
 	var sementes := int(cultura["sementes"])
@@ -963,7 +936,8 @@ func _atualizar_semente_na_mao() -> void:
 		_contagem_da_semente_na_mao.text = Textos.t("formas.semente_um")
 	else:
 		_contagem_da_semente_na_mao.text = Textos.t("formas.semente_varias", sementes)
-	_selo_da_contagem.add_theme_stylebox_override("panel", Estilo.com_margem(Estilo.caixa(Estilo.VERDE if sementes > 0 else Estilo.CORAL, 12), 10.0, 3.0))
+	var fundo_da_contagem := MaterialDeUI.pilula(true) if sementes > 0 else MaterialDeUI.selo()
+	_selo_da_contagem.add_theme_stylebox_override("panel", fundo_da_contagem.com_margem(12.0, 3.0))
 
 
 ## O que o indicador da semente mostra, ou texto vazio se ele está escondido.
@@ -986,7 +960,7 @@ func _reconstruir_seletor() -> void:
 			filho.queue_free()
 		_botoes_de_semente.clear()
 		for id in ids:
-			var botao := BotaoDeIcone.new("semente", id, 86.0, 40.0)
+			var botao := BotaoDeIcone.new("semente", id, 76.0, 44.0)
 			botao.name = "Semente_" + id
 			botao.pressed.connect(func() -> void: pediu_semente.emit(id))
 			botao.gui_input.connect(_ao_mexer_na_semente.bind(id, botao))
@@ -995,7 +969,9 @@ func _reconstruir_seletor() -> void:
 	for cultura: Dictionary in _culturas:
 		var id := String(cultura["id"])
 		var botao: BotaoDeIcone = _botoes_de_semente[id]
-		var foto: Texture2D = cultura.get("foto")
+		var foto: Texture2D = Tokens.icone_de_cultura(id)
+		if foto == null:
+			foto = cultura.get("foto")
 		var sementes := int(cultura["sementes"])
 		botao.definir_figura(foto if foto != null else Estilo.icone("semente"), 40.0)
 		botao.definir_texto(Textos.t("hud.semente_rotulo", [String(cultura["nome"]), sementes]))
@@ -1046,7 +1022,7 @@ func _montar_figura_no_ar() -> void:
 
 
 func _montar_faixa_da_visita() -> void:
-	_faixa_da_visita = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CREME, 22, 4), 18.0, 8.0))
+	_faixa_da_visita = Estilo.painel(MaterialDeUI.painel().com_margem(18.0, 10.0))
 	_faixa_da_visita.name = "FaixaDaVisita"
 	_faixa_da_visita.visible = false
 	_raiz.add_child(_faixa_da_visita)
@@ -1066,7 +1042,7 @@ func _montar_faixa_da_visita() -> void:
 
 
 func _montar_faixa_da_edicao() -> void:
-	_faixa_da_edicao = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CREME, 22, 4), 18.0, 8.0))
+	_faixa_da_edicao = Estilo.painel(MaterialDeUI.painel().com_margem(18.0, 10.0))
 	_faixa_da_edicao.name = "FaixaDaEdicao"
 	_faixa_da_edicao.visible = false
 	_raiz.add_child(_faixa_da_edicao)
@@ -1096,7 +1072,7 @@ func _montar_faixa_da_edicao() -> void:
 
 
 func _montar_aviso() -> void:
-	_aviso = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CREME, 20, 4), 22.0, 10.0))
+	_aviso = Estilo.painel(MaterialDeUI.card(Tokens.CAPSULA).com_margem(26.0, 9.0))
 	_aviso.name = "Aviso"
 	_aviso.visible = false
 	_aviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1126,7 +1102,7 @@ func _montar_confirmacao() -> void:
 	_confirmacao.add_child(centro)
 	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var painel := Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.CREME, 26, 6), 28.0, 24.0))
+	var painel := Estilo.painel(MaterialDeUI.painel().com_margem(28.0, 24.0))
 	painel.custom_minimum_size.x = 460.0
 	centro.add_child(painel)
 
@@ -1230,7 +1206,7 @@ func _botao(nome: String) -> Control:
 
 
 func _montar_balao() -> void:
-	_balao = Estilo.painel(Estilo.com_margem(Estilo.caixa(Estilo.MARROM_ESCURO, 16), 16.0, 9.0))
+	_balao = Estilo.painel(MaterialDeUI.dica().com_margem(16.0, 9.0))
 	_balao.name = "DicaDaPrimeiraSessao"
 	_balao.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_balao.visible = false
@@ -1239,7 +1215,7 @@ func _montar_balao() -> void:
 	_balao.add_child(_rotulo_do_balao)
 	_seta_do_balao = Polygon2D.new()
 	_seta_do_balao.polygon = PackedVector2Array([Vector2(-11.0, 0.0), Vector2(11.0, 0.0), Vector2(0.0, 13.0)])
-	_seta_do_balao.color = Estilo.MARROM_ESCURO
+	_seta_do_balao.color = Tokens.FLORESTA_BASE
 	_balao.add_child(_seta_do_balao)
 
 
