@@ -100,7 +100,19 @@ func _icone(nome_3d: String, antigo: String = "") -> Texture2D:
 	return textura
 
 
+## Ícone de produto da cultura (gerado no estilo da referência); sem ele, cai
+## na foto do modelo 3D do jogo.
+const PRODUTOS := {
+	"milho": "crop_corn", "alface": "crop_lettuce", "rabanete": "crop_radish", "cenoura": "crop_carrot",
+	"tomate": "crop_tomato", "batata": "crop_potato", "morango": "crop_strawberry", "trigo": "crop_wheat",
+	"abobora": "crop_pumpkin", "arroz": "crop_rice",
+}
+
+
 func _foto(id: String) -> Texture2D:
+	var produto := Tokens.icone_3d(String(PRODUTOS.get(id, "")))
+	if produto != null:
+		return produto
 	return _fotos.get(id, Estilo.icone("semente"))
 
 
@@ -140,15 +152,18 @@ func _recursos(nivel: int, xp: int, para_subir: int, moedas: String, gemas: Stri
 	return linha
 
 
-func _barra(selecionada: String, lado: float, selo: int = 0) -> HBoxContainer:
-	var barra := _linha(8)
+## As ferramentas ficam sobre uma bandeja creme, como na referência.
+func _barra(selecionada: String, lado: float, selo: int = 0) -> Control:
+	var bandeja := Pecas.painel(MaterialDeUI.bandeja().com_margem(9.0, 9.0))
+	var barra := _linha(7)
+	bandeja.add_child(barra)
 	for item: Array in FERRAMENTAS:
 		var botao := BotaoDeFerramenta.new(_icone(String(item[0]), String(item[1])), String(item[2]), lado)
 		botao.selecionado = String(item[2]) == selecionada
 		barra.add_child(botao)
 		if botao.selecionado and selo > 0:
 			botao.definir_selo(selo)
-	return barra
+	return bandeja
 
 
 func _centralizar_embaixo(no: Control, margem: float) -> void:
@@ -160,7 +175,7 @@ func _centralizar_embaixo(no: Control, margem: float) -> void:
 # --- Página 1: a referência aprovada ---
 
 func _pagina_da_referencia() -> void:
-	_por(_recursos(6, 62, 100, "94.275", "12"), Vector2(28.0, 8.0))
+	_por(_recursos(6, 333, 1000, "94.275", "12"), Vector2(28.0, 8.0))
 
 	var largura_do_painel := 380.0
 	var x := (size.x - largura_do_painel) * 0.5
@@ -215,7 +230,7 @@ func _pagina_da_hud_completa() -> void:
 	# Alto à esquerda: recursos e, embaixo, conta e salvamento.
 	var topo := _coluna(8)
 	_por(topo, Vector2(20.0, 8.0))
-	topo.add_child(_recursos(8, 180, 260, "1.250", "7"))
+	topo.add_child(_recursos(8, 1500, 2000, "1.250", "7"))
 	var segunda := _linha(8)
 	topo.add_child(segunda)
 	segunda.add_child(_pilula_clara(Estilo.icone("conta"), "Vitor"))
@@ -304,7 +319,7 @@ func _numero(titulo: String, valor: String) -> PanelContainer:
 
 
 func _pagina_da_feirinha() -> void:
-	_por(_recursos(6, 62, 100, "1.250", "12"), Vector2(28.0, 8.0))
+	_por(_recursos(6, 333, 1000, "1.250", "12"), Vector2(28.0, 8.0))
 	var veu := ColorRect.new()
 	veu.color = Tokens.VEU
 	_por(veu, Vector2.ZERO, size)
@@ -466,22 +481,27 @@ func _pagina_dos_componentes() -> void:
 	superficies.add_child(fundo)
 	var dica := Pecas.dica("Dica")
 	superficies.add_child(dica)
-	superficies.add_child(Pecas.contador(_icone("currency_gem", "gema"), "12"))
-	var placa := PlacaDeTitulo.new("Depósito", false, 240.0)
-	placa.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	a.add_child(placa)
-	a.add_child(_titulo("Nível e XP: 0%, 45% e 100%"))
-	var niveis := _linha(10)
+	var placa_e_contador := _linha(10)
+	a.add_child(placa_e_contador)
+	var placa := PlacaDeTitulo.new("Depósito", false, 200.0)
+	placa.custom_minimum_size.y = 50.0
+	placa_e_contador.add_child(placa)
+	var conta_moedas := Pecas.contador(_icone("currency_gold", "moeda"), "1.234.567")
+	conta_moedas.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	placa_e_contador.add_child(conta_moedas)
+	a.add_child(_titulo("Nível e XP: unidade, K, M e B"))
+	var niveis := GridContainer.new()
+	niveis.columns = 2
+	niveis.add_theme_constant_override("h_separation", 8)
+	niveis.add_theme_constant_override("v_separation", 2)
 	a.add_child(niveis)
-	for par: Array in [[1, 0], [12, 45], [99, 100]]:
-		var nivel := NivelEXp.new(36.0)
-		nivel.mostrar(int(par[0]), int(par[1]), 100)
+	for par: Array in [[1, 0, 20], [6, 333, 1000], [12, 1500, 2000], [40, 2340000, 5000000], [99, 1250000000, 3000000000]]:
+		var nivel := NivelEXp.new(120.0)
+		nivel.mostrar(int(par[0]), int(par[1]), int(par[2]))
 		niveis.add_child(nivel)
-	a.add_child(_titulo("Contadores: os dígitos crescem sem empurrar"))
-	var contadores := _linha(10)
-	a.add_child(contadores)
-	contadores.add_child(Pecas.contador(_icone("currency_gold", "moeda"), "25"))
-	contadores.add_child(Pecas.contador(_icone("currency_gold", "moeda"), "1.234.567"))
+	var dica_do_xp := Pecas.dica("Nível 6\n333 de 1.000 XP\nFaltam 667 XP para o nível 7")
+	dica_do_xp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	niveis.add_child(dica_do_xp)
 
 	# Coluna 2: botões e estados.
 	var b := _coluna(8)
@@ -573,7 +593,7 @@ func _pagina_dos_componentes() -> void:
 		var quadro := Pecas.painel(MaterialDeUI.card(12.0).com_margem(4.0, 4.0))
 		quadro.add_child(Pecas.imagem(_icone(nome, "semente"), 46.0))
 		icones.add_child(quadro)
-	c.add_child(_titulo("Plantas: fotos dos modelos 3D do jogo"))
+	c.add_child(_titulo("Culturas: ícones de produto"))
 	var plantas := _linha(6)
 	c.add_child(plantas)
 	for id: String in ["milho", "alface", "cenoura", "tomate", "abobora", "trigo"]:

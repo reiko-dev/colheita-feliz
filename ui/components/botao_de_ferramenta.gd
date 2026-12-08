@@ -23,12 +23,12 @@ func _init(icone: Texture2D = null, texto: String = "", lado: float = Tokens.LAD
 	var coluna := VBoxContainer.new()
 	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	coluna.alignment = BoxContainer.ALIGNMENT_CENTER
-	coluna.add_theme_constant_override("separation", roundi(lado * -0.02))
+	coluna.add_theme_constant_override("separation", roundi(lado * -0.06))
 	add_child(coluna)
 	coluna.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	coluna.offset_top = lado * 0.05
 	coluna.offset_bottom = -lado * 0.07
-	_figura = Pecas.imagem(icone, lado * 0.56)
+	_figura = Pecas.imagem(icone, lado * 0.62)
 	_figura.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	coluna.add_child(_figura)
 	_rotulo = Pecas.rotulo(texto, roundi(Tokens.LETRA_FERRAMENTA * lado / Tokens.LADO_DA_FERRAMENTA))

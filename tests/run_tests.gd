@@ -45,6 +45,7 @@ func _init() -> void:
 	_testar_obras()
 	_testar_dados_das_obras()
 	_testar_ajuste_do_teclado()
+	_testar_numero_abreviado()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -2231,3 +2232,17 @@ func _testar_ajuste_do_teclado() -> void:
 	# Teclado de 600 px da janela com escala 0,5 = 300 px da interface: topo em 420.
 	# Campo com base em 500 sobe 500 + folga - 420.
 	_conferir(_perto(AjusteDoTeclado.deslocamento_para(500.0, 720.0, 600.0, 0.5), 80.0 + AjusteDoTeclado.FOLGA), "campo coberto sobe até ficar acima do teclado")
+
+
+func _testar_numero_abreviado() -> void:
+	var casos := {
+		0: "0", 333: "333", 999: "999", 1000: "1K", 1500: "1,5K", 1999: "1,9K", 2000: "2K", 12345: "12,3K",
+		150000: "150K", 999999: "999K", 1000000: "1M", 2340000: "2,3M", 1000000000: "1B", 1250000000: "1,2B",
+	}
+	for valor: int in casos:
+		_conferir(Textos.numero_abreviado(valor) == casos[valor], "numero_abreviado(%d) dá %s (deu %s)" % [valor, casos[valor], Textos.numero_abreviado(valor)])
+	var barra := NivelEXp.new()
+	barra.mostrar(6, 1500, 2000)
+	_conferir(barra.texto() == "1,5K/2K", "a barra de XP mostra 1,5K/2K")
+	_conferir(barra.tooltip_text.contains("1.500 de 2.000 XP") and barra.tooltip_text.contains("Faltam 500 XP"), "a dica da barra de XP traz os números exatos e quanto falta")
+	barra.free()

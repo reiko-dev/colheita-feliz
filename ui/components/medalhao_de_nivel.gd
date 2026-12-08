@@ -8,6 +8,9 @@ var nivel := 1:
 		nivel = valor
 		if _rotulo != null:
 			_rotulo.text = "%s %d" % [prefixo, nivel]
+			# Com dois ou três dígitos a letra encolhe, para não encostar no aro.
+			var tamanho := Tokens.LETRA_NIVEL if nivel < 10 else (20 if nivel < 100 else 17)
+			_rotulo.add_theme_font_size_override("font_size", tamanho)
 
 ## Abreviação de "nível" antes do número.
 var prefixo := "Nv"

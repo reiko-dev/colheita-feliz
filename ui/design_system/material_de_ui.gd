@@ -28,13 +28,22 @@ var sombra_alfa := 0.0
 ## Halo em volta (só a ferramenta selecionada usa).
 var halo := Color(0, 0, 0, 0)
 var halo_tamanho := 0.0
+## Luz do aro que vaza para dentro do miolo, em pixels (o aro aceso da seleção).
+var luz_de_dentro := Color(0, 0, 0, 0)
+var luz_de_dentro_tamanho := 0.0
+## Dois reflexos quase brancos no aro: no alto e embaixo, ao centro.
+var reflexos := false
 
 var _plano := StyleBoxFlat.new()
+var _anel := StyleBoxFlat.new()
 
 
 func _init() -> void:
 	_plano.anti_aliasing = true
 	_plano.anti_aliasing_size = 1.0
+	_anel.draw_center = false
+	_anel.anti_aliasing = true
+	_anel.anti_aliasing_size = 1.0
 
 
 func com_margem(horizontal: float, vertical: float) -> MaterialDeUI:
@@ -58,7 +67,9 @@ func _draw(item: RID, area: Rect2) -> void:
 		return
 	var r := _raio_para(area)
 	if halo.a > 0.0 and halo_tamanho > 0.0:
-		_plano_com(Color(halo, 0.0), r, halo, halo_tamanho, 0.0).draw(item, area)
+		# Duas camadas: um clarão largo e fraco e outro curto e forte, junto ao aro.
+		_plano_com(Color(halo, 0.0), r, Color(halo, halo.a * 0.55), halo_tamanho, 0.0).draw(item, area)
+		_plano_com(Color(halo, 0.0), r, halo, halo_tamanho * 0.45, 0.0).draw(item, area)
 	var cor_de_fora := _meio(cores_do_aro) if aro > 0.0 else _meio(cores)
 	var cor_da_sombra := Color(Tokens.SOMBRA, sombra_alfa)
 	_plano_com(cor_de_fora, r, cor_da_sombra, sombra_tamanho, sombra_y).draw(item, area)
@@ -71,6 +82,18 @@ func _draw(item: RID, area: Rect2) -> void:
 		_plano_com(_meio(cores), raio_de_dentro, Color(0, 0, 0, 0), 0.0, 0.0).draw(item, dentro)
 		_degrade(item, dentro.grow(-0.5), raio_de_dentro - 0.5, cores, paradas)
 		_luz(item, dentro, raio_de_dentro)
+		if luz_de_dentro.a > 0.0 and luz_de_dentro_tamanho > 0.0:
+			var passos := ceili(luz_de_dentro_tamanho)
+			for i in passos:
+				var forca := 1.0 - float(i) / float(passos)
+				_anel.border_color = Color(luz_de_dentro, luz_de_dentro.a * forca * forca)
+				_anel.set_border_width_all(2)
+				_anel.set_corner_radius_all(roundi(maxf(0.0, raio_de_dentro - float(i))))
+				_anel.corner_detail = 12
+				_anel.draw(item, dentro.grow(-float(i)))
+		if reflexos:
+			_reflexo(item, area, r, true)
+			_reflexo(item, area, r, false)
 	else:
 		_degrade(item, area.grow(-0.5), r - 0.5, cores, paradas)
 		_luz(item, area, r)
@@ -158,6 +181,20 @@ func _degrade(item: RID, area: Rect2, r: float, lista: Array[Color], pontos: Arr
 	if indices.is_empty():
 		return
 	RenderingServer.canvas_item_add_triangle_array(item, indices, vertices, tons)
+
+
+## Reflexo quase branco no meio do aro, em cima ou embaixo, que some para os lados.
+func _reflexo(item: RID, area: Rect2, r: float, em_cima: bool) -> void:
+	var y := area.position.y + aro * 0.5 if em_cima else area.end.y - aro * 0.5
+	var meio := area.position.x + area.size.x * 0.5
+	var alcance := maxf(4.0, area.size.x * 0.5 - r)
+	var pontos := PackedVector2Array()
+	var tons := PackedColorArray()
+	for i in range(-6, 7):
+		var t := float(i) / 6.0
+		pontos.append(Vector2(meio + t * alcance, y))
+		tons.append(Color(1.0, 0.99, 0.9, (0.95 if em_cima else 0.8) * (1.0 - t * t)))
+	RenderingServer.canvas_item_add_polyline(item, pontos, tons, maxf(1.5, aro * 0.7), true)
 
 
 ## Fio de luz no alto do miolo, que some para os lados.
@@ -271,15 +308,30 @@ static func ferramenta(estado: String = "normal") -> MaterialDeUI:
 	return material._com_sombra(4.0, 8.0, 0.24 if estado == "hover" else 0.22)
 
 
-## Selected Tool: verde-floresta com aro dourado mais claro e um halo curto.
+## Bandeja creme, um tom abaixo dos botões, onde a barra de ferramentas assenta.
+static func bandeja() -> MaterialDeUI:
+	var material := _novo(Tokens.RAIO_FERRAMENTA + 8.0, [Color("e6d3b3"), Color("dcc7a4")], [0.0, 1.0])
+	material.aro = 1.5
+	material.cores_do_aro = [Color("f3e4c8"), Color("cdb690")]
+	material.paradas_do_aro = [0.0, 1.0]
+	return material._com_sombra(5.0, 12.0, 0.28)
+
+
+## Selected Tool: verde-floresta com o aro dourado aceso da referência: fio
+## amarelo-ouro fino, reflexos claros em cima e embaixo e um clarão curto que
+## vaza para fora e para dentro. Sem verde brilhando e sem bloom na tela.
 static func ferramenta_selecionada(estado: String = "normal") -> MaterialDeUI:
-	var topo := Color("42634a") if estado != "pressed" else Tokens.SELECIONADO
-	var material := _novo(Tokens.RAIO_FERRAMENTA, [topo, Tokens.SELECIONADO, Tokens.FLORESTA_BASE], [0.0, 0.45, 1.0])
-	material.brilho = Color(Tokens.OURO_BRILHO, 0.35)
-	material._com_aro_de_ouro(3.5, true)._com_sombra(4.0, 8.0, 0.26)
-	material.halo = Color(Tokens.OURO_BRILHO, 0.42)
-	material.halo_tamanho = 5.0
-	return material
+	var topo := Color("3d6a48") if estado != "pressed" else Color("345a3d")
+	var material := _novo(Tokens.RAIO_FERRAMENTA, [topo, Color("2f5a3c"), Color("264a33")], [0.0, 0.5, 1.0])
+	material.aro = 4.0
+	material.cores_do_aro = [Color("fff3a8"), Color("ffd94a"), Color("f6bc2c"), Color("ffcf3f"), Color("ffe98a")]
+	material.paradas_do_aro = [0.0, 0.2, 0.55, 0.85, 1.0]
+	material.reflexos = true
+	material.luz_de_dentro = Color(1.0, 0.86, 0.35, 0.42)
+	material.luz_de_dentro_tamanho = 8.0
+	material.halo = Color(1.0, 0.86, 0.3, 0.9)
+	material.halo_tamanho = 13.0
+	return material._com_sombra(4.0, 8.0, 0.26)
 
 
 ## Forest Satin: a placa do título, com o aro metálico mais elaborado.
