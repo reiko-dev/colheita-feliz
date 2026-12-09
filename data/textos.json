@@ -490,6 +490,14 @@
 			"google_sem_conta": "Esse Google ainda não tem fazenda. Volte e use \"Salvar com Google\" para guardar a fazenda deste aparelho nele."
 		}
 	},
+	"beta": {
+		"etiqueta": "Versão beta",
+		"titulo": "Você é um beta tester!",
+		"texto": "Obrigado por jogar antes de todo mundo. O jogo ainda está em teste e pode mudar, travar ou perder novidades de uma versão para outra.",
+		"experimentos": "A roleta, os anúncios e as compras estão em fase de experimentação: os anúncios são simulados e nenhuma cobrança é feita.",
+		"entendi": "Entendi, vamos jogar",
+		"rever": "Sobre a versão beta"
+	},
 	"convidado": {
 		"etiqueta": "Sessão de convidado",
 		"titulo": "Você está jogando como convidado",
@@ -559,6 +567,7 @@
 		"gema_varias": "%d Gemas",
 		"xp": "%d de XP",
 		"sementes": "%d sementes de %s",
+		"semente_um": "1 semente de %s",
 		"sementes_da_melhor": "%d sementes da sua melhor cultura",
 		"objeto": "%d× %s",
 		"titulo": "título \"%s\"",
@@ -578,7 +587,6 @@
 		"carregando": "Carregando a roleta...",
 		"sem_conexao": "A roleta precisa de internet.",
 		"ganhou": "Você ganhou %s!",
-		"modo_de_teste": "MODO DE TESTE: o anúncio é simulado. Nenhum anúncio de verdade é exibido.",
 		"anuncio_titulo": "ANÚNCIO DE TESTE",
 		"anuncio_texto": "Este aviso está no lugar do anúncio. Não é um anúncio de verdade e não gera receita.",
 		"anuncio_falta": "O prêmio sai em %d s",
@@ -592,7 +600,10 @@
 		"escada": "Preço dos próximos giros pagos de hoje, em Gemas: %s",
 		"girar_por": "Girar por %s Gemas",
 		"faltam_gemas": "Custa %s Gemas. Faltam %s",
-		"painel": "Painel de recompensas",
+		"painel": "Recompensas",
+		"ver_mais": "Ver mais",
+		"historico_completo": "Seus prêmios da roleta",
+		"por_pagina": "Por página:",
 		"explicacao_curta": "Assista a um anúncio e gire a roleta. O prêmio entra na hora. O primeiro giro do dia é grátis. O anúncio só começa quando você toca no botão.",
 		"explicacao_gemas_curta": "Gire com Gemas por prêmios maiores. O primeiro giro do dia é grátis; os seguintes ficam mais caros até amanhã.",
 		"historico": "Histórico recente",
@@ -669,7 +680,6 @@
 	},
 	"premium": {
 		"titulo": "Gemas e assinaturas",
-		"modo_de_teste": "MODO DE TESTE: nenhuma cobrança é feita. As compras desta tela são simuladas.",
 		"aba_gemas": "Gemas",
 		"aba_assinaturas": "Assinaturas",
 		"aba_titulos": "Títulos",

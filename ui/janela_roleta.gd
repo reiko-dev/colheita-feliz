@@ -29,7 +29,12 @@ const CORES: Array[Color] = [
 const VOLTAS := 5.0
 ## Prêmio com chance até aqui (em %) ganha brilho na roda e na lista.
 const CHANCE_RARA := 6.0
+## Linhas do histórico no painel; o resto fica na janela "Ver mais".
 const HISTORICO_MAXIMO := 5
+## Quantos prêmios a janela "Ver mais" guarda, do mais novo para trás.
+const HISTORICO_COMPLETO := 100
+## Opções de prêmios por página na janela "Ver mais".
+const POR_PAGINA: Array[int] = [10, 20, 25]
 
 const LARGURA := 1000.0
 const ALTURA := 524.0
@@ -60,9 +65,10 @@ var _resultado := ""
 ## [{"itens": {...}, "em": segundos unix}], do mais novo para o mais velho.
 var _historico: Array = []
 var _agora := 0.0
+var _por_pagina := 10
+var _pagina := 0
 
 var _abas: HBoxContainer
-var _explicacao: Label
 var _rotulo_da_escada: Label
 var _roda: Control
 var _legenda: VBoxContainer
@@ -72,9 +78,14 @@ var _rotulo_da_hora: Label
 var _separador_da_hora: Control
 var _icone_da_hora: TextureRect
 var _icone_dos_giros: TextureRect
-var _rotulo_do_resultado: Label
 var _botao: Button
-var _faixa: PanelContainer
+var _ver_mais: Button
+var _janela_do_historico: Control
+var _lista_completa: VBoxContainer
+var _rotulo_da_pagina: Label
+var _anterior: Button
+var _proxima: Button
+var _botoes_por_pagina: HBoxContainer
 var _anuncio: Control
 var _barra_do_anuncio: ProgressBar
 var _rotulo_do_anuncio: Label
@@ -89,6 +100,7 @@ func _init() -> void:
 	remove_child(antigo)
 	antigo.queue_free()
 	_montar_moldura()
+	_montar_janela_do_historico()
 	_montar_anuncio()
 	_atualizar()
 
@@ -105,9 +117,11 @@ func definir(dados: Dictionary) -> void:
 func definir_historico(historico: Array, agora: float) -> void:
 	var lista := historico.duplicate()
 	lista.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.get("em", 0.0)) > float(b.get("em", 0.0)))
-	_historico = lista.slice(0, HISTORICO_MAXIMO)
+	_historico = lista.slice(0, HISTORICO_COMPLETO)
 	_agora = agora
 	_montar_historico()
+	if historico_completo_aberto():
+		_montar_pagina()
 
 
 func definir_ocupada(ocupada: bool) -> void:
@@ -164,20 +178,65 @@ func texto_do_botao() -> String:
 	return _botao.text
 
 
+## O último prêmio (o jogador vê num aviso rápido e no histórico).
 func texto_do_resultado() -> String:
-	return _rotulo_do_resultado.text
+	return _resultado
 
 
 func anuncio_na_tela() -> bool:
 	return _anuncio.visible
 
 
-func modo_de_teste_visivel() -> bool:
-	return _faixa.visible
-
-
+## Linhas que o painel mostra (no máximo HISTORICO_MAXIMO).
 func linhas_do_historico() -> int:
+	return mini(_historico.size(), HISTORICO_MAXIMO)
+
+
+## Quantos prêmios a janela "Ver mais" tem (no máximo HISTORICO_COMPLETO).
+func total_do_historico() -> int:
 	return _historico.size()
+
+
+func ver_mais_visivel() -> bool:
+	return _ver_mais.visible
+
+
+## Abre a janela com o histórico inteiro, paginado.
+func abrir_historico_completo() -> void:
+	_pagina = 0
+	_montar_pagina()
+	_janela_do_historico.visible = true
+
+
+func fechar_historico_completo() -> void:
+	_janela_do_historico.visible = false
+
+
+func historico_completo_aberto() -> bool:
+	return _janela_do_historico != null and _janela_do_historico.visible
+
+
+func definir_por_pagina(quantos: int) -> void:
+	_por_pagina = quantos
+	_pagina = 0
+	_montar_pagina()
+
+
+func ir_para_a_pagina(pagina: int) -> void:
+	_pagina = clampi(pagina, 0, paginas() - 1)
+	_montar_pagina()
+
+
+func paginas() -> int:
+	return maxi(1, ceili(float(_historico.size()) / float(_por_pagina)))
+
+
+func pagina_atual() -> int:
+	return _pagina
+
+
+func linhas_da_pagina() -> int:
+	return _lista_completa.get_child_count() if _historico.size() > 0 else 0
 
 
 ## Gira a roda até a fatia `indice` parar embaixo do ponteiro. Corrotina.
@@ -218,6 +277,14 @@ func mostrar_anuncio_simulado(segundos: float) -> bool:
 
 func _pode_fechar() -> bool:
 	return not _anuncio_rodando
+
+
+## Esc e o X fecham primeiro a janela do histórico, se ela estiver aberta.
+func fechar() -> void:
+	if historico_completo_aberto():
+		fechar_historico_completo()
+		return
+	super.fechar()
 
 
 # --- Montagem ---
@@ -366,6 +433,14 @@ func _montar_lado_da_roda(pai: Control) -> void:
 	_rotulo_da_hora.name = "NaHora"
 	linha.add_child(_rotulo_da_hora)
 
+	# Na roleta de Gemas, os próximos preços do dia.
+	_rotulo_da_escada = Pecas.rotulo("", 13, Tokens.TEXTO_FRACO_NO_CLARO, Tokens.PESO_SEMI)
+	_rotulo_da_escada.name = "Escada"
+	_rotulo_da_escada.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_rotulo_da_escada.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rotulo_da_escada.visible = false
+	coluna.add_child(_rotulo_da_escada)
+
 	_botao = Pecas.botao_de_acao("", true)
 	_botao.name = "Girar"
 	_botao.icon = Estilo.icone("video")
@@ -375,7 +450,7 @@ func _montar_lado_da_roda(pai: Control) -> void:
 	coluna.add_child(_botao)
 
 
-## Direita: placa "Painel de recompensas", o texto, o histórico e as chances.
+## Direita: placa "Recompensas", as chances de cada prêmio e o histórico.
 func _montar_painel_de_recompensas(pai: Control) -> void:
 	var quadro := Pecas.painel(MaterialDeUI.card().com_margens(12.0, 10.0, 12.0, 10.0))
 	quadro.name = "PainelDeRecompensas"
@@ -400,48 +475,31 @@ func _montar_painel_de_recompensas(pai: Control) -> void:
 	if ramo != null:
 		cabeca.add_child(Pecas.imagem(ramo, 30.0))
 
-	var texto := Pecas.painel(MaterialDeUI.chip(14.0).com_margem(12.0, 6.0))
-	coluna.add_child(texto)
-	var caixa_do_texto := VBoxContainer.new()
-	caixa_do_texto.add_theme_constant_override("separation", 2)
-	texto.add_child(caixa_do_texto)
-	_explicacao = Pecas.rotulo(Textos.t("roleta.explicacao_curta"), 14, Tokens.TEXTO_NO_CLARO, Tokens.PESO_SEMI)
-	_explicacao.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_explicacao.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caixa_do_texto.add_child(_explicacao)
-	_faixa = JanelaBase.faixa_de_teste(Textos.t("roleta.modo_de_teste"))
-	_faixa.visible = false
-	for filho in _faixa.find_children("*", "Label", true, false):
-		(filho as Label).add_theme_font_size_override("font_size", 11)
-		(filho as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	caixa_do_texto.add_child(_faixa)
-	_rotulo_da_escada = Pecas.rotulo("", 13, Tokens.TEXTO_FRACO_NO_CLARO, Tokens.PESO_SEMI)
-	_rotulo_da_escada.name = "Escada"
-	_rotulo_da_escada.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_rotulo_da_escada.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caixa_do_texto.add_child(_rotulo_da_escada)
-	_rotulo_do_resultado = Pecas.rotulo("", 17, Tokens.SUCESSO)
-	_rotulo_do_resultado.name = "Resultado"
-	_rotulo_do_resultado.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_rotulo_do_resultado.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caixa_do_texto.add_child(_rotulo_do_resultado)
-
-	coluna.add_child(_titulo_de_secao(Textos.t("roleta.historico"), "icone_relogio"))
-	var quadro_do_historico := Pecas.painel(_fundo_da_lista())
-	coluna.add_child(quadro_do_historico)
-	_lista_do_historico = VBoxContainer.new()
-	_lista_do_historico.name = "Historico"
-	_lista_do_historico.add_theme_constant_override("separation", 0)
-	quadro_do_historico.add_child(_lista_do_historico)
-
+	# Sem quadro de texto (Vitor, 2026-12-09): o prêmio sai num aviso
+	# rápido e já entra no histórico. Chances em cima, histórico embaixo.
 	coluna.add_child(_titulo_de_secao(Textos.t("roleta.chances"), "icone_chances"))
 	var quadro_da_legenda := Pecas.painel(_fundo_da_lista())
-	quadro_da_legenda.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	coluna.add_child(quadro_da_legenda)
 	_legenda = VBoxContainer.new()
 	_legenda.name = "Legenda"
 	_legenda.add_theme_constant_override("separation", 0)
 	quadro_da_legenda.add_child(_legenda)
+
+	var titulo_do_historico := _titulo_de_secao(Textos.t("roleta.historico"), "icone_relogio")
+	coluna.add_child(titulo_do_historico)
+	_ver_mais = Pecas.pilula(Textos.t("roleta.ver_mais"), false, 28.0)
+	_ver_mais.name = "VerMais"
+	_ver_mais.add_theme_font_size_override("font_size", 13)
+	_ver_mais.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_ver_mais.pressed.connect(abrir_historico_completo)
+	titulo_do_historico.add_child(_ver_mais)
+	var quadro_do_historico := Pecas.painel(_fundo_da_lista())
+	quadro_do_historico.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	coluna.add_child(quadro_do_historico)
+	_lista_do_historico = VBoxContainer.new()
+	_lista_do_historico.name = "Historico"
+	_lista_do_historico.add_theme_constant_override("separation", 0)
+	quadro_do_historico.add_child(_lista_do_historico)
 	_montar_historico()
 
 
@@ -532,16 +590,127 @@ func _montar_historico() -> void:
 	if _lista_do_historico == null:
 		return
 	JanelaBase.limpar(_lista_do_historico)
+	_ver_mais.visible = _historico.size() > HISTORICO_MAXIMO
 	if _historico.is_empty():
 		var vazio := Pecas.rotulo(Textos.t("roleta.historico_vazio"), 14, Tokens.TEXTO_FRACO_NO_CLARO, Tokens.PESO_SEMI)
 		vazio.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_lista_do_historico.add_child(vazio)
 		return
-	for entrada: Dictionary in _historico:
-		var itens: Dictionary = entrada.get("itens", {}) if typeof(entrada.get("itens")) == TYPE_DICTIONARY else {}
-		var em := float(entrada.get("em", 0.0))
-		var quando := _ha_quanto(maxf(0.0, _agora - em)) if em > 0.0 else ""
-		_lista_do_historico.add_child(_linha_da_lista(itens, _nome_do_premio({"itens": itens}), quando, false, true))
+	for entrada: Dictionary in _historico.slice(0, HISTORICO_MAXIMO):
+		_lista_do_historico.add_child(_linha_do_historico(entrada))
+
+
+func _linha_do_historico(entrada: Dictionary) -> Control:
+	var itens: Dictionary = entrada.get("itens", {}) if typeof(entrada.get("itens")) == TYPE_DICTIONARY else {}
+	var em := float(entrada.get("em", 0.0))
+	var quando := _ha_quanto(maxf(0.0, _agora - em)) if em > 0.0 else ""
+	return _linha_da_lista(itens, _nome_do_premio({"itens": itens}), quando, false, true)
+
+
+## A janela "Ver mais": todos os prêmios guardados, de página em página.
+func _montar_janela_do_historico() -> void:
+	_janela_do_historico = Control.new()
+	_janela_do_historico.name = "HistoricoCompleto"
+	_janela_do_historico.visible = false
+	add_child(_janela_do_historico)
+	_janela_do_historico.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var veu := ColorRect.new()
+	veu.color = Color(0.08, 0.06, 0.03, 0.55)
+	veu.mouse_filter = Control.MOUSE_FILTER_STOP
+	veu.gui_input.connect(func(evento: InputEvent) -> void:
+		var toque := evento as InputEventMouseButton
+		if toque != null and toque.pressed and toque.button_index == MOUSE_BUTTON_LEFT:
+			fechar_historico_completo())
+	_janela_do_historico.add_child(veu)
+	veu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var centro := CenterContainer.new()
+	centro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_janela_do_historico.add_child(centro)
+	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var cartao := Pecas.painel(MaterialDeUI.card().com_margens(18.0, 14.0, 18.0, 14.0))
+	cartao.custom_minimum_size = Vector2(560.0, 0.0)
+	centro.add_child(cartao)
+	var coluna := VBoxContainer.new()
+	coluna.add_theme_constant_override("separation", 10)
+	cartao.add_child(coluna)
+
+	var topo := HBoxContainer.new()
+	topo.add_theme_constant_override("separation", 10)
+	coluna.add_child(topo)
+	var placa := Pecas.painel(MaterialDeUI.placa().com_margem(22.0, 3.0))
+	placa.add_child(Pecas.rotulo_no_escuro(Textos.t("roleta.historico_completo"), 18))
+	placa.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	topo.add_child(placa)
+	var vazio := Control.new()
+	vazio.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	topo.add_child(vazio)
+	var fechar_botao := BotaoFechar.new(40.0)
+	fechar_botao.name = "FecharHistorico"
+	fechar_botao.pressed.connect(fechar_historico_completo)
+	topo.add_child(fechar_botao)
+
+	var quadro := Pecas.painel(_fundo_da_lista())
+	var rolagem := ScrollContainer.new()
+	rolagem.custom_minimum_size = Vector2(0.0, 330.0)
+	rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	quadro.add_child(rolagem)
+	coluna.add_child(quadro)
+	_lista_completa = VBoxContainer.new()
+	_lista_completa.name = "ListaCompleta"
+	_lista_completa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lista_completa.add_theme_constant_override("separation", 0)
+	rolagem.add_child(_lista_completa)
+
+	var rodape := HBoxContainer.new()
+	rodape.add_theme_constant_override("separation", 8)
+	coluna.add_child(rodape)
+	rodape.add_child(Pecas.rotulo(Textos.t("roleta.por_pagina"), 14, Tokens.TEXTO_NO_CLARO, Tokens.PESO_FORTE))
+	_botoes_por_pagina = HBoxContainer.new()
+	_botoes_por_pagina.add_theme_constant_override("separation", 6)
+	rodape.add_child(_botoes_por_pagina)
+	var meio := Control.new()
+	meio.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rodape.add_child(meio)
+	_anterior = Pecas.pilula("‹", false, 34.0)
+	_anterior.name = "PaginaAnterior"
+	_anterior.custom_minimum_size.x = 44.0
+	_anterior.pressed.connect(func() -> void: ir_para_a_pagina(_pagina - 1))
+	rodape.add_child(_anterior)
+	_rotulo_da_pagina = Pecas.rotulo("", 15, Tokens.TEXTO_NO_CLARO, Tokens.PESO_EXTRA)
+	_rotulo_da_pagina.name = "Pagina"
+	_rotulo_da_pagina.custom_minimum_size.x = 64.0
+	_rotulo_da_pagina.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rodape.add_child(_rotulo_da_pagina)
+	_proxima = Pecas.pilula("›", false, 34.0)
+	_proxima.name = "ProximaPagina"
+	_proxima.custom_minimum_size.x = 44.0
+	_proxima.pressed.connect(func() -> void: ir_para_a_pagina(_pagina + 1))
+	rodape.add_child(_proxima)
+
+
+func _montar_pagina() -> void:
+	if _lista_completa == null:
+		return
+	_pagina = clampi(_pagina, 0, paginas() - 1)
+	JanelaBase.limpar(_lista_completa)
+	if _historico.is_empty():
+		var vazio := Pecas.rotulo(Textos.t("roleta.historico_vazio"), 14, Tokens.TEXTO_FRACO_NO_CLARO, Tokens.PESO_SEMI)
+		vazio.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_lista_completa.add_child(vazio)
+	var inicio := _pagina * _por_pagina
+	for entrada: Dictionary in _historico.slice(inicio, inicio + _por_pagina):
+		_lista_completa.add_child(_linha_do_historico(entrada))
+	_rotulo_da_pagina.text = "%d / %d" % [_pagina + 1, paginas()]
+	_anterior.disabled = _pagina <= 0
+	_proxima.disabled = _pagina >= paginas() - 1
+	JanelaBase.limpar(_botoes_por_pagina)
+	for quantos: int in POR_PAGINA:
+		var botao := Pecas.pilula(str(quantos), quantos == _por_pagina, 34.0)
+		botao.name = "PorPagina_%d" % quantos
+		botao.custom_minimum_size.x = 48.0
+		botao.pressed.connect(definir_por_pagina.bind(quantos))
+		_botoes_por_pagina.add_child(botao)
 
 
 static func _ha_quanto(segundos: float) -> String:
@@ -574,7 +743,6 @@ func _atualizar() -> void:
 	if _aba == GEMAS and estado == "ok" and not _tem_roleta_de_gemas():
 		_aba = ANUNCIO
 	var premios := _premios()
-	_faixa.visible = estado == "ok" and bool(_dados.get("simulado", false)) and _aba == ANUNCIO
 	JanelaBase.limpar(_abas)
 	_abas.visible = estado == "ok" and _tem_roleta_de_gemas()
 	if _abas.visible:
@@ -586,17 +754,12 @@ func _atualizar() -> void:
 			aba.add_theme_constant_override("icon_max_width", 26)
 			aba.pressed.connect(mostrar_aba.bind(qual))
 			_abas.add_child(aba)
-	_explicacao.text = Textos.t("roleta.explicacao_gemas_curta" if _aba == GEMAS else "roleta.explicacao_curta")
-	# O prêmio que acabou de sair toma o lugar da explicação.
-	_explicacao.visible = _resultado == ""
 	JanelaBase.limpar(_legenda)
 	for premio: Dictionary in premios:
 		var chance := float(premio.get("chance_pct", 0.0))
 		var itens: Dictionary = premio.get("itens", {}) if typeof(premio.get("itens")) == TYPE_DICTIONARY else {}
 		_legenda.add_child(_linha_da_lista(itens, _nome_do_premio(premio), _porcentagem(chance), chance <= CHANCE_RARA, false))
 	_roda.queue_redraw()
-	_rotulo_do_resultado.text = _resultado
-	_rotulo_do_resultado.visible = _resultado != ""
 	_rotulo_da_escada.text = ""
 	_rotulo_da_hora.text = ""
 	_botao.disabled = true

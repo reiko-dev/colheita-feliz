@@ -92,6 +92,7 @@ var deposito: JanelaDeposito
 var amigos: JanelaAmigos
 var conta: JanelaConta
 var aviso_de_convidado: AvisoDeConvidado
+var aviso_beta: AvisoBeta
 var saida: TelaDeSaida
 var missoes: JanelaMissoes
 var roleta: JanelaRoleta
@@ -286,6 +287,9 @@ func _init() -> void:
 	aviso_de_convidado = AvisoDeConvidado.new()
 	_raiz.add_child(aviso_de_convidado)
 	aviso_de_convidado.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	aviso_beta = AvisoBeta.new()
+	_raiz.add_child(aviso_beta)
+	aviso_beta.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_raiz.move_child(conta, -1)
 	_raiz.move_child(_confirmacao, -1)
 
@@ -612,9 +616,13 @@ func mostrar_aviso(texto: String) -> void:
 	if _tween_do_aviso != null and _tween_do_aviso.is_valid():
 		_tween_do_aviso.kill()
 	_rotulo_do_aviso.text = texto
+	# Por cima das janelas (o prêmio da roleta aparece com ela aberta).
+	_raiz.move_child(_aviso, -1)
 	# O painel encolhe para o texto novo e volta para o meio da tela.
 	_aviso.size = _aviso.get_combined_minimum_size()
-	_aviso.position = Vector2((_raiz.size.x - _aviso.size.x) * 0.5, ALTURA_DO_AVISO)
+	# Com uma janela aberta, o aviso desce para o pé da tela, longe do título dela.
+	var altura := _raiz.size.y - _aviso.size.y - 10.0 if tem_janela_aberta() else ALTURA_DO_AVISO
+	_aviso.position = Vector2((_raiz.size.x - _aviso.size.x) * 0.5, altura)
 	_aviso.modulate.a = 1.0
 	_aviso.visible = true
 	_tween_do_aviso = create_tween()
@@ -651,7 +659,7 @@ func responder_confirmacao(aceitou: bool) -> void:
 func tem_janela_aberta() -> bool:
 	return loja.aberta() or deposito.aberta() or amigos.aberta() or missoes.aberta() or _confirmacao.visible \
 			or roleta.aberta() or rankings.aberta() or season.aberta() or premium.aberta() or opcoes.aberta() \
-			or conta.aberta() or aviso_de_convidado.aberta() or saida.aberta() or obra.aberta()
+			or conta.aberta() or aviso_de_convidado.aberta() or aviso_beta.aberta() or saida.aberta() or obra.aberta()
 
 
 ## Tecla Esc: fecha só a janela que está por cima de todas, como o X dela, e
@@ -683,7 +691,7 @@ func fechar_janela_de_cima() -> bool:
 			else:
 				aviso_de_convidado.continuar()
 			return true
-		if janela in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, conta]:
+		if janela in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, conta, aviso_beta]:
 			janela.call("fechar")
 			return true
 	return false

@@ -22,15 +22,11 @@ const BONUS: Array[String] = ["deposito_pct", "xp_pct", "producao_velocidade_pct
 var _dados: Dictionary = {"estado": "carregando"}
 var _aba := "gemas"
 var _abas: HBoxContainer
-var _faixa: PanelContainer
 var _lista: VBoxContainer
 
 
 func _init() -> void:
 	super._init("gema", Textos.t("premium.titulo"), 860.0, 640.0)
-	_faixa = JanelaBase.faixa_de_teste(Textos.t("premium.modo_de_teste"))
-	_faixa.visible = false
-	_corpo.add_child(_faixa)
 	_abas = HBoxContainer.new()
 	_abas.add_theme_constant_override("separation", 8)
 	_corpo.add_child(_abas)
@@ -58,10 +54,6 @@ func comprar(produto: String) -> void:
 	pediu_compra.emit(produto)
 
 
-func modo_de_teste_visivel() -> bool:
-	return _faixa.visible
-
-
 func linhas() -> int:
 	return _lista.get_child_count()
 
@@ -74,7 +66,6 @@ func _reconstruir() -> void:
 	JanelaBase.limpar(_abas)
 	JanelaBase.limpar(_lista)
 	var estado := String(_dados.get("estado", "carregando"))
-	_faixa.visible = estado == "ok" and _simulado()
 	for aba_da_vez in ABAS:
 		var botao := JanelaBase.aba(Textos.t("premium.aba_" + aba_da_vez), aba_da_vez == _aba, 140.0)
 		botao.name = "Aba_" + aba_da_vez

@@ -89,6 +89,7 @@ func _rodar() -> void:
 	await _primeira_sessao()
 	await _opcoes_de_som()
 	await _ferramentas()
+	await _aviso_beta()
 	await _fechar()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
@@ -249,6 +250,31 @@ func _primeira_sessao() -> void:
 
 
 # --- Opções de som ---
+
+## Aviso de versão beta: uma vez por aparelho, no lugar das faixas de teste.
+func _aviso_beta() -> void:
+	var hud: FarmHud = _cena.get("_hud")
+	for i in 4:
+		if hud.tem_janela_aberta():
+			hud.fechar_janela_de_cima()
+	_cena.set("_aviso_beta_pendente", true)
+	await _esperar(0.4)
+	_conferir(hud.aviso_beta.aberta(), "o aviso de beta tester aparece quando nada cobre o jogo")
+	await _foto("09-aviso-beta")
+	(hud.aviso_beta.find_child("Entendi", true, false) as BaseButton).pressed.emit()
+	await _quadros()
+	_conferir(not hud.aviso_beta.aberta(), "Entendi fecha o aviso")
+	var arquivo := ConfigFile.new()
+	arquivo.load(OPCOES)
+	_conferir(bool(arquivo.get_value("interface", "aviso_beta_visto", false)), "o aparelho lembra que o aviso foi visto")
+	await _esperar(0.4)
+	_conferir(not hud.aviso_beta.aberta(), "e ele não volta sozinho")
+	hud.opcoes.abrir()
+	(hud.opcoes.find_child("AvisoBeta", true, false) as BaseButton).pressed.emit()
+	await _quadros()
+	_conferir(hud.aviso_beta.aberta() and not hud.opcoes.aberta(), "as Opções reabrem o aviso de beta")
+	_conferir(hud.fechar_janela_de_cima() and not hud.aviso_beta.aberta(), "Esc fecha o aviso")
+
 
 func _opcoes_de_som() -> void:
 	var hud: FarmHud = _cena.get("_hud")
