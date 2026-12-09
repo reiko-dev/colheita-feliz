@@ -138,7 +138,7 @@ func _rodar() -> void:
 
 	# 1. O botão da câmera no HUD liga o modo foto e tudo some.
 	var botao := hud.find_child("Camera", true, false).get_child(FarmHud.CAMERA.size() - 1) as BotaoDeIcone
-	_conferir(botao != null and botao.figura() == Estilo.icone("foto"), "a grade da câmera tem o botão do modo foto")
+	_conferir(botao != null and botao.figura() == Tokens.icone_3d("cam_photo"), "o menu da câmera tem o card do modo foto")
 	botao.pressed.emit()
 	await process_frame
 	_conferir(hud.em_modo_foto(), "o botão liga o modo foto")

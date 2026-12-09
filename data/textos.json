@@ -36,8 +36,12 @@
 		"season": "Season"
 	},
 	"camera": {
-		"menu": "Controles da câmera",
-		"fechar_menu": "Fechar controles da câmera",
+		"card_aproximar": "Aproximar",
+		"card_afastar": "Afastar",
+		"card_seguir": "Seguir",
+		"card_tela_cheia": "Tela cheia",
+		"card_foto": "Foto",
+		"card_opcoes": "Opções",
 		"aproximar": "Aproximar",
 		"afastar": "Afastar",
 		"girar_esquerda": "Girar para a esquerda",
