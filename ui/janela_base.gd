@@ -130,17 +130,6 @@ static func aviso(texto: String, altura: float = 120.0) -> Label:
 	return rotulo
 
 
-## Faixa de aviso de modo de teste: sempre que algo na tela é simulado.
-static func faixa_de_teste(texto: String) -> PanelContainer:
-	var faixa := Estilo.painel(Estilo.com_margem(Estilo.caixa_com_borda(Color("fff1c9"), 12, Estilo.SOL_ESCURO, 2), 14.0, 6.0))
-	faixa.name = "FaixaDeTeste"
-	var rotulo := Estilo.rotulo(texto, 14, Estilo.MARROM_ESCURO, true)
-	rotulo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	rotulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	faixa.add_child(rotulo)
-	return faixa
-
-
 static func caixa_de_linha(apagada: bool = false, destaque: bool = false) -> PanelContainer:
 	var cor := Estilo.CREME_ESCURO if apagada else (Estilo.VERDE_CLARO if destaque else Estilo.PALHA)
 	return Estilo.painel(Estilo.com_margem(Estilo.caixa(cor, 14), 16.0, 10.0))
@@ -208,7 +197,9 @@ static func itens_por_extenso(itens: Variant) -> String:
 	var sementes: Variant = dados.get("sementes", {})
 	if typeof(sementes) == TYPE_DICTIONARY:
 		for cultura: String in sementes:
-			partes.append(Textos.t("premios.sementes", [int(sementes[cultura]), String(nomes.get("cultura:" + cultura, cultura)).to_lower()]))
+			var quantas := int(sementes[cultura])
+			var nome_da_cultura := String(nomes.get("cultura:" + cultura, cultura)).to_lower()
+			partes.append(Textos.t("premios.semente_um", nome_da_cultura) if quantas == 1 else Textos.t("premios.sementes", [quantas, nome_da_cultura]))
 	var objetos: Variant = dados.get("objetos", {})
 	if typeof(objetos) == TYPE_DICTIONARY:
 		for objeto: String in objetos:

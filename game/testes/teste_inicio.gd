@@ -217,6 +217,8 @@ var _plantou_no_arrasto := false
 ## Opções de interface no mesmo arquivo do som (user://opcoes.cfg).
 const SECAO_DA_INTERFACE := "interface"
 const CHAVE_DAS_DICAS_DE_ACAO := "dicas_de_acao"
+## Já viu o aviso de versão beta neste aparelho (mostra uma vez só).
+const CHAVE_DO_AVISO_BETA := "aviso_beta_visto"
 var _material_do_chao: ShaderMaterial
 # id do terreno à venda -> Node3D com a placa e o contorno.
 var _placas: Dictionary = {}
@@ -278,6 +280,7 @@ const PASSO_DA_RODA := 0.85
 const PASSO_DO_BOTAO := 0.7
 ## Arquivo das opções do aparelho (som e modo da câmera).
 var _caminho_das_opcoes := Som.CAMINHO_DAS_OPCOES
+var _aviso_beta_pendente := false
 ## Direção que a demonstração manda o personagem andar, no lugar do teclado.
 var _entrada_da_demonstracao := Vector2.ZERO
 
@@ -1340,6 +1343,7 @@ func _process(delta: float) -> void:
 	if _tempo_da_conferencia >= INTERVALO_DE_CONFERENCIA:
 		_tempo_da_conferencia = 0.0
 		_conferir_o_que_muda_sozinho()
+		_talvez_mostrar_aviso_beta()
 
 	_atualizar_selos()
 	_atualizar_fantasma()
@@ -3397,9 +3401,32 @@ func _ao_mudar_opcao(chave: String, valor: Variant) -> void:
 func _carregar_opcoes_da_interface() -> void:
 	var arquivo := ConfigFile.new()
 	var ligadas := true
+	var viu_o_beta := false
 	if arquivo.load(_caminho_das_opcoes) == OK:
 		ligadas = bool(arquivo.get_value(SECAO_DA_INTERFACE, CHAVE_DAS_DICAS_DE_ACAO, true))
+		viu_o_beta = bool(arquivo.get_value(SECAO_DA_INTERFACE, CHAVE_DO_AVISO_BETA, false))
 	_hud.definir_dicas_de_acao(ligadas)
+	# Os testes de cena não veem o aviso, a não ser que peçam.
+	var pode := not (_demonstracao or has_meta("servidor_de_teste") or has_meta("argumentos_de_teste"))
+	_aviso_beta_pendente = not viu_o_beta and (pode or bool(get_meta("com_aviso_beta", false)))
+
+
+## O jogador leu o aviso de versão beta: não mostra de novo neste aparelho.
+func _ao_entender_o_beta() -> void:
+	var arquivo := ConfigFile.new()
+	arquivo.load(_caminho_das_opcoes)
+	arquivo.set_value(SECAO_DA_INTERFACE, CHAVE_DO_AVISO_BETA, true)
+	arquivo.save(_caminho_das_opcoes)
+
+
+## Mostra o aviso de versão beta quando nada mais cobre o jogo (depois do
+## aviso de convidado, por exemplo).
+func _talvez_mostrar_aviso_beta() -> void:
+	if not _aviso_beta_pendente or _hud == null or _hud.tem_janela_aberta() or _hud.em_modo_foto():
+		return
+	_aviso_beta_pendente = false
+	_escolher_ferramenta(Ferramenta.NENHUMA)
+	_hud.aviso_beta.abrir()
 
 
 ## Cada batida da enxada: o som e um pouco de terra espirrando na casa.
@@ -4070,6 +4097,8 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.opcoes.mudou.connect(_ao_mudar_opcao)
 	_hud.opcoes.pediu_rever_tutorial.connect(_rever_tutorial)
 	_hud.opcoes.pediu_pular_tutorial.connect(_pular_tutorial)
+	_hud.opcoes.pediu_aviso_beta.connect(func() -> void: _hud.aviso_beta.abrir())
+	_hud.aviso_beta.entendeu.connect(_ao_entender_o_beta)
 	_hud.opcoes.pediu_verba_de_teste.connect(_ao_pedir_verba_de_teste)
 	_hud.tutorial.pediu_pular.connect(_pular_tutorial)
 	# Os passos do tutorial que se cumprem só de abrir uma janela.

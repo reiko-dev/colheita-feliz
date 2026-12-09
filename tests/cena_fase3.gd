@@ -165,9 +165,25 @@ func _rodar() -> void:
 	_botao(hud, "BotaoDaRoleta").pressed.emit()
 	_conferir(await _ate(func() -> bool: return roleta.pode_girar()), "a roleta abre e libera o giro")
 	_conferir(roleta.aberta() and hud.tem_janela_aberta(), "a janela da roleta cobre o jogo")
+	_conferir(hud.recursos_na_frente_da_roleta(), "moedas e Gemas ficam na frente da roleta")
+	var recursos := hud.find_child("Recursos", true, false) as Control
+	var toldo_da_roleta := roleta.find_child("Moldura", true, false) as Control
+	_conferir(recursos.get_global_rect().end.y <= toldo_da_roleta.get_global_rect().position.y, "a roleta começa abaixo de moedas e Gemas")
 	_conferir((roleta.find_child("Legenda", true, false) as Control).get_child_count() == 8, "a roleta mostra os 8 prêmios com a chance de cada um")
-	_conferir(roleta.modo_de_teste_visivel(), "com anúncio simulado, a roleta avisa que é modo de teste")
+	_conferir(roleta.find_child("FaixaDeTeste", true, false) == null, "a roleta não tem mais faixa de modo de teste (o aviso de beta cuida disso)")
+	_conferir(roleta.find_child("Resultado", true, false) == null, "o painel não tem mais quadro de texto em cima")
+	var placa_do_painel := (roleta.find_child("PainelDeRecompensas", true, false) as Control).find_children("*", "Label", true, false)
+	_conferir(placa_do_painel.any(func(r: Label) -> bool: return r.text == "Recompensas"), "a placa do painel diz só Recompensas")
+	var painel := roleta.find_child("PainelDeRecompensas", true, false) as Control
+	_conferir((roleta.find_child("Legenda", true, false) as Control).get_global_rect().position.y < (roleta.find_child("Historico", true, false) as Control).get_global_rect().position.y, "as chances vêm antes do histórico")
+	_conferir(painel != null, "o painel de recompensas existe")
 	_conferir(roleta.texto_do_botao() == Textos.t("roleta.assistir"), "o botão convida a assistir e girar")
+	_conferir(roleta.find_child("Abas", true, false) == null, "sem abas em cima da roda")
+	var botoes_de_giro := roleta.find_child("BotoesDeGiro", true, false) as Control
+	_conferir(botoes_de_giro != null and _botao(roleta, "GirarComAnuncio") != null and _botao(roleta, "GirarComGemas") != null, "anúncio e Gemas lado a lado embaixo da roda")
+	_conferir(botoes_de_giro.get_global_rect().position.y > (roleta.find_child("Roda", true, false) as Control).get_global_rect().position.y, "os botões ficam embaixo da roda")
+	_conferir(roleta.rotulo_do_anuncio() == Textos.t("roleta.curto_girar"), "o botão de anúncio diz só Girar")
+	_conferir(not roleta.rotulo_de_gemas().contains("Gemas") and roleta.botao_de_gemas_visivel(), "o botão de Gemas tem só a Gema e o preço")
 	await _esperar(0.5)
 	_conferir(not roleta.anuncio_na_tela() and not _servidor.chamadas.has("pedir_anuncio"), "abrir a roleta não mostra anúncio")
 	await _foto("02-roleta")
@@ -181,9 +197,15 @@ func _rodar() -> void:
 	_conferir(roleta.aberta(), "a janela não fecha no meio do anúncio")
 	_conferir(await _ate(func() -> bool: return _entregues() == 1 and roleta.texto_do_resultado() != ""), "depois do anúncio, o prêmio sai")
 	_conferir(_servidor.fazenda.gemas == gemas + 1, "o servidor entregou 1 Gema")
-	_conferir(roleta.texto_do_resultado() == Textos.t("roleta.ganhou", Textos.t("premios.gema_um")), "a roleta diz o que o jogador ganhou")
+	_conferir(roleta.texto_do_resultado() == Textos.t("roleta.ganhou", Textos.t("premios.gema_um")), "a roleta guarda o que o jogador ganhou")
+	var aviso := _hud().find_child("Aviso", true, false) as Control
+	_conferir(aviso.visible and aviso.get_index() == aviso.get_parent().get_child_count() - 1, "o prêmio aparece num aviso rápido por cima da roleta")
 	_conferir(await _ate(func() -> bool: return _fazenda().gemas == gemas + 1), "a Gema aparece no aparelho")
-	_conferir(not roleta.pode_girar() and roleta.texto_do_botao().begins_with("Próximo giro"), "o giro seguinte espera o intervalo")
+	_conferir(not roleta.pode_girar() and roleta.texto_do_botao().begins_with("Próximo anúncio em") and roleta.texto_do_botao().contains("segundo"), "o giro seguinte espera o intervalo")
+	_conferir(roleta.rotulo_do_anuncio().begins_with("Em ") and roleta.rotulo_do_anuncio().ends_with(" s"), "o botão de anúncio mostra só quanto falta")
+	roleta.tocar_no_anuncio()
+	_conferir(await _ate(func() -> bool: return roleta.texto_do_balao().begins_with("Próximo anúncio em")), "tocar no anúncio apagado explica o tempo num balão")
+	_conferir(not roleta.anuncio_na_tela(), "e não mostra anúncio")
 	_conferir(_servidor.chamadas.count("pedir_anuncio") == 1 and _servidor.chamadas.count("receber_premio") == 1, "um pedido de anúncio e um prêmio")
 	roleta.definir_historico([
 		{"itens": {"moedas": 80}, "em": 1000.0 - 120.0},
@@ -193,6 +215,32 @@ func _rodar() -> void:
 	_conferir(roleta.linhas_do_historico() == 3, "o histórico recente mostra os últimos prêmios")
 	var primeira := (roleta.find_child("Historico", true, false) as Control).get_child(0)
 	_conferir(primeira.find_children("*", "Label", true, false).any(func(r: Label) -> bool: return r.text == Textos.t("roleta.ha_min", 2)), "o mais novo vem primeiro, com \"Há 2 min\"")
+	_conferir(not roleta.ver_mais_visivel(), "com até 5 prêmios, não há Ver mais")
+	_conferir(JanelaBase.itens_por_extenso({"sementes": {"morango": 1}}) == "1 semente de morango", "uma semente vai no singular")
+	_conferir(JanelaBase.itens_por_extenso({"sementes": {"morango": 3}}) == "3 sementes de morango", "três sementes vão no plural")
+	var muitos: Array = []
+	for i in 130:
+		muitos.append({"itens": {"moedas": 30 + i}, "em": 1000.0 - 60.0 * i})
+	roleta.definir_historico(muitos, 1000.0)
+	_conferir(roleta.linhas_do_historico() == JanelaRoleta.HISTORICO_MAXIMO, "o painel mostra só os últimos 5")
+	_conferir(roleta.total_do_historico() == JanelaRoleta.HISTORICO_COMPLETO, "o histórico guarda no máximo os últimos 100")
+	_conferir(roleta.ver_mais_visivel(), "com mais de 5 prêmios, aparece Ver mais")
+	(roleta.find_child("VerMais", true, false) as BaseButton).pressed.emit()
+	_conferir(roleta.historico_completo_aberto() and roleta.linhas_da_pagina() == 10 and roleta.paginas() == 10, "Ver mais abre a janela com 10 por página, 10 páginas")
+	await _foto("03b-historico-completo")
+	(roleta.find_child("ProximaPagina", true, false) as BaseButton).pressed.emit()
+	_conferir(roleta.pagina_atual() == 1, "a seta leva para a próxima página")
+	(roleta.find_child("PorPagina_25", true, false) as BaseButton).pressed.emit()
+	_conferir(roleta.linhas_da_pagina() == 25 and roleta.paginas() == 4 and roleta.pagina_atual() == 0, "25 por página: 4 páginas, volta para a primeira")
+	roleta.ir_para_a_pagina(3)
+	_conferir(roleta.linhas_da_pagina() == 25, "a última página tem o resto")
+	roleta.fechar()
+	_conferir(not roleta.historico_completo_aberto() and roleta.aberta(), "o X (ou Esc) fecha primeiro só a janela do histórico")
+	roleta.definir_historico([
+		{"itens": {"moedas": 80}, "em": 1000.0 - 120.0},
+		{"itens": {"gemas": 1}, "em": 1000.0 - 540.0},
+		{"itens": {"xp": 10}, "em": 1000.0 - 1260.0},
+	], 1000.0)
 	await _foto("03-premio-da-roleta")
 
 	# 4. Sem confirmação, não há prêmio.
@@ -254,13 +302,13 @@ func _rodar() -> void:
 	_conferir(_servidor.chamadas.count("pedir_anuncio") == pedidos + 1 and _entregues() == entregues, "mesmo forçando o pedido, o servidor não passa do limite da hora")
 
 	# 5c. Roleta de Gemas: um giro grátis por dia, depois custo crescente.
-	_conferir(_botao(roleta, "Aba_gemas") != null, "a janela tem a aba da roleta de Gemas")
-	_botao(roleta, "Aba_gemas").pressed.emit()
-	_conferir(roleta.aba_atual() == JanelaRoleta.GEMAS, "tocar na aba troca de roleta")
+	var pedidos_de_gemas := _servidor.chamadas.size()
+	roleta.tocar_em_gemas()
+	_conferir(roleta.aba_atual() == JanelaRoleta.GEMAS, "o primeiro toque em Gemas troca a roda para a roleta de Gemas")
+	_conferir(_servidor.chamadas.size() == pedidos_de_gemas and roleta.texto_do_resultado() == "", "sem girar nem gastar ainda")
 	_conferir((roleta.find_child("Legenda", true, false) as Control).get_child_count() == 8, "a roleta de Gemas mostra os 8 prêmios com a chance de cada um")
-	_conferir(not roleta.modo_de_teste_visivel(), "o aviso de anúncio de teste fica só na aba de anúncio")
 	_conferir(roleta.texto_do_botao() == Textos.t("roleta.girar_gratis"), "o primeiro giro do dia na roleta de Gemas é grátis")
-	_conferir(roleta.texto_da_escada().contains("5, 5, 5, 7, 10, 25"), "a escada de preços aparece antes de gastar")
+	_conferir(not (roleta.find_child("Escada", true, false) as Control).visible, "sem a linha de preços dos próximos giros (o espaço vai para a roda)")
 	gemas = _servidor.fazenda.gemas
 	var moedas_antes := _servidor.fazenda.moedas
 	_premium.proximo_premio_de_gemas = 0
@@ -284,6 +332,11 @@ func _rodar() -> void:
 	_conferir(await _ate(func() -> bool: return roleta.texto_do_botao() == Textos.t("roleta.faltam_gemas", ["7", "2"])), "o quarto giro pago custa 7 e o botão diz quanto falta")
 	_conferir(not roleta.pode_girar(), "sem Gemas o botão fica apagado")
 	await _esperar(3.0)
+	_conferir(roleta.rotulo_de_gemas() == "5/7", "sem Gemas bastantes o botão mostra quantas tem do preço (5/7)")
+	_conferir(not (roleta.find_child("Contadores", true, false) as Control).visible, "na roleta de Gemas não há faixa repetindo o saldo")
+	roleta.tocar_em_gemas()
+	await _esperar(0.2)
+	_conferir(roleta.texto_do_balao() == "", "e tocar nele não abre balão")
 	await _foto("04c-roleta-de-gemas")
 	gemas = _servidor.fazenda.gemas
 	(_cena.get("_premium") as Premium).call("_ao_pedir_giro_de_gemas", 5)
@@ -291,8 +344,8 @@ func _rodar() -> void:
 	_conferir(_servidor.fazenda.gemas == gemas, "pedir pelo preço antigo não cobra nada")
 	_conferir(await _ate(func() -> bool: return _fazenda().gemas == _servidor.fazenda.gemas), "o saldo de Gemas do aparelho acompanha o servidor")
 	_conferir(await _em_dia(), "aparelho e servidor iguais depois da roleta de Gemas")
-	_botao(roleta, "Aba_anuncio").pressed.emit()
-	_conferir(roleta.aba_atual() == JanelaRoleta.ANUNCIO, "a aba de anúncio volta")
+	roleta.tocar_no_anuncio()
+	_conferir(roleta.aba_atual() == JanelaRoleta.ANUNCIO, "tocar no anúncio volta a roda para a roleta de anúncio")
 	roleta.fechar()
 
 	# 6. Rankings.
@@ -377,7 +430,7 @@ func _rodar() -> void:
 	var loja := hud.premium
 	_botao(hud, "BotaoDasGemas").pressed.emit()
 	_conferir(await _ate(func() -> bool: return loja.linhas() == 5), "a loja mostra o atalho da roleta e os 4 pacotes")
-	_conferir(loja.modo_de_teste_visivel(), "a loja avisa que as compras são de teste")
+	_conferir(loja.find_child("FaixaDeTeste", true, false) == null, "a loja não tem mais faixa de modo de teste")
 	_conferir(_botao(loja, "Comprar_gemas_p").text.begins_with("Teste"), "e cada botão diz que é teste")
 	await _foto("08-loja-de-gemas")
 	gemas = _servidor.fazenda.gemas
@@ -419,7 +472,7 @@ func _rodar() -> void:
 	loja.mostrar_aba("gemas")
 	loja.fechar()
 	_botao(hud, "BotaoDasGemas").pressed.emit()
-	_conferir(await _ate(func() -> bool: return loja.aberta() and not loja.modo_de_teste_visivel() and loja.linhas() >= 4), "sem modo de teste, a faixa de teste some")
+	_conferir(await _ate(func() -> bool: return loja.aberta() and not bool((loja.get("_dados") as Dictionary).get("simulado", true)) and loja.linhas() >= 4), "sem modo de teste, a loja recarrega do servidor")
 	gemas = _servidor.fazenda.gemas
 	if _botao(loja, "Comprar_gemas_p") != null and not _botao(loja, "Comprar_gemas_p").disabled:
 		loja.comprar("gemas_p")

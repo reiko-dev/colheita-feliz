@@ -93,6 +93,7 @@ var deposito: JanelaDeposito
 var amigos: JanelaAmigos
 var conta: JanelaConta
 var aviso_de_convidado: AvisoDeConvidado
+var aviso_beta: AvisoBeta
 var saida: TelaDeSaida
 var missoes: JanelaMissoes
 var roleta: JanelaRoleta
@@ -141,6 +142,7 @@ var _rotulo_do_selo_dos_amigos: Label
 var _barra_de_ferramentas: Control
 var _botao_das_missoes: BotaoDeIcone
 var _botao_das_gemas: BotaoDeIcone
+var _indice_dos_recursos := -1
 var _atalhos: VBoxContainer
 var _selo_da_season: PanelContainer
 var _rotulo_do_selo_da_season: Label
@@ -262,6 +264,9 @@ func _init() -> void:
 	for janela: Control in [roleta, rankings, season, premium, opcoes, obra, conta]:
 		_raiz.add_child(janela)
 		janela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Com a roleta aberta, moedas e Gemas ficam na frente dela (Vitor,
+	# 2026-12-09): o jogador vê o saldo sem o botão repetir.
+	roleta.visibility_changed.connect(_recursos_na_frente_da_roleta)
 	# Som de abrir e fechar em todas as janelas.
 	for janela: Control in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, conta]:
 		janela.visibility_changed.connect(func() -> void: Som.tocar("abrir" if janela.visible else "fechar"))
@@ -286,6 +291,9 @@ func _init() -> void:
 	aviso_de_convidado = AvisoDeConvidado.new()
 	_raiz.add_child(aviso_de_convidado)
 	aviso_de_convidado.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	aviso_beta = AvisoBeta.new()
+	_raiz.add_child(aviso_beta)
+	aviso_beta.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_raiz.move_child(conta, -1)
 	_raiz.move_child(_confirmacao, -1)
 
@@ -608,13 +616,36 @@ func botao_do_modo_da_camera() -> BotaoDeIcone:
 	return _botao_do_modo_da_camera
 
 
+func _recursos_na_frente_da_roleta() -> void:
+	var recursos := _raiz.get_node_or_null("Recursos") as Control
+	if recursos == null:
+		return
+	if roleta.visible:
+		if recursos.get_index() < roleta.get_index():
+			_indice_dos_recursos = recursos.get_index()
+			_raiz.move_child(recursos, roleta.get_index())
+	elif _indice_dos_recursos >= 0:
+		_raiz.move_child(recursos, _indice_dos_recursos)
+		_indice_dos_recursos = -1
+
+
+## Moedas e Gemas estão desenhadas por cima da roleta aberta?
+func recursos_na_frente_da_roleta() -> bool:
+	var recursos := _raiz.get_node_or_null("Recursos") as Control
+	return recursos != null and recursos.get_index() > roleta.get_index()
+
+
 func mostrar_aviso(texto: String) -> void:
 	if _tween_do_aviso != null and _tween_do_aviso.is_valid():
 		_tween_do_aviso.kill()
 	_rotulo_do_aviso.text = texto
+	# Por cima das janelas (o prêmio da roleta aparece com ela aberta).
+	_raiz.move_child(_aviso, -1)
 	# O painel encolhe para o texto novo e volta para o meio da tela.
 	_aviso.size = _aviso.get_combined_minimum_size()
-	_aviso.position = Vector2((_raiz.size.x - _aviso.size.x) * 0.5, ALTURA_DO_AVISO)
+	# Com uma janela aberta, o aviso desce para o pé da tela, longe do título dela.
+	var altura := _raiz.size.y - _aviso.size.y - 10.0 if tem_janela_aberta() else ALTURA_DO_AVISO
+	_aviso.position = Vector2((_raiz.size.x - _aviso.size.x) * 0.5, altura)
 	_aviso.modulate.a = 1.0
 	_aviso.visible = true
 	_tween_do_aviso = create_tween()
@@ -651,7 +682,7 @@ func responder_confirmacao(aceitou: bool) -> void:
 func tem_janela_aberta() -> bool:
 	return loja.aberta() or deposito.aberta() or amigos.aberta() or missoes.aberta() or _confirmacao.visible \
 			or roleta.aberta() or rankings.aberta() or season.aberta() or premium.aberta() or opcoes.aberta() \
-			or conta.aberta() or aviso_de_convidado.aberta() or saida.aberta() or obra.aberta()
+			or conta.aberta() or aviso_de_convidado.aberta() or aviso_beta.aberta() or saida.aberta() or obra.aberta()
 
 
 ## Tecla Esc: fecha só a janela que está por cima de todas, como o X dela, e
@@ -683,7 +714,7 @@ func fechar_janela_de_cima() -> bool:
 			else:
 				aviso_de_convidado.continuar()
 			return true
-		if janela in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, conta]:
+		if janela in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, conta, aviso_beta]:
 			janela.call("fechar")
 			return true
 	return false
