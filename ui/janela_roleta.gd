@@ -6,6 +6,13 @@ extends JanelaBase
 ## maiores. Cada uma dá um giro grátis por dia. Quem sorteia, cobra e limita é
 ## o servidor.
 ##
+## Visual (Vitor, 2026-12-08, hud-nova/roleta/ROLETA_REFERENCIA.png): toldo e
+## placa da Feirinha no alto; à esquerda a roda dourada com lâmpadas num
+## cavalete, os contadores e o botão; à direita o "Painel de recompensas" com o
+## histórico recente e a chance de cada prêmio. As fatias são desenhadas aqui
+## (qualquer número de prêmios); aro, cavalete, ponteiro e miolo são artes em
+## assets/ui/roleta. Moeda, Gema e XP usam os mesmos ícones das outras telas.
+##
 ## O anúncio só começa pelo botão desta janela. Nada aqui abre sozinho.
 
 signal pediu_giro
@@ -16,10 +23,28 @@ const ANUNCIO := "anuncio"
 const GEMAS := "gemas"
 
 const CORES: Array[Color] = [
-	Color("f6c244"), Color("7cc45a"), Color("f0e5cb"), Color("e98a5c"),
-	Color("8fd0d8"), Color("f2b544"), Color("b9dd8a"), Color("e0664c"),
+	Color("f5c13d"), Color("4fa83d"), Color("f4e7c9"), Color("f08a3a"),
+	Color("62bfe3"), Color("f2b632"), Color("3f9a3a"), Color("d9503f"),
 ]
 const VOLTAS := 5.0
+## Prêmio com chance até aqui (em %) ganha brilho na roda e na lista.
+const CHANCE_RARA := 6.0
+const HISTORICO_MAXIMO := 5
+
+const LARGURA := 1000.0
+const ALTURA := 524.0
+const ARTES := "res://assets/ui/roleta/%s.png"
+const ARTES_DA_FEIRINHA := "res://assets/ui/feirinha/%s.png"
+const PANO_DO_TOLDO := 1600.0
+const FOLGA_DO_TOLDO := 28.0
+const SOBRA_DO_TOLDO := 12.0
+const QUEDA_DO_TOLDO := 10.0
+const LARGURA_DA_PLACA := 400.0
+## Geometria da arte do aro (1024 px): centro e raio de dentro, onde as
+## fatias terminam.
+const CENTRO_DO_ARO := Vector2(510.0, 512.0) / 1024.0
+const RAIO_DE_DENTRO := 332.0 / 1024.0
+const RAIO_DE_FORA := 428.0 / 1024.0
 
 ## {"estado": "ok" | "carregando" | "sem_conexao", "premios": [{id, nome,
 ## itens, chance_pct}], "restantes", "por_dia", "falta_s" (para o próximo
@@ -32,13 +57,21 @@ var _aba := ANUNCIO
 var _ocupada := false
 var _angulo := 0.0
 var _resultado := ""
+## [{"itens": {...}, "em": segundos unix}], do mais novo para o mais velho.
+var _historico: Array = []
+var _agora := 0.0
 
 var _abas: HBoxContainer
 var _explicacao: Label
 var _rotulo_da_escada: Label
 var _roda: Control
 var _legenda: VBoxContainer
+var _lista_do_historico: VBoxContainer
 var _rotulo_dos_giros: Label
+var _rotulo_da_hora: Label
+var _separador_da_hora: Control
+var _icone_da_hora: TextureRect
+var _icone_dos_giros: TextureRect
 var _rotulo_do_resultado: Label
 var _botao: Button
 var _faixa: PanelContainer
@@ -46,64 +79,16 @@ var _anuncio: Control
 var _barra_do_anuncio: ProgressBar
 var _rotulo_do_anuncio: Label
 var _anuncio_rodando := false
+var _texturas: Dictionary = {}
 
 
 func _init() -> void:
-	super._init("roleta", Textos.t("roleta.titulo"), 880.0, 640.0)
-	_faixa = JanelaBase.faixa_de_teste(Textos.t("roleta.modo_de_teste"))
-	_faixa.visible = false
-	_corpo.add_child(_faixa)
-	_abas = HBoxContainer.new()
-	_abas.name = "Abas"
-	_abas.add_theme_constant_override("separation", 8)
-	_corpo.add_child(_abas)
-
-	var linha := HBoxContainer.new()
-	linha.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	linha.add_theme_constant_override("separation", 22)
-	_corpo.add_child(linha)
-
-	_roda = Control.new()
-	_roda.name = "Roda"
-	_roda.custom_minimum_size = Vector2(340.0, 340.0)
-	_roda.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_roda.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_roda.draw.connect(_desenhar_roda)
-	linha.add_child(_roda)
-
-	var lado := VBoxContainer.new()
-	lado.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lado.add_theme_constant_override("separation", 6)
-	linha.add_child(lado)
-	_explicacao = Estilo.rotulo(Textos.t("roleta.explicacao"), 16, Estilo.MARROM)
-	_explicacao.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lado.add_child(_explicacao)
-	lado.add_child(Estilo.rotulo(Textos.t("roleta.chances"), 15, Estilo.MARROM_ESCURO, true))
-	_legenda = VBoxContainer.new()
-	_legenda.name = "Legenda"
-	_legenda.add_theme_constant_override("separation", 3)
-	lado.add_child(_legenda)
-	var espaco := Control.new()
-	espaco.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	lado.add_child(espaco)
-	_rotulo_do_resultado = Estilo.rotulo("", 20, Estilo.VERDE_TEXTO, true)
-	_rotulo_do_resultado.name = "Resultado"
-	_rotulo_do_resultado.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lado.add_child(_rotulo_do_resultado)
-	_rotulo_da_escada = Estilo.rotulo("", 14, Estilo.CINZA)
-	_rotulo_da_escada.name = "Escada"
-	_rotulo_da_escada.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lado.add_child(_rotulo_da_escada)
-	_rotulo_dos_giros = Estilo.rotulo("", 16, Estilo.CINZA, true)
-	lado.add_child(_rotulo_dos_giros)
-	_botao = Estilo.botao_de_texto("", Estilo.VERDE, Estilo.VERDE_ESCURO, Color.WHITE)
-	_botao.name = "Girar"
-	_botao.icon = Estilo.icone("video")
-	_botao.add_theme_constant_override("icon_max_width", 30)
-	_botao.custom_minimum_size.y = 56.0
-	_botao.pressed.connect(girar)
-	lado.add_child(_botao)
-
+	super._init("roleta", Textos.t("roleta.titulo"), 0.0, 0.0)
+	# O painel creme da JanelaBase dá lugar à moldura com toldo da Feirinha.
+	var antigo := get_child(1)
+	remove_child(antigo)
+	antigo.queue_free()
+	_montar_moldura()
 	_montar_anuncio()
 	_atualizar()
 
@@ -113,6 +98,16 @@ func _init() -> void:
 func definir(dados: Dictionary) -> void:
 	_dados = dados
 	_atualizar()
+
+
+## Últimos prêmios de roleta: [{"itens": {...}, "em": segundos}], qualquer
+## ordem. `agora` é o relógio do jogo, para o "Há 2 min".
+func definir_historico(historico: Array, agora: float) -> void:
+	var lista := historico.duplicate()
+	lista.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.get("em", 0.0)) > float(b.get("em", 0.0)))
+	_historico = lista.slice(0, HISTORICO_MAXIMO)
+	_agora = agora
+	_montar_historico()
 
 
 func definir_ocupada(ocupada: bool) -> void:
@@ -150,7 +145,10 @@ func girar() -> void:
 		pediu_giro.emit()
 
 
+## Os contadores, como aparecem na faixa escura (giros do dia e da hora).
 func texto_dos_giros() -> String:
+	if _rotulo_da_hora.visible:
+		return _rotulo_dos_giros.text + "\n" + _rotulo_da_hora.text
 	return _rotulo_dos_giros.text
 
 
@@ -176,6 +174,10 @@ func anuncio_na_tela() -> bool:
 
 func modo_de_teste_visivel() -> bool:
 	return _faixa.visible
+
+
+func linhas_do_historico() -> int:
+	return _historico.size()
 
 
 ## Gira a roda até a fatia `indice` parar embaixo do ponteiro. Corrotina.
@@ -220,6 +222,333 @@ func _pode_fechar() -> bool:
 
 # --- Montagem ---
 
+func _arte(nome: String, pasta: String = ARTES) -> Texture2D:
+	var caminho := pasta % nome
+	if not _texturas.has(caminho):
+		_texturas[caminho] = load(caminho) as Texture2D if ResourceLoader.exists(caminho) else null
+	return _texturas[caminho]
+
+
+## Mesma moldura da Feirinha: o toldo cai por cima do alto do painel e a placa
+## do título fica no meio dele, com folhas dos dois lados.
+func _montar_moldura() -> void:
+	var toldo := _arte("shop_awning", ARTES_DA_FEIRINHA)
+	var escala := (LARGURA + SOBRA_DO_TOLDO * 2.0) / PANO_DO_TOLDO
+	var borda := FOLGA_DO_TOLDO * escala
+	var altura_da_arte := (toldo.get_height() if toldo != null else 216) * escala
+	var altura_do_toldo := altura_da_arte - borda * 2.0
+	var alto_da_janela := altura_do_toldo - QUEDA_DO_TOLDO
+
+	var centro := CenterContainer.new()
+	centro.name = "Centro"
+	centro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(centro)
+	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	centro.offset_top = 40.0
+	var moldura := Control.new()
+	moldura.name = "Moldura"
+	moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	moldura.custom_minimum_size = Vector2(LARGURA, alto_da_janela + ALTURA)
+	centro.add_child(moldura)
+
+	var painel := Pecas.painel(MaterialDeUI.painel().com_margens(16.0, 10.0 + QUEDA_DO_TOLDO, 16.0, 14.0))
+	painel.name = "Painel"
+	painel.mouse_filter = Control.MOUSE_FILTER_STOP
+	moldura.add_child(painel)
+	painel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	painel.offset_top = alto_da_janela
+
+	var conteudo := VBoxContainer.new()
+	conteudo.add_theme_constant_override("separation", 8)
+	painel.add_child(conteudo)
+	var colunas := HBoxContainer.new()
+	colunas.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	colunas.add_theme_constant_override("separation", 16)
+	conteudo.add_child(colunas)
+	_montar_lado_da_roda(colunas)
+	_montar_painel_de_recompensas(colunas)
+
+	if toldo != null:
+		var pano := Pecas.imagem(toldo, 0.0)
+		pano.stretch_mode = TextureRect.STRETCH_SCALE
+		moldura.add_child(pano)
+		pano.anchor_right = 1.0
+		pano.offset_left = -SOBRA_DO_TOLDO - borda
+		pano.offset_right = SOBRA_DO_TOLDO + borda
+		pano.offset_top = -borda
+		pano.offset_bottom = altura_da_arte - borda
+
+	var meio_do_toldo := altura_do_toldo * 0.5 - 8.0
+	var enfeites := Control.new()
+	enfeites.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	moldura.add_child(enfeites)
+	enfeites.anchor_left = 0.5
+	enfeites.anchor_right = 0.5
+	enfeites.offset_top = meio_do_toldo
+	enfeites.offset_bottom = meio_do_toldo
+	var maco := _arte("leaf_cluster", ARTES_DA_FEIRINHA)
+	if maco != null:
+		_solta(enfeites, maco, Vector2(-LARGURA_DA_PLACA * 0.5 - 86.0, -32.0), 64.0, false)
+		_solta(enfeites, maco, Vector2(LARGURA_DA_PLACA * 0.5 - 24.0, -32.0), 64.0, true)
+	var placa := PlacaDeTitulo.new(Textos.t("roleta.titulo"), false, LARGURA_DA_PLACA)
+	placa.name = "Placa"
+	enfeites.add_child(placa)
+	placa.position = Vector2(-LARGURA_DA_PLACA * 0.5, -38.0)
+	placa.size = Vector2(LARGURA_DA_PLACA, 76.0)
+	var icone := _arte("icone_roleta")
+	if icone != null:
+		_solta(enfeites, icone, Vector2(-LARGURA_DA_PLACA * 0.5 - 30.0, -36.0), 72.0, false)
+
+	var fechar_botao := BotaoFechar.new(48.0)
+	fechar_botao.name = "Fechar"
+	fechar_botao.tooltip_text = Textos.t("comum.fechar")
+	fechar_botao.pressed.connect(fechar)
+	moldura.add_child(fechar_botao)
+	fechar_botao.anchor_left = 1.0
+	fechar_botao.anchor_right = 1.0
+	fechar_botao.offset_left = -58.0
+	fechar_botao.offset_right = -10.0
+	fechar_botao.offset_top = meio_do_toldo - 24.0
+	fechar_botao.offset_bottom = meio_do_toldo + 24.0
+
+
+func _solta(pai: Control, textura: Texture2D, posicao: Vector2, lado: float, espelhada: bool) -> void:
+	var figura := Pecas.imagem(textura, 0.0)
+	figura.flip_h = espelhada
+	pai.add_child(figura)
+	figura.position = posicao
+	figura.size = Vector2(lado, lado)
+
+
+## Esquerda: abas, a roda no cavalete, os contadores e o botão.
+func _montar_lado_da_roda(pai: Control) -> void:
+	var coluna := VBoxContainer.new()
+	coluna.custom_minimum_size.x = 440.0
+	coluna.add_theme_constant_override("separation", 6)
+	pai.add_child(coluna)
+
+	_abas = HBoxContainer.new()
+	_abas.name = "Abas"
+	_abas.alignment = BoxContainer.ALIGNMENT_CENTER
+	_abas.add_theme_constant_override("separation", 10)
+	coluna.add_child(_abas)
+
+	_roda = Control.new()
+	_roda.name = "Roda"
+	_roda.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_roda.custom_minimum_size = Vector2(440.0, 290.0)
+	_roda.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_roda.draw.connect(_desenhar_roda)
+	coluna.add_child(_roda)
+
+	# Faixa escura com os contadores do dia e da hora.
+	var faixa := Pecas.painel(MaterialDeUI.capsula_do_hud().com_margem(18.0, 6.0))
+	faixa.name = "Contadores"
+	faixa.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	coluna.add_child(faixa)
+	var linha := HBoxContainer.new()
+	linha.alignment = BoxContainer.ALIGNMENT_CENTER
+	linha.add_theme_constant_override("separation", 8)
+	faixa.add_child(linha)
+	_icone_dos_giros = Pecas.imagem(_arte("icone_giros"), 24.0)
+	linha.add_child(_icone_dos_giros)
+	_rotulo_dos_giros = Pecas.rotulo_no_escuro("", 16, Tokens.PESO_FORTE)
+	_rotulo_dos_giros.name = "Giros"
+	linha.add_child(_rotulo_dos_giros)
+	_separador_da_hora = ColorRect.new()
+	(_separador_da_hora as ColorRect).color = Color(Tokens.OURO, 0.7)
+	_separador_da_hora.custom_minimum_size = Vector2(2.0, 20.0)
+	_separador_da_hora.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	linha.add_child(_separador_da_hora)
+	_icone_da_hora = Pecas.imagem(_arte("icone_relogio"), 24.0)
+	linha.add_child(_icone_da_hora)
+	_rotulo_da_hora = Pecas.rotulo_no_escuro("", 16, Tokens.PESO_FORTE)
+	_rotulo_da_hora.name = "NaHora"
+	linha.add_child(_rotulo_da_hora)
+
+	_botao = Pecas.botao_de_acao("", true)
+	_botao.name = "Girar"
+	_botao.icon = Estilo.icone("video")
+	_botao.add_theme_constant_override("icon_max_width", 34)
+	_botao.add_theme_constant_override("h_separation", 12)
+	_botao.pressed.connect(girar)
+	coluna.add_child(_botao)
+
+
+## Direita: placa "Painel de recompensas", o texto, o histórico e as chances.
+func _montar_painel_de_recompensas(pai: Control) -> void:
+	var quadro := Pecas.painel(MaterialDeUI.card().com_margens(12.0, 10.0, 12.0, 10.0))
+	quadro.name = "PainelDeRecompensas"
+	quadro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pai.add_child(quadro)
+	var coluna := VBoxContainer.new()
+	coluna.add_theme_constant_override("separation", 5)
+	quadro.add_child(coluna)
+
+	var cabeca := HBoxContainer.new()
+	cabeca.alignment = BoxContainer.ALIGNMENT_CENTER
+	cabeca.add_theme_constant_override("separation", 4)
+	coluna.add_child(cabeca)
+	var ramo := _arte("leaf_sprig", ARTES_DA_FEIRINHA)
+	if ramo != null:
+		var esquerda := Pecas.imagem(ramo, 30.0)
+		esquerda.flip_h = true
+		cabeca.add_child(esquerda)
+	var placa := Pecas.painel(MaterialDeUI.placa().com_margem(22.0, 3.0))
+	placa.add_child(Pecas.rotulo_no_escuro(Textos.t("roleta.painel"), 18))
+	cabeca.add_child(placa)
+	if ramo != null:
+		cabeca.add_child(Pecas.imagem(ramo, 30.0))
+
+	var texto := Pecas.painel(MaterialDeUI.chip(14.0).com_margem(12.0, 6.0))
+	coluna.add_child(texto)
+	var caixa_do_texto := VBoxContainer.new()
+	caixa_do_texto.add_theme_constant_override("separation", 2)
+	texto.add_child(caixa_do_texto)
+	_explicacao = Pecas.rotulo(Textos.t("roleta.explicacao_curta"), 14, Tokens.TEXTO_NO_CLARO, Tokens.PESO_SEMI)
+	_explicacao.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_explicacao.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caixa_do_texto.add_child(_explicacao)
+	_faixa = JanelaBase.faixa_de_teste(Textos.t("roleta.modo_de_teste"))
+	_faixa.visible = false
+	for filho in _faixa.find_children("*", "Label", true, false):
+		(filho as Label).add_theme_font_size_override("font_size", 11)
+		(filho as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	caixa_do_texto.add_child(_faixa)
+	_rotulo_da_escada = Pecas.rotulo("", 13, Tokens.TEXTO_FRACO_NO_CLARO, Tokens.PESO_SEMI)
+	_rotulo_da_escada.name = "Escada"
+	_rotulo_da_escada.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_rotulo_da_escada.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caixa_do_texto.add_child(_rotulo_da_escada)
+	_rotulo_do_resultado = Pecas.rotulo("", 17, Tokens.SUCESSO)
+	_rotulo_do_resultado.name = "Resultado"
+	_rotulo_do_resultado.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_rotulo_do_resultado.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caixa_do_texto.add_child(_rotulo_do_resultado)
+
+	coluna.add_child(_titulo_de_secao(Textos.t("roleta.historico"), "icone_relogio"))
+	var quadro_do_historico := Pecas.painel(_fundo_da_lista())
+	coluna.add_child(quadro_do_historico)
+	_lista_do_historico = VBoxContainer.new()
+	_lista_do_historico.name = "Historico"
+	_lista_do_historico.add_theme_constant_override("separation", 0)
+	quadro_do_historico.add_child(_lista_do_historico)
+
+	coluna.add_child(_titulo_de_secao(Textos.t("roleta.chances"), "icone_chances"))
+	var quadro_da_legenda := Pecas.painel(_fundo_da_lista())
+	quadro_da_legenda.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	coluna.add_child(quadro_da_legenda)
+	_legenda = VBoxContainer.new()
+	_legenda.name = "Legenda"
+	_legenda.add_theme_constant_override("separation", 0)
+	quadro_da_legenda.add_child(_legenda)
+	_montar_historico()
+
+
+## Etiqueta marrom de uma seção, com ícone, e um fio dourado até a borda.
+func _titulo_de_secao(texto: String, icone: String) -> Control:
+	var linha := HBoxContainer.new()
+	linha.add_theme_constant_override("separation", 8)
+	var etiqueta := Pecas.painel(_etiqueta_marrom())
+	linha.add_child(etiqueta)
+	var dentro := HBoxContainer.new()
+	dentro.add_theme_constant_override("separation", 6)
+	etiqueta.add_child(dentro)
+	var figura := _arte(icone)
+	if figura != null:
+		dentro.add_child(Pecas.imagem(figura, 22.0))
+	dentro.add_child(Pecas.rotulo_no_escuro(texto, 16))
+	var fio := ColorRect.new()
+	fio.color = Color(Tokens.OURO, 0.6)
+	fio.custom_minimum_size.y = 2.0
+	fio.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fio.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	linha.add_child(fio)
+	return linha
+
+
+static func _etiqueta_marrom() -> StyleBoxFlat:
+	var caixa := StyleBoxFlat.new()
+	caixa.bg_color = Color("7d4d24")
+	caixa.set_corner_radius_all(100)
+	caixa.border_color = Color("5c3517")
+	caixa.set_border_width_all(1)
+	caixa.border_width_bottom = 3
+	caixa.content_margin_left = 10.0
+	caixa.content_margin_right = 14.0
+	caixa.content_margin_top = 2.0
+	caixa.content_margin_bottom = 3.0
+	caixa.anti_aliasing_size = 1.0
+	return caixa
+
+
+static func _fundo_da_lista() -> StyleBoxFlat:
+	var caixa := StyleBoxFlat.new()
+	caixa.bg_color = Color("fbf1df")
+	caixa.set_corner_radius_all(12)
+	caixa.border_color = Color("e6cfa8")
+	caixa.set_border_width_all(1)
+	caixa.content_margin_left = 6.0
+	caixa.content_margin_right = 10.0
+	caixa.content_margin_top = 3.0
+	caixa.content_margin_bottom = 3.0
+	caixa.anti_aliasing_size = 1.0
+	return caixa
+
+
+## Uma linha das listas: ícone, nome e o texto da direita. `rara` ganha fundo
+## dourado claro.
+func _linha_da_lista(itens: Dictionary, nome: String, direita: String, rara: bool, direita_fraca: bool) -> Control:
+	var fundo := PanelContainer.new()
+	var caixa := StyleBoxFlat.new()
+	caixa.bg_color = Color("fde6a6", 0.85) if rara else Color(0.0, 0.0, 0.0, 0.0)
+	caixa.set_corner_radius_all(8)
+	caixa.border_color = Color("ead9b8")
+	caixa.border_width_bottom = 1
+	caixa.content_margin_left = 4.0
+	caixa.content_margin_right = 4.0
+	fundo.add_theme_stylebox_override("panel", caixa)
+	var linha := HBoxContainer.new()
+	linha.add_theme_constant_override("separation", 8)
+	fundo.add_child(linha)
+	var figura := _figura_da_lista(itens)
+	var icone := Pecas.imagem(figura, 20.0)
+	linha.add_child(icone)
+	var rotulo := Pecas.rotulo(nome, 13, Tokens.TEXTO_NO_CLARO, Tokens.PESO_FORTE)
+	rotulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rotulo.clip_text = true
+	linha.add_child(rotulo)
+	var cor := Tokens.TEXTO_FRACO_NO_CLARO if direita_fraca else Tokens.TEXTO_NO_CLARO
+	linha.add_child(Pecas.rotulo(direita, 12 if direita_fraca else 13, cor, Tokens.PESO_SEMI if direita_fraca else Tokens.PESO_EXTRA))
+	return fundo
+
+
+func _montar_historico() -> void:
+	if _lista_do_historico == null:
+		return
+	JanelaBase.limpar(_lista_do_historico)
+	if _historico.is_empty():
+		var vazio := Pecas.rotulo(Textos.t("roleta.historico_vazio"), 14, Tokens.TEXTO_FRACO_NO_CLARO, Tokens.PESO_SEMI)
+		vazio.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_lista_do_historico.add_child(vazio)
+		return
+	for entrada: Dictionary in _historico:
+		var itens: Dictionary = entrada.get("itens", {}) if typeof(entrada.get("itens")) == TYPE_DICTIONARY else {}
+		var em := float(entrada.get("em", 0.0))
+		var quando := _ha_quanto(maxf(0.0, _agora - em)) if em > 0.0 else ""
+		_lista_do_historico.add_child(_linha_da_lista(itens, _nome_do_premio({"itens": itens}), quando, false, true))
+
+
+static func _ha_quanto(segundos: float) -> String:
+	if segundos < 60.0:
+		return Textos.t("roleta.agora_mesmo")
+	if segundos < 3600.0:
+		return Textos.t("roleta.ha_min", floori(segundos / 60.0))
+	if segundos < 86400.0:
+		return Textos.t("roleta.ha_h", floori(segundos / 3600.0))
+	return Textos.t("roleta.ha_dias", floori(segundos / 86400.0))
+
+
 func _tem_roleta_de_gemas() -> bool:
 	return bool(_roleta_de_gemas().get("ligada", false))
 
@@ -245,31 +574,26 @@ func _atualizar() -> void:
 	_abas.visible = estado == "ok" and _tem_roleta_de_gemas()
 	if _abas.visible:
 		for qual: String in [ANUNCIO, GEMAS]:
-			var aba := JanelaBase.aba(Textos.t("roleta.aba_" + qual), qual == _aba, 170.0)
+			var aba := Pecas.pilula(Textos.t("roleta.aba_" + qual), qual == _aba, 44.0)
 			aba.name = "Aba_" + qual
-			aba.icon = Estilo.icone("video" if qual == ANUNCIO else "gema")
-			aba.add_theme_constant_override("icon_max_width", 22)
+			aba.custom_minimum_size.x = 200.0
+			aba.icon = Estilo.icone("video") if qual == ANUNCIO else Tokens.icone_3d("currency_gem")
+			aba.add_theme_constant_override("icon_max_width", 26)
 			aba.pressed.connect(mostrar_aba.bind(qual))
 			_abas.add_child(aba)
-	_explicacao.text = Textos.t("roleta.explicacao_gemas" if _aba == GEMAS else "roleta.explicacao")
+	_explicacao.text = Textos.t("roleta.explicacao_gemas_curta" if _aba == GEMAS else "roleta.explicacao_curta")
+	# O prêmio que acabou de sair toma o lugar da explicação.
+	_explicacao.visible = _resultado == ""
 	JanelaBase.limpar(_legenda)
-	for i in premios.size():
-		var premio: Dictionary = premios[i]
-		var linha := HBoxContainer.new()
-		linha.add_theme_constant_override("separation", 8)
-		var cor := ColorRect.new()
-		cor.color = CORES[i % CORES.size()]
-		cor.custom_minimum_size = Vector2(14.0, 14.0)
-		cor.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		linha.add_child(cor)
-		var nome := Estilo.rotulo(_nome_do_premio(premio), 14, Estilo.MARROM)
-		nome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		linha.add_child(nome)
-		linha.add_child(Estilo.rotulo(_porcentagem(float(premio.get("chance_pct", 0.0))), 14, Estilo.CINZA, true))
-		_legenda.add_child(linha)
+	for premio: Dictionary in premios:
+		var chance := float(premio.get("chance_pct", 0.0))
+		var itens: Dictionary = premio.get("itens", {}) if typeof(premio.get("itens")) == TYPE_DICTIONARY else {}
+		_legenda.add_child(_linha_da_lista(itens, _nome_do_premio(premio), _porcentagem(chance), chance <= CHANCE_RARA, false))
 	_roda.queue_redraw()
 	_rotulo_do_resultado.text = _resultado
+	_rotulo_do_resultado.visible = _resultado != ""
 	_rotulo_da_escada.text = ""
+	_rotulo_da_hora.text = ""
 	_botao.disabled = true
 	_botao.icon = Estilo.icone("video")
 	match estado:
@@ -280,10 +604,16 @@ func _atualizar() -> void:
 			_rotulo_dos_giros.text = Textos.t("roleta.sem_conexao")
 			_botao.text = Textos.t("roleta.assistir")
 		_:
+			_icone_dos_giros.texture = Tokens.icone_3d("currency_gem") if _aba == GEMAS else _arte("icone_giros")
 			if _aba == GEMAS:
 				_atualizar_gemas()
 			else:
 				_atualizar_anuncio()
+	_rotulo_da_escada.visible = _rotulo_da_escada.text != ""
+	var com_hora := _rotulo_da_hora.text != ""
+	_rotulo_da_hora.visible = com_hora
+	_separador_da_hora.visible = com_hora
+	_icone_da_hora.visible = com_hora
 
 
 func _atualizar_anuncio() -> void:
@@ -293,7 +623,7 @@ func _atualizar_anuncio() -> void:
 	var na_hora := int(_dados.get("restantes_na_hora", 0)) if _dados.get("restantes_na_hora") != null else -1
 	_rotulo_dos_giros.text = Textos.t("roleta.giros", [restantes, int(_dados.get("por_dia", 0))])
 	if por_hora > 0 and na_hora >= 0:
-		_rotulo_dos_giros.text += "\n" + Textos.t("roleta.giros_na_hora", [na_hora, por_hora])
+		_rotulo_da_hora.text = Textos.t("roleta.giros_na_hora", [na_hora, por_hora])
 	if bool(_dados.get("pendente", false)):
 		_botao.text = Textos.t("roleta.receber")
 		_botao.icon = Estilo.icone("presente")
@@ -332,10 +662,10 @@ func _atualizar_gemas() -> void:
 		_botao.disabled = _ocupada
 	elif saldo < custo:
 		_botao.text = Textos.t("roleta.faltam_gemas", [JanelaBase.numero(custo), JanelaBase.numero(custo - saldo)])
-		_botao.icon = Estilo.icone("gema")
+		_botao.icon = Tokens.icone_3d("currency_gem")
 	else:
 		_botao.text = Textos.t("roleta.girar_por", JanelaBase.numero(custo))
-		_botao.icon = Estilo.icone("gema")
+		_botao.icon = Tokens.icone_3d("currency_gem")
 		_botao.disabled = _ocupada
 
 
@@ -350,7 +680,7 @@ func _porcentagem(valor: float) -> String:
 
 func _definir_angulo(valor: float) -> void:
 	# Um tique a cada fatia que passa pelo ponteiro.
-	var quantos := maxi(1, (_dados.get("premios", []) as Array).size())
+	var quantos := maxi(1, _premios().size())
 	var fatia := TAU / quantos
 	if floori(valor / fatia) != floori(_angulo / fatia):
 		Som.tocar("roleta_tique")
@@ -358,66 +688,142 @@ func _definir_angulo(valor: float) -> void:
 	_roda.queue_redraw()
 
 
+# --- Prêmios: ícone, quantas cópias e o texto curto da fatia ---
+
+## {"textura", "copias", "quantidade", "palavra"} do prêmio. Moeda, Gema e XP
+## usam os ícones das outras telas; montes são cópias da mesma moeda ou Gema.
+func _figura_do_premio(itens: Dictionary) -> Dictionary:
+	var moedas := int(itens.get("moedas", 0))
+	var gemas := int(itens.get("gemas", 0))
+	var xp := int(itens.get("xp", 0))
+	var sementes := int(itens.get("sementes_da_melhor", 0))
+	var por_cultura: Variant = itens.get("sementes", {})
+	if typeof(por_cultura) == TYPE_DICTIONARY:
+		for cultura: String in por_cultura:
+			sementes += int(por_cultura[cultura])
+	if gemas > 0:
+		return {"textura": Tokens.icone_3d("currency_gem"), "copias": 3 if gemas >= 3 else 1, "quantidade": gemas,
+			"palavra": Textos.t("roleta.fatia_gema" if gemas == 1 else "roleta.fatia_gemas")}
+	if moedas > 0:
+		var copias := 2 if moedas < 50 else (3 if moedas < 150 else 5)
+		return {"textura": Tokens.icone_3d("currency_gold"), "copias": copias, "quantidade": moedas, "palavra": Textos.t("roleta.fatia_moedas")}
+	if xp > 0:
+		return {"textura": _arte("stat_star", ARTES_DA_FEIRINHA), "copias": 1, "quantidade": xp, "palavra": Textos.t("roleta.fatia_xp")}
+	if sementes > 0:
+		return {"textura": _arte("premio_sementes_3" if sementes >= 3 else "premio_semente_1"), "copias": 1, "quantidade": sementes,
+			"palavra": Textos.t("roleta.fatia_semente" if sementes == 1 else "roleta.fatia_sementes")}
+	return {"textura": Estilo.icone("presente"), "copias": 1, "quantidade": 0, "palavra": ""}
+
+
+## Ícone de uma linha das listas: um só (as sementes têm arte própria de 3).
+func _figura_da_lista(itens: Dictionary) -> Texture2D:
+	return _figura_do_premio(itens)["textura"]
+
+
+# --- A roda ---
+
 func _desenhar_roda() -> void:
-	var centro := _roda.size / 2.0
-	var raio := minf(centro.x, centro.y) - 14.0
+	var area := _roda.size
+	# A roda ocupa o alto; o cavalete fica atrás, com a base embaixo dela.
+	var diametro := minf(area.x * 0.8, area.y / 1.02)
+	var lado_do_aro := diametro / (RAIO_DE_FORA * 2.0)
+	var centro := Vector2(area.x * 0.5, diametro * 0.5 + area.y * 0.035)
+	var origem_do_aro := centro - CENTRO_DO_ARO * lado_do_aro
+	var raio := RAIO_DE_DENTRO * lado_do_aro + 2.0
+
+	var suporte := _arte("roleta_suporte")
+	if suporte != null:
+		var largura := diametro * 1.16
+		var topo := centro.y - diametro * 0.08
+		var fundo := minf(area.y, centro.y + diametro * 0.58)
+		_roda.draw_texture_rect(suporte, Rect2(centro.x - largura * 0.5, topo - (fundo - topo) * 0.12, largura, (fundo - topo) * 1.12), false)
+
 	var premios := _premios()
-	var quantos := maxi(1, premios.size())
-	var fatia := TAU / quantos
-	# Toda borda curva é desenhada com suavização: polígono puro sai serrilhado.
-	_roda.draw_circle(centro + Vector2(0.0, 5.0), raio + 8.0, Estilo.AREIA, true, -1.0, true)
-	_roda.draw_circle(centro, raio + 8.0, Estilo.MARROM_ESCURO, true, -1.0, true)
-	if premios.is_empty() or raio <= 1.0:
-		# Sem prêmios ainda (carregando): só o disco, sem fatias.
-		_roda.draw_circle(centro, maxf(1.0, raio), Estilo.CREME_ESCURO)
-		quantos = 0
+	var quantos := premios.size()
+	if quantos == 0:
+		_roda.draw_circle(centro, raio, Color("f4e7c9"), true, -1.0, true)
+	var fatia := TAU / maxi(1, quantos)
 	# O ponteiro fica no alto (-PI/2); a fatia 0 começa nele quando o ângulo é 0.
 	for i in quantos:
 		var de := -PI / 2.0 + _angulo + i * fatia
+		var cor := CORES[i % CORES.size()]
 		var pontos := PackedVector2Array([centro])
-		for passo in 25:
-			var a := de + fatia * passo / 24.0
+		var cores := PackedColorArray([cor.lightened(0.28)])
+		for passo in 33:
+			var a := de + fatia * passo / 32.0
 			pontos.append(centro + Vector2(cos(a), sin(a)) * raio)
-		_roda.draw_colored_polygon(pontos, CORES[i % CORES.size()])
-		_roda.draw_line(centro, centro + Vector2(cos(de), sin(de)) * raio, Estilo.MARROM_ESCURO, 3.0, true)
-		if i < premios.size():
-			var meio := de + fatia / 2.0
-			var onde := centro + Vector2(cos(meio), sin(meio)) * raio * 0.66
-			_desenhar_premio(premios[i], onde)
-	# O aro por cima esconde a borda de fora das fatias, que não tem suavização.
-	_roda.draw_arc(centro, raio + 3.5, 0.0, TAU, 128, Estilo.MARROM_ESCURO, 9.0, true)
-	_roda.draw_circle(centro, 20.0, Estilo.MARROM_ESCURO, true, -1.0, true)
-	_roda.draw_circle(centro, 14.0, Estilo.CREME, true, -1.0, true)
-	var topo := Vector2(centro.x, centro.y - raio - 12.0)
-	var ponteiro := PackedVector2Array([topo + Vector2(-16.0, -6.0), topo + Vector2(16.0, -6.0), topo + Vector2(0.0, 26.0)])
-	_roda.draw_colored_polygon(ponteiro, Estilo.CORAL)
-	_roda.draw_polyline(PackedVector2Array([ponteiro[0], ponteiro[1], ponteiro[2], ponteiro[0]]), Estilo.MARROM_ESCURO, 3.0, true)
+			cores.append(cor.darkened(0.06))
+		_roda.draw_polygon(pontos, cores)
+	for i in quantos:
+		var de := -PI / 2.0 + _angulo + i * fatia
+		_roda.draw_line(centro, centro + Vector2(cos(de), sin(de)) * raio, Color(Tokens.OURO_SOMBRA, 0.9), 3.0, true)
+		_roda.draw_line(centro, centro + Vector2(cos(de), sin(de)) * raio, Tokens.OURO_BRILHO, 1.2, true)
+	for i in quantos:
+		var meio := -PI / 2.0 + _angulo + (i + 0.5) * fatia
+		var premio: Dictionary = premios[i]
+		var rara := float(premio.get("chance_pct", 100.0)) <= CHANCE_RARA
+		_desenhar_premio(premio, centro + Vector2(cos(meio), sin(meio)) * raio * 0.6, raio, CORES[i % CORES.size()], rara)
+
+	var aro := _arte("roleta_aro")
+	if aro != null:
+		_roda.draw_texture_rect(aro, Rect2(origem_do_aro, Vector2(lado_do_aro, lado_do_aro)), false)
+	else:
+		_roda.draw_arc(centro, raio + 6.0, 0.0, TAU, 128, Tokens.OURO, 12.0, true)
+	var miolo := _arte("roleta_miolo")
+	var lado_do_miolo := diametro * 0.22
+	if miolo != null:
+		_roda.draw_texture_rect(miolo, Rect2(centro - Vector2(lado_do_miolo, lado_do_miolo) * 0.5, Vector2(lado_do_miolo, lado_do_miolo)), false)
+	var ponteiro := _arte("roleta_ponteiro")
+	if ponteiro != null:
+		var lado := diametro * 0.2
+		var topo_do_aro := centro.y - diametro * 0.5
+		_roda.draw_texture_rect(ponteiro, Rect2(centro.x - lado * 0.5, topo_do_aro - lado * 0.36, lado, lado), false)
 
 
-## Em cada fatia: o ícone do prêmio e a quantidade.
-func _desenhar_premio(premio: Dictionary, onde: Vector2) -> void:
+## Em cada fatia: o ícone (ou um montinho de cópias), a quantidade e a palavra.
+func _desenhar_premio(premio: Dictionary, onde: Vector2, raio: float, cor_da_fatia: Color, rara: bool) -> void:
 	var itens: Dictionary = premio.get("itens", {}) if typeof(premio.get("itens")) == TYPE_DICTIONARY else {}
-	var icone := "presente"
-	var quantidade := 0
-	if int(itens.get("gemas", 0)) > 0:
-		icone = "gema"
-		quantidade = int(itens["gemas"])
-	elif int(itens.get("moedas", 0)) > 0:
-		icone = "moeda"
-		quantidade = int(itens["moedas"])
-	elif int(itens.get("xp", 0)) > 0:
-		icone = "estrela"
-		quantidade = int(itens["xp"])
-	elif int(itens.get("sementes_da_melhor", 0)) > 0:
-		icone = "semente"
-		quantidade = int(itens["sementes_da_melhor"])
-	var lado := 34.0
-	_roda.draw_texture_rect(Estilo.icone(icone), Rect2(onde - Vector2(lado / 2.0, lado / 2.0 + 9.0), Vector2(lado, lado)), false)
-	if quantidade > 0:
-		var fonte := Estilo.fonte_forte()
-		var texto := str(quantidade)
-		var largura := fonte.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-		_roda.draw_string(fonte, onde + Vector2(-largura / 2.0, 26.0), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Estilo.MARROM_ESCURO)
+	var figura := _figura_do_premio(itens)
+	var textura: Texture2D = figura["textura"]
+	var lado := raio * 0.28
+	var base := onde + Vector2(0.0, -lado * 0.42)
+	if rara:
+		for passo in 4:
+			_roda.draw_circle(base, lado * (0.95 - passo * 0.17), Color(1.0, 0.93, 0.6, 0.16), true, -1.0, true)
+	if textura != null:
+		var deslocamentos: Array[Vector2] = [Vector2.ZERO]
+		match int(figura["copias"]):
+			2:
+				deslocamentos = [Vector2(-0.2, 0.06), Vector2(0.2, -0.06)]
+			3:
+				deslocamentos = [Vector2(-0.26, 0.12), Vector2(0.26, 0.12), Vector2(0.0, -0.16)]
+			5:
+				deslocamentos = [Vector2(-0.34, 0.02), Vector2(0.0, 0.06), Vector2(0.34, 0.02), Vector2(-0.17, -0.28), Vector2(0.17, -0.28)]
+		var lado_da_copia := lado * (1.0 if deslocamentos.size() == 1 else 0.72)
+		for deslocamento: Vector2 in deslocamentos:
+			var centro_da_copia := base + deslocamento * lado
+			_roda.draw_texture_rect(textura, Rect2(centro_da_copia - Vector2(lado_da_copia, lado_da_copia) * 0.5, Vector2(lado_da_copia, lado_da_copia)), false)
+	var quantidade := int(figura["quantidade"])
+	if quantidade <= 0:
+		return
+	var clara := cor_da_fatia.get_luminance() > 0.62
+	var cor_do_texto := Tokens.TEXTO_NO_CLARO if clara else Color.WHITE
+	var contorno := Color(1.0, 1.0, 1.0, 0.55) if clara else Color("4a2a12", 0.9)
+	var fonte := Tokens.fonte(Tokens.PESO_EXTRA)
+	var tamanho := int(roundf(raio * 0.15))
+	var texto := str(quantidade)
+	var largura := fonte.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x
+	var linha := onde + Vector2(-largura * 0.5, lado * 0.42)
+	_roda.draw_string_outline(fonte, linha, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho, 4, contorno)
+	_roda.draw_string(fonte, linha, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho, cor_do_texto)
+	var palavra := String(figura["palavra"])
+	if palavra == "":
+		return
+	var pequeno := int(roundf(tamanho * 0.66))
+	var largura_da_palavra := fonte.get_string_size(palavra, HORIZONTAL_ALIGNMENT_LEFT, -1, pequeno).x
+	var linha_da_palavra := linha + Vector2(largura * 0.5 - largura_da_palavra * 0.5, pequeno * 1.05)
+	_roda.draw_string_outline(fonte, linha_da_palavra, palavra, HORIZONTAL_ALIGNMENT_LEFT, -1, pequeno, 3, contorno)
+	_roda.draw_string(fonte, linha_da_palavra, palavra, HORIZONTAL_ALIGNMENT_LEFT, -1, pequeno, cor_do_texto)
 
 
 func _montar_anuncio() -> void:

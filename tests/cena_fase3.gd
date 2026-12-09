@@ -185,6 +185,14 @@ func _rodar() -> void:
 	_conferir(await _ate(func() -> bool: return _fazenda().gemas == gemas + 1), "a Gema aparece no aparelho")
 	_conferir(not roleta.pode_girar() and roleta.texto_do_botao().begins_with("Próximo giro"), "o giro seguinte espera o intervalo")
 	_conferir(_servidor.chamadas.count("pedir_anuncio") == 1 and _servidor.chamadas.count("receber_premio") == 1, "um pedido de anúncio e um prêmio")
+	roleta.definir_historico([
+		{"itens": {"moedas": 80}, "em": 1000.0 - 120.0},
+		{"itens": {"gemas": 1}, "em": 1000.0 - 540.0},
+		{"itens": {"xp": 10}, "em": 1000.0 - 1260.0},
+	], 1000.0)
+	_conferir(roleta.linhas_do_historico() == 3, "o histórico recente mostra os últimos prêmios")
+	var primeira := (roleta.find_child("Historico", true, false) as Control).get_child(0)
+	_conferir(primeira.find_children("*", "Label", true, false).any(func(r: Label) -> bool: return r.text == Textos.t("roleta.ha_min", 2)), "o mais novo vem primeiro, com \"Há 2 min\"")
 	await _foto("03-premio-da-roleta")
 
 	# 4. Sem confirmação, não há prêmio.
