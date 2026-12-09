@@ -2876,6 +2876,24 @@ func _atualizar_interface() -> void:
 	_fazendeiro.velocidade = _velocidade_base * minha.fator_de_velocidade()
 	_hud.definir_cancelar_visivel(_ocupado())
 	_hud.definir_colher_tudo(_maduras_sem_ordem().size())
+	if _hud.roleta.aberta():
+		_hud.roleta.definir_historico(_historico_da_roleta(), _relogio)
+
+
+## Prêmios de roleta no histórico da fazenda (o servidor manda com hora):
+## roleta de Gemas e prêmio de anúncio da roleta.
+func _historico_da_roleta() -> Array:
+	var lista: Array = []
+	for transacao: Dictionary in _fazenda_do_jogador().historico:
+		var tipo := String(transacao.get("tipo", ""))
+		if tipo != "roleta_de_gemas" and not (tipo == "recompensa" and String(transacao.get("origem", "")).contains("roleta")):
+			continue
+		var itens := {}
+		for chave: String in ["moedas", "gemas", "xp", "sementes", "objetos"]:
+			if transacao.has(chave):
+				itens[chave] = transacao[chave]
+		lista.append({"itens": itens, "em": float(transacao.get("em", 0.0))})
+	return lista
 
 
 func _animar_grade(alvo: float) -> void:
@@ -4053,6 +4071,7 @@ func _montar_interface(culturas: Dictionary) -> void:
 			_cumprir_dica("missoes"))
 	_hud.roleta.visibility_changed.connect(func() -> void:
 		if _hud.roleta.aberta():
+			_hud.roleta.definir_historico(_historico_da_roleta(), _relogio)
 			_cumprir_dica("roleta"))
 	_hud.definir_amigos_visivel(_sinc != null)
 	_montar_premium(culturas)

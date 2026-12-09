@@ -589,7 +589,22 @@
 		"saldo": "Você tem %s Gemas",
 		"escada": "Preço dos próximos giros pagos de hoje, em Gemas: %s",
 		"girar_por": "Girar por %s Gemas",
-		"faltam_gemas": "Custa %s Gemas. Faltam %s"
+		"faltam_gemas": "Custa %s Gemas. Faltam %s",
+		"painel": "Painel de recompensas",
+		"explicacao_curta": "Assista a um anúncio e gire a roleta. O prêmio entra na hora. O primeiro giro do dia é grátis. O anúncio só começa quando você toca no botão.",
+		"explicacao_gemas_curta": "Gire com Gemas por prêmios maiores. O primeiro giro do dia é grátis; os seguintes ficam mais caros até amanhã.",
+		"historico": "Histórico recente",
+		"historico_vazio": "Seus prêmios aparecem aqui.",
+		"agora_mesmo": "Agora",
+		"ha_min": "Há %d min",
+		"ha_h": "Há %d h",
+		"ha_dias": "Há %d d",
+		"fatia_moedas": "moedas",
+		"fatia_gema": "Gema",
+		"fatia_gemas": "Gemas",
+		"fatia_xp": "de XP",
+		"fatia_semente": "semente",
+		"fatia_sementes": "sementes"
 	},
 	"rankings": {
 		"titulo": "Rankings",
