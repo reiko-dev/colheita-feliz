@@ -36,6 +36,8 @@
 		"season": "Season"
 	},
 	"camera": {
+		"menu": "Controles da câmera",
+		"fechar_menu": "Fechar controles da câmera",
 		"aproximar": "Aproximar",
 		"afastar": "Afastar",
 		"girar_esquerda": "Girar para a esquerda",

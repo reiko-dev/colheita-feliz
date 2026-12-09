@@ -16,6 +16,12 @@ var ativo := false:
 		ativo = valor
 		_aplicar_estilo()
 
+## Creme com aro dourado aceso e clarão (o gatilho do leque da câmera).
+var dourado := false:
+	set(valor):
+		dourado = valor
+		_aplicar_estilo()
+
 var _rotulo: Label
 var _raio := 18
 var _lado := 72.0
@@ -64,6 +70,12 @@ func definir_figura(textura: Texture2D, lado: float) -> void:
 	_figura.texture = textura
 
 
+## Deixa o botão redondo (os botões do leque da câmera).
+func arredondar() -> void:
+	_raio = roundi(_lado * 0.5)
+	_aplicar_estilo()
+
+
 ## A figura que o botão mostra, ou nulo se ele não tem.
 func figura() -> Texture2D:
 	return _figura.texture if _figura != null else null
@@ -78,6 +90,13 @@ func _aplicar_estilo() -> void:
 	for estado: String in ["normal", "hover", "pressed", "disabled"]:
 		var material := MaterialDeUI.ferramenta_selecionada(estado) if ativo else MaterialDeUI.ferramenta(estado)
 		material.raio = float(_raio)
+		if dourado and not ativo:
+			var aceso := MaterialDeUI.ferramenta_selecionada(estado)
+			material.aro = aceso.aro
+			material.cores_do_aro = aceso.cores_do_aro
+			material.paradas_do_aro = aceso.paradas_do_aro
+			material.halo = aceso.halo
+			material.halo_tamanho = aceso.halo_tamanho * clampf(_lado / 100.0, 0.5, 1.0)
 		if ativo:
 			# Em botão pequeno o aro e o clarão encolhem junto.
 			var escala := clampf(_lado / 100.0, 0.5, 1.0)

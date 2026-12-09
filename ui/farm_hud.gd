@@ -59,7 +59,7 @@ const FERRAMENTAS: Array[Array] = [
 	["mover", "mover", "ferramentas.mover"],
 	["excluir", "excluir", "ferramentas.excluir"],
 ]
-## Botões da câmera, em duas colunas: ação que vai no sinal, ícone e chave da dica (data/textos.json).
+## Botões do leque da câmera (speed dial), da esquerda para cima: ação que vai no sinal, ícone e chave da dica (data/textos.json).
 ## Girar, inclinar e centralizar saíram da grade (Vitor, 2026-12-08): arrastar,
 ## dois dedos, teclado e a câmera que segue o fazendeiro já fazem isso. As ações
 ## continuam existindo em `pediu_camera`.
@@ -70,6 +70,22 @@ const CAMERA: Array[Array] = [
 	["tela_cheia", "tela_cheia", "camera.tela_cheia"],
 	["foto", "foto", "camera.modo_foto"],
 ]
+## Speed dial da câmera (referência do Vitor em
+## /mnt/project-files/hud-nova/speed-dial/referencia): dois arcos em volta do
+## gatilho. No de dentro, Aproximar, Afastar e Seguir; no de fora, Tela cheia,
+## Modo foto e Opções. Medidas em pixels lógicos de 1280x720.
+## Abre em ~0,38 s: cada botão sai 35 ms depois do anterior, com leve mola.
+const LADO_DO_GATILHO_DA_CAMERA := 58.0
+const LADO_DO_BOTAO_DA_CAMERA := 50.0
+const RAIO_DE_DENTRO_DA_CAMERA := 118.0
+const RAIO_DE_FORA_DA_CAMERA := 205.0
+## Ângulo (graus; 180 = à esquerda, 270 = em cima) de cada botão do leque,
+## na ordem de CAMERA mais as Opções no fim.
+const ANGULOS_DA_CAMERA: Array[float] = [198.0, 234.0, 270.0, 196.0, 232.0, 268.0]
+const ESCALONAMENTO_DO_MENU_DA_CAMERA := 0.035
+const TEMPO_DO_BOTAO_DA_CAMERA := 0.2
+const ESCALONAMENTO_DO_FECHAR_DA_CAMERA := 0.022
+const TEMPO_DO_FECHAR_DA_CAMERA := 0.14
 
 var loja: LojaFeirinha
 var deposito: JanelaDeposito
@@ -174,6 +190,12 @@ var _texto_do_balao := ""
 var _tempo := 0.0
 var _celebracao: Control
 var _botao_das_opcoes: BotaoDeIcone
+## Speed dial da câmera: um gatilho no canto e os botões em leque.
+var _gatilho_da_camera: BotaoDeIcone
+var _leque_da_camera: Control
+var _fundo_da_camera: FundoDoLeque
+var _menu_da_camera_aberto := false
+var _animacao_do_menu_da_camera: Tween
 var _modo_foto := false
 var _camada_da_foto: Control
 var _saida_da_foto: Button
@@ -834,32 +856,187 @@ func _criar_selo(dono: Control, posicao: Vector2) -> PanelContainer:
 
 
 func _montar_camera() -> void:
-	var grade := GridContainer.new()
-	grade.name = "Camera"
-	grade.columns = 2
-	grade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	grade.add_theme_constant_override("h_separation", 8)
-	grade.add_theme_constant_override("v_separation", 8)
-	_raiz.add_child(grade)
-	grade.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	grade.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	grade.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+	# Speed dial radial: só o gatilho fica no canto; ao tocar, os botões
+	# saem de dentro dele, um depois do outro, e assentam num quarto de
+	# círculo (da esquerda até em cima). O mesmo botão, já com X, recolhe.
+	var menu := Control.new()
+	menu.name = "MenuDaCamera"
+	menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.add_child(menu)
+	menu.anchor_left = 1.0
+	menu.anchor_top = 1.0
+	menu.anchor_right = 1.0
+	menu.anchor_bottom = 1.0
+	var lado_do_menu := RAIO_DE_FORA_DA_CAMERA + LADO_DO_GATILHO_DA_CAMERA * 0.5 + LADO_DO_BOTAO_DA_CAMERA * 0.5 + 8.0
+	menu.offset_left = -16.0 - lado_do_menu
+	menu.offset_top = -16.0 - lado_do_menu
+	menu.offset_right = -16.0
+	menu.offset_bottom = -16.0
+
+	_fundo_da_camera = FundoDoLeque.new()
+	_fundo_da_camera.name = "FundoDoLeque"
+	_fundo_da_camera.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fundo_da_camera.raios = [RAIO_DE_DENTRO_DA_CAMERA, RAIO_DE_FORA_DA_CAMERA]
+	_fundo_da_camera.modulate.a = 0.0
+	_fundo_da_camera.visible = false
+	menu.add_child(_fundo_da_camera)
+	_fundo_da_camera.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	_leque_da_camera = Control.new()
+	_leque_da_camera.name = "Camera"
+	_leque_da_camera.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu.add_child(_leque_da_camera)
+	_leque_da_camera.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for item: Array in CAMERA:
 		var acao := String(item[0])
-		var botao := BotaoDeIcone.new(String(item[1]), "", 46.0, 26.0)
+		var botao := BotaoDeIcone.new(String(item[1]), "", LADO_DO_BOTAO_DA_CAMERA, 28.0)
+		botao.arredondar()
 		botao.tooltip_text = Textos.t(String(item[2]))
-		botao.pressed.connect(func() -> void: pediu_camera.emit(acao))
-		grade.add_child(botao)
+		botao.pressed.connect(func() -> void:
+			pediu_camera.emit(acao)
+			if acao in ["tela_cheia", "foto"]:
+				fechar_menu_da_camera(false))
+		_leque_da_camera.add_child(botao)
 		if acao == "modo":
 			botao.name = "BotaoDoModoDaCamera"
 			_botao_do_modo_da_camera = botao
-	# Opções (som e tutorial) no fim da grade da câmera, sempre à mão.
-	var botao_das_opcoes := BotaoDeIcone.new("opcoes", "", 46.0, 28.0)
+	# Opções (som e tutorial) no fim do leque, sempre à mão.
+	var botao_das_opcoes := BotaoDeIcone.new("opcoes", "", LADO_DO_BOTAO_DA_CAMERA, 30.0)
+	botao_das_opcoes.arredondar()
 	botao_das_opcoes.name = "BotaoDasOpcoes"
 	botao_das_opcoes.tooltip_text = Textos.t("opcoes.titulo")
-	botao_das_opcoes.pressed.connect(func() -> void: pediu_opcoes.emit())
-	grade.add_child(botao_das_opcoes)
+	botao_das_opcoes.pressed.connect(func() -> void:
+		pediu_opcoes.emit()
+		fechar_menu_da_camera(false))
+	_leque_da_camera.add_child(botao_das_opcoes)
 	_botao_das_opcoes = botao_das_opcoes
+
+	_gatilho_da_camera = BotaoDeIcone.new("foto", "", LADO_DO_GATILHO_DA_CAMERA, 32.0)
+	_gatilho_da_camera.name = "GatilhoDaCamera"
+	_gatilho_da_camera.dourado = true
+	_gatilho_da_camera.tooltip_text = Textos.t("camera.menu")
+	_gatilho_da_camera.pressed.connect(alternar_menu_da_camera)
+	menu.add_child(_gatilho_da_camera)
+	_gatilho_da_camera.size = Vector2.ONE * LADO_DO_GATILHO_DA_CAMERA
+	_gatilho_da_camera.position = Vector2.ONE * (lado_do_menu - LADO_DO_GATILHO_DA_CAMERA)
+	_gatilho_da_camera.pivot_offset = _gatilho_da_camera.size * 0.5
+
+	for botao: Control in _leque_da_camera.get_children():
+		botao.size = Vector2.ONE * LADO_DO_BOTAO_DA_CAMERA
+		botao.pivot_offset = botao.size * 0.5
+		botao.position = _centro_do_gatilho() - botao.size * 0.5
+		botao.scale = Vector2.ONE * 0.3
+		botao.modulate.a = 0.0
+		botao.visible = false
+
+
+## Centro do gatilho, nas coordenadas do leque.
+func _centro_do_gatilho() -> Vector2:
+	return _gatilho_da_camera.position + _gatilho_da_camera.size * 0.5
+
+
+## Onde o botão `indice` assenta: os 3 primeiros no arco de dentro, os
+## outros no de fora, cada um no seu ângulo de ANGULOS_DA_CAMERA.
+func _lugar_no_leque(indice: int, _total: int = 0) -> Vector2:
+	var angulo := deg_to_rad(ANGULOS_DA_CAMERA[mini(indice, ANGULOS_DA_CAMERA.size() - 1)])
+	var raio := RAIO_DE_DENTRO_DA_CAMERA if indice < 3 else RAIO_DE_FORA_DA_CAMERA
+	return _centro_do_gatilho() + Vector2(cos(angulo), sin(angulo)) * raio
+
+
+func alternar_menu_da_camera() -> void:
+	if _menu_da_camera_aberto:
+		fechar_menu_da_camera()
+	else:
+		abrir_menu_da_camera()
+
+
+## Abre o leque. `animar` falso põe tudo no lugar na hora (testes e capturas).
+func abrir_menu_da_camera(animar: bool = true) -> void:
+	if _leque_da_camera == null or _menu_da_camera_aberto:
+		return
+	_menu_da_camera_aberto = true
+	_trocar_animacao_do_menu_da_camera()
+	_gatilho_da_camera.definir_figura(Estilo.icone("fechar"), 30.0)
+	_gatilho_da_camera.tooltip_text = Textos.t("camera.fechar_menu")
+	var botoes := _leque_da_camera.get_children()
+	for indice in botoes.size():
+		var botao := botoes[indice] as Control
+		botao.visible = true
+		var destino := _lugar_no_leque(indice) - botao.size * 0.5
+		if not animar:
+			botao.position = destino
+			botao.scale = Vector2.ONE
+			botao.modulate.a = 1.0
+	_fundo_da_camera.centro = _centro_do_gatilho()
+	_fundo_da_camera.visible = true
+	if not animar:
+		_gatilho_da_camera.rotation = 0.0
+		_fundo_da_camera.modulate.a = 1.0
+		return
+	var tween := create_tween().set_parallel(true)
+	_animacao_do_menu_da_camera = tween
+	tween.tween_property(_fundo_da_camera, "modulate:a", 1.0, 0.25)
+	_gatilho_da_camera.rotation = -PI * 0.5
+	tween.tween_property(_gatilho_da_camera, "rotation", 0.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for indice in botoes.size():
+		var botao := botoes[indice] as Control
+		var destino := _lugar_no_leque(indice) - botao.size * 0.5
+		var espera := ESCALONAMENTO_DO_MENU_DA_CAMERA * indice
+		tween.tween_property(botao, "position", destino, TEMPO_DO_BOTAO_DA_CAMERA).set_delay(espera).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_property(botao, "scale", Vector2.ONE, TEMPO_DO_BOTAO_DA_CAMERA).set_delay(espera).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_property(botao, "modulate:a", 1.0, TEMPO_DO_BOTAO_DA_CAMERA * 0.6).set_delay(espera)
+
+
+## Recolhe o leque, na ordem inversa, para dentro do gatilho.
+func fechar_menu_da_camera(animar: bool = true) -> void:
+	if _leque_da_camera == null or not _menu_da_camera_aberto:
+		return
+	_menu_da_camera_aberto = false
+	_trocar_animacao_do_menu_da_camera()
+	_gatilho_da_camera.definir_figura(Estilo.icone("foto"), 32.0)
+	_gatilho_da_camera.tooltip_text = Textos.t("camera.menu")
+	var botoes := _leque_da_camera.get_children()
+	var origem := _centro_do_gatilho()
+	if not animar:
+		for botao: Control in botoes:
+			botao.position = origem - botao.size * 0.5
+			botao.scale = Vector2.ONE * 0.3
+			botao.modulate.a = 0.0
+			botao.visible = false
+		_fundo_da_camera.modulate.a = 0.0
+		_fundo_da_camera.visible = false
+		return
+	var tween := create_tween().set_parallel(true)
+	_animacao_do_menu_da_camera = tween
+	tween.tween_property(_fundo_da_camera, "modulate:a", 0.0, 0.2).set_delay(0.05)
+	_gatilho_da_camera.rotation = PI * 0.5
+	tween.tween_property(_gatilho_da_camera, "rotation", 0.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var ultimo := botoes.size() - 1
+	for indice in botoes.size():
+		var botao := botoes[indice] as Control
+		var espera := ESCALONAMENTO_DO_FECHAR_DA_CAMERA * (ultimo - indice)
+		tween.tween_property(botao, "position", origem - botao.size * 0.5, TEMPO_DO_FECHAR_DA_CAMERA).set_delay(espera).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		tween.tween_property(botao, "scale", Vector2.ONE * 0.3, TEMPO_DO_FECHAR_DA_CAMERA).set_delay(espera).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tween.tween_property(botao, "modulate:a", 0.0, TEMPO_DO_FECHAR_DA_CAMERA).set_delay(espera)
+	tween.chain().tween_callback(func() -> void:
+		if not _menu_da_camera_aberto:
+			_fundo_da_camera.visible = false
+			for botao: Control in botoes:
+				botao.visible = false)
+
+
+func _trocar_animacao_do_menu_da_camera() -> void:
+	if _animacao_do_menu_da_camera != null and _animacao_do_menu_da_camera.is_valid():
+		_animacao_do_menu_da_camera.kill()
+	_animacao_do_menu_da_camera = null
+
+
+func menu_da_camera_aberto() -> bool:
+	return _menu_da_camera_aberto
+
+
+func gatilho_da_camera() -> BotaoDeIcone:
+	return _gatilho_da_camera
 
 
 func _montar_ferramentas() -> void:
@@ -1324,6 +1501,8 @@ func _botao(nome: String) -> Control:
 			return _botao_colher_tudo
 		"opcoes":
 			return _botao_das_opcoes
+		"camera":
+			return _gatilho_da_camera
 		"roleta", "rankings", "season":
 			return _atalhos.get_node_or_null({"roleta": "BotaoDaRoleta", "rankings": "BotaoDosRankings", "season": "BotaoDaSeason"}[nome]) as Control
 	return _botoes_de_ferramenta.get(nome)
