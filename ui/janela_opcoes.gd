@@ -12,6 +12,7 @@ extends JanelaBase
 signal mudou(chave: String, valor: Variant)
 signal pediu_rever_tutorial
 signal pediu_pular_tutorial
+signal pediu_aviso_beta
 ## Botão da seção de testes: "moedas", "gemas" ou "nivel".
 signal pediu_verba_de_teste(pacote: String)
 
@@ -76,6 +77,12 @@ func _init() -> void:
 		pediu_pular_tutorial.emit()
 		fechar())
 	botoes.add_child(_botao_pular)
+	var beta := Estilo.botao_de_texto(Textos.t("beta.rever"), Estilo.CREME_ESCURO, Estilo.AREIA, Estilo.MARROM)
+	beta.name = "AvisoBeta"
+	beta.pressed.connect(func() -> void:
+		fechar()
+		pediu_aviso_beta.emit())
+	botoes.add_child(beta)
 
 	# Só aparece para testador (o servidor decide; ver mostrar_testes).
 	_secao_de_testes = VBoxContainer.new()
