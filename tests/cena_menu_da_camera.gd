@@ -110,18 +110,19 @@ func _rodar() -> void:
 	_conferir(duracao < 1500, "a animação terminou a tempo (%d ms)" % duracao)
 	_conferir(gatilho.figura() == Estilo.icone("fechar"), "aberto, o gatilho vira X")
 
-	# Dois arcos: zoom e seguir por dentro; tela cheia, foto e opções por fora.
+	# Grade de cards (Vitor, cards-1): Seguir, Afastar e Aproximar embaixo,
+	# Tela cheia, Foto e Opções em cima; Aproximar e Opções em cima do X.
 	var centro := gatilho.get_global_rect().get_center()
-	var distancia := func(i: int) -> float: return (leque.get_child(i) as Control).get_global_rect().get_center().distance_to(centro)
-	var dentro_ok := true
-	for i in 3:
-		if absf(distancia.call(i) - FarmHud.RAIO_DE_DENTRO_DA_CAMERA) > 6.0 or absf(distancia.call(i + 3) - FarmHud.RAIO_DE_FORA_DA_CAMERA) > 6.0:
-			dentro_ok = false
-	_conferir(dentro_ok, "3 botões no arco de dentro e 3 no de fora")
-	var cima := ultimo.get_global_rect().get_center()
-	_conferir(primeiro.get_global_rect().get_center().x < centro.x - 90.0, "Aproximar fica à esquerda do gatilho")
-	_conferir(absf(cima.x - centro.x) < 12.0 and cima.y < centro.y - 150.0, "as Opções ficam em cima do gatilho")
-	_conferir((hud.find_child("FundoDoLeque", true, false) as Control).is_visible_in_tree(), "aberto, o fundo verde do leque aparece")
+	var c := func(i: int) -> Vector2: return (leque.get_child(i) as Control).get_global_rect().get_center()
+	var passo := FarmHud.LADO_DO_CARD_DA_CAMERA + FarmHud.VAO_DOS_CARDS_DA_CAMERA
+	_conferir(absf(c.call(0).x - centro.x) < 2.0 and absf(c.call(0).y - (centro.y - passo)) < 2.0, "Aproximar fica logo em cima do X")
+	_conferir(absf(c.call(5).x - centro.x) < 2.0 and absf(c.call(5).y - (centro.y - passo * 2.0)) < 2.0, "Opções fica em cima de Aproximar")
+	_conferir(absf(c.call(1).y - c.call(0).y) < 1.0 and absf(c.call(2).y - c.call(0).y) < 1.0 and c.call(2).x < c.call(1).x and c.call(1).x < c.call(0).x, "fileira de baixo: Seguir, Afastar, Aproximar")
+	_conferir(absf(c.call(3).y - c.call(5).y) < 1.0 and absf(c.call(4).y - c.call(5).y) < 1.0 and c.call(3).x < c.call(4).x and c.call(4).x < c.call(5).x, "fileira de cima: Tela cheia, Foto, Opções")
+	var rotulos := (leque.get_child(2) as Control).find_children("*", "Label", true, false)
+	_conferir(rotulos.any(func(r: Label) -> bool: return r.text == "Seguir"), "cada card tem o nome embaixo do ícone, como Loja e Missões")
+	_conferir((leque.get_child(0) as Control).size.is_equal_approx((hud.find_child("BotaoDaLoja", true, false) as Control).size), "os cards têm o tamanho dos da esquerda")
+	_conferir(hud.find_child("FundoDoLeque", true, false) == null, "sem fundo atrás dos cards")
 	var separados := true
 	for i in total:
 		for j in range(i + 1, total):
@@ -151,7 +152,6 @@ func _rodar() -> void:
 	await _esperar(0.4)
 	_conferir(_visiveis(leque) == 0 and not ultimo.visible, "fechado, os botões voltam para dentro do gatilho")
 	_conferir(gatilho.figura() == Estilo.icone("mais"), "fechado, o gatilho volta ao +")
-	_conferir(not (hud.find_child("FundoDoLeque", true, false) as Control).visible, "fechado, o fundo some")
 
 	# Esc fecha.
 	hud.abrir_menu_da_camera(false)
@@ -169,11 +169,6 @@ func _rodar() -> void:
 	await process_frame
 	_conferir(hud.menu_da_camera_aberto(), "Seguir deixa o leque aberto")
 
-	# As versões da sombra, para comparar.
-	for versao in FundoDoLeque.VERSOES.size():
-		hud.definir_sombra_do_leque(versao)
-		await _esperar(0.1)
-		await _foto("07-sombra-%d-%s" % [versao + 1, String(FundoDoLeque.VERSOES[versao]["nome"])])
 	hud.fechar_menu_da_camera(false)
 
 	print("%d verificações, %d falhas" % [_total, _falhas])
