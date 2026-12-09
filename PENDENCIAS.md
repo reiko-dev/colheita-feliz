@@ -39,10 +39,11 @@ O projeto real só tem as 5 migrações da fase 1B. Nada abaixo foi aplicado: tu
 | 2.4 | `20261204020000_exclusao_de_conta` | Requisitos legais |
 | 2.5 | `20261204020001_operacao` | Operação (renomeada de `20261204020000` ao juntar, porque a exclusão de conta já usava esse número) |
 | 2.6 | `20261205010000_retorno_do_login` | Google no celular (tabela nova e duas funções; não mexe em nada que já existe). Sem ela, entrar com Google pelo Android espera 3 minutos e desiste. |
-| 2.7 | `20261205020000_verba_de_teste` | Botão de testes nas Opções (1 milhão de moedas, 10 mil Gemas, +1 nível), só para contas em `privado.testadores`. Liberar com `select privado.liberar_testador('email ou código de amigo');` no SQL Editor; vence em 30 dias. **Antes de abrir ao público: `delete from privado.testadores;`** |
+| 2.7 | `20261205020000_verba_de_teste` | Botão de testes nas Opções. **Removido em 2026-12-09 pela 2.10**; aplicar as duas em sequência. A lista `privado.testadores` fica (vazia, só no SQL Editor). |
 | 2.8 | `20261206010000_obras_por_etapas` e `20261206074246_config_do_jogo` | Obras por etapas (banca, poço e galinheiro construídos em etapas, com materiais). As duas vão juntas. Prédio que já existe continua pronto. **Publicar o jogo novo logo em seguida**: o jogo antigo tenta comprar esses três prédios prontos e o servidor novo recusa (`precisa_de_obra`); o resto continua funcionando. |
 
 | 2.9 | `20261207010000_migracao_completa` e `20261207175444_config_do_jogo` | Migração completa do save do aparelho para conta vazia (revisão 0): sem os tetos da Fase 1B e com construções, obras, ferramentas, missões, conquistas e materiais. Feita para os testadores que jogaram com o defeito do gzip na Web. **Antes de abrir ao público: `"completa": false` em `data/social.json`** (com ela ligada, quem cria conta nova pode subir um save editado). |
+| 2.10 | `20261209233900_remover_verba_de_teste` | Remove `verba_de_teste`, `sou_testador` e `pacote_de_teste` (pedido do Vitor, 2026-12-09). O jogo novo já não mostra o botão. Aplicar **antes** de publicar o jogo novo não quebra nada: o jogo antigo só perde a seção de testes nas Opções. |
 
 Caminho recomendado: configurar o workflow **Publicar banco** (seção 4) e aplicar tudo de uma vez, na ordem dos nomes, com backup antes. Sem o workflow, o SQL Editor pede que o Vitor cole cada script.
 
