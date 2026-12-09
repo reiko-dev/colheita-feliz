@@ -75,6 +75,16 @@ func mostrar(feitos: int, total: int, frase: String = "") -> void:
 	position.x = (get_parent_area_size().x - size.x) * 0.5
 
 
+## Troca só a frase do painel (o que fazer no passo da vez).
+func definir_frase(frase: String) -> void:
+	if _frase.text == frase and _frase.visible == (frase != ""):
+		return
+	_frase.text = frase
+	_frase.visible = frase != ""
+	size = get_combined_minimum_size()
+	position.x = (get_parent_area_size().x - size.x) * 0.5
+
+
 func esconder() -> void:
 	visible = false
 

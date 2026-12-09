@@ -124,7 +124,8 @@ func _primeira_sessao() -> void:
 	await _esperar(0.3)
 	_conferir(hud.tutorial.visible, "o painel do tutorial aparece na partida nova")
 	_conferir(hud.tutorial.progresso_mostrado() == Textos.t("tutorial.progresso", [0, 8]), "o painel mostra 0 de 8")
-	_conferir(hud.texto_da_dica() == Textos.t("dicas.escolha_a_terra"), "o primeiro passo aponta para a Terra")
+	_conferir(hud.texto_da_dica() == Textos.t("dicas.escolha_a_terra"), "o primeiro passo pede a Terra")
+	_conferir(hud.tutorial.frase() == Textos.t("dicas.escolha_a_terra"), "a dica aparece no painel do tutorial")
 	await _foto("01-tutorial-terra")
 
 	# Terra: o clipe agachado da enxada, com som e terra espirrando a cada toque
@@ -234,7 +235,12 @@ func _primeira_sessao() -> void:
 	# Rever e pular, pelas opções.
 	_cena.call("_rever_tutorial")
 	await _quadros()
-	_conferir(_cena.call("_passo_atual_do_tutorial") == "terra", "ver de novo recomeça do primeiro passo")
+	# A fazenda já tem terra: o primeiro passo se cumpre sozinho, sem ficar
+	# pedindo Terra (era o balão preso que o Vitor viu).
+	_conferir(_cena.call("_passo_atual_do_tutorial") == "plantou", "ver de novo recomeça, pulando a terra que já existe")
+	_conferir(hud.texto_da_dica() != Textos.t("dicas.escolha_a_terra"), "rever o tutorial não pede Terra a quem já tem terra")
+	_conferir(hud.find_child("DicaDaPrimeiraSessao", true, false) == null, "não existe mais balão flutuante")
+	_conferir(hud.tutorial.frase() == hud.texto_da_dica(), "a dica do passo vai no painel Primeiros passos")
 	_conferir(hud.tutorial.visible, "o painel volta")
 	_cena.call("_pular_tutorial")
 	await _quadros()
