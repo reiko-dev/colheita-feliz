@@ -141,6 +141,7 @@ var _rotulo_do_selo_dos_amigos: Label
 var _barra_de_ferramentas: Control
 var _botao_das_missoes: BotaoDeIcone
 var _botao_das_gemas: BotaoDeIcone
+var _indice_dos_recursos := -1
 var _atalhos: VBoxContainer
 var _selo_da_season: PanelContainer
 var _rotulo_do_selo_da_season: Label
@@ -263,6 +264,9 @@ func _init() -> void:
 	for janela: Control in [roleta, rankings, season, premium, opcoes, obra, conta]:
 		_raiz.add_child(janela)
 		janela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Com a roleta aberta, moedas e Gemas ficam na frente dela (Vitor,
+	# 2026-12-09): o jogador vê o saldo sem o botão repetir.
+	roleta.visibility_changed.connect(_recursos_na_frente_da_roleta)
 	# Som de abrir e fechar em todas as janelas.
 	for janela: Control in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, conta]:
 		janela.visibility_changed.connect(func() -> void: Som.tocar("abrir" if janela.visible else "fechar"))
@@ -610,6 +614,25 @@ func mostrar_modo_da_camera(seguindo: bool) -> void:
 ## O botão que alterna o modo da câmera, para os testes.
 func botao_do_modo_da_camera() -> BotaoDeIcone:
 	return _botao_do_modo_da_camera
+
+
+func _recursos_na_frente_da_roleta() -> void:
+	var recursos := _raiz.get_node_or_null("Recursos") as Control
+	if recursos == null:
+		return
+	if roleta.visible:
+		if recursos.get_index() < roleta.get_index():
+			_indice_dos_recursos = recursos.get_index()
+			_raiz.move_child(recursos, roleta.get_index())
+	elif _indice_dos_recursos >= 0:
+		_raiz.move_child(recursos, _indice_dos_recursos)
+		_indice_dos_recursos = -1
+
+
+## Moedas e Gemas estão desenhadas por cima da roleta aberta?
+func recursos_na_frente_da_roleta() -> bool:
+	var recursos := _raiz.get_node_or_null("Recursos") as Control
+	return recursos != null and recursos.get_index() > roleta.get_index()
 
 
 func mostrar_aviso(texto: String) -> void:

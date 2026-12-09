@@ -89,6 +89,7 @@ var _botao: Button
 var _dica_do_anuncio := ""
 var _dica_de_gemas := ""
 var _balao: PanelContainer
+var _faixa_dos_contadores: Control
 var _texto_do_balao: Label
 var _tempo_do_balao: SceneTreeTimer
 var _ver_mais: Button
@@ -225,10 +226,11 @@ func tocar_em_gemas() -> void:
 		return
 	if _aba != GEMAS:
 		mostrar_aba(GEMAS)
-		_mostrar_balao(_dica_de_gemas if _botao_de_gemas.disabled else Textos.t("roleta.toque_de_novo"), _botao_de_gemas)
+		if not _botao_de_gemas.disabled:
+			_mostrar_balao(Textos.t("roleta.toque_de_novo"), _botao_de_gemas)
 		return
+	# Sem Gemas bastantes o botão já diz "5/7": nada de balão (Vitor).
 	if _botao_de_gemas.disabled:
-		_mostrar_balao(_dica_de_gemas, _botao_de_gemas)
 		return
 	girar()
 
@@ -464,6 +466,7 @@ func _montar_lado_da_roda(pai: Control) -> void:
 	# Faixa escura com os contadores do dia e da hora.
 	var faixa := Pecas.painel(MaterialDeUI.capsula_do_hud().com_margem(18.0, 6.0))
 	faixa.name = "Contadores"
+	_faixa_dos_contadores = faixa
 	faixa.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	coluna.add_child(faixa)
 	var linha := HBoxContainer.new()
@@ -915,6 +918,8 @@ func _atualizar() -> void:
 				_rotulo_da_hora.text = ""
 				_rotulo_da_escada.text = escada
 	_rotulo_da_escada.visible = _rotulo_da_escada.text != ""
+	# Na roleta de Gemas o saldo já está no alto da tela e no botão ("5/7").
+	_faixa_dos_contadores.visible = not (_aba == GEMAS and estado == "ok")
 	var com_hora := _rotulo_da_hora.text != ""
 	_rotulo_da_hora.visible = com_hora
 	_separador_da_hora.visible = com_hora
@@ -1000,8 +1005,9 @@ func _atualizar_gemas() -> void:
 		b.text = Textos.t("roleta.curto_gratis")
 		b.disabled = _ocupada
 	elif saldo < custo:
+		# "5/7": quantas Gemas o jogador tem do preço do giro (Vitor).
 		_dica_de_gemas = Textos.t("roleta.faltam_gemas", [JanelaBase.numero(custo), JanelaBase.numero(custo - saldo)])
-		b.text = JanelaBase.numero(custo)
+		b.text = "%s/%s" % [JanelaBase.numero(saldo), JanelaBase.numero(custo)]
 	else:
 		_dica_de_gemas = Textos.t("roleta.girar_por", JanelaBase.numero(custo))
 		b.text = JanelaBase.numero(custo)

@@ -165,6 +165,10 @@ func _rodar() -> void:
 	_botao(hud, "BotaoDaRoleta").pressed.emit()
 	_conferir(await _ate(func() -> bool: return roleta.pode_girar()), "a roleta abre e libera o giro")
 	_conferir(roleta.aberta() and hud.tem_janela_aberta(), "a janela da roleta cobre o jogo")
+	_conferir(hud.recursos_na_frente_da_roleta(), "moedas e Gemas ficam na frente da roleta")
+	var recursos := hud.find_child("Recursos", true, false) as Control
+	var toldo_da_roleta := roleta.find_child("Moldura", true, false) as Control
+	_conferir(recursos.get_global_rect().end.y <= toldo_da_roleta.get_global_rect().position.y, "a roleta começa abaixo de moedas e Gemas")
 	_conferir((roleta.find_child("Legenda", true, false) as Control).get_child_count() == 8, "a roleta mostra os 8 prêmios com a chance de cada um")
 	_conferir(roleta.find_child("FaixaDeTeste", true, false) == null, "a roleta não tem mais faixa de modo de teste (o aviso de beta cuida disso)")
 	_conferir(roleta.find_child("Resultado", true, false) == null, "o painel não tem mais quadro de texto em cima")
@@ -328,8 +332,11 @@ func _rodar() -> void:
 	_conferir(await _ate(func() -> bool: return roleta.texto_do_botao() == Textos.t("roleta.faltam_gemas", ["7", "2"])), "o quarto giro pago custa 7 e o botão diz quanto falta")
 	_conferir(not roleta.pode_girar(), "sem Gemas o botão fica apagado")
 	await _esperar(3.0)
+	_conferir(roleta.rotulo_de_gemas() == "5/7", "sem Gemas bastantes o botão mostra quantas tem do preço (5/7)")
+	_conferir(not (roleta.find_child("Contadores", true, false) as Control).visible, "na roleta de Gemas não há faixa repetindo o saldo")
 	roleta.tocar_em_gemas()
-	_conferir(await _ate(func() -> bool: return roleta.texto_do_balao() == Textos.t("roleta.faltam_gemas", ["7", "2"])), "tocar em Gemas sem saldo explica no balão quanto falta")
+	await _esperar(0.2)
+	_conferir(roleta.texto_do_balao() == "", "e tocar nele não abre balão")
 	await _foto("04c-roleta-de-gemas")
 	gemas = _servidor.fazenda.gemas
 	(_cena.get("_premium") as Premium).call("_ao_pedir_giro_de_gemas", 5)
