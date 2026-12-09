@@ -86,6 +86,9 @@ const ESCALONAMENTO_DO_MENU_DA_CAMERA := 0.035
 const TEMPO_DO_BOTAO_DA_CAMERA := 0.2
 const ESCALONAMENTO_DO_FECHAR_DA_CAMERA := 0.022
 const TEMPO_DO_FECHAR_DA_CAMERA := 0.14
+## Qual versão da sombra do leque (FundoDoLeque.VERSOES): 0 escura, 1 clara,
+## 2 verde. Vitor escolhe.
+const VERSAO_DA_SOMBRA_DA_CAMERA := 0
 
 var loja: LojaFeirinha
 var deposito: JanelaDeposito
@@ -872,8 +875,7 @@ func _montar_camera() -> void:
 	_fundo_da_camera = FundoDoLeque.new()
 	_fundo_da_camera.name = "FundoDoLeque"
 	_fundo_da_camera.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fundo_da_camera.raios = [RAIO_DE_DENTRO_DA_CAMERA, RAIO_DE_FORA_DA_CAMERA]
-	_fundo_da_camera.modulate.a = 0.0
+	_fundo_da_camera.versao = VERSAO_DA_SOMBRA_DA_CAMERA
 	_fundo_da_camera.visible = false
 	menu.add_child(_fundo_da_camera)
 	_fundo_da_camera.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -888,10 +890,8 @@ func _montar_camera() -> void:
 		var botao := BotaoDeIcone.new(String(item[1]), "", LADO_DO_BOTAO_DA_CAMERA, 28.0)
 		botao.arredondar()
 		botao.tooltip_text = Textos.t(String(item[2]))
-		botao.pressed.connect(func() -> void:
-			pediu_camera.emit(acao)
-			if acao in ["tela_cheia", "foto"]:
-				fechar_menu_da_camera(false))
+		# O leque só fecha pelo X (Vitor): tocar num botão não recolhe.
+		botao.pressed.connect(func() -> void: pediu_camera.emit(acao))
 		_leque_da_camera.add_child(botao)
 		if acao == "modo":
 			botao.name = "BotaoDoModoDaCamera"
@@ -901,16 +901,13 @@ func _montar_camera() -> void:
 	botao_das_opcoes.arredondar()
 	botao_das_opcoes.name = "BotaoDasOpcoes"
 	botao_das_opcoes.tooltip_text = Textos.t("opcoes.titulo")
-	botao_das_opcoes.pressed.connect(func() -> void:
-		pediu_opcoes.emit()
-		fechar_menu_da_camera(false))
+	botao_das_opcoes.pressed.connect(func() -> void: pediu_opcoes.emit())
 	_leque_da_camera.add_child(botao_das_opcoes)
 	_botao_das_opcoes = botao_das_opcoes
 
-	_gatilho_da_camera = BotaoDeIcone.new("foto", "", LADO_DO_GATILHO_DA_CAMERA, 32.0)
+	_gatilho_da_camera = BotaoDeIcone.new("mais", "", LADO_DO_GATILHO_DA_CAMERA, 32.0)
 	_gatilho_da_camera.name = "GatilhoDaCamera"
 	_gatilho_da_camera.dourado = true
-	_gatilho_da_camera.tooltip_text = Textos.t("camera.menu")
 	_gatilho_da_camera.pressed.connect(alternar_menu_da_camera)
 	menu.add_child(_gatilho_da_camera)
 	_gatilho_da_camera.size = Vector2.ONE * LADO_DO_GATILHO_DA_CAMERA
@@ -953,7 +950,6 @@ func abrir_menu_da_camera(animar: bool = true) -> void:
 	_menu_da_camera_aberto = true
 	_trocar_animacao_do_menu_da_camera()
 	_gatilho_da_camera.definir_figura(Estilo.icone("fechar"), 30.0)
-	_gatilho_da_camera.tooltip_text = Textos.t("camera.fechar_menu")
 	var botoes := _leque_da_camera.get_children()
 	for indice in botoes.size():
 		var botao := botoes[indice] as Control
@@ -963,15 +959,16 @@ func abrir_menu_da_camera(animar: bool = true) -> void:
 			botao.position = destino
 			botao.scale = Vector2.ONE
 			botao.modulate.a = 1.0
-	_fundo_da_camera.centro = _centro_do_gatilho()
+	_fundo_da_camera.origem = _gatilho_da_camera.position + _gatilho_da_camera.size
+	_fundo_da_camera.alcance = _alcance_da_sombra()
 	_fundo_da_camera.visible = true
 	if not animar:
 		_gatilho_da_camera.rotation = 0.0
-		_fundo_da_camera.modulate.a = 1.0
+		_fundo_da_camera.progresso = 1.0
 		return
 	var tween := create_tween().set_parallel(true)
 	_animacao_do_menu_da_camera = tween
-	tween.tween_property(_fundo_da_camera, "modulate:a", 1.0, 0.25)
+	tween.tween_property(_fundo_da_camera, "progresso", 1.0, 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_gatilho_da_camera.rotation = -PI * 0.5
 	tween.tween_property(_gatilho_da_camera, "rotation", 0.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	for indice in botoes.size():
@@ -989,8 +986,7 @@ func fechar_menu_da_camera(animar: bool = true) -> void:
 		return
 	_menu_da_camera_aberto = false
 	_trocar_animacao_do_menu_da_camera()
-	_gatilho_da_camera.definir_figura(Estilo.icone("foto"), 32.0)
-	_gatilho_da_camera.tooltip_text = Textos.t("camera.menu")
+	_gatilho_da_camera.definir_figura(Estilo.icone("mais"), 32.0)
 	var botoes := _leque_da_camera.get_children()
 	var origem := _centro_do_gatilho()
 	if not animar:
@@ -999,12 +995,12 @@ func fechar_menu_da_camera(animar: bool = true) -> void:
 			botao.scale = Vector2.ONE * 0.3
 			botao.modulate.a = 0.0
 			botao.visible = false
-		_fundo_da_camera.modulate.a = 0.0
+		_fundo_da_camera.progresso = 0.0
 		_fundo_da_camera.visible = false
 		return
 	var tween := create_tween().set_parallel(true)
 	_animacao_do_menu_da_camera = tween
-	tween.tween_property(_fundo_da_camera, "modulate:a", 0.0, 0.2).set_delay(0.05)
+	tween.tween_property(_fundo_da_camera, "progresso", 0.0, 0.24).set_delay(0.04).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_gatilho_da_camera.rotation = PI * 0.5
 	tween.tween_property(_gatilho_da_camera, "rotation", 0.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	var ultimo := botoes.size() - 1
@@ -1019,6 +1015,18 @@ func fechar_menu_da_camera(animar: bool = true) -> void:
 			_fundo_da_camera.visible = false
 			for botao: Control in botoes:
 				botao.visible = false)
+
+
+## Até onde a sombra vai: do canto do gatilho até passar um pouco do botão
+## do Modo foto.
+func _alcance_da_sombra() -> float:
+	var foto := _lugar_no_leque(4)
+	return (_gatilho_da_camera.position + _gatilho_da_camera.size).distance_to(foto) + LADO_DO_BOTAO_DA_CAMERA * 0.9
+
+
+## Troca a versão da sombra (para comparar as versões nas capturas).
+func definir_sombra_do_leque(versao: int) -> void:
+	_fundo_da_camera.versao = versao
 
 
 func _trocar_animacao_do_menu_da_camera() -> void:

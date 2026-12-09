@@ -81,6 +81,7 @@ func _rodar() -> void:
 	var leque := hud.find_child("Camera", true, false) as Control
 	var total := FarmHud.CAMERA.size() + 1
 	_conferir(gatilho != null and gatilho.is_visible_in_tree(), "o gatilho da câmera aparece no canto")
+	_conferir(gatilho.figura() == Estilo.icone("mais") and gatilho.tooltip_text == "", "fechado, o gatilho é um + sem rótulo por cima")
 	_conferir(leque != null and leque.get_child_count() == total, "o leque tem os 5 botões da câmera e as Opções")
 	_conferir(not hud.menu_da_camera_aberto() and _visiveis(leque) == 0, "começa fechado: só o gatilho")
 	var tela: Vector2 = hud.get_viewport().get_visible_rect().size
@@ -149,7 +150,7 @@ func _rodar() -> void:
 	await _foto("06-fechando")
 	await _esperar(0.4)
 	_conferir(_visiveis(leque) == 0 and not ultimo.visible, "fechado, os botões voltam para dentro do gatilho")
-	_conferir(gatilho.figura() == Estilo.icone("foto"), "fechado, o gatilho volta ao ícone da câmera")
+	_conferir(gatilho.figura() == Estilo.icone("mais"), "fechado, o gatilho volta ao +")
 	_conferir(not (hud.find_child("FundoDoLeque", true, false) as Control).visible, "fechado, o fundo some")
 
 	# Esc fecha.
@@ -158,11 +159,22 @@ func _rodar() -> void:
 	await _tecla(KEY_ESCAPE)
 	_conferir(not hud.menu_da_camera_aberto(), "Esc fecha o leque")
 
-	# Opções fecha o leque e abre a janela.
+	# Tocar num botão não recolhe o leque: só o X fecha (Vitor).
 	hud.abrir_menu_da_camera(false)
 	(leque.get_child(total - 1) as BaseButton).pressed.emit()
 	await process_frame
-	_conferir(not hud.menu_da_camera_aberto(), "abrir as Opções recolhe o leque")
+	_conferir(hud.menu_da_camera_aberto(), "abrir as Opções deixa o leque aberto")
+	hud.opcoes.fechar()
+	(leque.get_child(2) as BaseButton).pressed.emit()
+	await process_frame
+	_conferir(hud.menu_da_camera_aberto(), "Seguir deixa o leque aberto")
+
+	# As versões da sombra, para comparar.
+	for versao in FundoDoLeque.VERSOES.size():
+		hud.definir_sombra_do_leque(versao)
+		await _esperar(0.1)
+		await _foto("07-sombra-%d-%s" % [versao + 1, String(FundoDoLeque.VERSOES[versao]["nome"])])
+	hud.fechar_menu_da_camera(false)
 
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	LocalSaveRepository.new(SAVE).apagar()
