@@ -485,6 +485,10 @@ func _montar_painel_de_recompensas(pai: Control) -> void:
 	_legenda.add_theme_constant_override("separation", 0)
 	quadro_da_legenda.add_child(_legenda)
 
+	# Mais ar entre as chances e o histórico (Vitor, 2026-12-09: +8 px).
+	var respiro := Control.new()
+	respiro.custom_minimum_size = Vector2(0.0, 8.0)
+	coluna.add_child(respiro)
 	var titulo_do_historico := _titulo_de_secao(Textos.t("roleta.historico"), "icone_relogio")
 	coluna.add_child(titulo_do_historico)
 	_ver_mais = Pecas.pilula(Textos.t("roleta.ver_mais"), false, 28.0)
@@ -594,6 +598,9 @@ func _montar_historico() -> void:
 	if _historico.is_empty():
 		var vazio := Pecas.rotulo(Textos.t("roleta.historico_vazio"), 14, Tokens.TEXTO_FRACO_NO_CLARO, Tokens.PESO_SEMI)
 		vazio.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		# Centrado também na altura do quadro vazio.
+		vazio.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		vazio.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_lista_do_historico.add_child(vazio)
 		return
 	for entrada: Dictionary in _historico.slice(0, HISTORICO_MAXIMO):
