@@ -470,7 +470,7 @@ func _titulo_de_secao(texto: String, icone: String) -> Control:
 static func _etiqueta_marrom() -> StyleBoxFlat:
 	var caixa := StyleBoxFlat.new()
 	caixa.bg_color = Color("7d4d24")
-	caixa.set_corner_radius_all(100)
+	caixa.set_corner_radius_all(12)
 	caixa.border_color = Color("5c3517")
 	caixa.set_border_width_all(1)
 	caixa.border_width_bottom = 3
