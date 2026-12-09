@@ -101,6 +101,9 @@ jobs:
       - name: Teste das dicas de ação, do seletor de sementes e do Colher tudo
         run: ~/godot/godot --headless --path . -s tests/cena_dicas_e_sementes.gd
 
+      - name: Teste do speed dial da câmera
+        run: ~/godot/godot --headless --path . -s tests/cena_menu_da_camera.gd
+
       - name: Build Web
         run: |
           mkdir -p build/web

@@ -1506,10 +1506,12 @@ func _unhandled_input(evento: InputEvent) -> void:
 		match tecla.physical_keycode:
 			KEY_ESCAPE:
 				# Com janela aberta, o Esc fecha só a de cima e para aí. Sem
-				# janela, sai do modo foto; fora dele, larga a semente ou a
+				# janela, recolhe o leque da câmera, sai do modo foto; fora dele, larga a semente ou a
 				# ferramenta da mão.
 				if _hud.fechar_janela_de_cima():
 					pass
+				elif _hud.menu_da_camera_aberto():
+					_hud.fechar_menu_da_camera()
 				elif _hud.em_modo_foto():
 					_hud.sair_do_modo_foto()
 				else:
