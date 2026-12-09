@@ -308,7 +308,7 @@ func _rodar() -> void:
 	_conferir(_servidor.chamadas.size() == pedidos_de_gemas and roleta.texto_do_resultado() == "", "sem girar nem gastar ainda")
 	_conferir((roleta.find_child("Legenda", true, false) as Control).get_child_count() == 8, "a roleta de Gemas mostra os 8 prêmios com a chance de cada um")
 	_conferir(roleta.texto_do_botao() == Textos.t("roleta.girar_gratis"), "o primeiro giro do dia na roleta de Gemas é grátis")
-	_conferir(roleta.texto_da_escada().contains("5, 5, 5, 7, 10, 25"), "a escada de preços aparece antes de gastar")
+	_conferir(not (roleta.find_child("Escada", true, false) as Control).visible, "sem a linha de preços dos próximos giros (o espaço vai para a roda)")
 	gemas = _servidor.fazenda.gemas
 	var moedas_antes := _servidor.fazenda.moedas
 	_premium.proximo_premio_de_gemas = 0

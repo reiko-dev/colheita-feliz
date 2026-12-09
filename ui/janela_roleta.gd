@@ -49,10 +49,10 @@ const SOBRA_DO_TOLDO := 12.0
 const QUEDA_DO_TOLDO := 10.0
 const LARGURA_DA_PLACA := 400.0
 ## Geometria da arte do aro (1024 px): centro e raio de dentro, onde as
-## fatias terminam.
-const CENTRO_DO_ARO := Vector2(510.0, 512.0) / 1024.0
-const RAIO_DE_DENTRO := 332.0 / 1024.0
-const RAIO_DE_FORA := 428.0 / 1024.0
+## fatias terminam. Aro fino (metade da largura, Vitor 2026-12-09, Codex).
+const CENTRO_DO_ARO := Vector2(512.0, 512.0) / 1024.0
+const RAIO_DE_DENTRO := 383.0 / 1024.0
+const RAIO_DE_FORA := 431.0 / 1024.0
 
 ## {"estado": "ok" | "carregando" | "sem_conexao", "premios": [{id, nome,
 ## itens, chance_pct}], "restantes", "por_dia", "falta_s" (para o próximo
@@ -917,7 +917,8 @@ func _atualizar() -> void:
 				_rotulo_dos_giros.text = giros_de_gemas
 				_rotulo_da_hora.text = ""
 				_rotulo_da_escada.text = escada
-	_rotulo_da_escada.visible = _rotulo_da_escada.text != ""
+	# Sem a linha de preços dos próximos giros (Vitor): o espaço vai para a roda.
+	_rotulo_da_escada.visible = false
 	# Na roleta de Gemas o saldo já está no alto da tela e no botão ("5/7").
 	_faixa_dos_contadores.visible = not (_aba == GEMAS and estado == "ok")
 	var com_hora := _rotulo_da_hora.text != ""
@@ -1070,7 +1071,7 @@ func _figura_da_lista(itens: Dictionary) -> Texture2D:
 func _desenhar_roda() -> void:
 	var area := _roda.size
 	# A roda ocupa o alto; o cavalete fica atrás, com a base embaixo dela.
-	var diametro := minf(area.x * 0.8, area.y / 1.02)
+	var diametro := minf(area.x * 0.9, area.y / 1.02)
 	var lado_do_aro := diametro / (RAIO_DE_FORA * 2.0)
 	var centro := Vector2(area.x * 0.5, diametro * 0.5 + area.y * 0.035)
 	var origem_do_aro := centro - CENTRO_DO_ARO * lado_do_aro
@@ -1107,7 +1108,11 @@ func _desenhar_roda() -> void:
 		var meio := -PI / 2.0 + _angulo + (i + 0.5) * fatia
 		var premio: Dictionary = premios[i]
 		var rara := float(premio.get("chance_pct", 100.0)) <= CHANCE_RARA
-		_desenhar_premio(premio, centro + Vector2(cos(meio), sin(meio)) * raio * 0.6, raio, CORES[i % CORES.size()], rara)
+		# Preso à fatia, com o pé para o centro (Vitor): gira junto com a roda
+		# e fica de cabeça para baixo do lado oposto ao ponteiro.
+		_roda.draw_set_transform(centro + Vector2(cos(meio), sin(meio)) * raio * 0.62, meio + PI / 2.0, Vector2.ONE)
+		_desenhar_premio(premio, Vector2.ZERO, raio, CORES[i % CORES.size()], rara)
+		_roda.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	var aro := _arte("roleta_aro")
 	if aro != null:
@@ -1115,7 +1120,8 @@ func _desenhar_roda() -> void:
 	else:
 		_roda.draw_arc(centro, raio + 6.0, 0.0, TAU, 128, Tokens.OURO, 12.0, true)
 	var miolo := _arte("roleta_miolo")
-	var lado_do_miolo := diametro * 0.22
+	# Trevo a 65% do tamanho de antes (Vitor, 2026-12-09).
+	var lado_do_miolo := diametro * 0.22 * 0.65
 	if miolo != null:
 		_roda.draw_texture_rect(miolo, Rect2(centro - Vector2(lado_do_miolo, lado_do_miolo) * 0.5, Vector2(lado_do_miolo, lado_do_miolo)), false)
 	var ponteiro := _arte("roleta_ponteiro")
@@ -1130,7 +1136,7 @@ func _desenhar_premio(premio: Dictionary, onde: Vector2, raio: float, cor_da_fat
 	var itens: Dictionary = premio.get("itens", {}) if typeof(premio.get("itens")) == TYPE_DICTIONARY else {}
 	var figura := _figura_do_premio(itens)
 	var textura: Texture2D = figura["textura"]
-	var lado := raio * 0.28
+	var lado := raio * 0.22
 	var base := onde + Vector2(0.0, -lado * 0.42)
 	if rara:
 		for passo in 4:
@@ -1155,7 +1161,7 @@ func _desenhar_premio(premio: Dictionary, onde: Vector2, raio: float, cor_da_fat
 	var cor_do_texto := Tokens.TEXTO_NO_CLARO if clara else Color.WHITE
 	var contorno := Color(1.0, 1.0, 1.0, 0.55) if clara else Color("4a2a12", 0.9)
 	var fonte := Tokens.fonte(Tokens.PESO_EXTRA)
-	var tamanho := int(roundf(raio * 0.15))
+	var tamanho := int(roundf(raio * 0.12))
 	var texto := str(quantidade)
 	var largura := fonte.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x
 	var linha := onde + Vector2(-largura * 0.5, lado * 0.42)
@@ -1164,7 +1170,7 @@ func _desenhar_premio(premio: Dictionary, onde: Vector2, raio: float, cor_da_fat
 	var palavra := String(figura["palavra"])
 	if palavra == "":
 		return
-	var pequeno := int(roundf(tamanho * 0.66))
+	var pequeno := int(roundf(tamanho * 0.7))
 	var largura_da_palavra := fonte.get_string_size(palavra, HORIZONTAL_ALIGNMENT_LEFT, -1, pequeno).x
 	var linha_da_palavra := linha + Vector2(largura * 0.5 - largura_da_palavra * 0.5, pequeno * 1.05)
 	_roda.draw_string_outline(fonte, linha_da_palavra, palavra, HORIZONTAL_ALIGNMENT_LEFT, -1, pequeno, 3, contorno)
