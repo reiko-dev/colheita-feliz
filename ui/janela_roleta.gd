@@ -1,7 +1,10 @@
 class_name JanelaRoleta
 extends JanelaBase
-## As duas roletas, em abas. Na de anúncio o jogador toca em "Assistir e
-## girar", vê um anúncio e ganha na hora um prêmio pequeno. Na de Gemas ele
+## As duas roletas. Embaixo da roda ficam dois botões lado a lado (Vitor,
+## 2026-12-09, design A em hud-nova/roleta/botoes-v3): o de anúncio mostra
+## quando volta ("Em 56 s") e, apagado, explica num balão ao toque; o de
+## Gemas mostra só a Gema e o preço. No de anúncio o jogador vê um anúncio e
+## ganha na hora um prêmio pequeno. Na de Gemas ele
 ## paga em Gemas, cada giro do dia mais caro que o anterior, por prêmios
 ## maiores. Cada uma dá um giro grátis por dia. Quem sorteia, cobra e limita é
 ## o servidor.
@@ -68,7 +71,6 @@ var _agora := 0.0
 var _por_pagina := 10
 var _pagina := 0
 
-var _abas: HBoxContainer
 var _rotulo_da_escada: Label
 var _roda: Control
 var _legenda: VBoxContainer
@@ -78,7 +80,17 @@ var _rotulo_da_hora: Label
 var _separador_da_hora: Control
 var _icone_da_hora: TextureRect
 var _icone_dos_giros: TextureRect
+## Botões de girar: anúncio e Gemas. `_botao` aponta para o da roleta que
+## está na roda.
+var _botao_do_anuncio: Button
+var _botao_de_gemas: Button
 var _botao: Button
+## O que cada botão quer dizer por extenso (vai no balão e nos testes).
+var _dica_do_anuncio := ""
+var _dica_de_gemas := ""
+var _balao: PanelContainer
+var _texto_do_balao: Label
+var _tempo_do_balao: SceneTreeTimer
 var _ver_mais: Button
 var _janela_do_historico: Control
 var _lista_completa: VBoxContainer
@@ -148,10 +160,11 @@ func aba_atual() -> String:
 	return _aba
 
 
-## Mesmo efeito de tocar no botão. Os testes usam isso.
+## Mesmo efeito de tocar no botão da roleta que está na roda.
 func girar() -> void:
 	if _botao.disabled:
 		return
+	_esconder_balao()
 	_resultado = ""
 	if _aba == GEMAS:
 		pediu_giro_de_gemas.emit(int(_roleta_de_gemas().get("custo", 0)))
@@ -175,7 +188,53 @@ func pode_girar() -> bool:
 
 
 func texto_do_botao() -> String:
-	return _botao.text
+	return _dica_de_gemas if _botao == _botao_de_gemas else _dica_do_anuncio
+
+
+## O que está escrito em cada botão (curto).
+func rotulo_do_anuncio() -> String:
+	return _botao_do_anuncio.text
+
+
+func rotulo_de_gemas() -> String:
+	return _botao_de_gemas.text
+
+
+func botao_de_gemas_visivel() -> bool:
+	return _botao_de_gemas.visible
+
+
+## Mesmo efeito de tocar no botão de anúncio: troca a roda para a roleta de
+## anúncio e gira; apagado, explica no balão quando volta.
+func tocar_no_anuncio() -> void:
+	if _ocupada:
+		return
+	if _aba != ANUNCIO:
+		mostrar_aba(ANUNCIO)
+	if _botao_do_anuncio.disabled:
+		_mostrar_balao(_dica_do_anuncio, _botao_do_anuncio)
+		return
+	girar()
+
+
+## Mesmo efeito de tocar no botão de Gemas. Se a roda está na roleta de
+## anúncio, o primeiro toque só troca a roda (o jogador vê os prêmios antes
+## de gastar Gemas); o segundo gira.
+func tocar_em_gemas() -> void:
+	if _ocupada or not _tem_roleta_de_gemas():
+		return
+	if _aba != GEMAS:
+		mostrar_aba(GEMAS)
+		_mostrar_balao(_dica_de_gemas if _botao_de_gemas.disabled else Textos.t("roleta.toque_de_novo"), _botao_de_gemas)
+		return
+	if _botao_de_gemas.disabled:
+		_mostrar_balao(_dica_de_gemas, _botao_de_gemas)
+		return
+	girar()
+
+
+func texto_do_balao() -> String:
+	return _texto_do_balao.text if _balao.visible else ""
 
 
 ## O último prêmio (o jogador vê num aviso rápido e no histórico).
@@ -394,12 +453,6 @@ func _montar_lado_da_roda(pai: Control) -> void:
 	coluna.add_theme_constant_override("separation", 6)
 	pai.add_child(coluna)
 
-	_abas = HBoxContainer.new()
-	_abas.name = "Abas"
-	_abas.alignment = BoxContainer.ALIGNMENT_CENTER
-	_abas.add_theme_constant_override("separation", 10)
-	coluna.add_child(_abas)
-
 	_roda = Control.new()
 	_roda.name = "Roda"
 	_roda.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -441,13 +494,88 @@ func _montar_lado_da_roda(pai: Control) -> void:
 	_rotulo_da_escada.visible = false
 	coluna.add_child(_rotulo_da_escada)
 
-	_botao = Pecas.botao_de_acao("", true)
-	_botao.name = "Girar"
-	_botao.icon = Estilo.icone("video")
-	_botao.add_theme_constant_override("icon_max_width", 34)
-	_botao.add_theme_constant_override("h_separation", 12)
-	_botao.pressed.connect(girar)
-	coluna.add_child(_botao)
+	# Anúncio e Gemas lado a lado; sem abas em cima da roda.
+	var botoes := HBoxContainer.new()
+	botoes.name = "BotoesDeGiro"
+	botoes.add_theme_constant_override("separation", 14)
+	coluna.add_child(botoes)
+	_botao_do_anuncio = _botao_de_giro("GirarComAnuncio", Estilo.icone("video"))
+	_botao_do_anuncio.pressed.connect(tocar_no_anuncio)
+	botoes.add_child(_botao_do_anuncio)
+	_botao_de_gemas = _botao_de_giro("GirarComGemas", Tokens.icone_3d("currency_gem"))
+	_botao_de_gemas.add_theme_constant_override("icon_max_width", 40)
+	_botao_de_gemas.pressed.connect(tocar_em_gemas)
+	botoes.add_child(_botao_de_gemas)
+	_botao = _botao_do_anuncio
+
+	_balao = Pecas.painel(MaterialDeUI.card().com_margem(16.0, 8.0))
+	_balao.name = "Balao"
+	_balao.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_balao.visible = false
+	_balao.top_level = true
+	_balao.z_index = 5
+	_texto_do_balao = Pecas.rotulo("", 15, Tokens.TEXTO_NO_CLARO, Tokens.PESO_FORTE)
+	_balao.add_child(_texto_do_balao)
+	var seta := Control.new()
+	seta.name = "Seta"
+	seta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	seta.draw.connect(func() -> void:
+		var largura := _balao.size.x
+		var meio := largura * 0.5
+		seta.draw_colored_polygon(PackedVector2Array([Vector2(meio - 9.0, 0.0), Vector2(meio + 9.0, 0.0), Vector2(meio, 10.0)]), Color("fff8e8")))
+	_balao.add_child(seta)
+	add_child(_balao)
+
+
+## Botão de girar com o mesmo verde da ação; apagado fica cinza. Ele recebe
+## o toque mesmo apagado, para explicar no balão por que não gira.
+func _botao_de_giro(nome: String, icone: Texture2D) -> Button:
+	var botao := Pecas.botao_de_acao("")
+	botao.name = nome
+	botao.icon = icone
+	botao.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	botao.custom_minimum_size.y = 60.0
+	botao.add_theme_font_size_override("font_size", 26)
+	botao.add_theme_constant_override("icon_max_width", 30)
+	botao.add_theme_constant_override("h_separation", 12)
+	botao.gui_input.connect(func(evento: InputEvent) -> void:
+		var toque := evento is InputEventScreenTouch and (evento as InputEventScreenTouch).pressed
+		var clique := evento is InputEventMouseButton and (evento as InputEventMouseButton).pressed and (evento as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT
+		if botao.disabled and (toque or clique):
+			if botao == _botao_do_anuncio:
+				tocar_no_anuncio()
+			else:
+				tocar_em_gemas())
+	return botao
+
+
+func _mostrar_balao(texto: String, botao: Control) -> void:
+	if texto == "":
+		return
+	_texto_do_balao.text = texto
+	_balao.reset_size()
+	_balao.visible = true
+	await get_tree().process_frame
+	if not is_instance_valid(botao):
+		return
+	_balao.reset_size()
+	var caixa := botao.get_global_rect()
+	_balao.global_position = Vector2(caixa.get_center().x - _balao.size.x * 0.5, caixa.position.y - _balao.size.y - 12.0)
+	var seta := _balao.get_node("Seta") as Control
+	seta.position = Vector2(0.0, _balao.size.y - 1.0)
+	seta.size = Vector2(_balao.size.x, 10.0)
+	seta.queue_redraw()
+	_tempo_do_balao = get_tree().create_timer(3.0)
+	var este := _tempo_do_balao
+	await este.timeout
+	if este == _tempo_do_balao:
+		_esconder_balao()
+
+
+func _esconder_balao() -> void:
+	_tempo_do_balao = null
+	if _balao != null:
+		_balao.visible = false
 
 
 ## Direita: placa "Recompensas", as chances de cada prêmio e o histórico.
@@ -750,17 +878,8 @@ func _atualizar() -> void:
 	if _aba == GEMAS and estado == "ok" and not _tem_roleta_de_gemas():
 		_aba = ANUNCIO
 	var premios := _premios()
-	JanelaBase.limpar(_abas)
-	_abas.visible = estado == "ok" and _tem_roleta_de_gemas()
-	if _abas.visible:
-		for qual: String in [ANUNCIO, GEMAS]:
-			var aba := Pecas.pilula(Textos.t("roleta.aba_" + qual), qual == _aba, 44.0)
-			aba.name = "Aba_" + qual
-			aba.custom_minimum_size.x = 200.0
-			aba.icon = Estilo.icone("video") if qual == ANUNCIO else Tokens.icone_3d("currency_gem")
-			aba.add_theme_constant_override("icon_max_width", 26)
-			aba.pressed.connect(mostrar_aba.bind(qual))
-			_abas.add_child(aba)
+	_botao = _botao_de_gemas if _aba == GEMAS else _botao_do_anuncio
+	_botao_de_gemas.visible = estado == "ok" and _tem_roleta_de_gemas()
 	JanelaBase.limpar(_legenda)
 	for premio: Dictionary in premios:
 		var chance := float(premio.get("chance_pct", 0.0))
@@ -769,21 +888,32 @@ func _atualizar() -> void:
 	_roda.queue_redraw()
 	_rotulo_da_escada.text = ""
 	_rotulo_da_hora.text = ""
-	_botao.disabled = true
-	_botao.icon = Estilo.icone("video")
+	_botao_do_anuncio.disabled = true
+	_botao_do_anuncio.icon = Estilo.icone("video")
+	_botao_do_anuncio.text = Textos.t("roleta.curto_girar")
+	_botao_de_gemas.disabled = true
+	_dica_do_anuncio = ""
+	_dica_de_gemas = ""
 	match estado:
 		"carregando":
 			_rotulo_dos_giros.text = Textos.t("roleta.carregando")
-			_botao.text = Textos.t("roleta.assistir")
+			_dica_do_anuncio = Textos.t("roleta.carregando")
 		"sem_conexao":
 			_rotulo_dos_giros.text = Textos.t("roleta.sem_conexao")
-			_botao.text = Textos.t("roleta.assistir")
+			_dica_do_anuncio = Textos.t("roleta.sem_conexao")
 		_:
 			_icone_dos_giros.texture = Tokens.icone_3d("currency_gem") if _aba == GEMAS else _arte("icone_giros")
+			# Os dois botões sempre mostram o estado da sua roleta; os
+			# contadores seguem a roleta que está na roda.
+			_atualizar_gemas()
+			var giros_de_gemas := _rotulo_dos_giros.text
+			var escada := _rotulo_da_escada.text
+			_rotulo_da_escada.text = ""
+			_atualizar_anuncio()
 			if _aba == GEMAS:
-				_atualizar_gemas()
-			else:
-				_atualizar_anuncio()
+				_rotulo_dos_giros.text = giros_de_gemas
+				_rotulo_da_hora.text = ""
+				_rotulo_da_escada.text = escada
 	_rotulo_da_escada.visible = _rotulo_da_escada.text != ""
 	var com_hora := _rotulo_da_hora.text != ""
 	_rotulo_da_hora.visible = com_hora
@@ -799,25 +929,57 @@ func _atualizar_anuncio() -> void:
 	_rotulo_dos_giros.text = Textos.t("roleta.giros", [restantes, int(_dados.get("por_dia", 0))])
 	if por_hora > 0 and na_hora >= 0:
 		_rotulo_da_hora.text = Textos.t("roleta.giros_na_hora", [na_hora, por_hora])
+	var b := _botao_do_anuncio
 	if bool(_dados.get("pendente", false)):
-		_botao.text = Textos.t("roleta.receber")
-		_botao.icon = Estilo.icone("presente")
-		_botao.disabled = _ocupada
+		_dica_do_anuncio = Textos.t("roleta.receber")
+		b.text = Textos.t("roleta.curto_receber")
+		b.icon = Estilo.icone("presente")
+		b.disabled = _ocupada
 	elif int(_dados.get("gratis_restantes", 0)) > 0:
-		_botao.text = Textos.t("roleta.girar_gratis")
-		_botao.icon = Estilo.icone("presente")
-		_botao.disabled = _ocupada
+		_dica_do_anuncio = Textos.t("roleta.girar_gratis")
+		b.text = Textos.t("roleta.curto_gratis")
+		b.icon = Estilo.icone("presente")
+		b.disabled = _ocupada
 	elif restantes <= 0:
-		_botao.text = Textos.t("roleta.volte_amanha")
+		_dica_do_anuncio = Textos.t("roleta.volte_amanha")
+		b.text = Textos.t("roleta.curto_amanha")
 	elif bool(_dados.get("indisponivel", false)):
-		_botao.text = Textos.t("roleta.indisponivel")
+		_dica_do_anuncio = Textos.t("roleta.indisponivel")
+		b.text = Textos.t("roleta.curto_indisponivel")
 	elif falta > 0.0 and na_hora == 0:
-		_botao.text = Textos.t("roleta.espere_a_hora", JanelaBase.tempo_por_extenso(falta))
+		_dica_do_anuncio = Textos.t("roleta.espere_a_hora", _tempo_longo(falta))
+		b.text = Textos.t("roleta.curto_espere", _tempo_curto(falta))
 	elif falta > 0.0:
-		_botao.text = Textos.t("roleta.espere", JanelaBase.tempo_por_extenso(falta))
+		_dica_do_anuncio = Textos.t("roleta.espere", _tempo_longo(falta))
+		b.text = Textos.t("roleta.curto_espere", _tempo_curto(falta))
 	else:
-		_botao.text = Textos.t("roleta.assistir")
-		_botao.disabled = _ocupada
+		_dica_do_anuncio = Textos.t("roleta.assistir")
+		b.text = Textos.t("roleta.curto_girar")
+		b.disabled = _ocupada
+	if _balao != null and _balao.visible and b.disabled and _texto_do_balao.text != "" and _aba == ANUNCIO:
+		_texto_do_balao.text = _dica_do_anuncio
+
+
+## "56 s", "3 min", "1 h": o que cabe no botão. 59 min e alguns segundos
+## já viram "1 h", nunca "60 min".
+static func _tempo_curto(segundos: float) -> String:
+	if segundos < 60.0:
+		return Textos.t("formas.segundos", maxi(1, ceili(segundos)))
+	if ceili(segundos / 60.0) < 60:
+		return Textos.t("formas.minutos_curto", ceili(segundos / 60.0))
+	return Textos.t("formas.horas", ceili(segundos / 3600.0))
+
+
+## "56 segundos", "1 minuto", "2 horas": o tempo por extenso do balão.
+static func _tempo_longo(segundos: float) -> String:
+	if segundos < 60.0:
+		var s := maxi(1, ceili(segundos))
+		return Textos.t("roleta.segundos_um" if s == 1 else "roleta.segundos", s)
+	if ceili(segundos / 60.0) < 60:
+		var m := ceili(segundos / 60.0)
+		return Textos.t("roleta.minutos_um" if m == 1 else "roleta.minutos", m)
+	var h := ceili(segundos / 3600.0)
+	return Textos.t("roleta.horas_um" if h == 1 else "roleta.horas", h)
 
 
 func _atualizar_gemas() -> void:
@@ -831,17 +993,19 @@ func _atualizar_gemas() -> void:
 		for valor: Variant in proximos:
 			partes.append(JanelaBase.numero(int(valor)))
 		_rotulo_da_escada.text = Textos.t("roleta.escada", ", ".join(partes))
+	var b := _botao_de_gemas
+	b.icon = Tokens.icone_3d("currency_gem")
 	if int(roleta.get("gratis_restantes", 0)) > 0:
-		_botao.text = Textos.t("roleta.girar_gratis")
-		_botao.icon = Estilo.icone("presente")
-		_botao.disabled = _ocupada
+		_dica_de_gemas = Textos.t("roleta.girar_gratis")
+		b.text = Textos.t("roleta.curto_gratis")
+		b.disabled = _ocupada
 	elif saldo < custo:
-		_botao.text = Textos.t("roleta.faltam_gemas", [JanelaBase.numero(custo), JanelaBase.numero(custo - saldo)])
-		_botao.icon = Tokens.icone_3d("currency_gem")
+		_dica_de_gemas = Textos.t("roleta.faltam_gemas", [JanelaBase.numero(custo), JanelaBase.numero(custo - saldo)])
+		b.text = JanelaBase.numero(custo)
 	else:
-		_botao.text = Textos.t("roleta.girar_por", JanelaBase.numero(custo))
-		_botao.icon = Tokens.icone_3d("currency_gem")
-		_botao.disabled = _ocupada
+		_dica_de_gemas = Textos.t("roleta.girar_por", JanelaBase.numero(custo))
+		b.text = JanelaBase.numero(custo)
+		b.disabled = _ocupada
 
 
 func _nome_do_premio(premio: Dictionary) -> String:
