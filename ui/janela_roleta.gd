@@ -472,8 +472,13 @@ static func _etiqueta_marrom() -> StyleBoxFlat:
 	caixa.bg_color = Color("7d4d24")
 	caixa.set_corner_radius_all(12)
 	caixa.border_color = Color("5c3517")
+	# Borda igual nos 4 lados: com a de baixo mais grossa, o Godot vazava
+	# faixas verticais até o fim da tela em algumas larguras. O "pé" mais
+	# escuro vem da sombra.
 	caixa.set_border_width_all(1)
-	caixa.border_width_bottom = 3
+	caixa.shadow_color = Color("5c3517")
+	caixa.shadow_size = 1
+	caixa.shadow_offset = Vector2(0, 2)
 	caixa.content_margin_left = 10.0
 	caixa.content_margin_right = 14.0
 	caixa.content_margin_top = 2.0
