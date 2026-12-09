@@ -183,9 +183,6 @@ var _cursor_falso: TextureRect
 ## Camada das recompensas que voam e dos popups acima do tile.
 var _efeitos: Control
 ## Balão da primeira sessão, que aponta para um lugar da tela.
-var _balao: PanelContainer
-var _rotulo_do_balao: Label
-var _seta_do_balao: Polygon2D
 var _texto_do_balao := ""
 var _tempo := 0.0
 var _celebracao: Control
@@ -219,7 +216,6 @@ func _init() -> void:
 	_raiz.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(AjusteDoTeclado.new(self))
 
-	_montar_balao()
 	_montar_recursos()
 	_montar_camera()
 	_montar_ferramentas()
@@ -1440,41 +1436,22 @@ func _montar_confirmacao() -> void:
 
 ## Balão curto que aponta para `ponto` (em pixels da tela), no cenário ou num
 ## botão. Fica acima do ponto, com a seta para baixo, e balança de leve.
-func mostrar_dica(texto: String, ponto: Vector2) -> void:
-	if texto != _texto_do_balao:
-		_texto_do_balao = texto
-		_rotulo_do_balao.text = texto
-		_balao.size = Vector2.ZERO
-		_balao.modulate.a = 0.0
-		create_tween().tween_property(_balao, "modulate:a", 1.0, 0.25)
-	_balao.visible = true
-	_balao.size = _balao.get_combined_minimum_size()
-	var balanco := sin(_tempo * 3.2) * 4.0
-	var topo := ponto.y - _balao.size.y - 18.0 + balanco
-	# Sem espaço acima (um botão do alto da tela): o balão vai embaixo, com a
-	# seta para cima.
-	var embaixo := topo < 8.0
-	if embaixo:
-		topo = ponto.y + 18.0 - balanco
-	var esquerda := clampf(ponto.x - _balao.size.x * 0.5, 8.0, maxf(8.0, _raiz.size.x - _balao.size.x - 8.0))
-	_balao.position = Vector2(esquerda, maxf(8.0, topo))
-	var x_da_seta := clampf(ponto.x - esquerda, 18.0, _balao.size.x - 18.0)
-	if embaixo:
-		_seta_do_balao.polygon = PackedVector2Array([Vector2(-11.0, 0.0), Vector2(11.0, 0.0), Vector2(0.0, -13.0)])
-		_seta_do_balao.position = Vector2(x_da_seta, 2.0)
-	else:
-		_seta_do_balao.polygon = PackedVector2Array([Vector2(-11.0, 0.0), Vector2(11.0, 0.0), Vector2(0.0, 13.0)])
-		_seta_do_balao.position = Vector2(x_da_seta, _balao.size.y - 2.0)
+## O que fazer no passo da vez do tutorial. Não há mais balão flutuante
+## apontando (Vitor, 2026-12-09: ficava preso e atrapalhava): a frase vai no
+## painel "Primeiros passos" do alto. `_ponto` fica por compatibilidade.
+func mostrar_dica(texto: String, _ponto: Vector2 = Vector2.ZERO) -> void:
+	_texto_do_balao = texto
+	if tutorial != null and tutorial.visible:
+		tutorial.definir_frase(texto)
 
 
 func esconder_dica() -> void:
-	_balao.visible = false
 	_texto_do_balao = ""
 
 
-## Texto do balão da dica, ou vazio se ele está escondido.
+## Texto da dica do tutorial (no painel), ou vazio se não há.
 func texto_da_dica() -> String:
-	return _texto_do_balao if _balao.visible else ""
+	return _texto_do_balao
 
 
 ## Ponto do alto de um botão da barra, para a dica apontar para ele. `nome` é
@@ -1506,20 +1483,6 @@ func _botao(nome: String) -> Control:
 		"roleta", "rankings", "season":
 			return _atalhos.get_node_or_null({"roleta": "BotaoDaRoleta", "rankings": "BotaoDosRankings", "season": "BotaoDaSeason"}[nome]) as Control
 	return _botoes_de_ferramenta.get(nome)
-
-
-func _montar_balao() -> void:
-	_balao = Estilo.painel(MaterialDeUI.dica().com_margem(16.0, 9.0))
-	_balao.name = "DicaDaPrimeiraSessao"
-	_balao.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_balao.visible = false
-	_raiz.add_child(_balao)
-	_rotulo_do_balao = Estilo.rotulo("", 18, Estilo.TOLDO_CLARO, true)
-	_balao.add_child(_rotulo_do_balao)
-	_seta_do_balao = Polygon2D.new()
-	_seta_do_balao.polygon = PackedVector2Array([Vector2(-11.0, 0.0), Vector2(11.0, 0.0), Vector2(0.0, 13.0)])
-	_seta_do_balao.color = Tokens.FLORESTA_BASE
-	_balao.add_child(_seta_do_balao)
 
 
 func _process(delta: float) -> void:

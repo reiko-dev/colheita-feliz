@@ -3212,7 +3212,12 @@ func _atualizar_dica() -> void:
 	var acima_do_personagem := _camera.unproject_position(_fazendeiro.global_position + Vector3.UP * 2.1)
 	match passo:
 		"terra":
-			if _ocupado():
+			if not _fazenda.casas_com_terra().is_empty():
+				# Já tem terra (save antigo ou tutorial recomeçado): o passo
+				# está cumprido, nada de pedir Terra sem casa livre.
+				_cumprir_dica("terra")
+				_hud.esconder_dica()
+			elif _ocupado():
 				# Já pediu: o fazendeiro está indo. O balão sai da frente.
 				_hud.esconder_dica()
 			elif _ferramenta == Ferramenta.TERRA:
