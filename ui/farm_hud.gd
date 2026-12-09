@@ -64,11 +64,11 @@ const FERRAMENTAS: Array[Array] = [
 ## dois dedos, teclado e a câmera que segue o fazendeiro já fazem isso. As ações
 ## continuam existindo em `pediu_camera`.
 const CAMERA: Array[Array] = [
-	["zoom_mais", "mais", "camera.aproximar", "camera.card_aproximar"],
-	["zoom_menos", "menos", "camera.afastar", "camera.card_afastar"],
-	["modo", "camera_livre", "camera.modo_livre", "camera.card_seguir"],
-	["tela_cheia", "tela_cheia", "camera.tela_cheia", "camera.card_tela_cheia"],
-	["foto", "foto", "camera.modo_foto", "camera.card_foto"],
+	["zoom_mais", "cam_aproximar", "camera.aproximar", "camera.card_aproximar"],
+	["zoom_menos", "cam_afastar", "camera.afastar", "camera.card_afastar"],
+	["modo", "cam_seguir", "camera.modo_livre", "camera.card_seguir"],
+	["tela_cheia", "cam_tela_cheia", "camera.tela_cheia", "camera.card_tela_cheia"],
+	["foto", "cam_foto", "camera.modo_foto", "camera.card_foto"],
 ]
 ## Menu da câmera em cards (Vitor, 2026-12-09, versão cards-1 em
 ## /mnt/project-files/hud-nova/speed-dial/codex-cards): o "+" no canto abre
@@ -598,7 +598,7 @@ func definir_cancelar_visivel(visivel: bool) -> void:
 func mostrar_modo_da_camera(seguindo: bool) -> void:
 	if _botao_do_modo_da_camera == null:
 		return
-	_botao_do_modo_da_camera.definir_figura(Estilo.icone("camera_seguindo" if seguindo else "camera_livre"), 28.0)
+	# O card mantém o chapéu no alvo; seguindo, ele fica verde com aro dourado.
 	_botao_do_modo_da_camera.ativo = seguindo
 	_botao_do_modo_da_camera.tooltip_text = Textos.t("camera.modo_seguindo" if seguindo else "camera.modo_livre")
 
@@ -885,14 +885,14 @@ func _montar_camera() -> void:
 			botao.name = "BotaoDoModoDaCamera"
 			_botao_do_modo_da_camera = botao
 	# Opções (som e tutorial) no canto de cima, sempre à mão.
-	var botao_das_opcoes := BotaoDeIcone.new("opcoes", Textos.t("camera.card_opcoes"), LADO_DO_CARD_DA_CAMERA, 44.0)
+	var botao_das_opcoes := BotaoDeIcone.new("cam_opcoes", Textos.t("camera.card_opcoes"), LADO_DO_CARD_DA_CAMERA, 44.0)
 	botao_das_opcoes.name = "BotaoDasOpcoes"
 	botao_das_opcoes.tooltip_text = Textos.t("opcoes.titulo")
 	botao_das_opcoes.pressed.connect(func() -> void: pediu_opcoes.emit())
 	_leque_da_camera.add_child(botao_das_opcoes)
 	_botao_das_opcoes = botao_das_opcoes
 
-	_gatilho_da_camera = BotaoDeIcone.new("mais", "", LADO_DO_CARD_DA_CAMERA, 40.0)
+	_gatilho_da_camera = BotaoDeIcone.new("cam_abrir", "", LADO_DO_CARD_DA_CAMERA, 46.0)
 	_gatilho_da_camera.name = "GatilhoDaCamera"
 	_gatilho_da_camera.pressed.connect(alternar_menu_da_camera)
 	menu.add_child(_gatilho_da_camera)
@@ -935,7 +935,7 @@ func abrir_menu_da_camera(animar: bool = true) -> void:
 		return
 	_menu_da_camera_aberto = true
 	_trocar_animacao_do_menu_da_camera()
-	_gatilho_da_camera.definir_figura(Estilo.icone("fechar"), 40.0)
+	_gatilho_da_camera.definir_figura(Tokens.icone_3d("cam_close"), 46.0)
 	var botoes := _leque_da_camera.get_children()
 	for indice in botoes.size():
 		var botao := botoes[indice] as Control
@@ -967,7 +967,7 @@ func fechar_menu_da_camera(animar: bool = true) -> void:
 		return
 	_menu_da_camera_aberto = false
 	_trocar_animacao_do_menu_da_camera()
-	_gatilho_da_camera.definir_figura(Estilo.icone("mais"), 40.0)
+	_gatilho_da_camera.definir_figura(Tokens.icone_3d("cam_open"), 46.0)
 	var botoes := _leque_da_camera.get_children()
 	var origem := _centro_do_gatilho()
 	if not animar:

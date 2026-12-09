@@ -81,7 +81,7 @@ func _rodar() -> void:
 	var leque := hud.find_child("Camera", true, false) as Control
 	var total := FarmHud.CAMERA.size() + 1
 	_conferir(gatilho != null and gatilho.is_visible_in_tree(), "o gatilho da câmera aparece no canto")
-	_conferir(gatilho.figura() == Estilo.icone("mais") and gatilho.tooltip_text == "", "fechado, o gatilho é um + sem rótulo por cima")
+	_conferir(gatilho.figura() == Tokens.icone_3d("cam_open") and gatilho.tooltip_text == "", "fechado, o gatilho é um + sem rótulo por cima")
 	_conferir(leque != null and leque.get_child_count() == total, "o leque tem os 5 botões da câmera e as Opções")
 	_conferir(not hud.menu_da_camera_aberto() and _visiveis(leque) == 0, "começa fechado: só o gatilho")
 	var tela: Vector2 = hud.get_viewport().get_visible_rect().size
@@ -108,7 +108,7 @@ func _rodar() -> void:
 	_conferir(_visiveis(leque) == total, "aberto, os 6 botões aparecem")
 	_conferir(FarmHud.ESCALONAMENTO_DO_MENU_DA_CAMERA * (total - 1) + FarmHud.TEMPO_DO_BOTAO_DA_CAMERA < 0.4, "a abertura inteira leva menos de 400 ms")
 	_conferir(duracao < 1500, "a animação terminou a tempo (%d ms)" % duracao)
-	_conferir(gatilho.figura() == Estilo.icone("fechar"), "aberto, o gatilho vira X")
+	_conferir(gatilho.figura() == Tokens.icone_3d("cam_close"), "aberto, o gatilho vira X")
 
 	# Grade de cards (Vitor, cards-1): Seguir, Afastar e Aproximar embaixo,
 	# Tela cheia, Foto e Opções em cima; Aproximar e Opções em cima do X.
@@ -151,7 +151,7 @@ func _rodar() -> void:
 	await _foto("06-fechando")
 	await _esperar(0.4)
 	_conferir(_visiveis(leque) == 0 and not ultimo.visible, "fechado, os botões voltam para dentro do gatilho")
-	_conferir(gatilho.figura() == Estilo.icone("mais"), "fechado, o gatilho volta ao +")
+	_conferir(gatilho.figura() == Tokens.icone_3d("cam_open"), "fechado, o gatilho volta ao +")
 
 	# Esc fecha.
 	hud.abrir_menu_da_camera(false)
