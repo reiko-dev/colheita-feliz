@@ -45,8 +45,6 @@ var conta_do_google: Dictionary = {}
 var _codigo_pedido: Dictionary = {}
 ## Finge uma assinatura que ainda renova: a exclusão da conta é recusada.
 var assinatura_ativa := false
-## A conta está na lista de testadores (verba de teste nas Opções).
-var testador := false
 ## Quantas vezes a sessão do aparelho foi esquecida.
 var sessoes_esquecidas := 0
 ## Por que a sessão foi encerrada (Servidor.MOTIVO_*), ou vazio se há sessão.
@@ -123,26 +121,6 @@ func chamar_funcao(nome: String, _corpo: Dictionary = {}) -> Dictionary:
 	return {"ok": true, "dados": respostas_das_funcoes.get(nome, {"ok": false, "motivo": "stripe_nao_configurado"})}
 
 
-## Como public.verba_de_teste no banco.
-func _verba_de_teste(pacote: String) -> Dictionary:
-	if not testador:
-		return {"ok": false, "motivo": "nao_e_testador"}
-	var dados := fazenda.para_dicionario()
-	match pacote:
-		"moedas":
-			dados["moedas"] = int(dados["moedas"]) + 1000000
-		"gemas":
-			dados["gemas"] = int(dados["gemas"]) + 10000
-		"nivel":
-			dados["nivel"] = int(dados["nivel"]) + 1
-			dados["xp"] = 0
-		_:
-			return {"ok": false, "motivo": "pacote_invalido"}
-	fazenda.carregar(dados)
-	revisao += 1
-	return {"ok": true, "pacote": pacote, "revisao": revisao}
-
-
 func _atender(funcao: String, parametros: Dictionary) -> Variant:
 	if premium != null:
 		var da_fase_3: Variant = premium.atender(funcao, parametros)
@@ -151,10 +129,6 @@ func _atender(funcao: String, parametros: Dictionary) -> Variant:
 	match funcao:
 		"entrar", "estado_da_fazenda":
 			return estado()
-		"sou_testador":
-			return {"ok": true, "testador": testador}
-		"verba_de_teste":
-			return _verba_de_teste(String(parametros.get("p_pacote", "")))
 		"aplicar_operacoes":
 			var resultados: Array = []
 			var todas := true
