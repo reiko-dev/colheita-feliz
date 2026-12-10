@@ -158,6 +158,14 @@ Medida com `tests/medir_pegadas.gd`: a base do modelo na escala de hoje e o meno
 
 A banca chama atenção: a base medida (0,80 × 1,76 m) está de lado em relação ao footprint 8×4. Vale olhar o modelo antes de encolher.
 
+Cada objeto na escala de hoje, com o espaço de hoje (vermelho) e o proposto (verde) sobre a grade de 0,5 m (`tests/foto_pegadas.gd`):
+
+![Hoje e proposta](fotos/pegadas-1-hoje-e-proposta.png)
+
+O que muda no uso: um vão de 1,5 m entre canteiros, onde hoje nenhuma decoração cabe:
+
+![Corredor de 1,5 m](fotos/pegadas-2-corredor-de-1-5-m.png)
+
 ### Etapa 4: canteiro livre, ímã e solo contínuo
 - **Depende de:** Etapa 3.
 - **Canteiro:**
