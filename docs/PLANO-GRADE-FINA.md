@@ -137,6 +137,27 @@ Cada etapa é um PR próprio, com CI verde, capturas e o seu ok para mesclar. As
   - Casos compartilhados (seção 6) iguais no cliente e no servidor.
 - **Rollback:** a flag volta para 4. Nada salvo é desfeito, e o que já foi colocado fora de múltiplo de 4 continua válido e visível.
 
+#### Proposta de footprints (para aprovar; ainda não aplicada)
+
+Medida com `tests/medir_pegadas.gd`: a base do modelo na escala de hoje e o menor retângulo de unidades de 0,5 m em que ele cabe com a mesma folga de hoje (90%). Só encolhe. Enquanto não for aprovada, todos os objetos ficam com o footprint de hoje × 4.
+
+| Objeto | Hoje (unidades) | Base do modelo (m) | Proposta (unidades) |
+| --- | --- | --- | --- |
+| banca | 8×4 | 0.80 × 1.76 | 2×4 |
+| poco | 4×4 | 1.27 × 1.27 | 3×3 |
+| galinheiro | 8×8 | 2.10 × 2.50 | 5×6 |
+| canteiro | 4×4 | 1.17 × 1.27 | 3×3 |
+| pedra | 4×4 | 0.95 × 1.16 | 3×3 |
+| arbusto | 4×4 | 1.13 × 1.12 | 3×3 |
+| banco | 4×4 | 0.59 × 1.20 | 2×3 |
+| toco | 4×4 | 0.75 × 0.82 | 2×2 |
+| lamparina | 4×4 | 0.61 × 1.41 | 2×4 |
+| espantalho | 4×4 | 1.02 × 1.73 | 3×4 |
+| arvore | 4×4 | 1.66 × 1.80 | 4×4 |
+| pinheiro | 4×4 | 1.58 × 1.80 | 4×4 |
+
+A banca chama atenção: a base medida (0,80 × 1,76 m) está de lado em relação ao footprint 8×4. Vale olhar o modelo antes de encolher.
+
 ### Etapa 4: canteiro livre, ímã e solo contínuo
 - **Depende de:** Etapa 3.
 - **Canteiro:**

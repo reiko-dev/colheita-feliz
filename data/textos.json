@@ -786,6 +786,8 @@
 		"interface": "Interface",
 		"dicas_de_acao": "Dicas de ação",
 		"dicas_de_acao_dica": "Mostra por 3 segundos como usar a ferramenta escolhida.",
+		"ima": "Ímã ao posicionar",
+		"ima_dica": "Encosta o canteiro ou a construção no vizinho quando chega perto. No PC, segure Shift para soltar.",
 		"tutorial": "Tutorial",
 		"rever_tutorial": "Ver o tutorial de novo",
 		"pular_tutorial": "Pular o tutorial"
@@ -793,7 +795,13 @@
 	"versao": {
 		"build": "Versão %s · build %d",
 		"local": "Versão %s · local",
-		"previa": " · prévia"
+		"previa": " · prévia",
+		"desatualizado_titulo": "Versão nova do jogo",
+		"desatualizado_texto": "A fazenda ganhou uma grade mais fina e esta versão do jogo não conversa mais com o servidor. O que você fez sem rede está guardado e sobe depois de recarregar.",
+		"desatualizado_texto_android": "A fazenda ganhou uma grade mais fina e esta versão do jogo não conversa mais com o servidor. Atualize o jogo na loja; o que você fez sem rede está guardado.",
+		"recarregar": "Recarregar",
+		"atualizar": "Atualizar",
+		"fila_guardada": "Algumas ações feitas sem rede eram de outra versão e ficaram guardadas à parte."
 	},
 	"obra": {
 		"placa": "Obra %d/%d",

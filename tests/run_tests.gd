@@ -1162,60 +1162,67 @@ func _centro(casa: Vector2i, tamanho: float) -> Vector3:
 	return Vector3((casa.x + 0.5) * tamanho, 0.0, (casa.y + 0.5) * tamanho)
 
 
-func _testar_caminho() -> void:
+func _testar_busca_de_caminho(achar: Callable, nome: String) -> void:
 	var area := Rect2i(0, 0, 6, 6)
 	var bloqueadas := {}
 	var livre := func(casa: Vector2i) -> bool: return area.has_point(casa) and not bloqueadas.has(casa)
 
 	# Grade livre: vai direto.
-	var reto := Caminho.achar(Vector2i(0, 0), Vector2i(3, 0), livre)
-	_conferir(reto == [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)], "em grade livre anda em linha reta")
-	var diagonal := Caminho.achar(Vector2i(0, 0), Vector2i(3, 3), livre)
-	_conferir(diagonal == [Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 2), Vector2i(3, 3)], "em grade livre vai pela diagonal")
-	var misto := Caminho.achar(Vector2i(0, 0), Vector2i(4, 2), livre)
-	_conferir(misto.size() == 5 and _caminho_e_valido(misto, Vector2i(0, 0), Vector2i(4, 2), bloqueadas), "diagonal e reta juntas: 4 passos, o menor caminho")
-	var volta := Caminho.achar(Vector2i(5, 5), Vector2i(0, 0), livre)
-	_conferir(volta.size() == 6 and volta.front() == Vector2i(5, 5) and volta.back() == Vector2i(0, 0), "o caminho de volta tem o mesmo tamanho")
-	_conferir(Caminho.achar(Vector2i(2, 2), Vector2i(2, 2), livre) == [Vector2i(2, 2)], "de == ate devolve uma casa só")
-	_conferir(Caminho.achar(Vector2i(2, 2), Vector2i(2, 2), func(_c: Vector2i) -> bool: return false) == [Vector2i(2, 2)], "de == ate vale até com tudo bloqueado")
+	var reto: Array[Vector2i] = achar.call(Vector2i(0, 0), Vector2i(3, 0), livre)
+	_conferir(reto == [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)], "em grade livre anda em linha reta" + nome)
+	var diagonal: Array[Vector2i] = achar.call(Vector2i(0, 0), Vector2i(3, 3), livre)
+	_conferir(diagonal == [Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 2), Vector2i(3, 3)], "em grade livre vai pela diagonal" + nome)
+	var misto: Array[Vector2i] = achar.call(Vector2i(0, 0), Vector2i(4, 2), livre)
+	_conferir(misto.size() == 5 and _caminho_e_valido(misto, Vector2i(0, 0), Vector2i(4, 2), bloqueadas), "diagonal e reta juntas: 4 passos, o menor caminho" + nome)
+	var volta: Array[Vector2i] = achar.call(Vector2i(5, 5), Vector2i(0, 0), livre)
+	_conferir(volta.size() == 6 and volta.front() == Vector2i(5, 5) and volta.back() == Vector2i(0, 0), "o caminho de volta tem o mesmo tamanho" + nome)
+	_conferir(achar.call(Vector2i(2, 2), Vector2i(2, 2), livre) == [Vector2i(2, 2)], "de == ate devolve uma casa só" + nome)
+	_conferir(achar.call(Vector2i(2, 2), Vector2i(2, 2), func(_c: Vector2i) -> bool: return false) == [Vector2i(2, 2)], "de == ate vale até com tudo bloqueado" + nome)
 
 	# Desvia de casas bloqueadas: um muro com uma brecha embaixo.
 	for linha in 5:
 		bloqueadas[Vector2i(2, linha)] = true
-	var desvio := Caminho.achar(Vector2i(0, 2), Vector2i(4, 2), livre)
-	_conferir(_caminho_e_valido(desvio, Vector2i(0, 2), Vector2i(4, 2), bloqueadas), "desvia do muro sem pisar em casa bloqueada")
-	_conferir(desvio.has(Vector2i(2, 5)), "e passa pela brecha")
-	_conferir(desvio.size() > 5, "o desvio é mais longo que o caminho reto")
+	var desvio: Array[Vector2i] = achar.call(Vector2i(0, 2), Vector2i(4, 2), livre)
+	_conferir(_caminho_e_valido(desvio, Vector2i(0, 2), Vector2i(4, 2), bloqueadas), "desvia do muro sem pisar em casa bloqueada" + nome)
+	_conferir(desvio.has(Vector2i(2, 5)), "e passa pela brecha" + nome)
+	_conferir(desvio.size() > 5, "o desvio é mais longo que o caminho reto" + nome)
 
 	# Não corta quina.
 	bloqueadas.clear()
 	bloqueadas[Vector2i(1, 0)] = true
 	bloqueadas[Vector2i(0, 1)] = true
-	_conferir(Caminho.achar(Vector2i(0, 0), Vector2i(1, 1), livre).is_empty(), "diagonal entre duas casas bloqueadas não passa")
+	_conferir(achar.call(Vector2i(0, 0), Vector2i(1, 1), livre).is_empty(), "diagonal entre duas casas bloqueadas não passa" + nome)
 	bloqueadas.clear()
 	bloqueadas[Vector2i(1, 0)] = true
-	var quina := Caminho.achar(Vector2i(0, 0), Vector2i(1, 1), livre)
-	_conferir(quina == [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)], "com uma casa do lado bloqueada, a diagonal também não corta a quina")
+	var quina: Array[Vector2i] = achar.call(Vector2i(0, 0), Vector2i(1, 1), livre)
+	_conferir(quina == [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)], "com uma casa do lado bloqueada, a diagonal também não corta a quina" + nome)
 
 	# As pontas valem mesmo bloqueadas.
 	bloqueadas.clear()
 	bloqueadas[Vector2i(0, 0)] = true
 	bloqueadas[Vector2i(3, 0)] = true
-	var pontas := Caminho.achar(Vector2i(0, 0), Vector2i(3, 0), livre)
-	_conferir(pontas.size() == 4 and pontas.front() == Vector2i(0, 0) and pontas.back() == Vector2i(3, 0), "início e fim valem mesmo bloqueados")
-	_conferir(_caminho_e_valido(pontas, Vector2i(0, 0), Vector2i(3, 0), bloqueadas), "e o meio não pisa em bloqueada")
+	var pontas: Array[Vector2i] = achar.call(Vector2i(0, 0), Vector2i(3, 0), livre)
+	_conferir(pontas.size() == 4 and pontas.front() == Vector2i(0, 0) and pontas.back() == Vector2i(3, 0), "início e fim valem mesmo bloqueados" + nome)
+	_conferir(_caminho_e_valido(pontas, Vector2i(0, 0), Vector2i(3, 0), bloqueadas), "e o meio não pisa em bloqueada" + nome)
 
 	# Destino cercado: não há caminho (a área limita a busca).
 	bloqueadas.clear()
 	for passo in Caminho.VIZINHAS:
 		bloqueadas[Vector2i(3, 3) + passo] = true
-	_conferir(Caminho.achar(Vector2i(0, 0), Vector2i(3, 3), livre).is_empty(), "destino cercado devolve vazio")
+	_conferir(achar.call(Vector2i(0, 0), Vector2i(3, 3), livre).is_empty(), "destino cercado devolve vazio" + nome)
 	bloqueadas.erase(Vector2i(3, 4))
-	var fresta := Caminho.achar(Vector2i(0, 0), Vector2i(3, 3), livre)
-	_conferir(not fresta.is_empty() and _caminho_e_valido(fresta, Vector2i(0, 0), Vector2i(3, 3), bloqueadas), "com uma fresta, o caminho aparece")
-	_conferir(fresta[fresta.size() - 2] == Vector2i(3, 4), "e entra pela fresta")
+	var fresta: Array[Vector2i] = achar.call(Vector2i(0, 0), Vector2i(3, 3), livre)
+	_conferir(not fresta.is_empty() and _caminho_e_valido(fresta, Vector2i(0, 0), Vector2i(3, 3), bloqueadas), "com uma fresta, o caminho aparece" + nome)
+	_conferir(fresta[fresta.size() - 2] == Vector2i(3, 4), "e entra pela fresta" + nome)
 	bloqueadas.clear()
-	_conferir(Caminho.achar(Vector2i(0, 0), Vector2i(20, 20), livre).is_empty(), "destino fora da área livre devolve vazio")
+	_conferir(achar.call(Vector2i(0, 0), Vector2i(20, 20), livre).is_empty(), "destino fora da área livre devolve vazio" + nome)
+
+
+func _testar_caminho() -> void:
+	_testar_busca_de_caminho(Caminho.achar, "")
+	var na_regiao := func(de: Vector2i, ate: Vector2i, livre: Callable) -> Array[Vector2i]:
+		return Caminho.achar_na_regiao(de, ate, Rect2i(-2, -2, 12, 12), livre)
+	_testar_busca_de_caminho(na_regiao, " (AStarGrid2D)")
 
 	# Encurtar: tira os pontos que não fazem falta.
 	var tamanho := 2.0

@@ -362,6 +362,10 @@ func _rodar() -> void:
 	var botao_da_semente := hud.find_child("Semente_milho", true, false) as Control
 	_conferir(botao_da_semente != null and botao_da_semente.is_visible_in_tree(), "o seletor mostra a semente de milho")
 	var de := botao_da_semente.get_global_rect().get_center()
+	# O tile mais perto do botão na tela: o arrasto em linha reta chega nele
+	# antes de passar por cima de outro.
+	vazios.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return olho.unproject_position(_cena.call("_centro_da_casa", a)).distance_to(de) < olho.unproject_position(_cena.call("_centro_da_casa", b)).distance_to(de))
 	var ate := olho.unproject_position(_cena.call("_centro_da_casa", vazios[0]))
 	_mouse(de, true, true)
 	for passo in 6:

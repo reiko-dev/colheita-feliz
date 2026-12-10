@@ -39,6 +39,8 @@ const CAMINHO_SOCIAL := "res://data/social.json"
 const CAMINHO_LEGAL := "res://data/legal.json"
 const SHADER_CHAO: Shader = preload("res://shaders/solo_e_grama.gdshader")
 const SHADER_GRADE: Shader = preload("res://shaders/grade_de_casas.gdshader")
+## Raio, em metros, em que a grade aparece em volta do ponto apontado.
+const RAIO_DA_GRADE := 6.0
 const SHADER_MARCADOR: Shader = preload("res://shaders/marcador_de_casa.gdshader")
 const SHADER_COR: Shader = preload("res://shaders/toon_cor.gdshader")
 
@@ -223,6 +225,7 @@ var _plantou_no_arrasto := false
 ## Opções de interface no mesmo arquivo do som (user://opcoes.cfg).
 const SECAO_DA_INTERFACE := "interface"
 const CHAVE_DAS_DICAS_DE_ACAO := "dicas_de_acao"
+const CHAVE_DO_IMA := "ima"
 ## Já viu o aviso de versão beta neste aparelho (mostra uma vez só).
 const CHAVE_DO_AVISO_BETA := "aviso_beta_visto"
 var _material_do_chao: ShaderMaterial
@@ -463,6 +466,8 @@ func _abrir_servidor(argumentos: PackedStringArray) -> void:
 	_sinc.fornecer_save = _save_para_migrar
 	_sinc.estado_recebido.connect(_ao_receber_estado)
 	_sinc.situacao_mudou.connect(_atualizar_conexao)
+	_sinc.cliente_desatualizado.connect(_ao_ficar_desatualizado)
+	_sinc.fila_guardada_a_parte.connect(func(_caminho: String) -> void: _hud.mostrar_aviso(Textos.t("versao.fila_guardada")))
 	servidor.conta_trocada.connect(_ao_trocar_de_conta)
 	servidor.sessao_venceu.connect(_ao_vencer_sessao)
 	servidor.retorno_concluido.connect(_ao_concluir_retorno)
@@ -1921,6 +1926,25 @@ func _ao_tocar_para_excluir() -> void:
 	_hud.pedir_confirmacao(Textos.t("confirmacao.excluir_titulo"), texto, Textos.t("confirmacao.excluir"))
 
 
+## O servidor pede um cliente mais novo (a grade mudou). A fila fica guardada
+## no aparelho; o jogador recarrega a página (Web) ou atualiza na loja.
+func _ao_ficar_desatualizado() -> void:
+	var android := OS.get_name() == "Android"
+	_ao_confirmar = func(aceitou: bool) -> void:
+		if aceitou:
+			_recarregar_o_jogo()
+	_hud.pedir_confirmacao(Textos.t("versao.desatualizado_titulo"),
+			Textos.t("versao.desatualizado_texto_android" if android else "versao.desatualizado_texto"),
+			Textos.t("versao.atualizar" if android else "versao.recarregar"), "conta", false)
+
+
+func _recarregar_o_jogo() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.location.reload();")
+	elif OS.get_name() == "Android":
+		OS.shell_open("https://play.google.com/store/apps/details?id=dev.reiko.colheitafeliz")
+
+
 func _ao_responder_confirmacao(aceitou: bool) -> void:
 	var resposta := _ao_confirmar
 	_ao_confirmar = Callable()
@@ -2970,6 +2994,8 @@ func _atualizar_foco(ponto_da_tela: Vector2) -> void:
 	_unidade_em_foco = _casa_sob(ponto_da_tela)
 	var no_chao := _ponto_no_chao(ponto_da_tela)
 	_ponto_em_foco = Vector2(no_chao.x, no_chao.z)
+	if _material_da_grade != null:
+		_material_da_grade.set_shader_parameter("centro_foco", _ponto_em_foco)
 	_tem_foco = _fazenda.unidade_na_area(_unidade_em_foco)
 	_casa_em_foco = _alvo_da_ferramenta()
 
@@ -3101,7 +3127,7 @@ func _caminho_ate(destino: Vector3, alvo: Vector2i) -> Array[Vector3]:
 	var limites := _limites_em_unidades().grow(2)
 	var livre := func(casa: Vector2i) -> bool:
 		return limites.has_point(casa) and _fazenda.unidade_na_area(casa) and not _casa_bloqueada(casa)
-	var casas := Caminho.achar(partida, chegada, livre)
+	var casas := Caminho.achar_na_regiao(partida, chegada, limites, livre)
 	var pontos: Array[Vector3] = [_fazendeiro.position]
 	for i in range(1, casas.size() - 1):
 		pontos.append(_centro_da_unidade(casas[i]))
@@ -3454,11 +3480,19 @@ func _abrir_opcoes() -> void:
 	_hud.missoes.fechar()
 	var opcoes := _som.opcoes.duplicate()
 	opcoes[CHAVE_DAS_DICAS_DE_ACAO] = _hud.dicas_de_acao_ligadas()
+	opcoes[CHAVE_DO_IMA] = _ima
 	_hud.opcoes.mostrar(opcoes, not Tutorial.encerrado(_dicas))
 	_hud.opcoes.abrir()
 
 
 func _ao_mudar_opcao(chave: String, valor: Variant) -> void:
+	if chave == CHAVE_DO_IMA:
+		_ima = bool(valor)
+		var do_ima := ConfigFile.new()
+		do_ima.load(_caminho_das_opcoes)
+		do_ima.set_value(SECAO_DA_INTERFACE, CHAVE_DO_IMA, _ima)
+		do_ima.save(_caminho_das_opcoes)
+		return
 	if chave == CHAVE_DAS_DICAS_DE_ACAO:
 		_hud.definir_dicas_de_acao(bool(valor))
 		var arquivo := ConfigFile.new()
@@ -3476,6 +3510,7 @@ func _carregar_opcoes_da_interface() -> void:
 	var viu_o_beta := false
 	if arquivo.load(_caminho_das_opcoes) == OK:
 		ligadas = bool(arquivo.get_value(SECAO_DA_INTERFACE, CHAVE_DAS_DICAS_DE_ACAO, true))
+		_ima = bool(arquivo.get_value(SECAO_DA_INTERFACE, CHAVE_DO_IMA, true))
 		viu_o_beta = bool(arquivo.get_value(SECAO_DA_INTERFACE, CHAVE_DO_AVISO_BETA, false))
 	_hud.definir_dicas_de_acao(ligadas)
 	# Os testes de cena não veem o aviso, a não ser que peçam.
@@ -4027,6 +4062,9 @@ func _montar_grade_e_marcadores() -> void:
 	_material_da_grade = ShaderMaterial.new()
 	_material_da_grade.shader = SHADER_GRADE
 	_material_da_grade.set_shader_parameter("tamanho_da_casa", _tamanho)
+	_material_da_grade.set_shader_parameter("tamanho_da_unidade", _lado)
+	# Só em volta do ponto apontado: a grade toda num quintal grande vira ruído.
+	_material_da_grade.set_shader_parameter("raio_foco", RAIO_DA_GRADE)
 	_material_da_grade.set_shader_parameter("opacidade", 0.0)
 	# A grade cobre o mapa todo e só aparece onde o terreno é do jogador.
 	_material_da_grade.set_shader_parameter("mascara_solo", _textura_do_solo)
