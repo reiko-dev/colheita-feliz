@@ -110,6 +110,8 @@ func _tudo_enviado() -> bool:
 
 ## Toque na tela em cima do centro da casa.
 func _tocar_na_casa(casa: Vector2i) -> void:
+	# Um menu de ações aberto por um toque anterior fecharia com este toque.
+	(_cena.get("_hud") as FarmHud).fechar_menu_de_acoes()
 	var camera: Camera3D = _cena.get("_camera")
 	var alvo: Vector3 = _cena.call("_centro_da_casa", casa)
 	var na_mao: Dictionary = _cena.get("_na_mao")

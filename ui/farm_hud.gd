@@ -30,6 +30,9 @@ signal pediu_season
 signal pediu_gemas
 signal pediu_opcoes
 signal pediu_conta
+## Uma opção do menu de ações que abre ao tocar numa plantação ou construção:
+## "mover", "excluir" ou "abrir".
+signal escolheu_acao(acao: String)
 ## O modo foto ligou ou desligou (pelo botão, pela tecla ou sozinho).
 signal mudou_modo_foto(ligado: bool)
 ## Modo de edição (objeto na mão ou compra de casa): girar, guardar e sair.
@@ -214,6 +217,10 @@ var _botao_das_opcoes: BotaoDeIcone
 var _gatilho_da_camera: BotaoDeIcone
 var _leque_da_camera: Control
 var _menu_da_camera_aberto := false
+## Menu de ações (Mover, Excluir, Abrir) junto do ponto tocado (Vitor, 2026-12-10).
+var _menu_de_acoes: PanelContainer
+var _titulo_do_menu_de_acoes: Label
+var _opcoes_do_menu_de_acoes: HBoxContainer
 ## Gatilho do speed dial com metade do tamanho: na Web (Vitor, 2026-12-10).
 ## Os testes podem ligar antes do HUD entrar na árvore.
 var gatilho_pequeno := OS.has_feature("web") or OS.get_cmdline_user_args().has("--gatilho-web")
@@ -244,6 +251,7 @@ func _init() -> void:
 
 	_montar_recursos()
 	_montar_camera()
+	_montar_menu_de_acoes()
 	_montar_ferramentas()
 	_montar_atalhos()
 
@@ -724,6 +732,9 @@ func fechar_janela_de_cima() -> bool:
 		if janela == _confirmacao:
 			responder_confirmacao(false)
 			return true
+		if janela == _menu_de_acoes:
+			fechar_menu_de_acoes()
+			return true
 		if janela == saida:
 			return true
 		if janela == aviso_de_convidado:
@@ -981,6 +992,87 @@ func _montar_camera() -> void:
 		botao.scale = Vector2.ONE * 0.3
 		botao.modulate.a = 0.0
 		botao.visible = false
+
+
+## Menu de ações: uma bandeja creme com o nome do que foi tocado e um card
+## para cada ação. Aparece em cima do ponto tocado; tocar fora, Esc ou mexer
+## a câmera fecha.
+const ACOES_DO_MENU := {
+	"abrir": ["cam_opcoes", "acoes.abrir"],
+	"mover": ["mover", "acoes.mover"],
+	"excluir": ["excluir", "acoes.excluir"],
+}
+const LADO_DO_CARD_DO_MENU_DE_ACOES := 72.0
+
+
+func _montar_menu_de_acoes() -> void:
+	_menu_de_acoes = Pecas.painel(MaterialDeUI.bandeja().com_margem(8.0, 8.0))
+	_menu_de_acoes.name = "MenuDeAcoes"
+	_menu_de_acoes.visible = false
+	_raiz.add_child(_menu_de_acoes)
+	var coluna := VBoxContainer.new()
+	coluna.add_theme_constant_override("separation", 6)
+	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu_de_acoes.add_child(coluna)
+	_titulo_do_menu_de_acoes = Pecas.rotulo("", 15)
+	_titulo_do_menu_de_acoes.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	coluna.add_child(_titulo_do_menu_de_acoes)
+	_opcoes_do_menu_de_acoes = HBoxContainer.new()
+	_opcoes_do_menu_de_acoes.alignment = BoxContainer.ALIGNMENT_CENTER
+	_opcoes_do_menu_de_acoes.add_theme_constant_override("separation", 6)
+	_opcoes_do_menu_de_acoes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coluna.add_child(_opcoes_do_menu_de_acoes)
+
+
+## Abre o menu em cima de `ponto` (tela) com as `acoes` na ordem dada.
+func abrir_menu_de_acoes(ponto: Vector2, titulo: String, acoes: Array) -> void:
+	for filho in _opcoes_do_menu_de_acoes.get_children():
+		_opcoes_do_menu_de_acoes.remove_child(filho)
+		filho.queue_free()
+	for acao: String in acoes:
+		var dados: Array = ACOES_DO_MENU[acao]
+		var botao := BotaoDeIcone.new(String(dados[0]), Textos.t(String(dados[1])), LADO_DO_CARD_DO_MENU_DE_ACOES, 36.0)
+		botao.name = "Acao_" + acao
+		botao.pressed.connect(func() -> void:
+			fechar_menu_de_acoes()
+			escolheu_acao.emit(acao))
+		_opcoes_do_menu_de_acoes.add_child(botao)
+	_titulo_do_menu_de_acoes.text = titulo
+	_titulo_do_menu_de_acoes.visible = titulo != ""
+	_menu_de_acoes.reset_size()
+	var tamanho := _menu_de_acoes.get_combined_minimum_size()
+	_menu_de_acoes.size = tamanho
+	var tela := _raiz.size
+	var lugar := ponto - Vector2(tamanho.x * 0.5, tamanho.y + 24.0)
+	if lugar.y < 70.0:
+		# Sem espaço em cima: abre embaixo do ponto.
+		lugar.y = ponto.y + 24.0
+	lugar.x = clampf(lugar.x, 12.0, tela.x - tamanho.x - 12.0)
+	lugar.y = clampf(lugar.y, 12.0, tela.y - tamanho.y - 12.0)
+	_menu_de_acoes.position = lugar
+	_menu_de_acoes.pivot_offset = Vector2(tamanho.x * 0.5, tamanho.y)
+	_menu_de_acoes.visible = true
+	_menu_de_acoes.scale = Vector2.ONE * 0.85
+	_menu_de_acoes.modulate.a = 0.0
+	var tween := create_tween().set_parallel(true)
+	tween.tween_property(_menu_de_acoes, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(_menu_de_acoes, "modulate:a", 1.0, 0.1)
+
+
+func fechar_menu_de_acoes() -> void:
+	_menu_de_acoes.visible = false
+
+
+func menu_de_acoes_aberto() -> bool:
+	return _menu_de_acoes != null and _menu_de_acoes.visible
+
+
+func acoes_do_menu() -> Array[String]:
+	var lista: Array[String] = []
+	for filho in _opcoes_do_menu_de_acoes.get_children():
+		if not filho.is_queued_for_deletion():
+			lista.append(String(filho.name).trim_prefix("Acao_"))
+	return lista
 
 
 ## Centro do gatilho, nas coordenadas do leque.

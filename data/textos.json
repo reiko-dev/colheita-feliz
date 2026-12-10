@@ -15,6 +15,11 @@
 		"horas": "%d h",
 		"dias": "%d dias"
 	},
+	"acoes": {
+		"abrir": "Abrir",
+		"mover": "Mover",
+		"excluir": "Excluir"
+	},
 	"ferramentas": {
 		"andar": "Andar",
 		"terra": "Terra",

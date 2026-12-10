@@ -166,6 +166,22 @@ func _rodar() -> void:
 	# 4 e 5. Crescimento pelo relógio: nada maduro antes, tudo maduro depois.
 	_conferir(fazenda.casas_maduras(_cena.get("_relogio")).is_empty(), "recém-plantado não está maduro")
 	_conferir(not _cena.call("_pedir", "colher", casas[0]), "recusa colher planta que ainda cresce")
+	# Menu de ações (Vitor, 2026-12-10): tocar na plantação que cresce abre
+	# Mover e Excluir; Mover pega o canteiro com a ferramenta Mover.
+	var na_que_cresce := camera.unproject_position(_cena.call("_centro_da_casa", casas[0]))
+	_cena.call("_escolher_ferramenta", 0)
+	_cena.call("_atualizar_foco", na_que_cresce)
+	_cena.call("_ao_tocar", na_que_cresce)
+	_conferir(hud.menu_de_acoes_aberto() and hud.acoes_do_menu() == ["mover", "excluir"], "tocar na plantação que cresce abre o menu com Mover e Excluir")
+	await _foto("04a-menu-de-acoes-da-plantacao")
+	(hud.find_child("Acao_mover", true, false) as BaseButton).pressed.emit()
+	_conferir(_cena.get("_ferramenta") == 4 and _cena.get("_origem_do_movimento") == casas[0] and not hud.menu_de_acoes_aberto(), "Mover no menu pega a plantação para mudar de lugar")
+	_cena.call("_escolher_ferramenta", 0)
+	_cena.call("_ao_tocar", na_que_cresce)
+	(hud.find_child("Acao_excluir", true, false) as BaseButton).pressed.emit()
+	_conferir(hud.confirmacao_aberta(), "Excluir no menu pede a confirmação")
+	hud.responder_confirmacao(false)
+	_conferir(fazenda.estado_da_casa(casas[0]) == Farm.Estado.PLANTADO, "dizer não mantém a plantação")
 	_cena.set("_adianto", 7.0)
 	await _esperar(0.8)
 	await _foto("04-crescendo")
@@ -308,7 +324,9 @@ func _rodar() -> void:
 	_cena.call("_escolher_ferramenta", 0)
 	_cena.call("_atualizar_foco", no_celeiro)
 	_cena.call("_ao_tocar", no_celeiro)
-	_conferir(hud.deposito.aberta(), "tocar no celeiro abre o depósito")
+	_conferir(hud.menu_de_acoes_aberto() and hud.acoes_do_menu() == ["abrir", "mover"], "tocar no celeiro abre o menu com Abrir e Mover")
+	(hud.find_child("Acao_abrir", true, false) as BaseButton).pressed.emit()
+	_conferir(hud.deposito.aberta(), "Abrir no menu do celeiro abre o depósito")
 	estado = fazenda.para_dicionario()
 	var melhoria := fazenda.proxima_melhoria_do_deposito()
 	estado["moedas"] = int(melhoria["moedas"]) + 7
