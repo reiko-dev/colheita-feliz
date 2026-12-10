@@ -147,16 +147,16 @@ Blocos, comprados na ordem de `data/jogo.json` (o preço real depende de quantas
 
 | id | Item | Tipo | Unidades (0,5 m) | Preço (inicial, se tem obra) | Total com materiais | Nível | Limite | Efeito |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| banca | Banca de venda | Construção | 8 x 4 | 1.000 | 2.870 | 4 | 1 | bonus_de_venda_pct 10 |
-| poco | Poço | Construção | 4 x 4 | 2.000 | 5.750 | 5 | 1 | adianto_do_plantio_pct 10 |
-| galinheiro | Galinheiro | Construção | 8 x 8 | 5.000 | 14.630 | 6 | 2 | 40 moedas e 4 XP a cada 10 min, até 8 (240 moedas/h) |
-| canteiro | Canteiro de flores | Decoração | 4 x 4 | 150 | 150 | 1 | 30 |  |
-| pedra | Pedras | Decoração | 4 x 4 | 120 | 120 | 1 | 20 |  |
-| arbusto | Arbusto | Decoração | 4 x 4 | 250 | 250 | 2 | 30 |  |
-| banco | Banco de jardim | Decoração | 4 x 4 | 600 | 600 | 2 | 10 |  |
-| toco | Toco com cogumelo | Decoração | 4 x 4 | 200 | 200 | 2 | 20 |  |
-| lamparina | Lamparina | Decoração | 4 x 4 | 900 | 900 | 3 | 20 |  |
-| espantalho | Espantalho | Decoração | 4 x 4 | 2.000 | 2.000 | 3 | 5 |  |
+| banca | Banca de venda | Construção | 2 x 4 | 1.000 | 2.870 | 4 | 1 | bonus_de_venda_pct 10 |
+| poco | Poço | Construção | 3 x 3 | 2.000 | 5.750 | 5 | 1 | adianto_do_plantio_pct 10 |
+| galinheiro | Galinheiro | Construção | 4 x 5 | 5.000 | 14.630 | 6 | 2 | 40 moedas e 4 XP a cada 10 min, até 8 (240 moedas/h) |
+| canteiro | Canteiro de flores | Decoração | 2 x 2 | 150 | 150 | 1 | 30 |  |
+| pedra | Pedras | Decoração | 2 x 2 | 120 | 120 | 1 | 20 |  |
+| arbusto | Arbusto | Decoração | 2 x 2 | 250 | 250 | 2 | 30 |  |
+| banco | Banco de jardim | Decoração | 3 x 2 | 600 | 600 | 2 | 10 |  |
+| toco | Toco com cogumelo | Decoração | 2 x 2 | 200 | 200 | 2 | 20 |  |
+| lamparina | Lamparina | Decoração | 2 x 3 | 900 | 900 | 3 | 20 |  |
+| espantalho | Espantalho | Decoração | 2 x 3 | 2.000 | 2.000 | 3 | 5 |  |
 | arvore | Árvore | Decoração | 4 x 4 | 3.000 | 3.000 | 4 | 15 |  |
 | pinheiro | Pinheiro | Decoração | 4 x 4 | 3.500 | 3.500 | 5 | 15 |  |
 
