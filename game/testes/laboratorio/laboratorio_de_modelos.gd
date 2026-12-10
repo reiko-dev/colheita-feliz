@@ -48,6 +48,8 @@ const COR_ARESTA := Color(0.08, 0.1, 0.12)
 const COR_ARESTA_ESCURO := Color(0.8, 0.85, 0.9)
 const COR_BORDA := Color(1.0, 0.1, 0.1)
 const COR_ESTRANHA := Color(1.0, 0.85, 0.0)
+const COR_BEIRADA := Color(0.2, 0.9, 0.7)
+const COR_ENCOSTO := Color(0.78, 0.62, 1.0)
 const COR_NORMAL := Color(0.2, 0.55, 1.0)
 const COR_CAIXA := Color(1.0, 0.55, 0.1)
 const LARGURA_DO_PAINEL := 310.0
@@ -474,7 +476,8 @@ func _criar_arames() -> void:
 		for s in no.mesh.get_surface_count():
 			var dados := AnaliseDeMalha.superficie(no.mesh, s, true)
 			var posicoes: PackedVector3Array = dados["posicoes"]
-			for grupo in [["linhas_normais", comum], ["linhas_estranhas", COR_ESTRANHA], ["linhas_borda", COR_BORDA]]:
+			for grupo in [["linhas_normais", comum], ["linhas_beirada", COR_BEIRADA], ["linhas_encosto", COR_ENCOSTO],
+					["linhas_estranhas", COR_ESTRANHA], ["linhas_borda", COR_BORDA]]:
 				var indices: PackedInt32Array = dados[grupo[0]]
 				for k in range(0, indices.size(), 2):
 					_linha(pontos, cores, posicoes[indices[k]], posicoes[indices[k + 1]], grupo[1])
@@ -630,7 +633,7 @@ func _montar_interface() -> void:
 	_botao_animacao = _criar_opcao(coluna, "Animação:", ["(pose de repouso)"], 0, func(i: int) -> void: _tocar_animacao(i))
 
 	coluna.add_child(HSeparator.new())
-	_criar_check(coluna, "arame", "Arame (X) · buraco vermelho, 3+ faces amarelo", _ver_arame)
+	_criar_check(coluna, "arame", "Arame (X) · buraco vermelho, embolada amarela, beirada verde, encosto lilás", _ver_arame)
 	_criar_check(coluna, "atraves", "Arame por cima de tudo (V)", _arame_atraves)
 	_criar_check(coluna, "costas", "Faces de trás em rosa (B)", _ver_costas)
 	_criar_check(coluna, "normais", "Normais (N)", _ver_normais)
@@ -929,6 +932,8 @@ func _atualizar_info() -> void:
 		t += "[color=#8fe39a]Nenhum achado.[/color]\n"
 	for aviso in avisos:
 		t += "[color=#ff8a7a]• %s[/color]\n" % aviso
+	for observacao in AnaliseDeMalha.observacoes(d):
+		t += "[color=#9aa5ad]• %s[/color]\n" % observacao
 	if _modo == 4 and not d["tem_cor"]:
 		t += "[color=#ffcf66]Este modelo não tem COLOR_0: a máscara de vento sai branca.[/color]\n"
 	if int(d["ossos"]) > 0 and (_ver_arame or _ver_normais):
@@ -956,7 +961,7 @@ func _onde_fica_a_origem() -> String:
 
 ## Analisa todos os GLBs, marca a lista e grava um CSV em user://laboratorio.
 func analisar_todos() -> String:
-	var linhas := PackedStringArray(["modelo;triangulos;meta;vertices;posicoes_unicas;arestas_de_borda;arestas_nao_manifold;degenerados;pedacos;farelos;uv;color_0;textura;altura_arquivo;avisos"])
+	var linhas := PackedStringArray(["modelo;triangulos;meta;vertices;posicoes_unicas;arestas_de_buraco;arestas_de_beirada;arestas_emboladas;arestas_de_encosto;degenerados;pedacos;farelos;uv;color_0;textura;avisos"])
 	var reserva := Node3D.new()
 	add_child(reserva)
 	for i in _caminhos.size():
@@ -975,8 +980,9 @@ func analisar_todos() -> String:
 		var meta := _meta_de_triangulos(caminho)
 		linhas.append(";".join(PackedStringArray([
 			caminho.trim_prefix(PASTA), str(d["triangulos"]), str(meta), str(d["vertices"]), str(d["vertices_unicos"]),
-			str(d["arestas_de_borda"]), str(d["arestas_nao_manifold"]), str(d["degenerados"]), str(d["pedacos"]),
-			str(d["farelos"]), _sim(d["tem_uv"]), _sim(d["tem_cor"]), " ".join(d["texturas"]), "",
+			str(d["arestas_de_buraco"]), str(d["arestas_de_beirada"]), str(d["arestas_emboladas"]),
+			str(d["arestas_de_encosto"]), str(d["degenerados"]), str(d["pedacos"]),
+			str(d["farelos"]), _sim(d["tem_uv"]), _sim(d["tem_cor"]), " ".join(d["texturas"]),
 			" | ".join(AnaliseDeMalha.avisos(d, meta)),
 		])))
 	reserva.queue_free()

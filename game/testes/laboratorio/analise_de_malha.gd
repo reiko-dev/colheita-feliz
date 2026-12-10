@@ -5,16 +5,25 @@ extends RefCounted
 ##
 ## As contas são feitas com os vértices "soldados" pela posição: o GLB duplica
 ## vértices nas costuras de UV e de normal, e sem soldar toda costura pareceria
-## um buraco. Uma aresta usada por um triângulo só é borda (buraco ou beirada
-## aberta); usada por três ou mais é não manifold (faces grudadas).
+## um buraco. Uma aresta usada por um triângulo só é borda; usada por três ou
+## mais é não manifold. Cada uma dessas tem um caso que é defeito e um que não:
+##   borda    - buraco (a peça é fechada e falta um pedaço) ou beirada (a peça é
+##              aberta de propósito: folha, palha, pano);
+##   3+ faces - embolada (faces grudadas de qualquer jeito) ou encosto (duas
+##              superfícies bem formadas que se tocam numa aresta: inofensivo).
+## Só buraco e embolada viram aviso.
 
 ## Metas de triângulos por modelo, as mesmas da redução do PR 41.
 const META_CULTURA := 3000
 const META_OBJETO := 5000
 ## Duas posições a menos de 0,01 mm (na unidade do arquivo) são o mesmo ponto.
 const PRECISAO_DA_SOLDA := 100000.0
-## Pedaço solto com menos triângulos que isto é "farelo" (lixo do gerador).
+## Pedaço solto com menos triângulos que isto é pequeno: "farelo" (lixo do
+## gerador) se for aberto, detalhe solto se for fechado.
 const FARELO := 20
+## Pedaço com mais arestas de borda que 6% dos triângulos é aberto de propósito.
+## É a mesma régua de tools/modelos/consertar_malha.py.
+const ABERTO := 0.06
 
 
 ## Analisa uma superfície. `com_arestas` devolve também as listas de arestas
@@ -47,6 +56,9 @@ static func superficie(malha: Mesh, indice: int, com_arestas: bool = false) -> D
 
 	# Arestas, degenerados e pedaços soltos (união e busca nos soldados).
 	var uso_da_aresta := {}
+	# Sentido em que cada face percorre a aresta: +1 do menor para o maior
+	# índice, -1 ao contrário. Em superfície bem formada, soma zero.
+	var saldo_da_aresta := {}
 	var exemplo_da_aresta := {}
 	var degenerados := 0
 	# Array comum (passa por referência para _achar e _unir).
@@ -72,52 +84,80 @@ static func superficie(malha: Mesh, indice: int, com_arestas: bool = false) -> D
 				continue
 			var chave: int = mini(x, y) * unicos + maxi(x, y)
 			uso_da_aresta[chave] = int(uso_da_aresta.get(chave, 0)) + 1
+			saldo_da_aresta[chave] = int(saldo_da_aresta.get(chave, 0)) + (1 if x < y else -1)
 			if com_arestas and not exemplo_da_aresta.has(chave):
 				exemplo_da_aresta[chave] = Vector2i(par[2], par[3])
 		_unir(pai, sa, sb)
 		_unir(pai, sb, sc)
 
-	var borda := 0
-	var nao_manifold := 0
-	var linhas_normais := PackedInt32Array()
-	var linhas_borda := PackedInt32Array()
-	var linhas_estranhas := PackedInt32Array()
-	for chave in uso_da_aresta:
-		var usos: int = uso_da_aresta[chave]
-		if usos == 1:
-			borda += 1
-		elif usos > 2:
-			nao_manifold += 1
-		if com_arestas:
-			var par: Vector2i = exemplo_da_aresta[chave]
-			var destino := linhas_normais
-			if usos == 1:
-				destino = linhas_borda
-			elif usos > 2:
-				destino = linhas_estranhas
-			destino.append(par.x)
-			destino.append(par.y)
-
-	# Tamanho de cada pedaço solto, em triângulos.
+	# Tamanho de cada pedaço solto, em triângulos, e quanta borda ele tem.
 	var por_pedaco := {}
 	for t in triangulos:
 		var raiz := _achar(pai, soldado[indices[t * 3]])
 		por_pedaco[raiz] = int(por_pedaco.get(raiz, 0)) + 1
+	var borda_do_pedaco := {}
+	for chave in uso_da_aresta:
+		if int(uso_da_aresta[chave]) == 1:
+			var raiz := _achar(pai, int(chave) / unicos)
+			borda_do_pedaco[raiz] = int(borda_do_pedaco.get(raiz, 0)) + 1
+	# Pedaço pequeno e aberto é farelo (resto do gerador). Pequeno e fechado
+	# costuma ser detalhe de verdade: bico, prego, pedrinha.
 	var farelos := 0
-	for tamanho in por_pedaco.values():
-		if int(tamanho) < FARELO:
-			farelos += 1
+	var detalhes := 0
+	for raiz in por_pedaco:
+		if int(por_pedaco[raiz]) < FARELO:
+			if int(borda_do_pedaco.get(raiz, 0)) > 0:
+				farelos += 1
+			else:
+				detalhes += 1
+
+	var buraco := 0
+	var beirada := 0
+	var embolada := 0
+	var encosto := 0
+	var linhas_normais := PackedInt32Array()
+	var linhas_borda := PackedInt32Array()
+	var linhas_beirada := PackedInt32Array()
+	var linhas_estranhas := PackedInt32Array()
+	var linhas_encosto := PackedInt32Array()
+	for chave in uso_da_aresta:
+		var usos: int = uso_da_aresta[chave]
+		var destino := linhas_normais
+		if usos == 1:
+			var raiz := _achar(pai, int(chave) / unicos)
+			if float(borda_do_pedaco[raiz]) > ABERTO * float(por_pedaco[raiz]):
+				beirada += 1
+				destino = linhas_beirada
+			else:
+				buraco += 1
+				destino = linhas_borda
+		elif usos > 2:
+			if usos % 2 == 0 and int(saldo_da_aresta[chave]) == 0:
+				encosto += 1
+				destino = linhas_encosto
+			else:
+				embolada += 1
+				destino = linhas_estranhas
+		if com_arestas:
+			var par: Vector2i = exemplo_da_aresta[chave]
+			destino.append(par.x)
+			destino.append(par.y)
 
 	var resultado := {
 		"vertices": vertices.size(),
 		"vertices_unicos": unicos,
 		"triangulos": triangulos,
 		"arestas": uso_da_aresta.size(),
-		"arestas_de_borda": borda,
-		"arestas_nao_manifold": nao_manifold,
+		"arestas_de_borda": buraco + beirada,
+		"arestas_de_buraco": buraco,
+		"arestas_de_beirada": beirada,
+		"arestas_nao_manifold": embolada + encosto,
+		"arestas_emboladas": embolada,
+		"arestas_de_encosto": encosto,
 		"degenerados": degenerados,
 		"pedacos": por_pedaco.size(),
 		"farelos": farelos,
+		"detalhes_soltos": detalhes,
 		"tem_normais": normais != null and (normais as PackedVector3Array).size() > 0,
 		"tem_cor": cores != null and (cores as PackedColorArray).size() > 0,
 		"tem_uv": uvs != null and (uvs as PackedVector2Array).size() > 0,
@@ -129,7 +169,9 @@ static func superficie(malha: Mesh, indice: int, com_arestas: bool = false) -> D
 		resultado["normais"] = normais if normais != null else PackedVector3Array()
 		resultado["linhas_normais"] = linhas_normais
 		resultado["linhas_borda"] = linhas_borda
+		resultado["linhas_beirada"] = linhas_beirada
 		resultado["linhas_estranhas"] = linhas_estranhas
+		resultado["linhas_encosto"] = linhas_encosto
 	return resultado
 
 
@@ -138,7 +180,8 @@ static func modelo(raiz: Node) -> Dictionary:
 	var total := {
 		"malhas": 0, "superficies": 0, "vertices": 0, "vertices_unicos": 0,
 		"triangulos": 0, "arestas_de_borda": 0, "arestas_nao_manifold": 0,
-		"degenerados": 0, "pedacos": 0, "farelos": 0,
+		"arestas_de_buraco": 0, "arestas_de_beirada": 0, "arestas_emboladas": 0, "arestas_de_encosto": 0,
+		"degenerados": 0, "pedacos": 0, "farelos": 0, "detalhes_soltos": 0,
 		"tem_cor": false, "tem_uv": false, "tem_uv2": false, "tem_normais": false,
 		"materiais": [], "texturas": [], "ossos": 0, "animacoes": [],
 	}
@@ -149,7 +192,9 @@ static func modelo(raiz: Node) -> Dictionary:
 			var dados := superficie(malha, s)
 			total["superficies"] += 1
 			for campo in ["vertices", "vertices_unicos", "triangulos", "arestas_de_borda",
-					"arestas_nao_manifold", "degenerados", "pedacos", "farelos"]:
+					"arestas_nao_manifold", "arestas_de_buraco", "arestas_de_beirada",
+					"arestas_emboladas", "arestas_de_encosto", "degenerados", "pedacos", "farelos",
+					"detalhes_soltos"]:
 				total[campo] += int(dados[campo])
 			for campo in ["tem_cor", "tem_uv", "tem_uv2", "tem_normais"]:
 				total[campo] = total[campo] or dados[campo]
@@ -177,19 +222,31 @@ static func modelo(raiz: Node) -> Dictionary:
 	return total
 
 
+## O que aparece na malha e não é defeito: beirada de peça aberta e encosto.
+static func observacoes(dados: Dictionary) -> PackedStringArray:
+	var lista := PackedStringArray()
+	if int(dados["arestas_de_beirada"]) > 0:
+		lista.append("%d arestas de beirada (peça aberta de propósito: folha, palha, pano)" % dados["arestas_de_beirada"])
+	if int(dados["arestas_de_encosto"]) > 0:
+		lista.append("%d arestas de encosto (duas superfícies que se tocam)" % dados["arestas_de_encosto"])
+	if int(dados.get("detalhes_soltos", 0)) > 0:
+		lista.append("%d pedaços soltos pequenos e fechados (detalhe como bico ou prego)" % dados["detalhes_soltos"])
+	return lista
+
+
 ## Avisos legíveis para o painel. `meta` 0 = sem meta de triângulos.
 static func avisos(dados: Dictionary, meta: int) -> PackedStringArray:
 	var lista := PackedStringArray()
 	if meta > 0 and int(dados["triangulos"]) > meta:
 		lista.append("%d triângulos, acima da meta de %d" % [dados["triangulos"], meta])
-	if int(dados["arestas_de_borda"]) > 0:
-		lista.append("%d arestas de borda (buraco, ou beirada aberta de folha/pano)" % dados["arestas_de_borda"])
-	if int(dados["arestas_nao_manifold"]) > 0:
-		lista.append("%d arestas com 3+ faces (não manifold)" % dados["arestas_nao_manifold"])
+	if int(dados["arestas_de_buraco"]) > 0:
+		lista.append("%d arestas de buraco (borda em peça fechada)" % dados["arestas_de_buraco"])
+	if int(dados["arestas_emboladas"]) > 0:
+		lista.append("%d arestas emboladas (3+ faces grudadas)" % dados["arestas_emboladas"])
 	if int(dados["degenerados"]) > 0:
 		lista.append("%d triângulos degenerados (área zero)" % dados["degenerados"])
 	if int(dados["farelos"]) > 0:
-		lista.append("%d pedaços soltos com menos de %d triângulos" % [dados["farelos"], FARELO])
+		lista.append("%d pedaços soltos pequenos e abertos (farelo, menos de %d triângulos)" % [dados["farelos"], FARELO])
 	if not dados["tem_uv"]:
 		lista.append("sem UV (a textura não tem onde cair)")
 	if not dados["tem_normais"]:

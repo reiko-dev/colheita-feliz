@@ -53,15 +53,77 @@ func _testar_analise() -> void:
 	_conferir(int(fechado["vertices_unicos"]) == 8, "cubo soldado tem 8 posições (%s)" % fechado["vertices_unicos"])
 	_conferir(int(fechado["pedacos"]) == 1, "cubo é um pedaço só")
 
-	# Tira os 2 últimos triângulos (uma face): buraco de 4 arestas.
+	# Tira os 2 últimos triângulos (uma face): vira caixa aberta. A borda é
+	# beirada de peça aberta, não buraco, e não gera aviso.
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	arrays[Mesh.ARRAY_INDEX] = indices.slice(0, indices.size() - 6)
+	var da_caixa := arrays.duplicate(true)
+	da_caixa[Mesh.ARRAY_INDEX] = indices.slice(0, indices.size() - 6)
 	var aberto := ArrayMesh.new()
-	aberto.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var furado := AnaliseDeMalha.superficie(aberto, 0, true)
-	_conferir(int(furado["arestas_de_borda"]) == 4, "cubo sem uma face tem 4 arestas de borda (%s)" % furado["arestas_de_borda"])
-	_conferir((furado["linhas_borda"] as PackedInt32Array).size() == 8, "arame tem as 4 arestas de borda")
-	_conferir(not AnaliseDeMalha.avisos(furado.merged({"tem_uv": true, "tem_normais": true, "farelos": 0}), 0).is_empty(), "buraco gera aviso")
+	aberto.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, da_caixa)
+	var caixa_aberta := AnaliseDeMalha.superficie(aberto, 0, true)
+	var completo := {"tem_uv": true, "tem_normais": true, "farelos": 0}
+	_conferir(int(caixa_aberta["arestas_de_borda"]) == 4, "cubo sem uma face tem 4 arestas de borda (%s)" % caixa_aberta["arestas_de_borda"])
+	_conferir(int(caixa_aberta["arestas_de_beirada"]) == 4 and int(caixa_aberta["arestas_de_buraco"]) == 0, "que são beirada de peça aberta")
+	_conferir((caixa_aberta["linhas_beirada"] as PackedInt32Array).size() == 8, "arame tem as 4 arestas de beirada")
+	_conferir(AnaliseDeMalha.avisos(caixa_aberta.merged(completo, true), 0).is_empty(), "beirada não gera aviso")
+	_conferir(not AnaliseDeMalha.observacoes(caixa_aberta).is_empty(), "beirada aparece como observação")
+
+	# Esfera sem um triângulo: buraco de 3 arestas numa peça fechada.
+	var esfera := SphereMesh.new()
+	esfera.radial_segments = 16
+	esfera.rings = 8
+	var da_esfera := esfera.surface_get_arrays(0)
+	var todos: PackedInt32Array = da_esfera[Mesh.ARRAY_INDEX]
+	var meio := (todos.size() / 6) * 3
+	da_esfera[Mesh.ARRAY_INDEX] = todos.slice(0, meio) + todos.slice(meio + 3)
+	var furada_malha := ArrayMesh.new()
+	furada_malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, da_esfera)
+	var furada := AnaliseDeMalha.superficie(furada_malha, 0, true)
+	_conferir(int(furada["arestas_de_buraco"]) == 3 and int(furada["arestas_de_beirada"]) == 0, "esfera sem um triângulo tem buraco de 3 arestas (%s)" % furada["arestas_de_buraco"])
+	_conferir((furada["linhas_borda"] as PackedInt32Array).size() == 6, "arame tem as 3 arestas do buraco")
+	_conferir(not AnaliseDeMalha.avisos(furada.merged(completo, true), 0).is_empty(), "buraco gera aviso")
+
+	# Dois cubos que se tocam numa aresta: encosto, sem aviso.
+	var posicoes: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var dois := arrays.duplicate(true)
+	var deslocadas := PackedVector3Array()
+	for ponto in posicoes:
+		deslocadas.append(ponto + Vector3(1.0, 1.0, 0.0))
+	dois[Mesh.ARRAY_VERTEX] = posicoes + deslocadas
+	for campo in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV]:
+		if dois[campo] != null:
+			dois[campo] = dois[campo] + dois[campo]
+	var do_segundo := PackedInt32Array()
+	for i in indices:
+		do_segundo.append(i + posicoes.size())
+	dois[Mesh.ARRAY_INDEX] = indices + do_segundo
+	var encostados_malha := ArrayMesh.new()
+	encostados_malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dois)
+	var encostados := AnaliseDeMalha.superficie(encostados_malha, 0)
+	_conferir(int(encostados["arestas_de_encosto"]) == 1 and int(encostados["arestas_emboladas"]) == 0, "dois cubos que se tocam numa aresta: 1 encosto (%s)" % encostados["arestas_de_encosto"])
+	_conferir(AnaliseDeMalha.avisos(encostados.merged(completo, true), 0).is_empty(), "encosto não gera aviso")
+
+	# Cubo com um triângulo a mais pendurado numa aresta: embolada, com aviso.
+	var com_aba := arrays.duplicate(true)
+	var a := indices[0]
+	var b := indices[1]
+	var pontos_da_aba: PackedVector3Array = posicoes.duplicate()
+	pontos_da_aba.append((posicoes[a] + posicoes[b]) * 0.5 * 3.0)
+	com_aba[Mesh.ARRAY_VERTEX] = pontos_da_aba
+	for campo in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV]:
+		if com_aba[campo] != null:
+			var lista = com_aba[campo]
+			if campo == Mesh.ARRAY_TANGENT:
+				lista.append_array([1.0, 0.0, 0.0, 1.0])
+			else:
+				lista.append(lista[0])
+			com_aba[campo] = lista
+	com_aba[Mesh.ARRAY_INDEX] = indices + PackedInt32Array([a, b, posicoes.size()])
+	var embolado_malha := ArrayMesh.new()
+	embolado_malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, com_aba)
+	var embolado := AnaliseDeMalha.superficie(embolado_malha, 0)
+	_conferir(int(embolado["arestas_emboladas"]) == 1, "cubo com uma aba pendurada: 1 aresta embolada (%s)" % embolado["arestas_emboladas"])
+	_conferir(not AnaliseDeMalha.avisos(embolado.merged(completo, true), 0).is_empty(), "embolada gera aviso")
 
 
 func _rodar() -> void:
