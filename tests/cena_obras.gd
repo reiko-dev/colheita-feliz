@@ -111,6 +111,8 @@ func _tudo_enviado() -> bool:
 
 ## Toque na tela em cima do centro da casa.
 func _tocar_na_casa(casa: Vector2i) -> void:
+	# Um menu de ações aberto por um toque anterior fecharia com este toque.
+	(_cena.get("_hud") as FarmHud).fechar_menu_de_acoes()
 	var camera: Camera3D = _cena.get("_camera")
 	var alvo: Vector3 = _cena.call("_centro_da_casa", casa)
 	var na_mao: Dictionary = _cena.get("_na_mao")
@@ -174,10 +176,18 @@ func _custo_da_etapa(tipo: String, etapa: int) -> int:
 func _fazer_etapa(canto: Vector2i) -> void:
 	var obra := _hud().obra
 	if not obra.aberta():
-		_tocar_na_casa(canto)
+		_abrir_a_obra(canto)
 	for item: Dictionary in _fazenda().situacao_da_obra(canto)["itens"]:
 		obra.comprar(String(item["id"]))
 	obra.entregar()
+
+
+## Toque na obra: abre o menu de ações (Vitor, 2026-12-10) e escolhe Abrir.
+func _abrir_a_obra(canto: Vector2i) -> void:
+	_tocar_na_casa(canto)
+	var hud := _hud()
+	if hud.menu_de_acoes_aberto() and hud.acoes_do_menu().has("abrir"):
+		(hud.find_child("Acao_abrir", true, false) as BaseButton).pressed.emit()
 
 
 func _iniciar(tipo: String, canto: Vector2i) -> void:
@@ -265,6 +275,9 @@ func _rodar() -> void:
 
 	# 5. Janela da obra e entrega parcial.
 	_tocar_na_casa(POCO)
+	_conferir(hud.menu_de_acoes_aberto() and hud.acoes_do_menu() == ["abrir", "mover", "excluir"], "tocar na obra abre o menu com Abrir, Mover e Excluir")
+	await _foto("05a-menu-de-acoes-da-obra")
+	(hud.find_child("Acao_abrir", true, false) as BaseButton).pressed.emit()
 	var obra := hud.obra
 	_conferir(obra.aberta() and obra.texto_da_etapa() == Textos.t("obra.etapa", [1, 3, "Escavação"]), "tocar na obra abre a janela com o nome da etapa")
 	_conferir(not obra.pode_entregar(), "sem material nenhum, não há o que entregar")
@@ -332,7 +345,7 @@ func _rodar() -> void:
 	_fazer_etapa(POCO)
 	_conferir(fazenda.etapa_da_obra(POCO) == 2 and _no(POCO).etapa_mostrada() == 2, "a etapa 2 concluída leva à etapa 3")
 	await _foto_do_canteiro("09-canteiro-etapa-3")
-	_tocar_na_casa(POCO)
+	_abrir_a_obra(POCO)
 	_conferir(obra.texto_do_botao() == Textos.t("obra.faltam_materiais"), "sem materiais, o botão diz que falta material")
 	for faltando: Dictionary in fazenda.situacao_da_obra(POCO)["itens"]:
 		obra.comprar(String(faltando["id"]))
@@ -356,7 +369,7 @@ func _rodar() -> void:
 	await _foto("11-poco-pronto")
 	_conferir(await _tudo_enviado() and _iguais(), "a obra terminada chega ao servidor")
 	_tocar_na_casa(POCO)
-	_conferir(not obra.aberta(), "tocar no poço pronto não abre mais a janela de obra")
+	_conferir(not obra.aberta() and not hud.acoes_do_menu().has("abrir"), "no poço pronto o menu não tem Abrir")
 
 	# 10. Galinheiro: o relógio do primeiro ovo começa na conclusão.
 	_iniciar("galinheiro", GALINHEIRO)
@@ -374,7 +387,7 @@ func _rodar() -> void:
 	await _esperar(1.0)
 	agora = _cena.get("_relogio")
 	_conferir(fazenda.producao_pronta(GALINHEIRO, agora) == 0, "galinheiro em obra não produz, por mais que o tempo passe")
-	_tocar_na_casa(GALINHEIRO)
+	_abrir_a_obra(GALINHEIRO)
 	_conferir(obra.aberta(), "tocar no galinheiro em obra abre a obra, não recolhe ovos")
 	_fazer_etapa(GALINHEIRO)
 	agora = _cena.get("_relogio")

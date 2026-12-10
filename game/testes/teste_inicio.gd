@@ -270,6 +270,14 @@ var _casa_em_foco := Vector2i.ZERO
 var _unidade_em_foco := Vector2i.ZERO
 var _ponto_em_foco := Vector2.ZERO
 var _tem_foco := false
+## Plantação madura ou construção com produção pronta sob o ponteiro, que o
+## toque colhe sem a ferramenta Colher (Vitor, 2026-12-10). Vazio se não há.
+## {"tipo": "canteiro" ou "objeto", "canto": Vector2i}.
+var _colheita_automatica: Dictionary = {}
+## O que o menu de ações aberto vai mover, excluir ou abrir.
+## {"tipo": "canteiro", "objeto" ou "celeiro", "canto": Vector2i}.
+var _alvo_do_menu: Dictionary = {}
+var _ponteiro_do_ultimo_toque := Vector2.ZERO
 ## Ímã ligado (Opções): ao pôr algo, o canto puxa para a beira de quem está
 ## perto. Shift desliga enquanto estiver apertado.
 var _ima := true
@@ -1489,6 +1497,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 			if not _arrastando and movimento.position.distance_to(_ponto_do_aperto) > LIMIAR_DE_ARRASTO:
 				_arrastando = true
 			if _arrastando:
+				_hud.fechar_menu_de_acoes()
 				if _suporte_da_camera.seguindo:
 					_suporte_da_camera.arrastar(movimento.relative)
 				else:
@@ -1738,6 +1747,11 @@ func _ao_tocar(ponto_da_tela: Vector2) -> void:
 	if not _visita.is_empty():
 		_ao_tocar_na_visita(ponto_da_tela)
 		return
+	_ponteiro_do_ultimo_toque = ponto_da_tela
+	# Com o menu de ações aberto, tocar fora só fecha o menu.
+	if _hud.menu_de_acoes_aberto():
+		_hud.fechar_menu_de_acoes()
+		return
 	if not _na_mao.is_empty():
 		_ao_tocar_com_objeto_na_mao()
 		return
@@ -1758,13 +1772,34 @@ func _ao_tocar(ponto_da_tela: Vector2) -> void:
 			_movendo_deposito = true
 			_atualizar_interface()
 		elif _ferramenta != Ferramenta.MOVER:
-			_abrir_deposito()
+			# Menu de ações (Vitor, 2026-12-10): abrir o depósito ou mover.
+			_abrir_menu_de_acoes(ponto_da_tela, {"tipo": "celeiro", "canto": _fazenda.retangulo_do_deposito().position},
+					Textos.t("ferramentas.deposito"), ["abrir", "mover"])
+		return
+	# Plantação madura ou produção pronta: o toque colhe com qualquer
+	# ferramenta menos Mover e Excluir (Vitor, 2026-12-10).
+	var automatica := _alvo_da_colheita_automatica(ponto_da_tela)
+	if not automatica.is_empty():
+		if String(automatica["tipo"]) == "canteiro":
+			_pedir(ACAO_COLHER, automatica["canto"])
+		else:
+			_coletar_producao(automatica["canto"])
+		_colheita_automatica = _alvo_da_colheita_automatica(ponto_da_tela)
+		_aplicar_cursor()
 		return
 	# Construção ou decoração: Mover pega, Excluir guarda, e sem isso recolhe.
 	var canto_do_objeto := _objeto_sob(ponto_da_tela)
 	if canto_do_objeto != SEM_CASA and _origem_do_movimento == SEM_CASA and not _movendo_deposito:
 		_ao_tocar_no_objeto(canto_do_objeto)
 		return
+	# Plantação que ainda cresce: o toque abre o menu com Mover e Excluir
+	# (Vitor, 2026-12-10), com qualquer ferramenta menos Mover e Excluir.
+	if _ferramenta != Ferramenta.MOVER and _ferramenta != Ferramenta.EXCLUIR and _tem_foco:
+		var canteiro := _fazenda.canteiro_em(_unidade_em_foco)
+		if canteiro != Farm.SEM_CASA and _fazenda.estado_da_casa(canteiro) == Farm.Estado.PLANTADO:
+			_abrir_menu_de_acoes(ponto_da_tela, {"tipo": "canteiro", "canto": canteiro},
+					_nome_da_cultura(_fazenda.cultura_da_casa(canteiro)), ["mover", "excluir"])
+			return
 	match _ferramenta:
 		Ferramenta.TERRA:
 			if _tem_foco:
@@ -1785,10 +1820,16 @@ func _ao_tocar(ponto_da_tela: Vector2) -> void:
 			_ao_tocar_sem_ferramenta(ponto_da_tela)
 
 
-## Com Andar (sem ferramenta), o toque só leva o fazendeiro até lá: na grama,
-## na terra ou na plantação. Preparar, plantar e colher pedem a ferramenta da
-## ação escolhida na barra (pedido do Vitor, 2026-12-07).
+## Sem ferramenta, o toque leva o fazendeiro até lá (pedido do Vitor,
+## 2026-12-07). Preparar, colher, mover e excluir pedem a ferramenta do speed
+## dial. Como o botão Plantar saiu (Vitor, 2026-12-10), tocar na terra arada
+## vazia pega a semente (ferramenta Plantar com o seletor aberto); o próximo
+## toque planta.
 func _ao_tocar_sem_ferramenta(ponto_da_tela: Vector2) -> void:
+	if _visita.is_empty() and _tem_foco and _fazenda.estado_da_casa(_casa_em_foco) == Farm.Estado.TERRA:
+		# Plantar paga com moedas (PR 54): a terra arada sempre pega a semente.
+		_escolher_ferramenta(Ferramenta.PLANTAR)
+		return
 	if not _ocupado():
 		_andar_ate(_ponto_no_chao(ponto_da_tela))
 
@@ -2593,6 +2634,8 @@ func _cursor_da_textura(textura: Texture2D, ponta: Vector2) -> Dictionary:
 
 
 func _cursor_atual() -> Dictionary:
+	if not _colheita_automatica.is_empty():
+		return _cursores.get("colher", {})
 	return _cursores.get(NOMES_DAS_FERRAMENTAS[_ferramenta], {})
 
 
@@ -2603,7 +2646,7 @@ func _aplicar_cursor() -> void:
 	if _hud != null and _hud.em_modo_foto():
 		# No modo foto a ferramenta continua escolhida, mas o cursor dela some.
 		cursor = {}
-	if _ferramenta == Ferramenta.NENHUMA or cursor.is_empty():
+	if (_ferramenta == Ferramenta.NENHUMA and _colheita_automatica.is_empty()) or cursor.is_empty():
 		# Sem ferramenta, vale a seta do sistema.
 		Input.set_custom_mouse_cursor(null)
 		return
@@ -3038,6 +3081,35 @@ func _atualizar_foco(ponto_da_tela: Vector2) -> void:
 		_material_da_grade.set_shader_parameter("centro_foco", _ponto_em_foco)
 	_tem_foco = _fazenda.unidade_na_area(_unidade_em_foco)
 	_casa_em_foco = _alvo_da_ferramenta()
+	var antes := _colheita_automatica
+	_colheita_automatica = _alvo_da_colheita_automatica(ponto_da_tela)
+	if String(_colheita_automatica.get("tipo", "")) == "canteiro":
+		# A plantação pronta vira o alvo, mesmo com Arar na mão.
+		_casa_em_foco = _colheita_automatica["canto"]
+	if antes.is_empty() != _colheita_automatica.is_empty():
+		_aplicar_cursor()
+
+
+## Colheita automática (Vitor, 2026-12-10): com qualquer ferramenta menos
+## Mover e Excluir, a plantação madura ou a construção com produção pronta sob
+## o ponteiro mostra o cursor de colher, e o toque colhe ou recolhe.
+func _alvo_da_colheita_automatica(ponto_da_tela: Vector2) -> Dictionary:
+	if not _visita.is_empty() or not _na_mao.is_empty() or _comprando_casa or _movendo_deposito:
+		return {}
+	if _ferramenta == Ferramenta.MOVER or _ferramenta == Ferramenta.EXCLUIR:
+		return {}
+	var canto_do_objeto := _objeto_sob(ponto_da_tela)
+	if canto_do_objeto != SEM_CASA:
+		if not _fazenda.em_obra(canto_do_objeto) and _fazenda.producao_pronta(canto_do_objeto, _relogio) > 0:
+			return {"tipo": "objeto", "canto": canto_do_objeto}
+		return {}
+	if not _fazenda.unidade_na_area(_unidade_em_foco):
+		return {}
+	var canteiro := _fazenda.canteiro_em(_unidade_em_foco)
+	if canteiro != Farm.SEM_CASA and _fazenda.estado_da_casa(canteiro) == Farm.Estado.PLANTADO \
+			and _fazenda.esta_madura(canteiro, _relogio) and not _tem_ordem_na_casa(canteiro):
+		return {"tipo": "canteiro", "canto": canteiro}
+	return {}
 
 
 ## O canteiro que a ferramenta mira: o que está sob o ponteiro ou, ao pôr
@@ -3402,16 +3474,17 @@ func _atualizar_dica() -> void:
 			if vazia == SEM_CASA or _ocupado():
 				_hud.esconder_dica()
 			elif _ferramenta != Ferramenta.PLANTAR:
-				_hud.mostrar_dica(Textos.t("dicas.escolha_plantar"), _hud.ponto_do_botao("plantar"))
+				_hud.mostrar_dica(Textos.t("dicas.escolha_plantar"), _camera.unproject_position(_centro_da_casa(vazia) + Vector3.UP * 0.4))
 			else:
 				_hud.mostrar_dica(Textos.t("dicas.toque_para_plantar"), _camera.unproject_position(_centro_da_casa(vazia) + Vector3.UP * 0.4))
 		"colheu":
 			var maduras := _maduras_sem_ordem()
 			if maduras.is_empty():
 				_hud.esconder_dica()
-			elif _ferramenta != Ferramenta.COLHER:
+			elif _ferramenta == Ferramenta.MOVER or _ferramenta == Ferramenta.EXCLUIR:
 				_hud.mostrar_dica(Textos.t("dicas.escolha_colher"), _hud.ponto_do_botao("colher"))
 			else:
+				# Colheita automática: tocar na plantação pronta já colhe.
 				var altura := _altura_madura(_dados_da_cultura(_fazenda.cultura_da_casa(maduras[0]))) + 1.25
 				_hud.mostrar_dica(Textos.t("dicas.pronto_para_colher"), _camera.unproject_position(_centro_da_casa(maduras[0]) + Vector3.UP * altura))
 		"vendeu":
@@ -3636,7 +3709,9 @@ func _atualizar_fantasma() -> void:
 	var preenchimento := 0.10
 	if mostrar:
 		var tem_tile := _fazenda.estado_da_casa(_casa_em_foco) != Farm.Estado.LIVRE
-		match _ferramenta:
+		# Com a colheita automática, o destaque é o da ferramenta Colher.
+		var automatica := String(_colheita_automatica.get("tipo", "")) == "canteiro"
+		match Ferramenta.COLHER if automatica else _ferramenta:
 			Ferramenta.TERRA:
 				# Tile fantasma: verde onde cabe, vermelho onde não cabe.
 				cor = COR_VALIDO if _recusa_ao_pedir(ACAO_TERRA, _casa_em_foco) == "" else COR_INVALIDO
@@ -4301,6 +4376,7 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.amigos.pediu_receber.connect(_ao_pedir_receber)
 	_hud.amigos.pediu_visita.connect(_ao_pedir_visita)
 	_hud.pediu_conta.connect(_abrir_conta)
+	_hud.escolheu_acao.connect(_ao_escolher_acao)
 	_hud.conta.pediu_codigo.connect(_ao_pedir_codigo)
 	_hud.conta.confirmou_codigo.connect(_ao_confirmar_codigo)
 	_hud.conta.pediu_google.connect(_ao_pedir_google)
@@ -4444,16 +4520,62 @@ func _ao_tocar_no_objeto(canto: Vector2i) -> void:
 				Textos.t("confirmacao.guardar_texto"), Textos.t("confirmacao.guardar_sim"), "deposito", false
 			)
 		_:
-			# A obra abre a janela dela com qualquer ferramenta. Recolher a
-			# produção (ovos, etc.) é colheita: só com a ferramenta Colher.
-			if _fazenda.em_obra(canto):
-				_abrir_obra(canto)
-			elif _fazenda.dados_do_objeto(tipo).has("producao") and _ferramenta == Ferramenta.COLHER:
-				_coletar_producao(canto)
-			elif _fazenda.dados_do_objeto(tipo).has("producao"):
-				_hud.mostrar_aviso(Textos.t("avisos.producao_pede_colher", _nome_do_objeto(tipo)))
-			else:
-				_hud.mostrar_aviso(Textos.t("avisos.objeto_tocado", _nome_do_objeto(tipo)))
+			# A produção pronta já foi recolhida no toque (colheita
+			# automática). Aqui o toque abre o menu de ações: Abrir (a obra),
+			# Mover e Excluir (Vitor, 2026-12-10).
+			var acoes: Array = ["abrir"] if _fazenda.em_obra(canto) else []
+			acoes.append_array(["mover", "excluir"])
+			_abrir_menu_de_acoes(_ponteiro_do_ultimo_toque, {"tipo": "objeto", "canto": canto}, _nome_do_objeto(tipo), acoes)
+
+
+func _abrir_menu_de_acoes(ponto_da_tela: Vector2, alvo: Dictionary, titulo: String, acoes: Array) -> void:
+	_alvo_do_menu = alvo
+	_hud.abrir_menu_de_acoes(ponto_da_tela, titulo, acoes)
+
+
+## Uma opção do menu de ações: faz no alvo o mesmo que a ferramenta faria.
+func _ao_escolher_acao(acao: String) -> void:
+	if _alvo_do_menu.is_empty() or not _visita.is_empty():
+		return
+	var tipo := String(_alvo_do_menu["tipo"])
+	var canto: Vector2i = _alvo_do_menu["canto"]
+	_alvo_do_menu = {}
+	match tipo:
+		"canteiro":
+			if _fazenda.estado_da_casa(canto) == Farm.Estado.LIVRE:
+				return
+			if acao == "mover":
+				_escolher_ferramenta(Ferramenta.MOVER)
+				_origem_do_movimento = canto
+				_atualizar_interface()
+			elif acao == "excluir":
+				_casa_em_foco = canto
+				_tem_foco = true
+				_ao_tocar_para_excluir()
+		"objeto":
+			var objeto := _fazenda.objeto_em(canto)
+			if objeto.is_empty():
+				return
+			var nome_do_tipo := String(objeto["tipo"])
+			match acao:
+				"abrir":
+					_abrir_obra(canto)
+				"mover":
+					_por_na_mao(nome_do_tipo, int(objeto["rot"]), canto)
+				"excluir":
+					_objeto_a_guardar = canto
+					_ao_confirmar = _ao_responder_guardar
+					_hud.pedir_confirmacao(
+						Textos.t("confirmacao.guardar_titulo", _nome_do_objeto(nome_do_tipo).to_lower()),
+						Textos.t("confirmacao.guardar_texto"), Textos.t("confirmacao.guardar_sim"), "deposito", false
+					)
+		"celeiro":
+			if acao == "abrir":
+				_abrir_deposito()
+			elif acao == "mover":
+				_escolher_ferramenta(Ferramenta.MOVER)
+				_movendo_deposito = true
+				_atualizar_interface()
 
 
 # --- Obras por etapas ---
