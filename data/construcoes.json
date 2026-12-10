@@ -4,7 +4,7 @@
 			"nome": "Banca de venda",
 			"descricao": "Depois de pronta, toda venda rende 10% a mais.",
 			"tipo": "construcao",
-			"tamanho": [2, 1],
+			"tamanho": [8, 4],
 			"moedas": 1000,
 			"nivel_minimo": 4,
 			"limite": 1,
@@ -35,7 +35,7 @@
 			"nome": "Poço",
 			"descricao": "Depois de pronto, o que for plantado já nasce 10% adiantado.",
 			"tipo": "construcao",
-			"tamanho": [1, 1],
+			"tamanho": [4, 4],
 			"moedas": 2000,
 			"nivel_minimo": 5,
 			"limite": 1,
@@ -66,7 +66,7 @@
 			"nome": "Galinheiro",
 			"descricao": "Depois de pronto, rende um ovo a cada 10 minutos, até 8. Toque nele para recolher e vender.",
 			"tipo": "construcao",
-			"tamanho": [2, 2],
+			"tamanho": [8, 8],
 			"moedas": 5000,
 			"nivel_minimo": 6,
 			"limite": 2,
@@ -96,7 +96,7 @@
 		"canteiro": {
 			"nome": "Canteiro de flores",
 			"tipo": "decoracao",
-			"tamanho": [1, 1],
+			"tamanho": [4, 4],
 			"moedas": 150,
 			"nivel_minimo": 1,
 			"limite": 30,
@@ -106,7 +106,7 @@
 		"pedra": {
 			"nome": "Pedras",
 			"tipo": "decoracao",
-			"tamanho": [1, 1],
+			"tamanho": [4, 4],
 			"moedas": 120,
 			"nivel_minimo": 1,
 			"limite": 20,
@@ -116,7 +116,7 @@
 		"arbusto": {
 			"nome": "Arbusto",
 			"tipo": "decoracao",
-			"tamanho": [1, 1],
+			"tamanho": [4, 4],
 			"moedas": 250,
 			"nivel_minimo": 2,
 			"limite": 30,
@@ -126,7 +126,7 @@
 		"banco": {
 			"nome": "Banco de jardim",
 			"tipo": "decoracao",
-			"tamanho": [1, 1],
+			"tamanho": [4, 4],
 			"moedas": 600,
 			"nivel_minimo": 2,
 			"limite": 10,
@@ -136,7 +136,7 @@
 		"toco": {
 			"nome": "Toco com cogumelo",
 			"tipo": "decoracao",
-			"tamanho": [1, 1],
+			"tamanho": [4, 4],
 			"moedas": 200,
 			"nivel_minimo": 2,
 			"limite": 20,
@@ -146,7 +146,7 @@
 		"lamparina": {
 			"nome": "Lamparina",
 			"tipo": "decoracao",
-			"tamanho": [1, 1],
+			"tamanho": [4, 4],
 			"moedas": 900,
 			"nivel_minimo": 3,
 			"limite": 20,
@@ -156,7 +156,7 @@
 		"espantalho": {
 			"nome": "Espantalho",
 			"tipo": "decoracao",
-			"tamanho": [1, 1],
+			"tamanho": [4, 4],
 			"moedas": 2000,
 			"nivel_minimo": 3,
 			"limite": 5,
@@ -166,7 +166,7 @@
 		"arvore": {
 			"nome": "Árvore",
 			"tipo": "decoracao",
-			"tamanho": [1, 1],
+			"tamanho": [4, 4],
 			"moedas": 3000,
 			"nivel_minimo": 4,
 			"limite": 15,
@@ -176,7 +176,7 @@
 		"pinheiro": {
 			"nome": "Pinheiro",
 			"tipo": "decoracao",
-			"tamanho": [1, 1],
+			"tamanho": [4, 4],
 			"moedas": 3500,
 			"nivel_minimo": 5,
 			"limite": 15,

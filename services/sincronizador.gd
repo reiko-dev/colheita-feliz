@@ -19,8 +19,21 @@ extends Node
 signal estado_recebido(estado: Dictionary, houve_recusa: bool)
 ## Mudou a conexão ou o tamanho da fila.
 signal situacao_mudou
+## O servidor não aceita mais esta versão do jogo. Nada sobe até o jogador
+## recarregar; a fila fica guardada e sobe pela versão nova.
+signal cliente_desatualizado
+## A fila gravada no aparelho não pôde ser lida (formato desconhecido ou
+## arquivo estragado). Ela foi guardada à parte, em `caminho`, e não se perde.
+signal fila_guardada_a_parte(caminho: String)
 
 const CAMINHO_DA_FILA := "user://fila_de_operacoes.json"
+## Versão do arquivo da fila. 2: com cabeçalho e a grade de cada operação.
+const VERSAO_DA_FILA := 2
+## Funções do servidor que recebem a versão do jogo (`p_protocolo`): as que
+## levam ou trazem posições no chão.
+const FUNCOES_COM_PROTOCOLO: Array[String] = [
+	"entrar", "estado_da_fazenda", "aplicar_operacoes", "aplicar_operacao", "migrar_save_local", "visitar",
+]
 
 ## Quantas ações sobem por chamada (o servidor aceita até 100).
 var tamanho_do_lote := 50
@@ -55,6 +68,12 @@ var tentou := false
 var jogador: Dictionary = {}
 ## Última revisão da fazenda que o servidor informou.
 var revisao := -1
+## O servidor disse que esta versão do jogo ficou velha. Fica assim até o
+## jogador recarregar.
+var desatualizado := false
+## Número do build deste jogo (data/build.json), mandado no protocolo.
+var build := 0
+var versao_do_jogo := ""
 
 var _fila: Array = []
 var _ocupado := false
@@ -69,12 +88,15 @@ var _geracao := 0
 
 
 func _ready() -> void:
+	var versao := VersaoDoJogo.ler()
+	build = int(versao.get("build", 0))
+	versao_do_jogo = String(versao.get("versao", ""))
 	_fila = _ler_fila()
 
 
 func _process(delta: float) -> void:
 	_desde_a_conferencia += delta
-	if _ocupado or servidor == null:
+	if _ocupado or servidor == null or desatualizado:
 		return
 	if servidor.encerrada() != "":
 		# O jogador saiu da conta: nada sobe até ele entrar de novo.
@@ -96,7 +118,7 @@ func _process(delta: float) -> void:
 
 ## Registra uma ação que o jogo já aplicou na Farm do aparelho.
 func registrar(tipo: String, dados: Dictionary, id: String) -> void:
-	_fila.append({"id": id, "tipo": tipo, "dados": dados})
+	_fila.append({"id": id, "tipo": tipo, "dados": dados, "grade": Grade.PROTOCOLO})
 	_gravar_fila()
 	if _falhas_seguidas == 0:
 		_espera = maxf(_espera, espera_para_juntar)
@@ -155,9 +177,28 @@ func recomecar() -> void:
 ## Chamada direta ao servidor, para o que só existe com rede: amigos, visita,
 ## ajuda e presentes. Corrotina. Devolve o mesmo que `Servidor.chamar`.
 func pedir(funcao: String, parametros: Dictionary = {}) -> Dictionary:
-	if servidor == null or not entrou:
+	if servidor == null or not entrou or desatualizado:
 		return {"ok": false, "erro": "sem_conexao"}
-	return await servidor.chamar(funcao, parametros)
+	return await _chamar(funcao, parametros)
+
+
+## O que vai em `p_protocolo`: a grade das posições e a versão do jogo.
+func protocolo() -> Dictionary:
+	return {"grade": Grade.PROTOCOLO, "build": build, "versao": versao_do_jogo}
+
+
+## Chama o servidor com o protocolo nas funções que precisam dele. Se o
+## servidor responder que esta versão ficou velha, para tudo e avisa.
+func _chamar(funcao: String, parametros: Dictionary) -> Dictionary:
+	var com_protocolo := parametros.duplicate()
+	if funcao in FUNCOES_COM_PROTOCOLO:
+		com_protocolo["p_protocolo"] = protocolo()
+	var resposta: Dictionary = await servidor.chamar(funcao, com_protocolo)
+	if String(resposta.get("erro", "")) == "cliente_desatualizado" and not desatualizado:
+		desatualizado = true
+		cliente_desatualizado.emit()
+		situacao_mudou.emit()
+	return resposta
 
 
 ## Chamada a uma função de borda (pagamentos). Corrotina.
@@ -172,7 +213,7 @@ func pedir_funcao(nome: String, corpo: Dictionary = {}) -> Dictionary:
 func _entrar() -> void:
 	_ocupado = true
 	var geracao := _geracao
-	var resposta: Dictionary = await servidor.chamar("entrar", {})
+	var resposta: Dictionary = await _chamar("entrar", {})
 	if geracao != _geracao:
 		return
 	if not _chegou(resposta) or typeof(resposta.get("dados")) != TYPE_DICTIONARY:
@@ -186,7 +227,7 @@ func _entrar() -> void:
 	if not save.is_empty() and revisao == 0 and not bool(jogador.get("save_local_migrado", false)):
 		# O que está na fila até aqui já está dentro do save.
 		var ja_no_save := _fila.size()
-		var migracao: Dictionary = await servidor.chamar("migrar_save_local", {"p_save": save})
+		var migracao: Dictionary = await _chamar("migrar_save_local", {"p_save": save})
 		if geracao != _geracao:
 			return
 		if not _chegou(migracao) or typeof(migracao.get("dados")) != TYPE_DICTIONARY:
@@ -210,7 +251,7 @@ func _enviar() -> void:
 	_ocupado = true
 	var geracao := _geracao
 	var lote := _fila.slice(0, tamanho_do_lote)
-	var resposta: Dictionary = await servidor.chamar("aplicar_operacoes", {"p_operacoes": lote})
+	var resposta: Dictionary = await _chamar("aplicar_operacoes", {"p_operacoes": lote})
 	if geracao != _geracao:
 		return
 	if not _chegou(resposta) or typeof(resposta.get("dados")) != TYPE_DICTIONARY:
@@ -246,7 +287,7 @@ func _conferir() -> void:
 	var geracao := _geracao
 	_desde_a_conferencia = 0.0
 	var antes := revisao
-	var resposta: Dictionary = await servidor.chamar("estado_da_fazenda", {})
+	var resposta: Dictionary = await _chamar("estado_da_fazenda", {})
 	if geracao != _geracao:
 		return
 	if not _chegou(resposta) or typeof(resposta.get("dados")) != TYPE_DICTIONARY:
@@ -267,7 +308,7 @@ func _enviar_sessao() -> void:
 	var dados: Dictionary = _sessao_pendente
 	var texto := JSON.stringify(dados)
 	_sessao_pendente = null
-	var resposta: Dictionary = await servidor.chamar("salvar_sessao", {"p_dados": dados})
+	var resposta: Dictionary = await _chamar("salvar_sessao", {"p_dados": dados})
 	if geracao != _geracao:
 		return
 	if not _chegou(resposta):
@@ -317,17 +358,58 @@ func _falhou(resposta: Dictionary) -> void:
 		situacao_mudou.emit()
 
 
+## Lê a fila do disco. A fila de antes da grade fina (sem cabeçalho, posições
+## em casas) é convertida para unidades. Uma fila que este jogo não entende
+## (estragada, ou de uma versão mais nova) não é jogada fora: vai para um
+## arquivo à parte e o jogo avisa.
 func _ler_fila() -> Array:
 	if not FileAccess.file_exists(caminho_da_fila):
 		return []
-	var dados: Variant = JSON.parse_string(FileAccess.get_file_as_string(caminho_da_fila))
+	var texto := FileAccess.get_file_as_string(caminho_da_fila)
+	var dados: Variant = JSON.parse_string(texto)
 	if typeof(dados) != TYPE_DICTIONARY or typeof(dados.get("fila")) != TYPE_ARRAY:
+		_guardar_a_parte(texto)
+		return []
+	var grade_do_arquivo := int(dados.get("grade", 1))
+	if grade_do_arquivo > Grade.PROTOCOLO or int(dados.get("versao", 1)) > VERSAO_DA_FILA:
+		_guardar_a_parte(texto)
 		return []
 	var lista: Array = []
+	var converteu := false
 	for item: Variant in dados["fila"]:
-		if typeof(item) == TYPE_DICTIONARY and String(item.get("id", "")) != "" and String(item.get("tipo", "")) != "":
-			lista.append(item)
+		if typeof(item) != TYPE_DICTIONARY or String(item.get("id", "")) == "" or String(item.get("tipo", "")) == "":
+			continue
+		var operacao: Dictionary = item
+		var grade := int(operacao.get("grade", grade_do_arquivo))
+		if grade < Grade.PROTOCOLO:
+			var dados_da_operacao: Variant = operacao.get("dados", {})
+			operacao["dados"] = Grade.converter_dados_da_operacao(String(operacao["tipo"]), dados_da_operacao if typeof(dados_da_operacao) == TYPE_DICTIONARY else {})
+			converteu = true
+		operacao["grade"] = Grade.PROTOCOLO
+		lista.append(operacao)
+	if converteu:
+		_fila = lista
+		_gravar_fila()
 	return lista
+
+
+## Guarda o texto de uma fila que não deu para ler num arquivo ao lado, sem
+## apagar nenhum que já esteja lá.
+func _guardar_a_parte(texto: String) -> void:
+	var base := caminho_da_fila.get_basename() + ".guardada"
+	var destino := base + ".json"
+	var n := 2
+	while FileAccess.file_exists(destino):
+		destino = "%s.%d.json" % [base, n]
+		n += 1
+	var arquivo := FileAccess.open(destino, FileAccess.WRITE)
+	if arquivo == null:
+		return
+	arquivo.store_string(texto)
+	arquivo.close()
+	DirAccess.remove_absolute(caminho_da_fila)
+	push_warning("Fila de operações ilegível guardada em %s" % destino)
+	fila_guardada_a_parte.emit.call_deferred(destino)
 
 
 func _gravar_fila() -> void:
@@ -335,6 +417,6 @@ func _gravar_fila() -> void:
 	var arquivo := FileAccess.open(temporario, FileAccess.WRITE)
 	if arquivo == null:
 		return
-	arquivo.store_string(JSON.stringify({"fila": _fila}))
+	arquivo.store_string(JSON.stringify({"versao": VERSAO_DA_FILA, "grade": Grade.PROTOCOLO, "fila": _fila}))
 	arquivo.close()
 	DirAccess.rename_absolute(temporario, caminho_da_fila)

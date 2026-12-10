@@ -6,9 +6,9 @@ begin
 	perform teste.novo_jogador('op_ana');
 	perform teste.novo_jogador('op_bia');
 	perform teste.sou('op_ana');
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 	perform teste.sou('op_bia');
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 end;
 $$;
 

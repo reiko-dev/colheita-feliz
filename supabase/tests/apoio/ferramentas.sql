@@ -101,11 +101,18 @@ begin
 end;
 $$;
 
+-- O protocolo do jogo atual (grade fina), para as funções públicas.
+create function teste.proto() returns jsonb
+language sql immutable set search_path = ''
+as $$
+	select '{"grade": 2, "build": 0}'::jsonb;
+$$;
+
 -- Aplica uma operação com um id novo, como o jogador atual.
 create function teste.op(p_tipo text, p_dados jsonb default '{}'::jsonb) returns jsonb
 language sql set search_path = ''
 as $$
-	select public.aplicar_operacao(gen_random_uuid()::text, p_tipo, p_dados);
+	select public.aplicar_operacao(gen_random_uuid()::text, p_tipo, p_dados, teste.proto());
 $$;
 
 -- Faz o tempo passar para as plantações de um jogador: adianta o plantio.
@@ -160,10 +167,10 @@ declare
 	r2 jsonb;
 	v_antes text;
 begin
-	r1 := public.aplicar_operacao(p_id, p_tipo, p_dados);
+	r1 := public.aplicar_operacao(p_id, p_tipo, p_dados, teste.proto());
 	perform teste.igual(r1 ->> 'ok', 'true', p_descricao || ': a primeira vez é aplicada');
 	v_antes := teste.foto();
-	r2 := public.aplicar_operacao(p_id, p_tipo, p_dados);
+	r2 := public.aplicar_operacao(p_id, p_tipo, p_dados, teste.proto());
 	perform teste.igual(r2 ->> 'repetida', 'true', p_descricao || ': a segunda vez volta como repetida');
 	perform teste.igual((r2 - 'repetida')::text, (r1 - 'revisao' - 'agora')::text,
 		p_descricao || ': a repetida traz o resultado original');
@@ -195,12 +202,12 @@ declare
 begin
 	update public.fazendas set sementes = privado.somar(sementes, p_cultura, p_quantos) where jogador_id = teste.id(p_nome);
 	for i in 0 .. p_quantos - 1 loop
-		perform teste.op('colocar_terra', jsonb_build_object('x', i, 'y', 5));
-		perform teste.op('plantar', jsonb_build_object('x', i, 'y', 5, 'cultura', p_cultura));
+		perform teste.op('colocar_terra', jsonb_build_object('x', (i % 6) * 4, 'y', 8 + (i / 6) * 4));
+		perform teste.op('plantar', jsonb_build_object('x', (i % 6) * 4, 'y', 8 + (i / 6) * 4, 'cultura', p_cultura));
 	end loop;
 	perform teste.passar_tempo(p_nome, 100000);
 	for i in 0 .. p_quantos - 1 loop
-		perform teste.op('colher', jsonb_build_object('x', i, 'y', 5));
+		perform teste.op('colher', jsonb_build_object('x', (i % 6) * 4, 'y', 8 + (i / 6) * 4));
 	end loop;
 end;
 $$;

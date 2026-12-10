@@ -4,6 +4,32 @@
 		"linhas": 6,
 		"tamanho_da_casa": 2.0
 	},
+	"grade": {
+		"unidades_por_casa": 4,
+		"metros_por_unidade": 0.5,
+		"canteiro": [
+			4,
+			4
+		]
+	},
+	"posicionamento": {
+		"passo_minimo": 1,
+		"canteiro": {
+			"passo": 1
+		},
+		"deposito": {
+			"passo": 1
+		},
+		"ima_m": 0.4
+	},
+	"navegacao": {
+		"passo": 1,
+		"motor": "astar_grid"
+	},
+	"cliente": {
+		"grade": 2,
+		"build_minimo": 0
+	},
 	"economia": {
 		"moedas_iniciais": 40,
 		"sementes_iniciais": {
@@ -12,11 +38,11 @@
 		"gemas_iniciais": 0,
 		"deposito": {
 			"tamanho": [
-				2,
-				2
+				8,
+				8
 			],
 			"canto_inicial": [
-				4,
+				16,
 				0
 			],
 			"niveis": [

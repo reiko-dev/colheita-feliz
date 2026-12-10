@@ -15,7 +15,7 @@ begin
 	foreach v_nome in array array['exc_ana', 'exc_bia', 'exc_caio', 'exc_davi'] loop
 		perform teste.novo_jogador(v_nome);
 		perform teste.sou(v_nome);
-		perform public.entrar();
+		perform public.entrar(teste.proto());
 	end loop;
 	v_ana := teste.id('exc_ana');
 	v_bia := teste.id('exc_bia');
@@ -124,7 +124,7 @@ begin
 	end if;
 	v_id := teste.novo_jogador('exc_fabi');
 	perform teste.sou('exc_fabi');
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 	execute 'insert into public.direitos (jogador_id, tipo, produto, canal, referencia, estado)
 		values ($1, ''assinatura'', ''ouro'', ''stripe'', ''sub_teste_exclusao'', ''ativo'')' using v_id;
 	r := public.excluir_conta('EXCLUIR');

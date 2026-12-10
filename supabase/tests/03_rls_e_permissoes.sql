@@ -13,18 +13,18 @@ begin
 	perform teste.novo_jogador('rls_caio');
 	perform teste.novo_jogador('rls_davi');
 	perform teste.sou('rls_bia');
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 	perform teste.sou('rls_caio');
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 	perform teste.op('colocar_terra', '{"x": 0, "y": 0}');
 	perform teste.sou('rls_davi');
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 	perform teste.sou('rls_ana');
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 	perform teste.op('colocar_terra', '{"x": 0, "y": 0}');
-	perform teste.op('colocar_terra', '{"x": 1, "y": 0}');
+	perform teste.op('colocar_terra', '{"x": 4, "y": 0}');
 	perform teste.op('plantar', '{"x": 0, "y": 0, "cultura": "milho"}');
-	perform teste.op('plantar', '{"x": 1, "y": 0, "cultura": "milho"}');
+	perform teste.op('plantar', '{"x": 4, "y": 0, "cultura": "milho"}');
 
 	perform public.pedir_amizade((select codigo_de_amigo from public.jogadores where id = teste.id('rls_bia')));
 	perform teste.sou('rls_bia');
@@ -216,18 +216,22 @@ begin
 		perform teste.barrado('delete from public.' || v_tabela, 'anon não apaga ' || v_tabela);
 	end loop;
 	foreach v_chamada in array array[
+		'public.entrar(teste.proto())',
 		'public.entrar()',
 		'public.estado_da_fazenda()',
-		'public.aplicar_operacao(''x'', ''colocar_terra'', ''{"x": 0, "y": 0}'')',
 		'public.aplicar_operacoes(''[]'')',
+		'public.visitar(gen_random_uuid())',
+		'public.estado_da_fazenda(teste.proto())',
+		'public.aplicar_operacao(''x'', ''colocar_terra'', ''{"x": 0, "y": 0}'', teste.proto())',
+		'public.aplicar_operacoes(''[]'', teste.proto())',
 		'public.definir_apelido(''anonimo'')',
 		'public.salvar_sessao(''{}'')',
-		'public.migrar_save_local(''{}'')',
+		'public.migrar_save_local(''{}'', teste.proto())',
 		'public.pedir_amizade(''ABCDEFGH'')',
 		'public.responder_amizade(gen_random_uuid(), true)',
 		'public.remover_amigo(gen_random_uuid())',
 		'public.amigos()',
-		'public.visitar(gen_random_uuid())',
+		'public.visitar(gen_random_uuid(), teste.proto())',
 		'public.novidades()',
 		'public.marcar_ajudas_vistas()',
 		'public.meta_coletiva()',
@@ -248,7 +252,7 @@ begin
 		'buscar_retorno_do_login,guardar_retorno_do_login',
 		'anon só executa as duas funções do retorno do login com Google');
 	perform teste.igual((
-		select string_agg(p.proname, ',' order by p.proname)
+		select string_agg(distinct p.proname, ',' order by p.proname)
 		from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 		where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')),
 		'amigos,aplicar_operacao,aplicar_operacoes,buscar_retorno_do_login,compra_simulada,concluir_anuncio,definir_apelido,definir_titulo,entrar,estado_da_fazenda,excluir_conta,gemas,guardar_retorno_do_login,'
@@ -303,19 +307,19 @@ begin
 	v_casas_caio := (select count(*) from public.casas where jogador_id = teste.id('rls_caio'));
 	perform teste.sou('rls_ana');
 	set local role authenticated;
-	perform teste.igual(public.visitar(teste.id('rls_caio')) ->> 'motivo', 'nao_sao_amigos', 'não visita a fazenda de um estranho');
-	perform teste.igual(public.visitar(teste.id('rls_davi')) ->> 'motivo', 'nao_sao_amigos', 'não visita a fazenda de quem só pediu amizade');
+	perform teste.igual(public.visitar(teste.id('rls_caio'), teste.proto()) ->> 'motivo', 'nao_sao_amigos', 'não visita a fazenda de um estranho');
+	perform teste.igual(public.visitar(teste.id('rls_davi'), teste.proto()) ->> 'motivo', 'nao_sao_amigos', 'não visita a fazenda de quem só pediu amizade');
 
 	perform teste.passar_tempo('rls_ana', 15);
-	perform teste.op('colher', jsonb_build_object('x', 1, 'y', 0, 'jogador_id', teste.id('rls_caio'), 'dono', teste.id('rls_caio')));
+	perform teste.op('colher', jsonb_build_object('x', 4, 'y', 0, 'jogador_id', teste.id('rls_caio'), 'dono', teste.id('rls_caio')));
 	r := teste.op('vender_tudo', jsonb_build_object('jogador_id', teste.id('rls_caio')));
 	perform teste.igual(r ->> 'ok', 'true', 'rls_ana vende');
-	r := teste.op('colocar_terra', jsonb_build_object('x', 3, 'y', 3, 'jogador_id', teste.id('rls_caio'), 'dono', teste.id('rls_caio')));
+	r := teste.op('colocar_terra', jsonb_build_object('x', 12, 'y', 12, 'jogador_id', teste.id('rls_caio'), 'dono', teste.id('rls_caio')));
 	perform teste.igual(r ->> 'ok', 'true', 'rls_ana coloca terra');
 	reset role;
 	perform teste.igual(to_jsonb(teste.fazenda('rls_caio'))::text, to_jsonb(v_caio)::text,
 		'as operações de rls_ana não mexem na fazenda do estranho');
-	perform teste.confere(exists (select 1 from public.casas where jogador_id = teste.id('rls_ana') and x = 3 and y = 3),
+	perform teste.confere(exists (select 1 from public.casas where jogador_id = teste.id('rls_ana') and x = 12 and y = 12),
 		'o tile vai para a fazenda de quem chamou');
 	perform teste.igual((select count(*) from public.casas where jogador_id = teste.id('rls_caio'))::text, v_casas_caio::text,
 		'os tiles do estranho não mudam');

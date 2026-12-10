@@ -11,10 +11,10 @@ begin
 
 	perform teste.novo_jogador('mc_ana');
 	perform teste.sou('mc_ana');
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 	f := teste.fazenda('mc_ana');
 	v_save := jsonb_build_object(
-		'versao', 1,
+		'versao', 2,
 		'salvo_em', 123,
 		'fazenda', jsonb_build_object(
 			'moedas', 123456, 'gemas', 999, 'nivel', 8, 'xp', 5,
@@ -25,7 +25,7 @@ begin
 			'terrenos', jsonb_build_array('inicial'),
 			'casas', '[]'::jsonb));
 
-	r := public.migrar_save_local(v_save);
+	r := public.migrar_save_local(v_save, teste.proto());
 	perform teste.igual(r ->> 'ok', 'true', 'o save migra por inteiro');
 	perform teste.igual(r ->> 'completa', 'true', 'e diz que foi a migração completa');
 	f := teste.fazenda('mc_ana');
@@ -37,15 +37,15 @@ begin
 	perform teste.igual(f.save_local_migrado::text, 'true', 'a conta fica migrada');
 	perform teste.confere((r #>> '{estado,fazenda,moedas}') = '123456', 'o estado devolvido já tem o save');
 
-	r := public.migrar_save_local(v_save);
+	r := public.migrar_save_local(v_save, teste.proto());
 	perform teste.igual(r ->> 'repetida', 'true', 'não migra duas vezes');
 
 	-- Conta com progresso não recebe o save, nem completo.
 	perform teste.novo_jogador('mc_bia');
 	perform teste.sou('mc_bia');
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 	update public.fazendas set revisao = 3 where jogador_id = teste.id('mc_bia');
-	r := public.migrar_save_local(v_save);
+	r := public.migrar_save_local(v_save, teste.proto());
 	perform teste.igual(r ->> 'motivo', 'fazenda_em_uso', 'conta com progresso recusa o save');
 	perform teste.confere((teste.fazenda('mc_bia')).moedas <> 123456, 'e as moedas não mudam');
 

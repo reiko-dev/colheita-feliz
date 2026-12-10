@@ -11,7 +11,9 @@ extends RefCounted
 ## leva da versão anterior para a nova. Um save antigo passa por todos os
 ## passos, um de cada vez, até chegar na versão atual.
 
-const VERSAO := 1
+## 2: a grade fina. Canteiros, depósito e construções passaram de casas (2 m)
+## para unidades (0,5 m).
+const VERSAO := 2
 
 
 ## Monta o save a partir do estado da fazenda e da sessão.
@@ -37,8 +39,10 @@ static func migrar(dados: Dictionary) -> Dictionary:
 	return atual
 
 
-## Leva o save da versão `de` para a versão `de + 1`. Ainda não existe versão
-## anterior à 1; o primeiro passo entra aqui quando o formato mudar, assim:
-##   1: dados["fazenda"]["campo_novo"] = valor_para_save_antigo
-static func _passo(_de: int, dados: Dictionary) -> Dictionary:
+## Leva o save da versão `de` para a versão `de + 1`.
+static func _passo(de: int, dados: Dictionary) -> Dictionary:
+	match de:
+		1:
+			# Grade fina: as posições do chão ×4. Nada se perde.
+			dados["fazenda"] = Grade.converter_fazenda(dados["fazenda"])
 	return dados

@@ -24,9 +24,9 @@ begin
 	perform teste.novo_jogador('f3_ana');
 	perform teste.novo_jogador('f3_bia');
 	perform teste.sou('f3_bia');
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 	perform teste.sou('f3_ana');
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 
 	-- Este bloco confere o limite do dia e o intervalo: 5 giros, sem limite por
 	-- hora e sem giro grátis. Os dois últimos têm o bloco deles no fim do arquivo.
@@ -142,7 +142,7 @@ declare
 begin
 	perform teste.novo_jogador('f3_gil');
 	perform teste.sou('f3_gil');
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 	update public.fazendas set colheita = '{"milho": 1000}'::jsonb, deposito_nivel = 10 where jogador_id = teste.id('f3_gil');
 	perform teste.config('monetizacao', '{gemas,ao_vender,chance_pct}', '100');
 	r := teste.op('vender', '{"cultura": "milho", "quantidade": 10}');
@@ -234,7 +234,7 @@ declare
 	g public.fazendas;
 begin
 	perform teste.sou('f3_bia');
-	perform teste.igual((public.estado_da_fazenda() #> '{fazenda,bonus}')::text, '{}', 'sem assinatura não há bônus');
+	perform teste.igual((public.estado_da_fazenda(teste.proto()) #> '{fazenda,bonus}')::text, '{}', 'sem assinatura não há bônus');
 	perform teste.igual(teste.op('resgatar_diaria') ->> 'motivo', 'sem_assinatura', 'sem assinatura não há recompensa diária');
 	perform teste.igual(public.definir_titulo('Agricultor de Platina') ->> 'motivo', 'titulo_desconhecido', 'título de plano não vale sem o plano');
 	r := public.produto_a_venda(v_bia, 'assinatura:ouro:anual');
@@ -245,7 +245,7 @@ begin
 
 	r := public.pagamento_de_assinatura('stripe', 'evt_s1', v_bia, 'platina', 'mensal', 'sub_1', 'ativo', now() + interval '30 days');
 	perform teste.igual(r ->> 'ok', 'true', 'o aviso ativa a assinatura');
-	e := public.estado_da_fazenda();
+	e := public.estado_da_fazenda(teste.proto());
 	perform teste.igual(e #>> '{fazenda,bonus,colheita_pct}', '10', 'o estado traz os bônus da Platina');
 	perform teste.igual(e #>> '{premium,assinatura,plano}', 'platina', 'e o plano');
 	perform teste.igual(public.produto_a_venda(v_bia, 'assinatura:ouro:anual') ->> 'motivo', 'ja_assina', 'quem assina não compra outra assinatura por cima');
@@ -288,7 +288,7 @@ begin
 	perform teste.confere((select vale_ate <= now() from public.direitos where referencia = 'sub_1'), 'e a validade acaba');
 	perform teste.igual(privado.titulo_de(v_bia), '', 'o título do plano some junto');
 	perform teste.sou('f3_bia');
-	perform teste.igual((public.estado_da_fazenda() #> '{premium,assinatura}')::text, 'null', 'o estado não mostra mais assinatura');
+	perform teste.igual((public.estado_da_fazenda(teste.proto()) #> '{premium,assinatura}')::text, 'null', 'o estado não mostra mais assinatura');
 	perform teste.igual(teste.op('resgatar_diaria') ->> 'motivo', 'sem_assinatura', 'e a diária acaba');
 	update public.fazendas set colheita = '{}'::jsonb where jogador_id = v_bia;
 	perform teste.plantar_e_colher('f3_bia', 'rabanete', 1);
@@ -348,13 +348,13 @@ begin
 	foreach v_nome in array array['f3_rui', 'f3_sol', 'f3_teo', 'f3_ufo'] loop
 		perform teste.novo_jogador(v_nome);
 		perform teste.sou(v_nome);
-		perform public.entrar();
+		perform public.entrar(teste.proto());
 	end loop;
 	-- f3_ufo chega com um save do aparelho que diz ter ganhado uma fortuna.
 	perform teste.sou('f3_ufo');
-	v_save := jsonb_build_object('versao', 1, 'fazenda', jsonb_build_object('moedas', 100, 'nivel', 9,
+	v_save := jsonb_build_object('versao', 2, 'fazenda', jsonb_build_object('moedas', 100, 'nivel', 9,
 		'estatisticas', jsonb_build_object('moedas_ganhas', 999999999)));
-	perform teste.igual(public.migrar_save_local(v_save) ->> 'ok', 'true', 'preparo: save do aparelho migrado');
+	perform teste.igual(public.migrar_save_local(v_save, teste.proto()) ->> 'ok', 'true', 'preparo: save do aparelho migrado');
 	perform teste.igual((teste.fazenda('f3_ufo')).estatisticas ->> 'moedas_ganhas', '999999999', 'a estatística do save entra na fazenda');
 	perform teste.confere(not exists (select 1 from public.placares where jogador_id = teste.id('f3_ufo') and metrica = 'fortuna' and valor > 0),
 		'mas não entra no placar de Fortuna');
@@ -594,7 +594,7 @@ declare
 begin
 	perform teste.novo_jogador('f3_ivo');
 	perform teste.sou('f3_ivo');
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 	perform teste.config('monetizacao', '{anuncios,roleta,por_dia}', '6');
 	perform teste.config('monetizacao', '{anuncios,roleta,por_hora}', '3');
 	perform teste.config('monetizacao', '{anuncios,roleta,gratis_por_dia}', '1');
@@ -658,7 +658,7 @@ begin
 	-- Roleta de Gemas: 1 giro grátis por dia, depois custo crescente.
 	perform teste.novo_jogador('f3_lia');
 	perform teste.sou('f3_lia');
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 	-- Nenhum prêmio devolve Gemas aqui, para a conta do saldo ser exata.
 	perform teste.config('monetizacao', '{roleta_gemas,premios}', '[{"id": "a", "nome": "A", "peso": 1, "itens": {"moedas": 100}}, {"id": "b", "nome": "B", "peso": 0, "itens": {"gemas": 999}}, {"id": "c", "nome": "C", "peso": 1, "itens": {"xp": 1}}]');
 	perform teste.config('monetizacao', '{roleta_gemas,custo_maximo}', '150');
@@ -699,9 +699,9 @@ begin
 
 	-- O mesmo pedido repetido não cobra nem sorteia de novo.
 	v_op := gen_random_uuid()::text;
-	r := public.aplicar_operacao(v_op, 'girar_roleta', '{"custo": 150}');
+	r := public.aplicar_operacao(v_op, 'girar_roleta', '{"custo": 150}', teste.proto());
 	v_foto := teste.foto();
-	r2 := public.aplicar_operacao(v_op, 'girar_roleta', '{"custo": 150}');
+	r2 := public.aplicar_operacao(v_op, 'girar_roleta', '{"custo": 150}', teste.proto());
 	perform teste.igual((r2 -> 'premio')::text, (r -> 'premio')::text, 'o giro repetido devolve o mesmo prêmio');
 	perform teste.igual(teste.foto(), v_foto, 'sem cobrar outra vez');
 
