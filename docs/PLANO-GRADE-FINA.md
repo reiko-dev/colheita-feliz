@@ -158,13 +158,30 @@ Medida com `tests/medir_pegadas.gd`: a base do modelo na escala de hoje e o meno
 
 A banca chama atenção: a base medida (0,80 × 1,76 m) está de lado em relação ao footprint 8×4. Vale olhar o modelo antes de encolher.
 
-Cada objeto na escala de hoje, com o espaço de hoje (vermelho) e o proposto (verde) sobre a grade de 0,5 m (`tests/foto_pegadas.gd`):
+**Versão 2 (pedido do Vitor, 2026-12-10): só metros inteiros.** Cada objeto ocupa um número inteiro de casas de 1 m, o mais perto do que a base de hoje pede (com a folga de 90%), nunca menos de 1 m. O modelo aumenta ou diminui para caber. Gerada por `tests/foto_pegadas.gd`.
 
-![Hoje e proposta](fotos/pegadas-1-hoje-e-proposta.png)
+| Objeto | Hoje | Novo | Modelo |
+| --- | --- | --- | --- |
+| banca | 4 × 2 m | 1 × 2 m | igual |
+| poco | 2 × 2 m | 1 × 1 m | 71% |
+| galinheiro | 4 × 4 m | 2 × 3 m | 86% |
+| canteiro | 2 × 2 m | 1 × 1 m | 71% |
+| pedra | 2 × 2 m | 1 × 1 m | 78% |
+| arbusto | 2 × 2 m | 1 × 1 m | 80% |
+| banco | 2 × 2 m | 1 × 1 m | 75% |
+| toco | 2 × 2 m | 1 × 1 m | igual |
+| lamparina | 2 × 2 m | 1 × 2 m | igual |
+| espantalho | 2 × 2 m | 1 × 2 m | 88% |
+| arvore | 2 × 2 m | igual | igual |
+| pinheiro | 2 × 2 m | igual | igual |
 
-O que muda no uso: um vão de 1,5 m entre canteiros, onde hoje nenhuma decoração cabe:
+Vermelho: o espaço de hoje. Verde: o novo, com o modelo já na escala nova.
 
-![Corredor de 1,5 m](fotos/pegadas-2-corredor-de-1-5-m.png)
+![Metros inteiros](fotos/pegadas-v2-1-metros-inteiros.png)
+
+Um vão de 1 m entre canteiros, onde hoje nenhuma decoração cabe:
+
+![Vão de 1 m](fotos/pegadas-v2-2-vao-de-1-m.png)
 
 ### Etapa 4: canteiro livre, ímã e solo contínuo
 - **Depende de:** Etapa 3.
