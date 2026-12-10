@@ -130,6 +130,10 @@ func _tocar_na_casa(casa: Vector2i) -> void:
 	_cena.call("_ao_tocar", ponto)
 
 
+func _cor_do_fantasma() -> Color:
+	return (_cena.get("_material_do_fantasma") as ShaderMaterial).get_shader_parameter("cor")
+
+
 ## Muda a fazenda do aparelho e a do servidor do mesmo jeito.
 func _mudar_as_duas(mudanca: Callable) -> void:
 	for fazenda: Farm in [_fazenda(), _servidor.fazenda]:
@@ -232,6 +236,12 @@ func _rodar() -> void:
 	_comprar_na_loja("Construções", "galinheiro")
 	_tocar_na_casa(Vector2i(8, 8))
 	_conferir(not hud.confirmacao_aberta() and fazenda.quantos_tem("galinheiro") == 0, "o galinheiro não vai para cima do poço")
+	_cena.call("_atualizar_fantasma")
+	_conferir(_cor_do_fantasma() == _cena.COR_INVALIDO, "em cima do poço, o fantasma do galinheiro fica vermelho")
+	var lugar_livre := Vector3(1.0, 0.0, 7.25)
+	_cena.call("_atualizar_foco", (_cena.get("_camera") as Camera3D).unproject_position(lugar_livre))
+	_cena.call("_atualizar_fantasma")
+	_conferir(_cor_do_fantasma() == _cena.COR_VALIDO, "em lugar livre, o fantasma do galinheiro fica verde")
 	_tocar_na_casa(Vector2i(0, 12))
 	hud.responder_confirmacao(true)
 	_terminar_obra(Vector2i(0, 12))

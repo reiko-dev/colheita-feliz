@@ -114,7 +114,12 @@ func _tocar_na_casa(casa: Vector2i) -> void:
 	var camera: Camera3D = _cena.get("_camera")
 	var alvo: Vector3 = _cena.call("_centro_da_casa", casa)
 	var na_mao: Dictionary = _cena.get("_na_mao")
-	if not na_mao.is_empty():
+	var objeto := (_cena.get("_fazenda") as Farm).objeto_em(casa)
+	if na_mao.is_empty() and not objeto.is_empty():
+		# Mão vazia em cima de um item: toca no meio dele.
+		var meio := Vector2((objeto["casas"] as Rect2i).get_center()) * 0.5
+		alvo = Vector3(meio.x, 0.0, meio.y)
+	elif not na_mao.is_empty():
 		# O item na mão fica centrado no toque: toca no centro do lugar que ele
 		# teria com o canto em `casa`.
 		var fazenda: Farm = _cena.get("_fazenda")
