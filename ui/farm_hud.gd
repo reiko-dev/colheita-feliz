@@ -452,8 +452,9 @@ static func _sem_numeros(texto: String) -> String:
 	return limpo
 
 
-## Só as sementes que o jogador tem; some na visita, na edição e depois do
-## primeiro plantio com a semente escolhida. Sem nenhuma semente, some também.
+## As sementes liberadas no nível do jogador (cada plantio paga a semente na
+## hora); some na visita, na edição e depois do primeiro plantio com a
+## semente escolhida.
 func _atualizar_seletor() -> void:
 	# Durante o arrasto o botão de origem não pode sumir: ele segura o mouse
 	# até soltar. A arrumação vem depois de soltar.
@@ -462,23 +463,13 @@ func _atualizar_seletor() -> void:
 	var com_semente := 0
 	for cultura: Dictionary in _culturas:
 		var id := String(cultura["id"])
-		var tem := int(cultura["sementes"]) > 0
+		var tem := bool(cultura.get("liberada", int(cultura["sementes"]) > 0))
 		if _botoes_de_semente.has(id):
 			(_botoes_de_semente[id] as Control).visible = tem
 		if tem:
 			com_semente += 1
-	# Acabou a semente escolhida: o seletor volta para escolher outra.
-	if _seletor_recolhido and _sementes_de(_semente_escolhida) <= 0:
-		_seletor_recolhido = false
 	_seletor.visible = _ferramenta_atual == "plantar" and com_semente > 0 and not _seletor_recolhido \
 			and not _em_visita and not _em_edicao
-
-
-func _sementes_de(id: String) -> int:
-	for cultura: Dictionary in _culturas:
-		if String(cultura["id"]) == id:
-			return int(cultura["sementes"])
-	return 0
 
 
 ## O selo de salvamento, ao lado dos recursos. `estado` é "salvo", "enviando",
@@ -1248,7 +1239,8 @@ func _montar_ferramentas() -> void:
 	_rotulo_do_selo_dos_amigos = _selo_dos_amigos.get_node("Valor")
 
 
-## Indicador da semente na mão: foto da planta, nome, quantas sementes sobram
+## Indicador da semente na mão: foto da planta, nome, o custo de cada plantio
+## (ou quantas sementes guardadas sobram)
 ## e um X para largar. Aparece sempre que a ferramenta Plantar está em uso, com
 ## mouse ou com toque, para ficar claro o que o próximo toque vai plantar.
 func _montar_semente_na_mao(coluna: VBoxContainer) -> void:
@@ -1323,14 +1315,17 @@ func _atualizar_semente_na_mao() -> void:
 		foto = cultura.get("foto")
 	_figura_da_semente_na_mao.texture = foto if foto != null else Estilo.icone("semente")
 	_nome_da_semente_na_mao.text = String(cultura["nome"])
+	# Sem semente guardada, mostra quanto cada plantio custa em moedas.
 	var sementes := int(cultura["sementes"])
-	if sementes <= 0:
-		_contagem_da_semente_na_mao.text = Textos.t("hud.sem_sementes")
-	elif sementes == 1:
+	var custo := int(cultura.get("custo", 0))
+	if sementes == 1:
 		_contagem_da_semente_na_mao.text = Textos.t("formas.semente_um")
-	else:
+	elif sementes > 1:
 		_contagem_da_semente_na_mao.text = Textos.t("formas.semente_varias", sementes)
-	var fundo_da_contagem := MaterialDeUI.pilula(true) if sementes > 0 else MaterialDeUI.selo()
+	else:
+		var moedas := Textos.t("formas.moeda_um") if custo == 1 else Textos.t("formas.moeda_varias", custo)
+		_contagem_da_semente_na_mao.text = Textos.t("hud.por_plantio", moedas)
+	var fundo_da_contagem := MaterialDeUI.pilula(true)
 	_selo_da_contagem.add_theme_stylebox_override("panel", fundo_da_contagem.com_margem(12.0, 3.0))
 
 
@@ -1367,9 +1362,12 @@ func _reconstruir_seletor() -> void:
 		if foto == null:
 			foto = cultura.get("foto")
 		var sementes := int(cultura["sementes"])
+		var custo := int(cultura.get("custo", 0))
 		botao.definir_figura(foto if foto != null else Estilo.icone("semente"), 40.0)
-		botao.definir_texto(Textos.t("hud.semente_rotulo", [String(cultura["nome"]), sementes]))
-		botao.tooltip_text = Textos.t("hud.semente_dica", [String(cultura["nome"]), sementes])
+		# Com semente guardada, o plantio sai de graça: o rótulo mostra quantas.
+		botao.definir_texto(Textos.t("hud.semente_rotulo", [String(cultura["nome"]), sementes if sementes > 0 else custo]))
+		botao.tooltip_text = Textos.t("hud.semente_dica_guardadas", [String(cultura["nome"]), sementes]) if sementes > 0 \
+				else Textos.t("hud.semente_dica", [String(cultura["nome"]), custo])
 		botao.ativo = id == _semente_escolhida
 	_atualizar_seletor()
 	_atualizar_semente_na_mao()

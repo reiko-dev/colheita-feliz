@@ -201,7 +201,8 @@ func _testar_fazenda() -> void:
 
 	# Plantar.
 	_conferir(fazenda.plantar(Vector2i(4, 4), "milho", 100.0)["motivo"] == Farm.RECUSA_SEM_TERRA, "recusa plantar em casa livre")
-	_conferir(pobre.plantar(Vector2i(0, 0), "milho", 100.0)["motivo"] == Farm.RECUSA_SEM_SEMENTE, "recusa plantar sem semente")
+	var sem_moedas := pobre.plantar(Vector2i(0, 0), "milho", 100.0)
+	_conferir(sem_moedas["motivo"] == Farm.RECUSA_SEM_MOEDAS and int(sem_moedas.get("falta", 0)) == 1, "sem semente guardada nem moedas para ela, não planta")
 	_conferir(fazenda.plantar(Vector2i(12, 8), "milho", 100.0)["ok"], "planta no tile de terra")
 	_conferir(fazenda.quantidade_de_sementes("milho") == 1, "plantar gasta uma semente")
 	_conferir(fazenda.estado_da_casa(Vector2i(12, 8)) == Farm.Estado.PLANTADO, "a casa fica plantada")
@@ -252,7 +253,7 @@ func _testar_fazenda() -> void:
 	_conferir(int(area.get("colunas", 0)) > 0 and int(area.get("linhas", 0)) > 0, "a área jogável tem tamanho")
 	var culturas: Variant = JSON.parse_string(FileAccess.get_file_as_string(CAMINHO_CULTURAS))
 	var de_verdade := Farm.new(dados, culturas if typeof(culturas) == TYPE_DICTIONARY else {})
-	_conferir(de_verdade.quantidade_de_sementes("milho") > 0, "a partida de verdade começa com semente de milho")
+	_conferir(de_verdade.moedas >= 4 * de_verdade.preco_da_semente("milho"), "a partida de verdade paga 4 plantios de milho")
 	for id: String in (culturas as Dictionary):
 		var rende := int(culturas[id].get("colheita_por_tile", 0)) * de_verdade.preco_de_venda(id)
 		_conferir(rende > de_verdade.preco_da_semente(id), "vender um tile de %s rende mais do que a semente custa" % id)
@@ -311,11 +312,10 @@ func _testar_varias_culturas() -> void:
 	fazenda.colocar_terra(Vector2i(0, 0))
 	fazenda.colocar_terra(Vector2i(4, 0))
 	_conferir(fazenda.quantidade_de_sementes("cenoura") == 0, "começa sem semente de cenoura")
-	_conferir(fazenda.plantar(Vector2i(4, 0), "cenoura", 0.0)["motivo"] == Farm.RECUSA_SEM_SEMENTE, "sem semente de cenoura não planta cenoura")
-	_conferir(fazenda.comprar_semente("cenoura", 2)["ok"] and fazenda.moedas == 34, "compra cenoura pelo preço dela")
-	_conferir(fazenda.plantar(Vector2i(0, 0), "milho", 0.0)["ok"], "planta milho num tile")
+	_conferir(fazenda.plantar(Vector2i(0, 0), "milho", 0.0)["ok"] and fazenda.moedas == 50, "planta milho com a semente guardada, sem custo")
 	_conferir(fazenda.plantar(Vector2i(4, 0), "cenoura", 0.0)["ok"], "planta cenoura no vizinho")
-	_conferir(fazenda.quantidade_de_sementes("milho") == 0 and fazenda.quantidade_de_sementes("cenoura") == 1, "cada plantio gasta a semente da sua cultura")
+	_conferir(fazenda.moedas == 42, "sem semente de cenoura guardada, o plantio paga o preço dela")
+	_conferir(fazenda.quantidade_de_sementes("milho") == 0 and fazenda.quantidade_de_sementes("cenoura") == 0, "cada plantio gasta a semente da sua cultura")
 	_conferir(fazenda.cultura_da_casa(Vector2i(4, 0)) == "cenoura", "a casa lembra a cultura plantada")
 	var cedo := fazenda.colher(Vector2i(4, 0), 20.0)
 	_conferir(cedo["motivo"] == Farm.RECUSA_AINDA_CRESCENDO and String(cedo.get("cultura", "")) == "cenoura", "a recusa diz qual cultura ainda cresce")
@@ -519,6 +519,23 @@ func _testar_xp_e_niveis() -> void:
 	_com_estado(curta, {"nivel": 3})
 	_conferir(curta.comprar_semente("raro", 1)["ok"], "no nível mínimo a compra passa")
 	_conferir(curta.quantidade_de_sementes("raro") == 1 and curta.moedas == moedas - 5, "a compra liberada entrega a semente e desconta o preço")
+
+	# Plantar pagando direto com moedas: sem semente guardada, o nível também barra.
+	var direto := _nova({}, false)
+	direto.sementes.clear()
+	direto.colocar_terra(Vector2i(0, 0))
+	direto.colocar_terra(Vector2i(4, 0))
+	var barrado := direto.plantar(Vector2i(0, 0), "raro", 0.0)
+	_conferir(barrado["motivo"] == Farm.RECUSA_NIVEL_BAIXO and int(barrado.get("nivel", 0)) == 3, "sem semente guardada, o plantio pede o nível da cultura")
+	var antes := direto.moedas
+	var pago := direto.plantar(Vector2i(0, 0), "milho", 0.0)
+	_conferir(pago["ok"] and int(pago["preco"]) == direto.preco_da_semente("milho"), "o plantio pago devolve o preço")
+	_conferir(direto.moedas == antes - direto.preco_da_semente("milho"), "o plantio desconta o preço da semente das moedas")
+	_conferir(int(direto.estatisticas.get("sementes_compradas", 0)) == 1, "plantio pago conta como semente comprada")
+	_conferir(int(direto.historico[-1].get("moedas", 0)) == -direto.preco_da_semente("milho"), "o histórico do plantio mostra as moedas")
+	_conferir(direto.pode_pagar_plantio("milho", 0)["motivo"] == Farm.RECUSA_SEM_MOEDAS, "sem moedas disponíveis, não paga o plantio")
+	direto.sementes["raro"] = 1
+	_conferir(direto.plantar(Vector2i(4, 0), "raro", 0.0)["ok"] and direto.moedas == antes - direto.preco_da_semente("milho"), "semente guardada planta sem custo, mesmo acima do nível")
 
 
 func _testar_deposito() -> void:
@@ -1306,12 +1323,12 @@ func _testar_dados_reais() -> void:
 		var cultura: Dictionary = todas[id]
 		_conferir(int(cultura.get("xp", 0)) > 0, "%s rende XP" % id)
 		_conferir(int(cultura.get("nivel_minimo", 0)) >= 1, "%s tem nível mínimo de 1 para cima" % id)
-	var iniciais: Dictionary = economia.get("sementes_iniciais", {})
 	var alguma_liberada := false
-	for id: String in iniciais:
-		if todas.has(id) and int((todas[id] as Dictionary).get("nivel_minimo", 0)) == 1:
+	for id: String in todas:
+		if int((todas[id] as Dictionary).get("nivel_minimo", 0)) == 1 \
+				and int((todas[id] as Dictionary).get("preco_semente", 0)) <= int(economia.get("moedas_iniciais", 0)):
 			alguma_liberada = true
-	_conferir(alguma_liberada, "pelo menos uma cultura da semente inicial é do nível 1")
+	_conferir(alguma_liberada, "as moedas iniciais pagam o plantio de uma cultura do nível 1")
 
 	# Depósito: cabe a colheita de 4 tiles da cultura inicial.
 	var deposito: Dictionary = economia.get("deposito", {})
@@ -1334,8 +1351,8 @@ func _testar_dados_reais() -> void:
 			cabe = cabe and com_deposito.unidade_na_area(Vector2i(x, y))
 	_conferir(cabe, "o depósito começa dentro da área inicial")
 	_conferir(com_deposito.limites_da_area().get_area() * 16 - lugar.get_area() >= 16 * 16, "sobra espaço para plantar com o depósito no lugar")
-	for id: String in iniciais:
-		if todas.has(id):
+	for id: String in todas:
+		if int((todas[id] as Dictionary).get("nivel_minimo", 0)) == 1:
 			var por_tile := int((todas[id] as Dictionary).get("colheita_por_tile", 0))
 			_conferir(capacidade >= 4 * por_tile, "o depósito comporta a colheita de 4 tiles de %s" % id)
 
