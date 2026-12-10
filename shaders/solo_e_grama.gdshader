@@ -72,8 +72,13 @@ void fragment() {
 	float laminas = ruido(vec2(p.x * 9.0 + p.y * 3.0, p.y * 2.2));
 	grama = mix(grama, grama * 1.08, smoothstep(0.62, 0.70, laminas) * 0.6);
 
-	// Terra arada: linhas de plantio contínuas de um tile para o outro.
-	float linha = sin((p.y - deslocamento_sulco) / passo_sulco * TAU + PI * 0.5);
+	// Terra arada: linhas de plantio contínuas de um canteiro para o outro. O
+	// canal B guarda a fase das linhas de cada canteiro (fração do passo), para
+	// as fileiras acompanharem um canteiro deslocado meia casa. Lido sem
+	// filtro: a fase não se mistura com a do vizinho.
+	ivec2 texel = clamp(ivec2(floor(uv * vec2(textureSize(mascara_solo, 0)))), ivec2(0), textureSize(mascara_solo, 0) - 1);
+	float fase = texelFetch(mascara_solo, texel, 0).b;
+	float linha = sin((p.y - deslocamento_sulco - fase * passo_sulco) / passo_sulco * TAU + PI * 0.5);
 	linha += (ruido(p * vec2(2.0, 7.0)) - 0.5) * 0.7;
 	vec3 terra = mix(terra_funda, terra_clara, smoothstep(-0.2, 0.25, linha));
 	terra *= 0.94 + 0.12 * ruido(p * 14.0);

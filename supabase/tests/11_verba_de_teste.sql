@@ -10,7 +10,7 @@ begin
 	perform teste.novo_jogador('vt_ana');
 	perform teste.sou('vt_ana');
 	set local role authenticated;
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 	perform teste.barrado('select 1 from privado.testadores', 'o cliente não lê a lista de testadores');
 	perform teste.barrado('insert into privado.testadores (jogador_id) values (auth.uid())', 'o cliente não se põe na lista');
 	perform teste.barrado('select privado.liberar_testador(''ana@exemplo.com'')', 'o cliente não chama liberar_testador');

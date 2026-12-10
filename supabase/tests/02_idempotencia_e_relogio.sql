@@ -11,15 +11,15 @@ begin
 	perform teste.novo_jogador('idem_ana');
 	perform teste.novo_jogador('idem_bia');
 	perform teste.sou('idem_bia');
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 	perform teste.sou('idem_ana');
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 
 	perform teste.duas_vezes('idem-terra', 'colocar_terra', '{"x": 0, "y": 0}', 'colocar_terra');
 	perform teste.igual((teste.fazenda('idem_ana')).tiles_colocados::text, '1', 'colocar_terra repetida conta o tile uma vez só');
 	-- Mesmo id com outros dados: continua sendo a mesma operação.
 	v_antes := teste.foto();
-	r := public.aplicar_operacao('idem-terra', 'colocar_terra', '{"x": 3, "y": 3}');
+	r := public.aplicar_operacao('idem-terra', 'colocar_terra', '{"x": 12, "y": 12}', teste.proto());
 	perform teste.igual(r ->> 'repetida', 'true', 'id repetido com dados diferentes volta como repetida');
 	perform teste.igual(teste.foto(), v_antes, 'id repetido com dados diferentes não muda nada');
 
@@ -49,17 +49,17 @@ begin
 	perform teste.igual((teste.fazenda('idem_ana')).deposito_nivel::text || '/' || (teste.fazenda('idem_ana')).moedas::text,
 		'2/669', 'melhorar_deposito repetido sobe um nível e cobra uma vez só');
 
-	perform teste.duas_vezes('idem-mover', 'mover_tile', '{"x": 0, "y": 0, "para_x": 1, "para_y": 1}', 'mover_tile');
-	perform teste.confere(exists (select 1 from public.casas where jogador_id = teste.id('idem_ana') and x = 1 and y = 1),
+	perform teste.duas_vezes('idem-mover', 'mover_tile', '{"x": 0, "y": 0, "para_x": 4, "para_y": 4}', 'mover_tile');
+	perform teste.confere(exists (select 1 from public.casas where jogador_id = teste.id('idem_ana') and x = 4 and y = 4),
 		'mover_tile repetido deixa o tile no destino');
 
-	perform teste.duas_vezes('idem-remover', 'remover_tile', '{"x": 1, "y": 1}', 'remover_tile');
+	perform teste.duas_vezes('idem-remover', 'remover_tile', '{"x": 4, "y": 4}', 'remover_tile');
 	perform teste.igual((select count(*) from public.casas where jogador_id = teste.id('idem_ana'))::text, '0',
 		'remover_tile repetido não falha nem recria nada');
 
-	perform teste.duas_vezes('idem-mover-deposito', 'mover_deposito', '{"x": 0, "y": 4}', 'mover_deposito');
+	perform teste.duas_vezes('idem-mover-deposito', 'mover_deposito', '{"x": 0, "y": 16}', 'mover_deposito');
 	perform teste.igual((teste.fazenda('idem_ana')).deposito_x::text || ',' || (teste.fazenda('idem_ana')).deposito_y::text,
-		'0,4', 'mover_deposito repetido deixa o depósito no destino');
+		'0,16', 'mover_deposito repetido deixa o depósito no destino');
 
 	-- As operações sociais, entre dois amigos.
 	perform public.pedir_amizade((select codigo_de_amigo from public.jogadores where id = teste.id('idem_bia')));
@@ -95,22 +95,22 @@ declare
 	r jsonb;
 begin
 	perform teste.sou('idem_ana');
-	r := public.aplicar_operacao('idem-depois', 'plantar', '{"x": 2, "y": 2, "cultura": "milho"}');
+	r := public.aplicar_operacao('idem-depois', 'plantar', '{"x": 8, "y": 8, "cultura": "milho"}', teste.proto());
 	perform teste.igual(r ->> 'motivo', 'sem_terra', 'a operação é recusada enquanto o estado não deixa');
 	perform teste.confere(not exists (select 1 from public.operacoes where jogador_id = teste.id('idem_ana') and id_op = 'idem-depois'),
 		'a recusa não entra no livro de operações');
-	perform teste.op('colocar_terra', '{"x": 2, "y": 2}');
-	r := public.aplicar_operacao('idem-depois', 'plantar', '{"x": 2, "y": 2, "cultura": "milho"}');
+	perform teste.op('colocar_terra', '{"x": 8, "y": 8}');
+	r := public.aplicar_operacao('idem-depois', 'plantar', '{"x": 8, "y": 8, "cultura": "milho"}', teste.proto());
 	perform teste.igual(r ->> 'ok', 'true', 'o mesmo id vale depois que o estado deixa');
 	perform teste.confere(r ->> 'repetida' is null, 'o id recusado antes não volta como repetida');
-	r := public.aplicar_operacao('idem-depois', 'plantar', '{"x": 2, "y": 2, "cultura": "milho"}');
+	r := public.aplicar_operacao('idem-depois', 'plantar', '{"x": 8, "y": 8, "cultura": "milho"}', teste.proto());
 	perform teste.igual(r ->> 'repetida', 'true', 'depois de aplicado o id fica gasto');
 
-	perform teste.igual(public.aplicar_operacao('', 'colocar_terra', '{"x": 3, "y": 3}') ->> 'motivo', 'id_invalido', 'id vazio é recusado');
-	perform teste.igual(public.aplicar_operacao(repeat('x', 65), 'colocar_terra', '{"x": 3, "y": 3}') ->> 'motivo', 'id_invalido',
+	perform teste.igual(public.aplicar_operacao('', 'colocar_terra', '{"x": 12, "y": 12}', teste.proto()) ->> 'motivo', 'id_invalido', 'id vazio é recusado');
+	perform teste.igual(public.aplicar_operacao(repeat('x', 65), 'colocar_terra', '{"x": 12, "y": 12}', teste.proto()) ->> 'motivo', 'id_invalido',
 		'id com 65 caracteres é recusado');
-	perform teste.igual(public.aplicar_operacao(null, 'colocar_terra', '{"x": 3, "y": 3}') ->> 'motivo', 'id_invalido', 'id nulo é recusado');
-	perform teste.igual(public.aplicar_operacao(repeat('x', 64), 'colocar_terra', '{"x": 5, "y": 3}') ->> 'ok', 'true',
+	perform teste.igual(public.aplicar_operacao(null, 'colocar_terra', '{"x": 12, "y": 12}', teste.proto()) ->> 'motivo', 'id_invalido', 'id nulo é recusado');
+	perform teste.igual(public.aplicar_operacao(repeat('x', 64), 'colocar_terra', '{"x": 20, "y": 12}', teste.proto()) ->> 'ok', 'true',
 		'id com 64 caracteres vale');
 
 	perform teste.novo_jogador('idem_caio');
@@ -132,11 +132,11 @@ begin
 	v_tiles := (teste.fazenda('idem_ana')).tiles_colocados;
 	v_ops := (select count(*) from public.operacoes where jogador_id = teste.id('idem_ana'));
 	r := public.aplicar_operacoes(jsonb_build_array(
-		jsonb_build_object('id', 'lote-1', 'tipo', 'colocar_terra', 'dados', jsonb_build_object('x', 3, 'y', 3)),
-		jsonb_build_object('id', 'lote-1', 'tipo', 'colocar_terra', 'dados', jsonb_build_object('x', 3, 'y', 3)),
-		jsonb_build_object('id', 'lote-2', 'tipo', 'colocar_terra', 'dados', jsonb_build_object('x', 3, 'y', 3)),
-		jsonb_build_object('id', 'lote-3', 'tipo', 'plantar', 'dados', jsonb_build_object('x', 3, 'y', 3, 'cultura', 'milho'))
-	));
+		jsonb_build_object('id', 'lote-1', 'tipo', 'colocar_terra', 'dados', jsonb_build_object('x', 12, 'y', 12)),
+		jsonb_build_object('id', 'lote-1', 'tipo', 'colocar_terra', 'dados', jsonb_build_object('x', 12, 'y', 12)),
+		jsonb_build_object('id', 'lote-2', 'tipo', 'colocar_terra', 'dados', jsonb_build_object('x', 12, 'y', 12)),
+		jsonb_build_object('id', 'lote-3', 'tipo', 'plantar', 'dados', jsonb_build_object('x', 12, 'y', 12, 'cultura', 'milho'))
+	), teste.proto());
 	perform teste.igual(r ->> 'ok', 'true', 'o lote é aceito');
 	perform teste.igual(jsonb_array_length(r -> 'resultados')::text, '4', 'o lote devolve um resultado por operação');
 	perform teste.igual((select string_agg(x ->> 'id', ',' order by o) from jsonb_array_elements(r -> 'resultados') with ordinality as t(x, o)),
@@ -148,16 +148,16 @@ begin
 	perform teste.igual((teste.fazenda('idem_ana')).tiles_colocados::text, (v_tiles + 1)::text, 'o lote colocou um tile só');
 	perform teste.igual((select count(*) from public.operacoes where jogador_id = teste.id('idem_ana'))::text, (v_ops + 2)::text,
 		'o lote grava só as operações aplicadas');
-	perform teste.confere(exists (select 1 from public.casas where jogador_id = teste.id('idem_ana') and x = 3 and y = 3 and cultura = 'milho'),
+	perform teste.confere(exists (select 1 from public.casas where jogador_id = teste.id('idem_ana') and x = 12 and y = 12 and cultura = 'milho'),
 		'a recusa no meio do lote não desfaz as outras');
 	perform teste.igual(r #>> '{estado,fazenda,tiles_colocados}', (v_tiles + 1)::text, 'o lote devolve o estado no fim');
 
 	perform teste.igual(public.aplicar_operacoes(
 		(select jsonb_agg(jsonb_build_object('id', 'grande-' || n, 'tipo', 'colocar_terra', 'dados', '{}'::jsonb)) from generate_series(1, 101) n)
-	) ->> 'motivo', 'lote_grande', 'lote com mais de 100 operações é recusado');
+	, teste.proto()) ->> 'motivo', 'lote_grande', 'lote com mais de 100 operações é recusado');
 	perform teste.confere(not exists (select 1 from public.operacoes where id_op like 'grande-%'), 'o lote grande não aplica nada');
-	perform teste.igual(public.aplicar_operacoes('{"id": "x"}') ->> 'motivo', 'dados_invalidos', 'lote que não é lista é recusado');
-	perform teste.igual(public.aplicar_operacoes(null) ->> 'motivo', 'dados_invalidos', 'lote nulo é recusado');
+	perform teste.igual(public.aplicar_operacoes('{"id": "x"}', teste.proto()) ->> 'motivo', 'dados_invalidos', 'lote que não é lista é recusado');
+	perform teste.igual(public.aplicar_operacoes(null, teste.proto()) ->> 'motivo', 'dados_invalidos', 'lote nulo é recusado');
 end;
 $$;
 
@@ -168,7 +168,7 @@ declare
 begin
 	perform teste.novo_jogador('idem_davi');
 	perform teste.sou('idem_davi');
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 	perform teste.op('colocar_terra', '{"x": 0, "y": 0}');
 	r := teste.op('plantar', '{"x": 0, "y": 0, "cultura": "milho", "plantado_em": 0, "agora": 0, "em": 0}');
 	perform teste.igual(r ->> 'ok', 'true', 'planta mesmo com instantes do cliente nos dados');
@@ -192,21 +192,21 @@ begin
 	perform teste.sou('');
 	v_erro := null;
 	begin
-		perform public.entrar();
+		perform public.entrar(teste.proto());
 	exception when others then
 		v_erro := sqlerrm;
 	end;
 	perform teste.igual(v_erro, 'sem_sessao', 'entrar() sem sessão dá erro');
 	v_erro := null;
 	begin
-		perform public.aplicar_operacao('sem-sessao', 'colocar_terra', '{"x": 0, "y": 0}');
+		perform public.aplicar_operacao('sem-sessao', 'colocar_terra', '{"x": 0, "y": 0}', teste.proto());
 	exception when others then
 		v_erro := sqlerrm;
 	end;
 	perform teste.igual(v_erro, 'sem_sessao', 'aplicar_operacao() sem sessão dá erro');
 	v_erro := null;
 	begin
-		perform public.aplicar_operacoes('[]');
+		perform public.aplicar_operacoes('[]', teste.proto());
 	exception when others then
 		v_erro := sqlerrm;
 	end;
@@ -260,12 +260,12 @@ begin
 	perform teste.igual(f.moedas::text || '/' || f.gemas::text || '/' || f.xp::text, '110/2/5', 'as recompensas recusadas não entregam nada');
 
 	perform teste.sou('idem_davi');
-	e := public.estado_da_fazenda();
+	e := public.estado_da_fazenda(teste.proto());
 	perform teste.confere(exists (
 		select 1 from jsonb_array_elements(e #> '{fazenda,historico}') h
 		where h ->> 'id' = 'premio-1' and h ->> 'tipo' = 'recompensa' and h ->> 'origem' = 'anuncio'),
 		'a recompensa aparece no histórico com tipo recompensa');
-	perform teste.igual(public.aplicar_operacao('premio-1', 'colocar_terra', '{"x": 1, "y": 1}') ->> 'repetida', 'true',
+	perform teste.igual(public.aplicar_operacao('premio-1', 'colocar_terra', '{"x": 4, "y": 4}', teste.proto()) ->> 'repetida', 'true',
 		'o id da recompensa fica gasto também para as operações do jogador');
 end;
 $$;

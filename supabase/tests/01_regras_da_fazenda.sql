@@ -11,24 +11,24 @@ begin
 	perform teste.sou('ana');
 
 	-- Fazenda nova
-	e := public.entrar();
+	e := public.entrar(teste.proto());
 	perform teste.igual(e #>> '{fazenda,moedas}', '40', 'fazenda nova começa com as moedas iniciais');
 	perform teste.igual(e #>> '{fazenda,sementes,milho}', '4', 'fazenda nova começa com 4 sementes de milho');
 	perform teste.igual(e #>> '{fazenda,nivel}', '1', 'fazenda nova começa no nível 1');
-	perform teste.igual(e #>> '{fazenda,deposito}', '{"x": 4, "y": 0, "nivel": 1}', 'depósito nasce no canto inicial');
+	perform teste.igual(e #>> '{fazenda,deposito}', '{"x": 16, "y": 0, "nivel": 1}', 'depósito nasce no canto inicial');
 	perform teste.igual(e #>> '{fazenda,terrenos}', '["inicial"]', 'fazenda nova só tem o terreno inicial');
 	perform teste.igual(e #>> '{fazenda,casas}', '[]', 'fazenda nova não tem tile');
-	perform teste.igual(e #>> '{versao}', '1', 'o estado vem no formato de save versão 1');
+	perform teste.igual(e #>> '{versao}', '2', 'o estado vem no formato de save versão 2 (grade fina)');
 	perform teste.confere(e #>> '{jogador,codigo_de_amigo}' ~ '^[A-HJKMNP-Z2-9]{8}$', 'código de amigo tem 8 caracteres sem I, L, O, 0 e 1');
 
 	-- Colocar terra
 	r := teste.op('colocar_terra', '{"x": 0, "y": 0}');
 	perform teste.igual(r ->> 'ok', 'true', 'coloca terra numa casa livre');
 	perform teste.igual(teste.op('colocar_terra', '{"x": 0, "y": 0}') ->> 'motivo', 'casa_ocupada', 'não coloca terra em casa com tile');
-	perform teste.igual(teste.op('colocar_terra', '{"x": 99, "y": 0}') ->> 'motivo', 'fora_da_area', 'não coloca terra fora da área');
-	perform teste.igual(teste.op('colocar_terra', '{"x": -1, "y": 0}') ->> 'motivo', 'fora_da_area', 'terreno não comprado está fora da área');
-	perform teste.igual(teste.op('colocar_terra', '{"x": 5, "y": 1}') ->> 'motivo', 'casa_ocupada', 'não coloca terra debaixo do depósito');
-	perform teste.igual(teste.op('colocar_terra', '{"x": 1.0, "y": 0.0}') ->> 'ok', 'true', 'aceita inteiro escrito como 1.0 (Godot)');
+	perform teste.igual(teste.op('colocar_terra', '{"x": 396, "y": 0}') ->> 'motivo', 'fora_da_area', 'não coloca terra fora da área');
+	perform teste.igual(teste.op('colocar_terra', '{"x": -4, "y": 0}') ->> 'motivo', 'fora_da_area', 'terreno não comprado está fora da área');
+	perform teste.igual(teste.op('colocar_terra', '{"x": 20, "y": 4}') ->> 'motivo', 'casa_ocupada', 'não coloca terra debaixo do depósito');
+	perform teste.igual(teste.op('colocar_terra', '{"x": 4.0, "y": 0.0}') ->> 'ok', 'true', 'aceita inteiro escrito como 1.0 (Godot)');
 	perform teste.igual(teste.op('colocar_terra', '{"x": 1.5, "y": 0}') ->> 'motivo', 'dados_invalidos', 'recusa casa com número quebrado');
 	perform teste.igual(teste.op('colocar_terra', '{"x": "a"}') ->> 'motivo', 'dados_invalidos', 'recusa casa que não é número');
 	perform teste.igual((teste.fazenda('ana')).tiles_colocados::text, '2', 'conta os tiles colocados');
@@ -36,7 +36,7 @@ begin
 
 	-- Plantar
 	perform teste.igual(teste.op('plantar', '{"x": 0, "y": 0, "cultura": "jabuticaba"}') ->> 'motivo', 'cultura_desconhecida', 'não planta cultura que não existe');
-	perform teste.igual(teste.op('plantar', '{"x": 3, "y": 3, "cultura": "milho"}') ->> 'motivo', 'sem_terra', 'não planta sem tile');
+	perform teste.igual(teste.op('plantar', '{"x": 12, "y": 12, "cultura": "milho"}') ->> 'motivo', 'sem_terra', 'não planta sem tile');
 	perform teste.igual(teste.op('plantar', '{"x": 0, "y": 0, "cultura": "cenoura"}') ->> 'motivo', 'sem_semente', 'não planta sem semente');
 	r := teste.op('plantar', '{"x": 0, "y": 0, "cultura": "milho"}');
 	perform teste.igual(r ->> 'ok', 'true', 'planta milho');
@@ -47,7 +47,7 @@ begin
 	r := teste.op('colher', '{"x": 0, "y": 0}');
 	perform teste.igual(r ->> 'motivo', 'ainda_crescendo', 'não colhe antes da hora');
 	perform teste.confere((r ->> 'falta')::numeric between 14 and 15, 'a recusa diz quanto falta');
-	perform teste.igual(teste.op('colher', '{"x": 1, "y": 0}') ->> 'motivo', 'nada_plantado', 'não colhe tile vazio');
+	perform teste.igual(teste.op('colher', '{"x": 4, "y": 0}') ->> 'motivo', 'nada_plantado', 'não colhe tile vazio');
 	perform teste.passar_tempo('ana', 14);
 	perform teste.igual(teste.op('colher', '{"x": 0, "y": 0}') ->> 'motivo', 'ainda_crescendo', 'com 14 s de 15 ainda não colhe');
 	perform teste.passar_tempo('ana', 1);
@@ -86,20 +86,20 @@ begin
 	perform teste.igual(f.sementes ->> 'milho', '5', 'as sementes compradas entram');
 
 	-- Mover e excluir tile, mover o depósito
-	perform teste.igual(teste.op('mover_tile', '{"x": 0, "y": 0, "para_x": 4, "para_y": 1}') ->> 'motivo', 'casa_ocupada', 'tile não vai para debaixo do depósito');
-	perform teste.igual(teste.op('mover_tile', '{"x": 0, "y": 0, "para_x": 1, "para_y": 0}') ->> 'motivo', 'casa_ocupada', 'tile não vai para casa com tile');
-	perform teste.igual(teste.op('mover_tile', '{"x": 3, "y": 3, "para_x": 2, "para_y": 2}') ->> 'motivo', 'sem_terra', 'não move tile que não existe');
-	perform teste.igual(teste.op('mover_tile', '{"x": 0, "y": 0, "para_x": 0, "para_y": 9}') ->> 'motivo', 'fora_da_area', 'tile não sai da área');
-	perform teste.op('plantar', '{"x": 1, "y": 0, "cultura": "milho"}');
-	r := teste.op('mover_tile', '{"x": 1, "y": 0, "para_x": 2, "para_y": 2}');
+	perform teste.igual(teste.op('mover_tile', '{"x": 0, "y": 0, "para_x": 16, "para_y": 4}') ->> 'motivo', 'casa_ocupada', 'tile não vai para debaixo do depósito');
+	perform teste.igual(teste.op('mover_tile', '{"x": 0, "y": 0, "para_x": 4, "para_y": 0}') ->> 'motivo', 'casa_ocupada', 'tile não vai para casa com tile');
+	perform teste.igual(teste.op('mover_tile', '{"x": 12, "y": 12, "para_x": 8, "para_y": 8}') ->> 'motivo', 'sem_terra', 'não move tile que não existe');
+	perform teste.igual(teste.op('mover_tile', '{"x": 0, "y": 0, "para_x": 0, "para_y": 36}') ->> 'motivo', 'fora_da_area', 'tile não sai da área');
+	perform teste.op('plantar', '{"x": 4, "y": 0, "cultura": "milho"}');
+	r := teste.op('mover_tile', '{"x": 4, "y": 0, "para_x": 8, "para_y": 8}');
 	perform teste.igual(r ->> 'cultura', 'milho', 'o tile muda de casa com a plantação');
-	perform teste.confere(exists (select 1 from public.casas where jogador_id = teste.id('ana') and x = 2 and y = 2 and cultura = 'milho'), 'a plantação foi junto com o tile');
-	perform teste.igual(teste.op('mover_deposito', '{"x": 2, "y": 2}') ->> 'motivo', 'casa_ocupada', 'depósito não vai para cima de tile');
-	perform teste.igual(teste.op('mover_deposito', '{"x": 5, "y": 5}') ->> 'motivo', 'fora_da_area', 'depósito inteiro precisa caber na área');
-	perform teste.igual(teste.op('mover_deposito', '{"x": 0, "y": 4}') ->> 'ok', 'true', 'depósito muda de lugar');
-	perform teste.igual(teste.op('colocar_terra', '{"x": 5, "y": 1}') ->> 'ok', 'true', 'a casa antiga do depósito fica livre');
-	perform teste.igual(teste.op('remover_tile', '{"x": 2, "y": 2}') ->> 'cultura', 'milho', 'excluir tile leva a plantação junto');
-	perform teste.igual(teste.op('remover_tile', '{"x": 2, "y": 2}') ->> 'motivo', 'sem_terra', 'não exclui tile que não existe');
+	perform teste.confere(exists (select 1 from public.casas where jogador_id = teste.id('ana') and x = 8 and y = 8 and cultura = 'milho'), 'a plantação foi junto com o tile');
+	perform teste.igual(teste.op('mover_deposito', '{"x": 8, "y": 8}') ->> 'motivo', 'casa_ocupada', 'depósito não vai para cima de tile');
+	perform teste.igual(teste.op('mover_deposito', '{"x": 20, "y": 20}') ->> 'motivo', 'fora_da_area', 'depósito inteiro precisa caber na área');
+	perform teste.igual(teste.op('mover_deposito', '{"x": 0, "y": 16}') ->> 'ok', 'true', 'depósito muda de lugar');
+	perform teste.igual(teste.op('colocar_terra', '{"x": 20, "y": 4}') ->> 'ok', 'true', 'a casa antiga do depósito fica livre');
+	perform teste.igual(teste.op('remover_tile', '{"x": 8, "y": 8}') ->> 'cultura', 'milho', 'excluir tile leva a plantação junto');
+	perform teste.igual(teste.op('remover_tile', '{"x": 8, "y": 8}') ->> 'motivo', 'sem_terra', 'não exclui tile que não existe');
 	perform teste.igual((teste.fazenda('ana')).moedas::text, '39', 'mover e excluir não mexem nas moedas');
 
 	-- Curvas de XP e de território (as tabelas de docs/ECONOMIA.md)
@@ -141,7 +141,7 @@ begin
 	perform teste.igual(f.moedas::text, '789', 'a expansão gasta as moedas');
 	perform teste.igual(array_to_string(f.terrenos, ','), 'inicial,leste', 'o terreno entra na área');
 	perform teste.igual(teste.op('comprar_terreno', '{"terreno": "leste"}') ->> 'motivo', 'terreno_ja_comprado', 'não compra o mesmo terreno duas vezes');
-	perform teste.igual(teste.op('colocar_terra', '{"x": 8, "y": 5}') ->> 'ok', 'true', 'dá para colocar terra no terreno novo');
+	perform teste.igual(teste.op('colocar_terra', '{"x": 32, "y": 20}') ->> 'ok', 'true', 'dá para colocar terra no terreno novo');
 	perform teste.igual(teste.op('comprar_terreno', '{"terreno": "sitio_leste"}') ->> 'nivel', '6', 'bloco do sítio pede nível 6');
 	perform teste.confere(not privado.terreno_encosta(array['leste'], 'oeste'), 'terreno que não divide um lado não encosta');
 	perform teste.confere(privado.terreno_encosta(array['inicial'], 'norte'), 'terreno que divide um lado encosta');
@@ -166,7 +166,7 @@ begin
 	perform teste.igual(teste.op('melhorar_deposito') ->> 'falta', '320', 'sem moedas o depósito não melhora');
 
 	-- Histórico e totais
-	e := public.estado_da_fazenda();
+	e := public.estado_da_fazenda(teste.proto());
 	perform teste.confere(jsonb_array_length(e #> '{fazenda,historico}') > 10, 'as operações aplicadas entram no histórico');
 	perform teste.igual(e #>> '{fazenda,historico,0,tipo}', 'tile', 'o histórico começa pela operação mais antiga');
 	perform teste.confere((e #>> '{fazenda,estatisticas,colheitas}')::int = 3, 'os totais da vida da fazenda são contados');

@@ -57,6 +57,30 @@ static func achar(de: Vector2i, ate: Vector2i, livre: Callable) -> Array[Vector2
 	return caminho
 
 
+## O mesmo que `achar`, com AStarGrid2D, dentro de `regiao`: na grade fina
+## (0,5 m) a fazenda tem 16 vezes mais casas, e a busca da Godot dá conta.
+## Fora da região nada é livre; as duas pontas valem sempre.
+static func achar_na_regiao(de: Vector2i, ate: Vector2i, regiao: Rect2i, livre: Callable) -> Array[Vector2i]:
+	if de == ate:
+		return [de]
+	if not regiao.has_point(de) or not regiao.has_point(ate):
+		return achar(de, ate, func(casa: Vector2i) -> bool: return regiao.has_point(casa) and livre.call(casa))
+	var grade := AStarGrid2D.new()
+	grade.region = regiao
+	grade.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grade.default_compute_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
+	grade.default_estimate_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
+	grade.update()
+	for x in range(regiao.position.x, regiao.end.x):
+		for y in range(regiao.position.y, regiao.end.y):
+			var casa := Vector2i(x, y)
+			if casa != de and casa != ate and not livre.call(casa):
+				grade.set_point_solid(casa)
+	var caminho: Array[Vector2i] = []
+	caminho.assign(grade.get_id_path(de, ate))
+	return caminho
+
+
 ## Tira do caminho os pontos do meio que não fazem falta: de cada ponto, pula
 ## para o mais distante que dá para alcançar em linha reta sem pisar em casa
 ## bloqueada. `pontos` está em metros; `bloqueada` recebe a casa.

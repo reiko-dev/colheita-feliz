@@ -200,11 +200,16 @@ class Jogador:
         return int(area["colunas"]) * int(area["linhas"]) + self.compradas
 
     def canteiros(self) -> int:
-        celeiro = self.cfg.jogo["economia"]["deposito"].get("tamanho", [0, 0])
-        ocupadas = int(celeiro[0]) * int(celeiro[1])
+        # Tamanhos em data/ estão em unidades da grade (4 x 4 por casa); a
+        # conta aqui é em casas, onde cabe um canteiro cada.
+        por_casa = int(self.cfg.jogo.get("grade", {}).get("unidades_por_casa", 1))
+
+        def em_casas(tamanho) -> int:
+            return -(-int(tamanho[0]) // por_casa) * -(-int(tamanho[1]) // por_casa)
+
+        ocupadas = em_casas(self.cfg.jogo["economia"]["deposito"].get("tamanho", [0, 0]))
         for id_, quantos in self.objetos.items():
-            tamanho = self.cfg.construcoes["objetos"][id_].get("tamanho", [1, 1])
-            ocupadas += quantos * int(tamanho[0]) * int(tamanho[1])
+            ocupadas += quantos * em_casas(self.cfg.construcoes["objetos"][id_].get("tamanho", [1, 1]))
         return max(0, self.casas() - ocupadas)
 
     def efeito(self, chave: str) -> int:

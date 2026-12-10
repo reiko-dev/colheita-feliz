@@ -13,9 +13,9 @@ const CENA := "res://game/testes/teste_inicio.tscn"
 const SAVE := "user://teste_cena_obras.json"
 const FILA := "user://teste_cena_obras_fila.json"
 const MOEDAS_DA_CONTA := 100000
-const POCO := Vector2i(2, 2)
-const GALINHEIRO := Vector2i(0, 3)
-const BANCA := Vector2i(3, 4)
+const POCO := Vector2i(8, 8)
+const GALINHEIRO := Vector2i(0, 12)
+const BANCA := Vector2i(12, 16)
 
 var _total := 0
 var _falhas := 0
@@ -112,7 +112,16 @@ func _tudo_enviado() -> bool:
 ## Toque na tela em cima do centro da casa.
 func _tocar_na_casa(casa: Vector2i) -> void:
 	var camera: Camera3D = _cena.get("_camera")
-	var ponto := camera.unproject_position(Vector3((casa.x + 0.5) * 2.0, 0.0, (casa.y + 0.5) * 2.0))
+	var alvo: Vector3 = _cena.call("_centro_da_casa", casa)
+	var na_mao: Dictionary = _cena.get("_na_mao")
+	if not na_mao.is_empty():
+		# O item na mão fica centrado no toque: toca no centro do lugar que ele
+		# teria com o canto em `casa`.
+		var fazenda: Farm = _cena.get("_fazenda")
+		var tamanho := fazenda.tamanho_do_objeto(String(na_mao["tipo"]), int(na_mao["rot"]))
+		var centro := (Vector2(casa) + Vector2(tamanho) * 0.5) * 0.5
+		alvo = Vector3(centro.x, 0.0, centro.y)
+	var ponto := camera.unproject_position(alvo)
 	_cena.call("_atualizar_foco", ponto)
 	_cena.call("_ao_tocar", ponto)
 
@@ -311,7 +320,7 @@ func _rodar() -> void:
 	var agora: float = _cena.get("_relogio")
 	for lado: Farm in [fazenda, _servidor.fazenda]:
 		var estado := lado.para_dicionario()
-		estado["casas"] = [{"x": 0, "y": 0}, {"x": 1, "y": 0}]
+		estado["casas"] = [{"x": 0, "y": 0}, {"x": 4, "y": 0}]
 		lado.carregar(estado)
 	var id_antes: String = _cena.call("_novo_id")
 	_conferir(fazenda.plantar(Vector2i(0, 0), "batata", agora, id_antes)["ok"], "planta batata com a obra em andamento")
@@ -337,9 +346,9 @@ func _rodar() -> void:
 	_conferir(absf(fazenda.plantado_em(Vector2i(0, 0)) - plantio_sem_poco) < 5.0, "o que foi plantado antes de o poço ficar pronto não muda")
 	var id_depois: String = _cena.call("_novo_id")
 	agora = _cena.get("_relogio")
-	_conferir(fazenda.plantar(Vector2i(1, 0), "batata", agora, id_depois)["ok"], "planta batata com o poço pronto")
-	_cena.call("_enviar", Operacoes.PLANTAR, {"x": 1, "y": 0, "cultura": "batata"}, id_depois)
-	_conferir(fazenda.plantado_em(Vector2i(1, 0)) < agora - 100.0, "o plantio novo, depois do poço pronto, já nasce adiantado")
+	_conferir(fazenda.plantar(Vector2i(4, 0), "batata", agora, id_depois)["ok"], "planta batata com o poço pronto")
+	_cena.call("_enviar", Operacoes.PLANTAR, {"x": 4, "y": 0, "cultura": "batata"}, id_depois)
+	_conferir(fazenda.plantado_em(Vector2i(4, 0)) < agora - 100.0, "o plantio novo, depois do poço pronto, já nasce adiantado")
 	var total_do_poco := custo_inicial
 	for etapa in fazenda.etapas_da_obra("poco").size():
 		total_do_poco += _custo_da_etapa("poco", etapa)

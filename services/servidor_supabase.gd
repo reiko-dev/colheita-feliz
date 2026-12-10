@@ -108,10 +108,16 @@ func chamar_funcao(nome: String, corpo: Dictionary = {}) -> Dictionary:
 
 
 ## "sem_conexao" quando a internet não respondeu; "resposta_ilegivel" quando a
-## resposta chegou e o jogo não leu; "http_N" quando o servidor recusou.
+## resposta chegou e o jogo não leu; "cliente_desatualizado" quando o servidor
+## não aceita mais esta versão do jogo; "http_N" quando o servidor recusou.
 func _erro_da_resposta(resposta: Dictionary) -> String:
 	if int(resposta["codigo"]) == 0:
 		return "sem_conexao" if bool(resposta.get("rede", true)) else "resposta_ilegivel"
+	# O banco recusa a versão velha do jogo com uma exceção de nome conhecido:
+	# não é falha, é hora de recarregar.
+	var corpo: Variant = resposta.get("corpo")
+	if typeof(corpo) == TYPE_DICTIONARY and String(corpo.get("message", "")) == "cliente_desatualizado":
+		return "cliente_desatualizado"
 	return "http_%d" % int(resposta["codigo"])
 
 
@@ -640,6 +646,8 @@ func _avisar_resposta_ilegivel(caminho: String, resultado: int) -> void:
 func _avisar_falha_do_servidor(funcao: String, resposta: Dictionary) -> void:
 	var codigo := int(resposta["codigo"])
 	if codigo < 400 or codigo == 401 or funcao.begins_with("registrar_"):
+		return
+	if _erro_da_resposta(resposta) == "cliente_desatualizado":
 		return
 	var telemetria := get_node_or_null("/root/Telemetria")
 	if telemetria != null:

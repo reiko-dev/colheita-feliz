@@ -2,9 +2,13 @@ class_name Farm
 extends RefCounted
 ## Estado e regras da fazenda. Sem nós, sem cena, sem relógio.
 ##
-## A área jogável é uma grade de casas, formada pela união dos terrenos que o
-## jogador tem. Não existe lote pronto: cada tile de terra é colocado pelo
-## jogador na casa livre que ele quiser. Cada ação tem uma função que só
+## A área jogável é uma grade de casas de 2 m, formada pela união dos terrenos
+## que o jogador tem. Em cima dela, o chão é posicionado na grade fina (ver
+## Grade): unidades de 0,5 m, 4×4 por casa. Canteiros (os "tiles" de terra),
+## construções e o depósito são retângulos de unidades, guardados pelo canto
+## (menor x, menor y), que precisam caber inteiros na área e sem sobrepor nada.
+## Não existe lote pronto: cada canteiro é colocado pelo jogador onde ele
+## quiser. Cada ação tem uma função que só
 ## consulta (`pode_...`) e outra que aplica. As duas devolvem um dicionário com
 ## "ok" e, na recusa, "motivo" (uma das constantes RECUSA_*).
 ## Todos os números de balanceamento vêm de data/.
@@ -56,6 +60,7 @@ const RECUSA_OBRA_CONCLUIDA := "obra_concluida"
 const RECUSA_ETAPA_ERRADA := "etapa_errada"
 const RECUSA_SEM_MATERIAL := "sem_material"
 const RECUSA_MATERIAL_DESCONHECIDO := "material_desconhecido"
+const RECUSA_FORA_DO_PASSO := "fora_do_passo"
 
 const TIPO_TILE := "tile"
 const TIPO_COMPRA := "compra_semente"
@@ -81,7 +86,7 @@ const ID_DO_TERRENO_INICIAL := "inicial"
 const PREFIXO_DA_CASA := "casa:"
 const SEM_CASA := Vector2i(-9999, -9999)
 
-## Tamanho do terreno inicial, que começa na casa (0, 0).
+## Tamanho do terreno inicial, em casas, que começa na casa (0, 0).
 var colunas := 6
 var linhas := 6
 var moedas := 0
@@ -99,6 +104,10 @@ var sementes: Dictionary = {}
 var colheita: Dictionary = {}
 ## Quantos tiles já foram colocados na vida da fazenda. Só sobe.
 var tiles_colocados := 0
+## Unidades da grade fina em cada lado de uma casa.
+var unidades_por_casa := Grade.UNIDADES_POR_CASA
+## Unidades que um canteiro ocupa.
+var tamanho_do_canteiro := Vector2i(Grade.UNIDADES_POR_CASA, Grade.UNIDADES_POR_CASA)
 ## Nível da construção do depósito. Começa em 1.
 var nivel_do_deposito := 1
 ## Transações aplicadas, da mais antiga para a mais nova.
@@ -124,19 +133,24 @@ var _expansao: Dictionary = {}
 var _territorio: Dictionary = {}
 var _construcoes: Dictionary = {}
 var _regras_das_missoes: Dictionary = {}
+var _posicionamento: Dictionary = {}
 # Todas as casas da área do jogador: Vector2i -> true. Refeito quando a lista
 # de terrenos muda.
 var _area: Dictionary = {}
 var _estagio_atual := 0
-# Construções e decorações no terreno: canto (Vector2i) -> {"tipo", "rot", "desde"}.
+# Construções e decorações no terreno: canto em unidades (Vector2i) ->
+# {"tipo", "rot", "desde"}.
 var _objetos: Dictionary = {}
-# Casa -> canto do objeto que a ocupa.
+# Unidade -> canto do objeto que a ocupa.
 var _casas_dos_objetos: Dictionary = {}
+# Canteiros, pelo canto em unidades:
 # Vector2i -> {"estado": Estado, "cultura": String, "plantado_em": float}
 var _casas: Dictionary = {}
+# Unidade -> canto do canteiro que a ocupa.
+var _unidades_dos_canteiros: Dictionary = {}
 # Ids dos terrenos que o jogador tem, na ordem da compra. O primeiro é o inicial.
 var _terrenos: Array[String] = [ID_DO_TERRENO_INICIAL]
-## Canto (menor x e menor y) da construção do depósito, em casas.
+## Canto (menor x e menor y) da construção do depósito, em unidades.
 var _canto_do_deposito := Vector2i.ZERO
 # Ids de operação já aplicados, na ordem, para repetir sem efeito.
 var _operacoes: Array[String] = []
@@ -156,6 +170,12 @@ func _init(config: Dictionary = {}, culturas: Dictionary = {}) -> void:
 	_territorio = config.get("territorio", {})
 	_construcoes = config.get("construcoes", {})
 	_regras_das_missoes = config.get("missoes", {})
+	_posicionamento = config.get("posicionamento", {})
+	var grade: Dictionary = config.get("grade", {})
+	unidades_por_casa = maxi(1, int(grade.get("unidades_por_casa", Grade.UNIDADES_POR_CASA)))
+	var canteiro: Variant = grade.get("canteiro", [unidades_por_casa, unidades_por_casa])
+	if typeof(canteiro) == TYPE_ARRAY and (canteiro as Array).size() >= 2:
+		tamanho_do_canteiro = Vector2i(maxi(1, int(canteiro[0])), maxi(1, int(canteiro[1])))
 	moedas = int(_economia.get("moedas_iniciais", 0))
 	gemas = int(_economia.get("gemas_iniciais", 0))
 	_culturas = culturas
@@ -171,6 +191,119 @@ func _init(config: Dictionary = {}, culturas: Dictionary = {}) -> void:
 
 func dentro_da_area(casa: Vector2i) -> bool:
 	return _area.has(casa)
+
+
+# --- Grade fina: onde as coisas ficam ---
+
+## A casa que contém a unidade.
+func casa_da_unidade(unidade: Vector2i) -> Vector2i:
+	return Grade.casa_da_unidade(unidade, unidades_por_casa)
+
+
+func unidade_na_area(unidade: Vector2i) -> bool:
+	return _area.has(casa_da_unidade(unidade))
+
+
+## Todas as unidades do retângulo ficam em casas da área.
+func retangulo_na_area(retangulo: Rect2i) -> bool:
+	if retangulo.size.x <= 0 or retangulo.size.y <= 0:
+		return false
+	var casas := Grade.casas_do_retangulo(retangulo, unidades_por_casa)
+	for x in range(casas.position.x, casas.end.x):
+		for y in range(casas.position.y, casas.end.y):
+			if not _area.has(Vector2i(x, y)):
+				return false
+	return true
+
+
+## Unidades do canteiro com o canto em `canto`.
+func retangulo_do_canteiro(canto: Vector2i) -> Rect2i:
+	return Rect2i(canto, tamanho_do_canteiro)
+
+
+## Canto do canteiro que ocupa a unidade, ou SEM_CASA.
+func canteiro_em(unidade: Vector2i) -> Vector2i:
+	return _unidades_dos_canteiros.get(unidade, SEM_CASA)
+
+
+## Verdadeiro se há algo (canteiro, construção ou depósito) na unidade.
+func unidade_ocupada(unidade: Vector2i) -> bool:
+	return _unidades_dos_canteiros.has(unidade) or _casas_dos_objetos.has(unidade) or casa_e_do_deposito(unidade)
+
+
+## De quantas em quantas unidades o canto pode ficar. `tipo` é "canteiro",
+## "deposito" ou o id de uma construção. Nunca menos que o passo mínimo do
+## jogo (posicionamento.passo_minimo), que serve para voltar atrás sem
+## publicar um cliente novo.
+func passo_de(tipo: String) -> int:
+	var passo := 1
+	match tipo:
+		"canteiro", "deposito":
+			var regra: Variant = _posicionamento.get(tipo, {})
+			if typeof(regra) == TYPE_DICTIONARY:
+				passo = int((regra as Dictionary).get("passo", 1))
+		_:
+			passo = int(dados_do_objeto(tipo).get("passo", 1))
+	return maxi(maxi(1, passo), maxi(1, int(_posicionamento.get("passo_minimo", 1))))
+
+
+## As regras de posicionamento de data/jogo.json (passo, ímã).
+func posicionamento() -> Dictionary:
+	return _posicionamento
+
+
+## Os retângulos (em unidades) dos canteiros, construções e do depósito que
+## cruzam `area`. O canteiro ou a construção com o canto em `ignorar` fica de
+## fora (é o que está sendo movido), e o depósito com `ignorar_deposito`.
+func retangulos_perto(area: Rect2i, ignorar: Vector2i = SEM_CASA, ignorar_deposito: bool = false) -> Array[Rect2i]:
+	var lista: Array[Rect2i] = []
+	for canto: Vector2i in _casas:
+		var retangulo := retangulo_do_canteiro(canto)
+		if canto != ignorar and retangulo.intersects(area):
+			lista.append(retangulo)
+	for canto: Vector2i in _objetos:
+		var dados: Dictionary = _objetos[canto]
+		var retangulo := Rect2i(canto, tamanho_do_objeto(String(dados["tipo"]), int(dados["rot"])))
+		if canto != ignorar and retangulo.intersects(area):
+			lista.append(retangulo)
+	if not ignorar_deposito and deposito_ocupa_casas() and retangulo_do_deposito().intersects(area):
+		lista.append(retangulo_do_deposito())
+	return lista
+
+
+## '' se o retângulo cabe livre, ou o motivo: fora_da_area quando alguma
+## unidade sai da área, casa_ocupada quando alguma já tem algo. Os `ignorar_*`
+## dizem o que não conta como ocupação (a própria coisa, ao mover).
+func motivo_do_lugar(retangulo: Rect2i, ignorar_canteiro: Vector2i = SEM_CASA, ignorar_objeto: Vector2i = SEM_CASA, ignorar_deposito: bool = false) -> String:
+	if not retangulo_na_area(retangulo):
+		return RECUSA_FORA_DA_AREA
+	if not ignorar_deposito and deposito_ocupa_casas() and retangulo.intersects(retangulo_do_deposito()):
+		return RECUSA_CASA_OCUPADA
+	for x in range(retangulo.position.x, retangulo.end.x):
+		for y in range(retangulo.position.y, retangulo.end.y):
+			var unidade := Vector2i(x, y)
+			var canteiro: Vector2i = _unidades_dos_canteiros.get(unidade, SEM_CASA)
+			if canteiro != SEM_CASA and canteiro != ignorar_canteiro:
+				return RECUSA_CASA_OCUPADA
+			var objeto: Vector2i = _casas_dos_objetos.get(unidade, SEM_CASA)
+			if objeto != SEM_CASA and objeto != ignorar_objeto:
+				return RECUSA_CASA_OCUPADA
+	return ""
+
+
+func _marcar_canteiro(canto: Vector2i) -> void:
+	var retangulo := retangulo_do_canteiro(canto)
+	for x in range(retangulo.position.x, retangulo.end.x):
+		for y in range(retangulo.position.y, retangulo.end.y):
+			_unidades_dos_canteiros[Vector2i(x, y)] = canto
+
+
+func _desmarcar_canteiro(canto: Vector2i) -> void:
+	var retangulo := retangulo_do_canteiro(canto)
+	for x in range(retangulo.position.x, retangulo.end.x):
+		for y in range(retangulo.position.y, retangulo.end.y):
+			if _unidades_dos_canteiros.get(Vector2i(x, y), SEM_CASA) == canto:
+				_unidades_dos_canteiros.erase(Vector2i(x, y))
 
 
 ## Quantas casas a área do jogador tem.
@@ -621,17 +754,15 @@ func melhorar_deposito(agora: float = 0.0, id_op: String = "") -> Dictionary:
 	return resultado
 
 
-## A construção inteira precisa caber na área, em casas sem tile.
+## A construção inteira precisa caber na área, sem canteiro nem construção.
 func pode_mover_deposito(canto: Vector2i) -> Dictionary:
 	if not deposito_ocupa_casas():
 		return _recusa(RECUSA_FORA_DA_AREA)
-	if not _deposito_cabe_em(canto):
-		var retangulo := Rect2i(canto, _tamanho_do_deposito())
-		for x in range(retangulo.position.x, retangulo.end.x):
-			for y in range(retangulo.position.y, retangulo.end.y):
-				if not dentro_da_area(Vector2i(x, y)):
-					return _recusa(RECUSA_FORA_DA_AREA)
-		return _recusa(RECUSA_CASA_OCUPADA)
+	if not Grade.no_passo(canto, passo_de("deposito")):
+		return _recusa(RECUSA_FORA_DO_PASSO)
+	var motivo := motivo_do_lugar(Rect2i(canto, _tamanho_do_deposito()), SEM_CASA, SEM_CASA, true)
+	if motivo != "":
+		return _recusa(motivo)
 	return _aceita()
 
 
@@ -662,12 +793,14 @@ func xp_para_subir(de_nivel: int = -1) -> int:
 
 # --- Colocar tile de terra ---
 
-## Colocar terra é livre: não custa moedas nem espera.
-func pode_colocar_terra(casa: Vector2i, agora: float = 0.0) -> Dictionary:
-	if not dentro_da_area(casa):
-		return _recusa(RECUSA_FORA_DA_AREA)
-	if estado_da_casa(casa) != Estado.LIVRE or casa_e_do_deposito(casa) or casa_tem_objeto(casa):
-		return _recusa(RECUSA_CASA_OCUPADA)
+## Colocar terra é livre: não custa moedas nem espera. `casa` é o canto do
+## canteiro novo, em unidades.
+func pode_colocar_terra(casa: Vector2i, _agora: float = 0.0) -> Dictionary:
+	if not Grade.no_passo(casa, passo_de("canteiro")):
+		return _recusa(RECUSA_FORA_DO_PASSO)
+	var motivo := motivo_do_lugar(retangulo_do_canteiro(casa))
+	if motivo != "":
+		return _recusa(motivo)
 	return _aceita()
 
 
@@ -679,20 +812,26 @@ func colocar_terra(casa: Vector2i, agora: float = 0.0, id_op: String = "") -> Di
 		return resultado
 	tiles_colocados += 1
 	_casas[casa] = {"estado": Estado.TERRA, "cultura": "", "plantado_em": 0.0}
+	_marcar_canteiro(casa)
 	_registrar(id_op, TIPO_TILE, agora, {})
 	return resultado
 
 
 # --- Mover e excluir tile ---
 
-## O tile inteiro muda de casa, com o que estiver plantado nele. Não custa nada.
+## O canteiro inteiro muda de lugar, com o que estiver plantado nele. Não
+## custa nada. Pode cair em cima de parte do próprio lugar antigo.
 func pode_mover_tile(de: Vector2i, para: Vector2i) -> Dictionary:
 	if estado_da_casa(de) == Estado.LIVRE:
 		return _recusa(RECUSA_SEM_TERRA)
-	if not dentro_da_area(para):
-		return _recusa(RECUSA_FORA_DA_AREA)
-	if estado_da_casa(para) != Estado.LIVRE or casa_e_do_deposito(para) or casa_tem_objeto(para):
+	if not Grade.no_passo(para, passo_de("canteiro")):
+		return _recusa(RECUSA_FORA_DO_PASSO)
+	# Ficar no mesmo lugar não é movimento.
+	if para == de:
 		return _recusa(RECUSA_CASA_OCUPADA)
+	var motivo := motivo_do_lugar(retangulo_do_canteiro(para), de)
+	if motivo != "":
+		return _recusa(motivo)
 	return _aceita({"cultura": cultura_da_casa(de)})
 
 
@@ -700,8 +839,11 @@ func mover_tile(de: Vector2i, para: Vector2i) -> Dictionary:
 	var resultado := pode_mover_tile(de, para)
 	if not resultado["ok"]:
 		return resultado
-	_casas[para] = _casas[de]
+	var dados: Dictionary = _casas[de]
 	_casas.erase(de)
+	_desmarcar_canteiro(de)
+	_casas[para] = dados
+	_marcar_canteiro(para)
 	return resultado
 
 
@@ -718,6 +860,7 @@ func remover_tile(casa: Vector2i) -> Dictionary:
 	if not resultado["ok"]:
 		return resultado
 	_casas.erase(casa)
+	_desmarcar_canteiro(casa)
 	return resultado
 
 
@@ -1010,17 +1153,14 @@ func comprar_objeto(tipo: String, agora: float = 0.0, id_op: String = "") -> Dic
 ## '' se o item cabe com o canto em `canto`, ou o motivo. `ignorar` é o canto
 ## de um objeto que não conta como ocupação (o próprio, ao mover).
 func _objeto_cabe_em(tipo: String, canto: Vector2i, rot: int, ignorar: Vector2i = SEM_CASA) -> String:
-	var casas := Rect2i(canto, tamanho_do_objeto(tipo, rot))
-	var ocupada := false
-	for x in range(casas.position.x, casas.end.x):
-		for y in range(casas.position.y, casas.end.y):
-			var casa := Vector2i(x, y)
-			if not dentro_da_area(casa):
-				return RECUSA_FORA_DA_AREA
-			if estado_da_casa(casa) != Estado.LIVRE or casa_e_do_deposito(casa) \
-					or (casa_tem_objeto(casa) and canto_do_objeto_em(casa) != ignorar):
-				ocupada = true
-	return RECUSA_CASA_OCUPADA if ocupada else ""
+	return motivo_do_lugar(Rect2i(canto, tamanho_do_objeto(tipo, rot)), SEM_CASA, ignorar)
+
+
+## Como `_objeto_cabe_em`, mas antes confere o passo do item.
+func _objeto_cabe_no_passo(tipo: String, canto: Vector2i, rot: int, ignorar: Vector2i = SEM_CASA) -> String:
+	if not Grade.no_passo(canto, passo_de(tipo)):
+		return RECUSA_FORA_DO_PASSO
+	return _objeto_cabe_em(tipo, canto, rot, ignorar)
 
 
 func pode_colocar_objeto(tipo: String, canto: Vector2i, rot: int = 0) -> Dictionary:
@@ -1028,7 +1168,7 @@ func pode_colocar_objeto(tipo: String, canto: Vector2i, rot: int = 0) -> Diction
 		return _recusa(RECUSA_OBJETO_DESCONHECIDO)
 	if quantos_guardados(tipo) <= 0:
 		return _recusa(RECUSA_SEM_OBJETO)
-	var motivo := _objeto_cabe_em(tipo, canto, rot)
+	var motivo := _objeto_cabe_no_passo(tipo, canto, rot)
 	if motivo != "":
 		return _recusa(motivo)
 	return _aceita()
@@ -1048,7 +1188,7 @@ func colocar_objeto(tipo: String, canto: Vector2i, rot: int = 0, agora: float = 
 func pode_mover_objeto(de: Vector2i, para: Vector2i, rot: int = 0) -> Dictionary:
 	if not _objetos.has(de):
 		return _recusa(RECUSA_SEM_OBJETO)
-	var motivo := _objeto_cabe_em(String(_objetos[de]["tipo"]), para, rot, de)
+	var motivo := _objeto_cabe_no_passo(String(_objetos[de]["tipo"]), para, rot, de)
 	if motivo != "":
 		return _recusa(motivo)
 	return _aceita()
@@ -1236,7 +1376,7 @@ func pode_iniciar_obra(tipo: String, canto: Vector2i, rot: int = 0) -> Dictionar
 	var resultado := _pode_pagar_objeto(tipo)
 	if not resultado["ok"]:
 		return resultado
-	var motivo := _objeto_cabe_em(tipo, canto, rot)
+	var motivo := _objeto_cabe_no_passo(tipo, canto, rot)
 	if motivo != "":
 		return _recusa(motivo)
 	return resultado
@@ -1689,21 +1829,25 @@ func carregar(dados: Dictionary) -> void:
 	_canto_do_deposito = Vector2i(int(deposito.get("x", canto_inicial.x)), int(deposito.get("y", canto_inicial.y)))
 
 	_casas.clear()
+	_unidades_dos_canteiros.clear()
+	_objetos.clear()
+	_casas_dos_objetos.clear()
 	var casas: Array = dados.get("casas", [])
 	for item: Variant in casas:
 		if typeof(item) != TYPE_DICTIONARY:
 			continue
 		var casa := Vector2i(int(item.get("x", 0)), int(item.get("y", 0)))
-		if not dentro_da_area(casa):
+		# Canteiro fora da área ou em cima de outro fica de fora (o servidor
+		# não deixa isso acontecer; aqui é só defesa).
+		if motivo_do_lugar(retangulo_do_canteiro(casa), SEM_CASA, SEM_CASA, true) != "":
 			continue
 		var cultura := String(item.get("cultura", ""))
 		if cultura != "" and _culturas.has(cultura):
 			_casas[casa] = {"estado": Estado.PLANTADO, "cultura": cultura, "plantado_em": float(item.get("plantado_em", 0.0))}
 		else:
 			_casas[casa] = {"estado": Estado.TERRA, "cultura": "", "plantado_em": 0.0}
+		_marcar_canteiro(casa)
 	tiles_colocados = maxi(tiles_colocados, _casas.size())
-	_objetos.clear()
-	_casas_dos_objetos.clear()
 	_acomodar_deposito()
 	_carregar_objetos(dados)
 	_carregar_missoes(dados)
@@ -1870,20 +2014,17 @@ func _canto_inicial_do_deposito() -> Vector2i:
 	return Vector2i(int(canto[0]), int(canto[1]))
 
 
-## Todas as casas da construção, com o canto em `canto`, ficam na área e sem tile.
+## Todas as unidades da construção, com o canto em `canto`, ficam na área e
+## sem canteiro nem construção.
 func _deposito_cabe_em(canto: Vector2i) -> bool:
-	var retangulo := Rect2i(canto, _tamanho_do_deposito())
-	for x in range(retangulo.position.x, retangulo.end.x):
-		for y in range(retangulo.position.y, retangulo.end.y):
-			var casa := Vector2i(x, y)
-			if not dentro_da_area(casa) or estado_da_casa(casa) != Estado.LIVRE or casa_tem_objeto(casa):
-				return false
-	return true
+	return motivo_do_lugar(Rect2i(canto, _tamanho_do_deposito()), SEM_CASA, SEM_CASA, true) == ""
 
 
-## Depois de carregar: se a construção caiu fora da área ou em cima de um tile
-## (save antigo, regra que mudou), ela vai para o primeiro lugar livre. Sem
-## lugar livre, fica no canto inicial e os tiles debaixo dela saem.
+## Depois de carregar: se a construção caiu fora da área ou em cima de um
+## canteiro (save antigo, regra que mudou), ela vai para o primeiro lugar
+## livre: o canto inicial, depois o canto de cada casa da área, linha a linha.
+## Sem lugar livre, fica no canto inicial e os canteiros debaixo dela saem. O
+## servidor (migrar_save_local) procura na mesma ordem.
 func _acomodar_deposito() -> void:
 	if not deposito_ocupa_casas() or _deposito_cabe_em(_canto_do_deposito):
 		return
@@ -1891,16 +2032,17 @@ func _acomodar_deposito() -> void:
 	var candidatos: Array[Vector2i] = [_canto_inicial_do_deposito()]
 	for y in range(area.position.y, area.end.y):
 		for x in range(area.position.x, area.end.x):
-			candidatos.append(Vector2i(x, y))
+			candidatos.append(Vector2i(x, y) * unidades_por_casa)
 	for canto in candidatos:
 		if _deposito_cabe_em(canto):
 			_canto_do_deposito = canto
 			return
 	_canto_do_deposito = _canto_inicial_do_deposito()
 	var retangulo := retangulo_do_deposito()
-	for x in range(retangulo.position.x, retangulo.end.x):
-		for y in range(retangulo.position.y, retangulo.end.y):
-			_casas.erase(Vector2i(x, y))
+	for canto: Vector2i in _casas.keys():
+		if retangulo_do_canteiro(canto).intersects(retangulo):
+			_casas.erase(canto)
+			_desmarcar_canteiro(canto)
 
 
 ## Soma XP e sobe de nível enquanto der. Devolve quantos níveis subiu.

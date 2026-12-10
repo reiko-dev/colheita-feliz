@@ -138,7 +138,8 @@
 		"destino_na_fila": "O destino já está na fila.",
 		"deposito_nessa_casa": "O depósito está nessa casa.",
 		"fora_da_area": "Fora da área jogável.",
-		"casa_ocupada": "Essa casa já tem terra.",
+		"casa_ocupada": "Esse lugar já está ocupado.",
+		"fora_do_passo": "Aqui não encaixa: tente meio passo para o lado.",
 		"sem_moedas": "Faltam %s.",
 		"sem_semente_vender": "Você não tem semente de %s. Venda a colheita e compre na loja.",
 		"sem_semente": "Você não tem semente de %s. Compre na loja.",
@@ -785,6 +786,8 @@
 		"interface": "Interface",
 		"dicas_de_acao": "Dicas de ação",
 		"dicas_de_acao_dica": "Mostra por 3 segundos como usar a ferramenta escolhida.",
+		"ima": "Ímã ao posicionar",
+		"ima_dica": "Encosta o canteiro ou a construção no vizinho quando chega perto. No PC, segure Shift para soltar.",
 		"tutorial": "Tutorial",
 		"rever_tutorial": "Ver o tutorial de novo",
 		"pular_tutorial": "Pular o tutorial"
@@ -792,7 +795,13 @@
 	"versao": {
 		"build": "Versão %s · build %d",
 		"local": "Versão %s · local",
-		"previa": " · prévia"
+		"previa": " · prévia",
+		"desatualizado_titulo": "Versão nova do jogo",
+		"desatualizado_texto": "A fazenda ganhou uma grade mais fina e esta versão do jogo não conversa mais com o servidor. O que você fez sem rede está guardado e sobe depois de recarregar.",
+		"desatualizado_texto_android": "A fazenda ganhou uma grade mais fina e esta versão do jogo não conversa mais com o servidor. Atualize o jogo na loja; o que você fez sem rede está guardado.",
+		"recarregar": "Recarregar",
+		"atualizar": "Atualizar",
+		"fila_guardada": "Algumas ações feitas sem rede eram de outra versão e ficaram guardadas à parte."
 	},
 	"obra": {
 		"placa": "Obra %d/%d",

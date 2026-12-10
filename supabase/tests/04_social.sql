@@ -11,7 +11,7 @@ begin
 	foreach v_nome in array array['soc_ana', 'soc_bia', 'soc_caio', 'soc_davi', 'soc_eva', 'soc_fred'] loop
 		perform teste.novo_jogador(v_nome);
 		perform teste.sou(v_nome);
-		perform public.entrar();
+		perform public.entrar(teste.proto());
 	end loop;
 
 	perform teste.sou('soc_ana');
@@ -114,7 +114,7 @@ begin
 	perform teste.sou('soc_davi');
 	perform teste.igual(public.remover_amigo(teste.id('soc_eva')) ->> 'ok', 'true', 'desfaz a amizade');
 	perform teste.confere(not privado.sao_amigos(teste.id('soc_davi'), teste.id('soc_eva')), 'depois de remover não são mais amigos');
-	perform teste.igual(public.visitar(teste.id('soc_eva')) ->> 'motivo', 'nao_sao_amigos', 'depois de remover não visita mais');
+	perform teste.igual(public.visitar(teste.id('soc_eva'), teste.proto()) ->> 'motivo', 'nao_sao_amigos', 'depois de remover não visita mais');
 	perform public.pedir_amizade('SocEva');
 	perform teste.sou('soc_eva');
 	perform teste.igual(public.pedir_amizade('SocDavi') ->> 'aceita', 'true', 'soc_eva e soc_davi voltam a ser amigas');
@@ -140,17 +140,17 @@ declare
 begin
 	perform teste.sou('soc_ana');
 	perform teste.op('colocar_terra', '{"x": 0, "y": 0}');
-	perform teste.op('colocar_terra', '{"x": 1, "y": 0}');
-	perform teste.op('colocar_terra', '{"x": 2, "y": 0}');
-	perform teste.op('colocar_terra', '{"x": 3, "y": 0}');
+	perform teste.op('colocar_terra', '{"x": 4, "y": 0}');
+	perform teste.op('colocar_terra', '{"x": 8, "y": 0}');
+	perform teste.op('colocar_terra', '{"x": 12, "y": 0}');
 	perform teste.op('plantar', '{"x": 0, "y": 0, "cultura": "milho"}');
-	perform teste.op('plantar', '{"x": 1, "y": 0, "cultura": "milho"}');
+	perform teste.op('plantar', '{"x": 4, "y": 0, "cultura": "milho"}');
 
 	perform teste.sou('soc_eva');
-	v := public.visitar(teste.id('soc_ana'));
+	v := public.visitar(teste.id('soc_ana'), teste.proto());
 	perform teste.igual(v ->> 'ok', 'true', 'amiga visita a fazenda');
 	perform teste.igual(v #>> '{fazenda,terrenos}', '["inicial"]', 'a visita traz os terrenos');
-	perform teste.igual(v #>> '{fazenda,deposito}', '{"x": 4, "y": 0, "nivel": 1}', 'a visita traz o depósito');
+	perform teste.igual(v #>> '{fazenda,deposito}', '{"x": 16, "y": 0, "nivel": 1}', 'a visita traz o depósito');
 	perform teste.igual(jsonb_array_length(v #> '{fazenda,casas}')::text, '4', 'a visita traz os tiles');
 	perform teste.igual(v #>> '{dono,apelido}', 'Soc Ana', 'a visita traz o cartão do dono');
 	perform teste.confere(not (v ? 'moedas' or v ? 'sementes' or v ? 'colheita' or v ? 'historico' or v ? 'gemas' or v ? 'operacoes'),
@@ -162,8 +162,8 @@ begin
 	perform teste.igual(v #>> '{ajudas_restantes,nesta_fazenda}', '5', 'a visita diz quantas ajudas restam nesta fazenda');
 
 	perform teste.sou('soc_fred');
-	perform teste.igual(public.visitar(teste.id('soc_ana')) ->> 'motivo', 'nao_sao_amigos', 'estranho não visita');
-	perform teste.igual(public.visitar(null) ->> 'motivo', 'nao_sao_amigos', 'visita sem dono é recusada');
+	perform teste.igual(public.visitar(teste.id('soc_ana'), teste.proto()) ->> 'motivo', 'nao_sao_amigos', 'estranho não visita');
+	perform teste.igual(public.visitar(null, teste.proto()) ->> 'motivo', 'nao_sao_amigos', 'visita sem dono é recusada');
 end;
 $$;
 
@@ -183,11 +183,11 @@ begin
 	foreach v_nome in array array['soc_bia', 'soc_caio', 'soc_davi'] loop
 		perform teste.sou(v_nome);
 		perform teste.op('colocar_terra', '{"x": 0, "y": 0}');
-		perform teste.op('colocar_terra', '{"x": 1, "y": 0}');
-		perform teste.op('colocar_terra', '{"x": 2, "y": 0}');
+		perform teste.op('colocar_terra', '{"x": 4, "y": 0}');
+		perform teste.op('colocar_terra', '{"x": 8, "y": 0}');
 		perform teste.op('plantar', '{"x": 0, "y": 0, "cultura": "milho"}');
-		perform teste.op('plantar', '{"x": 1, "y": 0, "cultura": "milho"}');
-		perform teste.op('plantar', '{"x": 2, "y": 0, "cultura": "milho"}');
+		perform teste.op('plantar', '{"x": 4, "y": 0, "cultura": "milho"}');
+		perform teste.op('plantar', '{"x": 8, "y": 0, "cultura": "milho"}');
 	end loop;
 
 	perform teste.sou('soc_eva');
@@ -195,9 +195,9 @@ begin
 		'nao_sao_amigos', 'não ajuda quem não é amigo');
 	perform teste.igual(teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_eva'), 'x', 0, 'y', 0)) ->> 'motivo',
 		'voce_mesmo', 'não ajuda a própria fazenda');
-	perform teste.igual(teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_ana'), 'x', 2, 'y', 0)) ->> 'motivo',
+	perform teste.igual(teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_ana'), 'x', 8, 'y', 0)) ->> 'motivo',
 		'nada_plantado', 'não ajuda tile vazio');
-	perform teste.igual(teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_ana'), 'x', 5, 'y', 5)) ->> 'motivo',
+	perform teste.igual(teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_ana'), 'x', 20, 'y', 20)) ->> 'motivo',
 		'nada_plantado', 'não ajuda casa sem tile');
 	perform teste.igual(teste.op('ajudar', jsonb_build_object('dono', 'nao-e-uuid', 'x', 0, 'y', 0)) ->> 'motivo',
 		'dados_invalidos', 'dono que não é id é recusado');
@@ -227,37 +227,37 @@ begin
 		'planta_ja_ajudada', 'a mesma planta recebe no máximo 3 ajudas');
 
 	-- Cinco por fazenda por dia
-	perform teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_ana'), 'x', 1, 'y', 0));
-	perform teste.igual(teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_ana'), 'x', 1, 'y', 0)) ->> 'ok', 'true',
+	perform teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_ana'), 'x', 4, 'y', 0));
+	perform teste.igual(teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_ana'), 'x', 4, 'y', 0)) ->> 'ok', 'true',
 		'a quinta ajuda na mesma fazenda vale');
-	perform teste.igual(teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_ana'), 'x', 1, 'y', 0)) ->> 'motivo',
+	perform teste.igual(teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_ana'), 'x', 4, 'y', 0)) ->> 'motivo',
 		'limite_da_fazenda', 'a sexta ajuda na mesma fazenda no dia é recusada');
 
 	-- Vinte por dia
 	foreach v_nome in array array['soc_bia', 'soc_caio', 'soc_davi'] loop
 		for i in 1 .. 5 loop
-			r := teste.op('ajudar', jsonb_build_object('dono', teste.id(v_nome), 'x', (i - 1) / 2, 'y', 0));
+			r := teste.op('ajudar', jsonb_build_object('dono', teste.id(v_nome), 'x', (i - 1) / 2 * 4, 'y', 0));
 			perform teste.igual(r ->> 'ok', 'true', 'ajuda número ' || i || ' em ' || v_nome);
 		end loop;
 	end loop;
 	perform teste.igual((select count(*) from public.ajudas where ajudante = teste.id('soc_eva'))::text, '20', 'soc_eva deu 20 ajudas');
-	perform teste.igual(teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_davi'), 'x', 2, 'y', 0)) ->> 'motivo',
+	perform teste.igual(teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_davi'), 'x', 8, 'y', 0)) ->> 'motivo',
 		'limite_diario', 'a 21ª ajuda do dia é recusada');
-	perform teste.igual((select ajudas from public.casas where jogador_id = teste.id('soc_davi') and x = 2 and y = 0)::text, '1',
+	perform teste.igual((select ajudas from public.casas where jogador_id = teste.id('soc_davi') and x = 8 and y = 0)::text, '1',
 		'a ajuda recusada não conta na planta');
 
 	-- No dia seguinte os limites voltam.
 	update public.ajudas set dia = dia - 1 where ajudante = teste.id('soc_eva');
-	perform teste.igual(teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_davi'), 'x', 2, 'y', 0)) ->> 'ok', 'true',
+	perform teste.igual(teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_davi'), 'x', 8, 'y', 0)) ->> 'ok', 'true',
 		'no dia seguinte volta a ajudar');
-	perform teste.igual(teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_ana'), 'x', 1, 'y', 0)) ->> 'ok', 'true',
+	perform teste.igual(teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_ana'), 'x', 4, 'y', 0)) ->> 'ok', 'true',
 		'no dia seguinte volta a ajudar a mesma fazenda');
 	perform teste.igual(teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_ana'), 'x', 0, 'y', 0)) ->> 'motivo',
 		'planta_ja_ajudada', 'o limite por planta não volta com o dia');
 
 	-- Planta madura não precisa de ajuda; replantar zera as ajudas.
 	perform teste.passar_tempo('soc_ana', 15);
-	perform teste.igual(teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_ana'), 'x', 1, 'y', 0)) ->> 'motivo',
+	perform teste.igual(teste.op('ajudar', jsonb_build_object('dono', teste.id('soc_ana'), 'x', 4, 'y', 0)) ->> 'motivo',
 		'ja_madura', 'não ajuda planta madura');
 	perform teste.sou('soc_ana');
 	perform teste.igual(teste.op('colher', '{"x": 0, "y": 0}') ->> 'ok', 'true', 'o dono colhe a planta ajudada');

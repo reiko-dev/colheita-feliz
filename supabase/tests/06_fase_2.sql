@@ -9,7 +9,7 @@ declare
 begin
 	perform teste.novo_jogador('f2_ana');
 	perform teste.sou('f2_ana');
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 	update public.fazendas set moedas = 100000 where jogador_id = teste.id('f2_ana');
 
 	perform teste.igual(teste.op('comprar_casa', '{"x": 2, "y": 2}') ->> 'motivo', 'terreno_ja_comprado', 'casa que já é do jogador não está à venda');
@@ -29,7 +29,7 @@ begin
 	perform teste.igual(array_to_string(f.terrenos, ','), 'inicial,casa:6:0', 'a casa avulsa entra na lista de terrenos');
 	perform teste.igual(f.moedas::text, '99994', 'a casa gasta as moedas');
 	perform teste.igual(teste.op('comprar_casa', '{"x": 6, "y": 0}') ->> 'motivo', 'terreno_ja_comprado', 'não compra a mesma casa duas vezes');
-	perform teste.igual(teste.op('colocar_terra', '{"x": 6, "y": 0}') ->> 'ok', 'true', 'a casa comprada aceita tile');
+	perform teste.igual(teste.op('colocar_terra', '{"x": 24, "y": 0}') ->> 'ok', 'true', 'a casa comprada aceita tile');
 	perform teste.igual(teste.op('comprar_casa', '{"x": 7, "y": 0}') ->> 'ok', 'true', 'a vizinha da comprada passa a estar à venda');
 	perform teste.igual(privado.casas_compradas((teste.fazenda('f2_ana')).terrenos)::text, '2', 'duas casas compradas');
 	perform teste.igual(teste.op('comprar_casa', '{"x": -1, "y": 3}') ->> 'ok', 'true', 'compra casa em coordenada negativa');
@@ -41,7 +41,7 @@ begin
 	perform teste.igual(r ->> 'ok', 'true', 'compra o resto do bloco');
 	perform teste.igual(r ->> 'moedas', ((privado.preco_de_casas(3, 16) * 85 + 50) / 100)::text, 'pelo preço das 16 casas que faltam, com desconto');
 	perform teste.igual(array_to_string((teste.fazenda('f2_ana')).terrenos, ','), 'inicial,casa:-1:3,leste', 'as casas avulsas do bloco saem da lista');
-	perform teste.confere(exists (select 1 from public.casas where jogador_id = teste.id('f2_ana') and x = 6 and y = 0), 'o tile da casa avulsa continua lá');
+	perform teste.confere(exists (select 1 from public.casas where jogador_id = teste.id('f2_ana') and x = 24 and y = 0), 'o tile da casa avulsa continua lá');
 	perform teste.igual((teste.fazenda('f2_ana')).estatisticas ->> 'casas_compradas', '19', 'a estatística conta as casas');
 	perform teste.igual(teste.op('comprar_terreno', '{"terreno": "leste"}') ->> 'motivo', 'terreno_ja_comprado', 'não compra o bloco duas vezes');
 	perform teste.igual(teste.op('comprar_terreno', '{"terreno": "casa:9:0"}') ->> 'motivo', 'terreno_desconhecido', 'casa não é comprada como bloco');
@@ -69,7 +69,7 @@ declare
 begin
 	perform teste.novo_jogador('f2_bia');
 	perform teste.sou('f2_bia');
-	perform public.entrar();
+	perform public.entrar(teste.proto());
 	update public.fazendas set moedas = 100000 where jogador_id = teste.id('f2_bia');
 
 	perform teste.igual(teste.op('comprar_objeto', '{"objeto": "castelo"}') ->> 'motivo', 'objeto_desconhecido', 'recusa objeto que não existe');
@@ -86,21 +86,21 @@ begin
 	perform teste.igual(f.moedas::text, '99100', 'a compra gasta as moedas');
 	perform teste.igual(teste.op('comprar_objeto', '{"objeto": "poco"}') ->> 'motivo', 'limite_atingido', 'o limite conta o guardado');
 
-	perform teste.op('colocar_terra', '{"x": 1, "y": 0}');
-	perform teste.igual(teste.op('colocar_objeto', '{"objeto": "poco", "x": 1, "y": 0}') ->> 'motivo', 'casa_ocupada', 'não coloca em cima de tile');
-	perform teste.igual(teste.op('colocar_objeto', '{"objeto": "poco", "x": 6, "y": 0}') ->> 'motivo', 'fora_da_area', 'nem fora da área');
-	perform teste.igual(teste.op('colocar_objeto', '{"objeto": "poco", "x": 4, "y": 0}') ->> 'motivo', 'casa_ocupada', 'nem em cima do celeiro');
+	perform teste.op('colocar_terra', '{"x": 4, "y": 0}');
+	perform teste.igual(teste.op('colocar_objeto', '{"objeto": "poco", "x": 4, "y": 0}') ->> 'motivo', 'casa_ocupada', 'não coloca em cima de tile');
+	perform teste.igual(teste.op('colocar_objeto', '{"objeto": "poco", "x": 24, "y": 0}') ->> 'motivo', 'fora_da_area', 'nem fora da área');
+	perform teste.igual(teste.op('colocar_objeto', '{"objeto": "poco", "x": 16, "y": 0}') ->> 'motivo', 'casa_ocupada', 'nem em cima do celeiro');
 	perform teste.igual(teste.op('colocar_objeto', '{"objeto": "poco", "x": 0, "y": 0, "rot": 5}') ->> 'ok', 'true', 'coloca o poço onde o jogador escolheu');
 	f := teste.fazenda('f2_bia');
 	perform teste.igual(f.guardados ->> 'poco', '0', 'sai dos guardados');
 	perform teste.igual(f.objetos #>> '{0,tipo}', 'poco', 'e fica no terreno');
 	perform teste.igual(f.objetos #>> '{0,rot}', '1', 'o giro fica entre 0 e 3');
 	perform teste.igual(teste.op('colocar_terra', '{"x": 0, "y": 0}') ->> 'motivo', 'casa_ocupada', 'tile não entra na casa do objeto');
-	perform teste.igual(teste.op('mover_tile', '{"x": 1, "y": 0, "para_x": 0, "para_y": 0}') ->> 'motivo', 'casa_ocupada', 'nem movendo');
+	perform teste.igual(teste.op('mover_tile', '{"x": 4, "y": 0, "para_x": 0, "para_y": 0}') ->> 'motivo', 'casa_ocupada', 'nem movendo');
 	perform teste.igual(teste.op('mover_deposito', '{"x": 0, "y": 0}') ->> 'motivo', 'casa_ocupada', 'o celeiro não vai para cima de objeto');
 
 	-- O poço adianta o plantio em 10%.
-	r := teste.op('plantar', '{"x": 1, "y": 0, "cultura": "milho"}');
+	r := teste.op('plantar', '{"x": 4, "y": 0, "cultura": "milho"}');
 	perform teste.confere((r ->> 'plantado_em')::numeric between extract(epoch from now())::numeric - 1.6 and extract(epoch from now())::numeric - 1.4,
 		'com o poço, o milho de 15 s nasce 1,5 s adiantado');
 	perform teste.igual((teste.fazenda('f2_bia')).estatisticas ->> 'plantios', '1', 'o plantio é contado');
@@ -110,49 +110,49 @@ begin
 	perform teste.op('comprar_objeto', '{"objeto": "galinheiro"}');
 	perform teste.igual(teste.op('comprar_objeto', '{"objeto": "galinheiro"}') ->> 'motivo', 'limite_atingido', 'o limite de dois galinheiros vale');
 	perform teste.igual(teste.op('colocar_objeto', '{"objeto": "galinheiro", "x": 0, "y": 0}') ->> 'motivo', 'casa_ocupada', 'não cabe em cima do poço');
-	perform teste.igual(teste.op('colocar_objeto', '{"objeto": "galinheiro", "x": 5, "y": 4}') ->> 'motivo', 'fora_da_area', 'nem saindo da área');
-	perform teste.igual(teste.op('colocar_objeto', '{"objeto": "galinheiro", "x": 2, "y": 2}') ->> 'ok', 'true', 'coloca o galinheiro');
-	perform teste.igual(teste.op('colocar_terra', '{"x": 3, "y": 3}') ->> 'motivo', 'casa_ocupada', 'ele ocupa as quatro casas');
-	r := teste.op('coletar_producao', '{"x": 2, "y": 2}');
+	perform teste.igual(teste.op('colocar_objeto', '{"objeto": "galinheiro", "x": 20, "y": 16}') ->> 'motivo', 'fora_da_area', 'nem saindo da área');
+	perform teste.igual(teste.op('colocar_objeto', '{"objeto": "galinheiro", "x": 8, "y": 8}') ->> 'ok', 'true', 'coloca o galinheiro');
+	perform teste.igual(teste.op('colocar_terra', '{"x": 12, "y": 12}') ->> 'motivo', 'casa_ocupada', 'ele ocupa as quatro casas');
+	r := teste.op('coletar_producao', '{"x": 8, "y": 8}');
 	perform teste.igual(r ->> 'motivo', 'nada_a_coletar', 'antes do intervalo não há ovo');
 	perform teste.confere((r ->> 'falta')::numeric between 599 and 600, 'a recusa diz quanto falta');
 	perform teste.igual(teste.op('coletar_producao', '{"x": 0, "y": 0}') ->> 'motivo', 'nada_a_coletar', 'o poço não produz');
-	perform teste.igual(teste.op('coletar_producao', '{"x": 5, "y": 5}') ->> 'motivo', 'sem_objeto', 'casa sem objeto não tem o que recolher');
+	perform teste.igual(teste.op('coletar_producao', '{"x": 20, "y": 20}') ->> 'motivo', 'sem_objeto', 'casa sem objeto não tem o que recolher');
 	-- 21 minutos depois: dois ovos, e o minuto que sobrou continua valendo.
 	update public.fazendas set objetos = jsonb_set(objetos, '{1,desde}', to_jsonb(extract(epoch from now()) - 1260))
 	where jogador_id = teste.id('f2_bia');
 	f := teste.fazenda('f2_bia');
-	r := teste.op('coletar_producao', '{"x": 2, "y": 2}');
+	r := teste.op('coletar_producao', '{"x": 8, "y": 8}');
 	perform teste.igual(r ->> 'quantidade', '2', 'dois intervalos, dois ovos');
 	perform teste.igual(r ->> 'moedas', '12', 'cada ovo vale 6 moedas');
 	perform teste.igual(((teste.fazenda('f2_bia')).moedas - f.moedas)::text, '12', 'as moedas entram');
 	perform teste.igual((teste.fazenda('f2_bia')).estatisticas ->> 'producao_coletada', '2', 'a produção é contada');
 	perform teste.confere(((teste.fazenda('f2_bia')).objetos #>> '{1,desde}')::numeric between extract(epoch from now())::numeric - 61 and extract(epoch from now())::numeric - 59,
 		'o tempo que sobrou continua valendo');
-	perform teste.igual(teste.op('coletar_producao', '{"x": 2, "y": 2}') ->> 'motivo', 'nada_a_coletar', 'não recolhe duas vezes');
+	perform teste.igual(teste.op('coletar_producao', '{"x": 8, "y": 8}') ->> 'motivo', 'nada_a_coletar', 'não recolhe duas vezes');
 	update public.fazendas set objetos = jsonb_set(objetos, '{1,desde}', to_jsonb(extract(epoch from now()) - 999999))
 	where jogador_id = teste.id('f2_bia');
-	perform teste.igual(teste.op('coletar_producao', '{"x": 2, "y": 2}') ->> 'quantidade', '8', 'a produção para no máximo');
+	perform teste.igual(teste.op('coletar_producao', '{"x": 8, "y": 8}') ->> 'quantidade', '8', 'a produção para no máximo');
 
-	perform teste.igual(teste.op('mover_objeto', '{"x": 2, "y": 2, "para_x": 3, "para_y": 2, "rot": 1}') ->> 'ok', 'true', 'move e gira; as casas dele mesmo não atrapalham');
-	perform teste.igual((teste.fazenda('f2_bia')).objetos #>> '{1,x}', '3', 'o objeto mudou de lugar');
-	perform teste.igual(teste.op('mover_objeto', '{"x": 3, "y": 2, "para_x": 0, "para_y": 0}') ->> 'motivo', 'casa_ocupada', 'não move para cima de outro objeto');
-	perform teste.igual(teste.op('mover_objeto', '{"x": 1, "y": 1, "para_x": 2, "para_y": 2}') ->> 'motivo', 'sem_objeto', 'não move o que não existe');
-	perform teste.igual(teste.op('guardar_objeto', '{"x": 3, "y": 2}') ->> 'objeto', 'galinheiro', 'guarda o galinheiro');
+	perform teste.igual(teste.op('mover_objeto', '{"x": 8, "y": 8, "para_x": 12, "para_y": 8, "rot": 1}') ->> 'ok', 'true', 'move e gira; as casas dele mesmo não atrapalham');
+	perform teste.igual((teste.fazenda('f2_bia')).objetos #>> '{1,x}', '12', 'o objeto mudou de lugar');
+	perform teste.igual(teste.op('mover_objeto', '{"x": 12, "y": 8, "para_x": 0, "para_y": 0}') ->> 'motivo', 'casa_ocupada', 'não move para cima de outro objeto');
+	perform teste.igual(teste.op('mover_objeto', '{"x": 4, "y": 4, "para_x": 8, "para_y": 8}') ->> 'motivo', 'sem_objeto', 'não move o que não existe');
+	perform teste.igual(teste.op('guardar_objeto', '{"x": 12, "y": 8}') ->> 'objeto', 'galinheiro', 'guarda o galinheiro');
 	f := teste.fazenda('f2_bia');
 	perform teste.igual(f.guardados ->> 'galinheiro', '2', 'ele volta para os guardados');
 	perform teste.igual(jsonb_array_length(f.objetos)::text, '1', 'e sai do terreno');
-	perform teste.igual(teste.op('guardar_objeto', '{"x": 3, "y": 2}') ->> 'motivo', 'sem_objeto', 'não guarda o que não está no terreno');
+	perform teste.igual(teste.op('guardar_objeto', '{"x": 12, "y": 8}') ->> 'motivo', 'sem_objeto', 'não guarda o que não está no terreno');
 
 	-- A banca dá 10% a mais na venda. Girada, ocupa 1 x 2.
 	perform teste.op('comprar_objeto', '{"objeto": "banca"}');
-	perform teste.igual(teste.op('colocar_objeto', '{"objeto": "banca", "x": 0, "y": 2, "rot": 1}') ->> 'ok', 'true', 'coloca a banca girada');
-	perform teste.igual(teste.op('colocar_terra', '{"x": 0, "y": 3}') ->> 'motivo', 'casa_ocupada', 'girada, ela ocupa a casa de baixo');
-	perform teste.igual(teste.op('colocar_terra', '{"x": 1, "y": 2}') ->> 'ok', 'true', 'e não a do lado');
+	perform teste.igual(teste.op('colocar_objeto', '{"objeto": "banca", "x": 0, "y": 8, "rot": 1}') ->> 'ok', 'true', 'coloca a banca girada');
+	perform teste.igual(teste.op('colocar_terra', '{"x": 0, "y": 12}') ->> 'motivo', 'casa_ocupada', 'girada, ela ocupa a casa de baixo');
+	perform teste.igual(teste.op('colocar_terra', '{"x": 4, "y": 8}') ->> 'ok', 'true', 'e não a do lado');
 	update public.fazendas set colheita = '{"milho": 20}' where jogador_id = teste.id('f2_bia');
 	perform teste.igual(teste.op('vender', '{"cultura": "milho", "quantidade": 10}') ->> 'valor', '11', '10 milhos rendem 11 com a banca');
 	perform teste.igual(teste.op('vender_tudo') ->> 'valor', '11', 'vender tudo também leva o bônus');
-	perform teste.op('guardar_objeto', '{"x": 0, "y": 2}');
+	perform teste.op('guardar_objeto', '{"x": 0, "y": 8}');
 	update public.fazendas set colheita = '{"milho": 10}' where jogador_id = teste.id('f2_bia');
 	perform teste.igual(teste.op('vender_tudo') ->> 'valor', '10', 'guardada, a banca não dá bônus');
 
@@ -170,7 +170,7 @@ begin
 	perform teste.igual(f.moedas::text, '700', 'e custa uma vez só');
 
 	-- O estado traz tudo no formato do save.
-	e := public.estado_da_fazenda();
+	e := public.estado_da_fazenda(teste.proto());
 	perform teste.igual(e #>> '{fazenda,objetos,0,tipo}', 'poco', 'o estado traz os objetos');
 	perform teste.igual(e #>> '{fazenda,guardados,galinheiro}', '2', 'os guardados');
 	perform teste.igual(e #>> '{fazenda,ferramentas,0}', 'enxada_reforcada', 'as ferramentas');
@@ -181,8 +181,8 @@ begin
 
 	-- Operação repetida não vale duas vezes.
 	update public.fazendas set moedas = 1000, nivel = 6 where jogador_id = teste.id('f2_bia');
-	perform public.aplicar_operacao('f2-rep-1', 'comprar_objeto', '{"objeto": "pedra"}');
-	r := public.aplicar_operacao('f2-rep-1', 'comprar_objeto', '{"objeto": "pedra"}');
+	perform public.aplicar_operacao('f2-rep-1', 'comprar_objeto', '{"objeto": "pedra"}', teste.proto());
+	r := public.aplicar_operacao('f2-rep-1', 'comprar_objeto', '{"objeto": "pedra"}', teste.proto());
 	perform teste.igual(r ->> 'repetida', 'true', 'a compra reenviada volta como repetida');
 	perform teste.igual((teste.fazenda('f2_bia')).guardados ->> 'pedra', '1', 'e o objeto entra uma vez só');
 	perform teste.igual((teste.fazenda('f2_bia')).moedas::text, '950', 'cobrado uma vez só');
@@ -225,7 +225,7 @@ declare
 begin
 	perform teste.novo_jogador('f2_caio');
 	perform teste.sou('f2_caio');
-	e := public.entrar();
+	e := public.entrar(teste.proto());
 	perform teste.igual(jsonb_array_length(e #> '{fazenda,missoes,diaria,lista}')::text, '3', 'quem entra já recebe as três diárias');
 	perform teste.igual(jsonb_array_length(e #> '{fazenda,missoes,semanal,lista}')::text, '3', 'as três semanais');
 	perform teste.igual(jsonb_array_length(e #> '{fazenda,missoes,mensal,lista}')::text, '2', 'e as duas mensais');
@@ -268,13 +268,13 @@ begin
 	update public.fazendas set estatisticas = privado.somar(estatisticas, v_estat, (v_m ->> 'alvo')::bigint + 5)
 	where jogador_id = teste.id('f2_caio');
 	f := teste.fazenda('f2_caio');
-	r := public.aplicar_operacao('f2-missao-1', 'resgatar_missao', jsonb_build_object('periodo', 'diaria', 'missao', v_id));
+	r := public.aplicar_operacao('f2-missao-1', 'resgatar_missao', jsonb_build_object('periodo', 'diaria', 'missao', v_id), teste.proto());
 	perform teste.igual(r ->> 'ok', 'true', 'resgata a missão completa');
 	perform teste.igual(r ->> 'moedas', v_m ->> 'moedas', 'com as moedas da missão');
 	perform teste.igual(((teste.fazenda('f2_caio')).moedas - f.moedas)::text, v_m ->> 'moedas', 'as moedas entram');
 	perform teste.igual((teste.fazenda('f2_caio')).xp::text, v_m ->> 'xp', 'o XP entra');
 	v_foto := teste.foto();
-	r := public.aplicar_operacao('f2-missao-1', 'resgatar_missao', jsonb_build_object('periodo', 'diaria', 'missao', v_id));
+	r := public.aplicar_operacao('f2-missao-1', 'resgatar_missao', jsonb_build_object('periodo', 'diaria', 'missao', v_id), teste.proto());
 	perform teste.igual(r ->> 'repetida', 'true', 'a mesma operação reenviada volta como repetida');
 	perform teste.igual(teste.foto(), v_foto, 'e não muda nada');
 	r := teste.op('resgatar_missao', jsonb_build_object('periodo', 'diaria', 'missao', v_id));
@@ -307,12 +307,12 @@ begin
 
 	-- estado_da_fazenda também renova.
 	update public.fazendas set missoes = jsonb_set(missoes, '{mensal,periodo}', '1'::jsonb) where jogador_id = teste.id('f2_caio');
-	e := public.estado_da_fazenda();
+	e := public.estado_da_fazenda(teste.proto());
 	perform teste.igual(e #>> '{fazenda,missoes,mensal,periodo}', privado.periodo('mensal', now()) ->> 'numero', 'pedir o estado renova o período vencido');
 
 	-- Missões crescem com o nível de quando o período começou.
 	update public.fazendas set nivel = 4, missoes = '{}'::jsonb where jogador_id = teste.id('f2_caio');
-	e := public.estado_da_fazenda();
+	e := public.estado_da_fazenda(teste.proto());
 	perform teste.confere((
 		select bool_and((x ->> 'alvo')::int = privado.valor_do_par(mod.m -> 'alvo', 4))
 		from jsonb_array_elements(e #> '{fazenda,missoes,diaria,lista}') x
@@ -353,7 +353,7 @@ begin
 	foreach v_nome in array array['f2_dora', 'f2_enzo', 'f2_fabi', 'f2_gil'] loop
 		perform teste.novo_jogador(v_nome);
 		perform teste.sou(v_nome);
-		perform public.entrar();
+		perform public.entrar(teste.proto());
 	end loop;
 
 	-- Sozinha: o alvo é o de um participante.
@@ -400,10 +400,10 @@ begin
 	update public.contribuicoes set unidades = 100 where jogador_id = teste.id('f2_dora') and semana = v_semana;
 	perform teste.igual(public.meta_coletiva() ->> 'pode_resgatar', 'true', 'com o mínimo e a meta batida, pode resgatar');
 	f := teste.fazenda('f2_dora');
-	r := public.aplicar_operacao('f2-meta-1', 'resgatar_meta', '{}');
+	r := public.aplicar_operacao('f2-meta-1', 'resgatar_meta', '{}', teste.proto());
 	perform teste.igual(r ->> 'ok', 'true', 'resgata a meta da semana');
 	perform teste.igual(((teste.fazenda('f2_dora')).moedas - f.moedas)::text, '330', 'as moedas entram');
-	perform teste.igual(public.aplicar_operacao('f2-meta-1', 'resgatar_meta', '{}') ->> 'repetida', 'true', 'a mesma operação não paga de novo');
+	perform teste.igual(public.aplicar_operacao('f2-meta-1', 'resgatar_meta', '{}', teste.proto()) ->> 'repetida', 'true', 'a mesma operação não paga de novo');
 	perform teste.igual(teste.op('resgatar_meta') ->> 'motivo', 'ja_resgatada', 'nem uma operação nova: uma vez por semana');
 	perform teste.igual(((teste.fazenda('f2_dora')).moedas - f.moedas)::text, '330', 'pago uma vez só');
 	perform teste.igual(public.meta_coletiva() ->> 'resgatada', 'true', 'a meta aparece como resgatada');
@@ -431,7 +431,7 @@ begin
 	perform teste.igual((teste.fazenda('f2_dora')).estatisticas ->> 'ajudas_dadas', '1', 'a rega é contada para as missões');
 
 	-- A visita mostra as construções do amigo.
-	update public.fazendas set objetos = '[{"tipo": "poco", "x": 3, "y": 3, "rot": 0, "desde": 0}]' where jogador_id = teste.id('f2_enzo');
-	perform teste.igual(public.visitar(teste.id('f2_enzo')) #>> '{fazenda,objetos,0,tipo}', 'poco', 'a visita mostra as construções');
+	update public.fazendas set objetos = '[{"tipo": "poco", "x": 12, "y": 12, "rot": 0, "desde": 0}]' where jogador_id = teste.id('f2_enzo');
+	perform teste.igual(public.visitar(teste.id('f2_enzo'), teste.proto()) #>> '{fazenda,objetos,0,tipo}', 'poco', 'a visita mostra as construções');
 end;
 $$;

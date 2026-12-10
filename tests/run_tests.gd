@@ -47,6 +47,7 @@ func _init() -> void:
 	_testar_ajuste_do_teclado()
 	_testar_numero_abreviado()
 	_testar_versao_do_jogo()
+	_testar_casos_de_posicionamento()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -172,19 +173,19 @@ func _testar_fazenda() -> void:
 	# Colocar terra: o jogador escolhe a casa.
 	var fazenda := _fazenda_de_teste()
 	_conferir(fazenda.casas_com_terra().is_empty(), "a área jogável começa sem nenhum tile")
-	_conferir(fazenda.colocar_terra(Vector2i(3, 2))["ok"], "dá para colocar tile no canto da área")
-	_conferir(fazenda.estado_da_casa(Vector2i(3, 2)) == Farm.Estado.TERRA, "a casa escolhida vira terra")
+	_conferir(fazenda.colocar_terra(Vector2i(12, 8))["ok"], "dá para colocar tile no canto da área")
+	_conferir(fazenda.estado_da_casa(Vector2i(12, 8)) == Farm.Estado.TERRA, "a casa escolhida vira terra")
 	_conferir(fazenda.estado_da_casa(Vector2i(0, 0)) == Farm.Estado.LIVRE, "as outras casas continuam livres")
-	_conferir(fazenda.colocar_terra(Vector2i(0, 1))["ok"], "o segundo tile pode ficar longe do primeiro")
+	_conferir(fazenda.colocar_terra(Vector2i(0, 4))["ok"], "o segundo tile pode ficar longe do primeiro")
 	_conferir(fazenda.moedas == 40, "colocar tile não gasta moedas")
 	_conferir(fazenda.tiles_colocados == 2, "conta os tiles colocados")
-	_conferir(fazenda.colocar_terra(Vector2i(0, 1))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "recusa casa ocupada")
-	_conferir(fazenda.colocar_terra(Vector2i(4, 0))["motivo"] == Farm.RECUSA_FORA_DA_AREA, "recusa coluna fora da área")
-	_conferir(fazenda.colocar_terra(Vector2i(0, -1))["motivo"] == Farm.RECUSA_FORA_DA_AREA, "recusa linha fora da área")
+	_conferir(fazenda.colocar_terra(Vector2i(0, 4))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "recusa casa ocupada")
+	_conferir(fazenda.colocar_terra(Vector2i(16, 0))["motivo"] == Farm.RECUSA_FORA_DA_AREA, "recusa coluna fora da área")
+	_conferir(fazenda.colocar_terra(Vector2i(0, -4))["motivo"] == Farm.RECUSA_FORA_DA_AREA, "recusa linha fora da área")
 
 	var pobre := _fazenda_de_teste(4)
 	for coluna in 4:
-		pobre.colocar_terra(Vector2i(coluna, 0))
+		pobre.colocar_terra(Vector2i(coluna * 4, 0))
 	_conferir(pobre.casas_com_terra().size() == 4 and pobre.moedas == 4, "quem tem poucas moedas coloca quantos tiles quiser")
 
 	# Comprar semente.
@@ -199,25 +200,25 @@ func _testar_fazenda() -> void:
 	_conferir(fazenda.quantidade_de_sementes("milho") == 2, "a compra soma as sementes")
 
 	# Plantar.
-	_conferir(fazenda.plantar(Vector2i(1, 1), "milho", 100.0)["motivo"] == Farm.RECUSA_SEM_TERRA, "recusa plantar em casa livre")
+	_conferir(fazenda.plantar(Vector2i(4, 4), "milho", 100.0)["motivo"] == Farm.RECUSA_SEM_TERRA, "recusa plantar em casa livre")
 	_conferir(pobre.plantar(Vector2i(0, 0), "milho", 100.0)["motivo"] == Farm.RECUSA_SEM_SEMENTE, "recusa plantar sem semente")
-	_conferir(fazenda.plantar(Vector2i(3, 2), "milho", 100.0)["ok"], "planta no tile de terra")
+	_conferir(fazenda.plantar(Vector2i(12, 8), "milho", 100.0)["ok"], "planta no tile de terra")
 	_conferir(fazenda.quantidade_de_sementes("milho") == 1, "plantar gasta uma semente")
-	_conferir(fazenda.estado_da_casa(Vector2i(3, 2)) == Farm.Estado.PLANTADO, "a casa fica plantada")
-	_conferir(_perto(fazenda.plantado_em(Vector2i(3, 2)), 100.0), "guarda o instante do plantio")
-	_conferir(fazenda.plantar(Vector2i(3, 2), "milho", 101.0)["motivo"] == Farm.RECUSA_JA_PLANTADO, "recusa plantar em tile já plantado")
+	_conferir(fazenda.estado_da_casa(Vector2i(12, 8)) == Farm.Estado.PLANTADO, "a casa fica plantada")
+	_conferir(_perto(fazenda.plantado_em(Vector2i(12, 8)), 100.0), "guarda o instante do plantio")
+	_conferir(fazenda.plantar(Vector2i(12, 8), "milho", 101.0)["motivo"] == Farm.RECUSA_JA_PLANTADO, "recusa plantar em tile já plantado")
 	_conferir(fazenda.quantidade_de_sementes("milho") == 1, "plantio recusado não gasta semente")
 
 	# Colher.
-	_conferir(fazenda.colher(Vector2i(0, 1), 200.0)["motivo"] == Farm.RECUSA_NADA_PLANTADO, "recusa colher terra vazia")
-	_conferir(fazenda.colher(Vector2i(3, 2), 110.0)["motivo"] == Farm.RECUSA_AINDA_CRESCENDO, "recusa colher antes de amadurecer")
-	_conferir(not fazenda.esta_madura(Vector2i(3, 2), 114.9), "ainda não está madura um instante antes")
-	_conferir(fazenda.esta_madura(Vector2i(3, 2), 115.0), "está madura no fim do tempo")
-	var colhida := fazenda.colher(Vector2i(3, 2), 115.0)
+	_conferir(fazenda.colher(Vector2i(0, 4), 200.0)["motivo"] == Farm.RECUSA_NADA_PLANTADO, "recusa colher terra vazia")
+	_conferir(fazenda.colher(Vector2i(12, 8), 110.0)["motivo"] == Farm.RECUSA_AINDA_CRESCENDO, "recusa colher antes de amadurecer")
+	_conferir(not fazenda.esta_madura(Vector2i(12, 8), 114.9), "ainda não está madura um instante antes")
+	_conferir(fazenda.esta_madura(Vector2i(12, 8), 115.0), "está madura no fim do tempo")
+	var colhida := fazenda.colher(Vector2i(12, 8), 115.0)
 	_conferir(colhida["ok"], "colhe quando está madura")
 	_conferir(fazenda.quantidade_colhida("milho") == 9, "a colheita vai para o inventário")
-	_conferir(fazenda.estado_da_casa(Vector2i(3, 2)) == Farm.Estado.TERRA, "o tile volta a ser terra vazia")
-	_conferir(fazenda.plantar(Vector2i(3, 2), "milho", 120.0)["ok"], "dá para plantar de novo no mesmo tile")
+	_conferir(fazenda.estado_da_casa(Vector2i(12, 8)) == Farm.Estado.TERRA, "o tile volta a ser terra vazia")
+	_conferir(fazenda.plantar(Vector2i(12, 8), "milho", 120.0)["ok"], "dá para plantar de novo no mesmo tile")
 
 	# Vender a colheita.
 	var antes := fazenda.moedas
@@ -264,21 +265,21 @@ func _testar_fazenda() -> void:
 func _testar_mover_e_excluir() -> void:
 	var fazenda := _fazenda_de_teste()
 	fazenda.colocar_terra(Vector2i(0, 0))
-	fazenda.colocar_terra(Vector2i(1, 0))
+	fazenda.colocar_terra(Vector2i(4, 0))
 	fazenda.comprar_semente("milho", 1)
 	fazenda.plantar(Vector2i(0, 0), "milho", 50.0)
 	var moedas := fazenda.moedas
 
 	# Mover: o tile inteiro vai para outra casa, com o que tem plantado.
-	_conferir(fazenda.mover_tile(Vector2i(2, 2), Vector2i(3, 2))["motivo"] == Farm.RECUSA_SEM_TERRA, "recusa mover casa sem tile")
-	_conferir(fazenda.mover_tile(Vector2i(0, 0), Vector2i(1, 0))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "recusa mover para casa ocupada")
+	_conferir(fazenda.mover_tile(Vector2i(8, 8), Vector2i(12, 8))["motivo"] == Farm.RECUSA_SEM_TERRA, "recusa mover casa sem tile")
+	_conferir(fazenda.mover_tile(Vector2i(0, 0), Vector2i(4, 0))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "recusa mover para casa ocupada")
 	_conferir(fazenda.mover_tile(Vector2i(0, 0), Vector2i(0, 0))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "recusa mover para a mesma casa")
-	_conferir(fazenda.mover_tile(Vector2i(0, 0), Vector2i(9, 9))["motivo"] == Farm.RECUSA_FORA_DA_AREA, "recusa mover para fora da área")
+	_conferir(fazenda.mover_tile(Vector2i(0, 0), Vector2i(36, 36))["motivo"] == Farm.RECUSA_FORA_DA_AREA, "recusa mover para fora da área")
 	_conferir(fazenda.estado_da_casa(Vector2i(0, 0)) == Farm.Estado.PLANTADO, "movimento recusado deixa o tile onde estava")
-	_conferir(fazenda.mover_tile(Vector2i(0, 0), Vector2i(3, 2))["ok"], "move o tile plantado para uma casa livre")
+	_conferir(fazenda.mover_tile(Vector2i(0, 0), Vector2i(12, 8))["ok"], "move o tile plantado para uma casa livre")
 	_conferir(fazenda.estado_da_casa(Vector2i(0, 0)) == Farm.Estado.LIVRE, "a casa de origem fica livre")
-	_conferir(fazenda.estado_da_casa(Vector2i(3, 2)) == Farm.Estado.PLANTADO, "o destino recebe o tile plantado")
-	_conferir(_perto(fazenda.plantado_em(Vector2i(3, 2)), 50.0), "o plantio continua contando do mesmo instante")
+	_conferir(fazenda.estado_da_casa(Vector2i(12, 8)) == Farm.Estado.PLANTADO, "o destino recebe o tile plantado")
+	_conferir(_perto(fazenda.plantado_em(Vector2i(12, 8)), 50.0), "o plantio continua contando do mesmo instante")
 	_conferir(fazenda.moedas == moedas, "mover não custa nada")
 	_conferir(fazenda.colocar_terra(Vector2i(0, 0))["ok"], "a casa liberada aceita um tile novo")
 	moedas = fazenda.moedas
@@ -286,17 +287,17 @@ func _testar_mover_e_excluir() -> void:
 	# Excluir: perda total, sem devolução.
 	var colhido := fazenda.quantidade_colhida("milho")
 	var sementes := fazenda.quantidade_de_sementes("milho")
-	_conferir(fazenda.remover_tile(Vector2i(2, 2))["motivo"] == Farm.RECUSA_SEM_TERRA, "recusa excluir casa sem tile")
-	var exclusao := fazenda.remover_tile(Vector2i(3, 2))
+	_conferir(fazenda.remover_tile(Vector2i(8, 8))["motivo"] == Farm.RECUSA_SEM_TERRA, "recusa excluir casa sem tile")
+	var exclusao := fazenda.remover_tile(Vector2i(12, 8))
 	_conferir(exclusao["ok"], "exclui o tile plantado")
 	_conferir(String(exclusao.get("cultura", "")) == "milho", "diz o que estava plantado no tile excluído")
-	_conferir(fazenda.estado_da_casa(Vector2i(3, 2)) == Farm.Estado.LIVRE, "a casa excluída fica livre")
+	_conferir(fazenda.estado_da_casa(Vector2i(12, 8)) == Farm.Estado.LIVRE, "a casa excluída fica livre")
 	_conferir(fazenda.moedas == moedas, "excluir não devolve moedas")
 	_conferir(fazenda.quantidade_de_sementes("milho") == sementes, "excluir não devolve semente")
 	_conferir(fazenda.quantidade_colhida("milho") == colhido, "excluir não rende colheita")
-	_conferir(not fazenda.esta_madura(Vector2i(3, 2), 9999.0), "o que estava plantado some junto")
+	_conferir(not fazenda.esta_madura(Vector2i(12, 8), 9999.0), "o que estava plantado some junto")
 
-	_conferir(fazenda.colocar_terra(Vector2i(3, 2))["ok"], "a casa excluída aceita um tile novo")
+	_conferir(fazenda.colocar_terra(Vector2i(12, 8))["ok"], "a casa excluída aceita um tile novo")
 
 
 func _testar_varias_culturas() -> void:
@@ -308,18 +309,18 @@ func _testar_varias_culturas() -> void:
 		}
 	)
 	fazenda.colocar_terra(Vector2i(0, 0))
-	fazenda.colocar_terra(Vector2i(1, 0))
+	fazenda.colocar_terra(Vector2i(4, 0))
 	_conferir(fazenda.quantidade_de_sementes("cenoura") == 0, "começa sem semente de cenoura")
-	_conferir(fazenda.plantar(Vector2i(1, 0), "cenoura", 0.0)["motivo"] == Farm.RECUSA_SEM_SEMENTE, "sem semente de cenoura não planta cenoura")
+	_conferir(fazenda.plantar(Vector2i(4, 0), "cenoura", 0.0)["motivo"] == Farm.RECUSA_SEM_SEMENTE, "sem semente de cenoura não planta cenoura")
 	_conferir(fazenda.comprar_semente("cenoura", 2)["ok"] and fazenda.moedas == 34, "compra cenoura pelo preço dela")
 	_conferir(fazenda.plantar(Vector2i(0, 0), "milho", 0.0)["ok"], "planta milho num tile")
-	_conferir(fazenda.plantar(Vector2i(1, 0), "cenoura", 0.0)["ok"], "planta cenoura no vizinho")
+	_conferir(fazenda.plantar(Vector2i(4, 0), "cenoura", 0.0)["ok"], "planta cenoura no vizinho")
 	_conferir(fazenda.quantidade_de_sementes("milho") == 0 and fazenda.quantidade_de_sementes("cenoura") == 1, "cada plantio gasta a semente da sua cultura")
-	_conferir(fazenda.cultura_da_casa(Vector2i(1, 0)) == "cenoura", "a casa lembra a cultura plantada")
-	var cedo := fazenda.colher(Vector2i(1, 0), 20.0)
+	_conferir(fazenda.cultura_da_casa(Vector2i(4, 0)) == "cenoura", "a casa lembra a cultura plantada")
+	var cedo := fazenda.colher(Vector2i(4, 0), 20.0)
 	_conferir(cedo["motivo"] == Farm.RECUSA_AINDA_CRESCENDO and String(cedo.get("cultura", "")) == "cenoura", "a recusa diz qual cultura ainda cresce")
 	_conferir(fazenda.colher(Vector2i(0, 0), 20.0)["ok"], "o milho, mais rápido, já colhe")
-	_conferir(fazenda.colher(Vector2i(1, 0), 25.0)["ok"], "a cenoura colhe no tempo dela")
+	_conferir(fazenda.colher(Vector2i(4, 0), 25.0)["ok"], "a cenoura colhe no tempo dela")
 	_conferir(fazenda.quantidade_colhida("milho") == 9 and fazenda.quantidade_colhida("cenoura") == 9, "cada colheita vai para a sua cultura")
 	var antes := fazenda.moedas
 	fazenda.vender("cenoura", 9)
@@ -420,7 +421,7 @@ func _plantar_varias(fazenda: Farm, cultura: String, quantas: int, agora: float,
 	var casas: Array[Vector2i] = []
 	fazenda.sementes[cultura] = fazenda.quantidade_de_sementes(cultura) + quantas
 	for i in quantas:
-		var casa := Vector2i(primeira_coluna + i, linha)
+		var casa := Vector2i((primeira_coluna + i) * 4, linha * 4)
 		fazenda.colocar_terra(casa, agora)
 		fazenda.plantar(casa, cultura, agora)
 		casas.append(casa)
@@ -434,7 +435,7 @@ func _testar_terra_livre() -> void:
 	_conferir(consulta["ok"], "a consulta de colocar terra aceita")
 	var todos_ok := true
 	for i in 20:
-		var casa := Vector2i(i % 6, i / 6)
+		var casa := Vector2i(i % 6 * 4, i / 6 * 4)
 		if not fazenda.colocar_terra(casa, 0.0)["ok"]:
 			todos_ok = false
 	_conferir(todos_ok, "colocar 20 tiles seguidos funciona sem espera")
@@ -445,11 +446,11 @@ func _testar_terra_livre() -> void:
 	# Plantar e colher não mexem em tiles; mover e excluir não mudam a contagem.
 	var roca := _nova()
 	roca.colocar_terra(Vector2i(0, 0), 0.0)
-	roca.colocar_terra(Vector2i(1, 0), 0.0)
+	roca.colocar_terra(Vector2i(4, 0), 0.0)
 	roca.plantar(Vector2i(0, 0), "milho", 0.0)
 	_conferir(roca.colher(Vector2i(0, 0), 10.0)["ok"], "colhe a plantação")
-	_conferir(roca.mover_tile(Vector2i(1, 0), Vector2i(3, 3))["ok"], "move um tile")
-	_conferir(roca.remover_tile(Vector2i(3, 3))["ok"], "exclui um tile")
+	_conferir(roca.mover_tile(Vector2i(4, 0), Vector2i(12, 12))["ok"], "move um tile")
+	_conferir(roca.remover_tile(Vector2i(12, 12))["ok"], "exclui um tile")
 	_conferir(roca.tiles_colocados == 2, "mover e excluir não contam como tile novo")
 
 
@@ -646,7 +647,7 @@ func _conferir_aplica_uma_vez(nome: String, preparar: Callable, operacao: Callab
 
 
 func _testar_sem_duplicacao() -> void:
-	_conferir_aplica_uma_vez("colocar_terra", _nova, func(f: Farm) -> Dictionary: return f.colocar_terra(Vector2i(1, 1), 20.0, "op1"))
+	_conferir_aplica_uma_vez("colocar_terra", _nova, func(f: Farm) -> Dictionary: return f.colocar_terra(Vector2i(4, 4), 20.0, "op1"))
 	_conferir_aplica_uma_vez("comprar_semente", _nova, func(f: Farm) -> Dictionary: return f.comprar_semente("milho", 3, 20.0, "op1"))
 	_conferir_aplica_uma_vez("plantar", _pre_com_terra, func(f: Farm) -> Dictionary: return f.plantar(Vector2i(0, 0), "milho", 20.0, "op1"))
 	_conferir_aplica_uma_vez("colher", _pre_plantada, func(f: Farm) -> Dictionary: return f.colher(Vector2i(0, 0), 20.0, "op1"))
@@ -694,23 +695,23 @@ func _testar_sem_duplicacao() -> void:
 	# Recarregar no meio: o arquivo guarda os ids, então repetir depois de carregar não aplica de novo.
 	var antes := _nova()
 	antes.comprar_semente("milho", 3, 5.0, "compra-1")
-	antes.colocar_terra(Vector2i(2, 2), 6.0, "terra-1")
-	antes.plantar(Vector2i(2, 2), "milho", 7.0, "plantio-1")
-	antes.colher(Vector2i(2, 2), 17.0, "colheita-1")
+	antes.colocar_terra(Vector2i(8, 8), 6.0, "terra-1")
+	antes.plantar(Vector2i(8, 8), "milho", 7.0, "plantio-1")
+	antes.colher(Vector2i(8, 8), 17.0, "colheita-1")
 	var arquivo := _via_json(antes.para_dicionario())
 	var depois := Farm.new(_config_de_teste(), _culturas_de_teste())
 	depois.carregar(arquivo)
 	var estado_antes := JSON.stringify(_via_json(depois.para_dicionario()))
 	for repeticao: Dictionary in [
 		depois.comprar_semente("milho", 3, 5.0, "compra-1"),
-		depois.colocar_terra(Vector2i(2, 2), 6.0, "terra-1"),
-		depois.plantar(Vector2i(2, 2), "milho", 7.0, "plantio-1"),
-		depois.colher(Vector2i(2, 2), 17.0, "colheita-1"),
+		depois.colocar_terra(Vector2i(8, 8), 6.0, "terra-1"),
+		depois.plantar(Vector2i(8, 8), "milho", 7.0, "plantio-1"),
+		depois.colher(Vector2i(8, 8), 17.0, "colheita-1"),
 	]:
 		_conferir(repeticao["ok"] and repeticao.get("repetida", false) == true, "depois de recarregar, repetir um id guardado devolve repetida")
 	_conferir(JSON.stringify(_via_json(depois.para_dicionario())) == estado_antes, "depois de recarregar, repetir os ids não muda nada")
 	_conferir(depois.quantidade_colhida("milho") == 9 and depois.moedas == antes.moedas, "colheita e moedas continuam as de uma aplicação")
-	_conferir(depois.colher(Vector2i(2, 2), 17.0, "colheita-2")["motivo"] == Farm.RECUSA_NADA_PLANTADO, "depois de recarregar, colher o tile já colhido é recusado")
+	_conferir(depois.colher(Vector2i(8, 8), 17.0, "colheita-2")["motivo"] == Farm.RECUSA_NADA_PLANTADO, "depois de recarregar, colher o tile já colhido é recusado")
 
 	# O limite de ids guardados descarta os mais antigos, sem quebrar.
 	var longa := _nova({"moedas_iniciais": 1000000})
@@ -735,14 +736,14 @@ func _testar_historico() -> void:
 	var fazenda := _nova()
 	_conferir(fazenda.historico.is_empty() and fazenda.estatisticas.is_empty(), "fazenda nova não tem histórico nem estatísticas")
 	fazenda.colocar_terra(Vector2i(0, 0), 10.0, "t1")
-	fazenda.colocar_terra(Vector2i(1, 0), 20.0, "t2")
+	fazenda.colocar_terra(Vector2i(4, 0), 20.0, "t2")
 	fazenda.comprar_semente("milho", 3, 30.0, "c1")
 	fazenda.comprar_semente("trigo", 1, 31.0, "c2")
 	fazenda.plantar(Vector2i(0, 0), "milho", 40.0, "p1")
 	fazenda.sementes["trigo"] = 1
-	fazenda.plantar(Vector2i(1, 0), "trigo", 41.0, "p2")
+	fazenda.plantar(Vector2i(4, 0), "trigo", 41.0, "p2")
 	fazenda.colher(Vector2i(0, 0), 60.0, "h1")
-	fazenda.colher(Vector2i(1, 0), 61.0, "h2")
+	fazenda.colher(Vector2i(4, 0), 61.0, "h2")
 	fazenda.vender("milho", 4, 70.0, "v1")
 	fazenda.vender_tudo(71.0, "v2")
 	_com_estado(fazenda, {"nivel": 2})
@@ -786,11 +787,11 @@ func _testar_historico() -> void:
 
 	# O que é recusado não deixa rastro.
 	var antes := JSON.stringify(fazenda.para_dicionario())
-	fazenda.colocar_terra(Vector2i(50, 50), 90.0, "r1")
+	fazenda.colocar_terra(Vector2i(200, 200), 90.0, "r1")
 	fazenda.comprar_semente("raro", 1, 90.0, "r2")
 	fazenda.comprar_semente("milho", 99999, 90.0, "r3")
-	fazenda.plantar(Vector2i(4, 4), "milho", 90.0, "r4")
-	fazenda.colher(Vector2i(4, 4), 90.0, "r5")
+	fazenda.plantar(Vector2i(16, 16), "milho", 90.0, "r4")
+	fazenda.colher(Vector2i(16, 16), 90.0, "r5")
 	fazenda.vender("milho", 999, 90.0, "r6")
 	fazenda.comprar_terreno("leste", 90.0, "r7")
 	fazenda.comprar_terreno("fantasma", 90.0, "r8")
@@ -816,14 +817,14 @@ func _testar_historico() -> void:
 func _fazenda_rica() -> Farm:
 	var fazenda := _nova()
 	fazenda.colocar_terra(Vector2i(0, 0), 100.0, "a")
-	fazenda.colocar_terra(Vector2i(1, 0), 115.0, "b")
+	fazenda.colocar_terra(Vector2i(4, 0), 115.0, "b")
 	fazenda.comprar_semente("milho", 3, 116.0)
 	fazenda.plantar(Vector2i(0, 0), "milho", 120.0)
-	fazenda.plantar(Vector2i(1, 0), "milho", 121.0)
+	fazenda.plantar(Vector2i(4, 0), "milho", 121.0)
 	fazenda.colher(Vector2i(0, 0), 130.0)
 	_com_estado(fazenda, {"nivel": 2})
 	fazenda.comprar_terreno("leste", 140.0, "terreno")
-	fazenda.colocar_terra(Vector2i(7, 0), 150.0)
+	fazenda.colocar_terra(Vector2i(28, 0), 150.0)
 	fazenda.vender("milho", 4, 155.0)
 	return fazenda
 
@@ -842,9 +843,9 @@ func _testar_save() -> void:
 	_conferir(carregada.quantidade_colhida("milho") == 5 and carregada.ocupacao_do_deposito() == 5, "carregar reproduz a colheita")
 	_conferir(carregada.tiles_colocados == 3 and carregada.casas_com_terra().size() == 3, "carregar reproduz os tiles colocados")
 	_conferir(carregada.estado_da_casa(Vector2i(0, 0)) == Farm.Estado.TERRA, "o tile colhido volta como terra vazia")
-	_conferir(carregada.estado_da_casa(Vector2i(1, 0)) == Farm.Estado.PLANTADO and carregada.cultura_da_casa(Vector2i(1, 0)) == "milho", "o tile plantado volta com a cultura")
-	_conferir(_perto(carregada.plantado_em(Vector2i(1, 0)), 121.0), "o tile plantado volta com o instante do plantio")
-	_conferir(carregada.estado_da_casa(Vector2i(7, 0)) == Farm.Estado.TERRA, "o tile do terreno comprado volta")
+	_conferir(carregada.estado_da_casa(Vector2i(4, 0)) == Farm.Estado.PLANTADO and carregada.cultura_da_casa(Vector2i(4, 0)) == "milho", "o tile plantado volta com a cultura")
+	_conferir(_perto(carregada.plantado_em(Vector2i(4, 0)), 121.0), "o tile plantado volta com o instante do plantio")
+	_conferir(carregada.estado_da_casa(Vector2i(28, 0)) == Farm.Estado.TERRA, "o tile do terreno comprado volta")
 	_conferir(carregada.terrenos_do_jogador() == original.terrenos_do_jogador() and carregada.terrenos_do_jogador().has("leste"), "carregar reproduz os terrenos")
 	_conferir(carregada.dentro_da_area(Vector2i(8, 5)), "o terreno carregado conta na área jogável")
 	_conferir(carregada.historico.size() == original.historico.size() and carregada.historico.size() == 9, "carregar reproduz o histórico")
@@ -855,15 +856,15 @@ func _testar_save() -> void:
 
 	# Planta que amadureceu com o jogo fechado.
 	var plantada := _nova()
-	plantada.colocar_terra(Vector2i(2, 2), 900.0)
-	plantada.plantar(Vector2i(2, 2), "milho", 1000.0)
+	plantada.colocar_terra(Vector2i(8, 8), 900.0)
+	plantada.plantar(Vector2i(8, 8), "milho", 1000.0)
 	var depois := Farm.new(_config_de_teste(), _culturas_de_teste())
 	depois.carregar(_via_json(plantada.para_dicionario()))
-	_conferir(depois.estado_da_casa(Vector2i(2, 2)) == Farm.Estado.PLANTADO, "a planta continua plantada depois de carregar")
-	_conferir(not depois.esta_madura(Vector2i(2, 2), 1009.0), "ainda não está madura antes do fim do tempo")
-	_conferir(depois.esta_madura(Vector2i(2, 2), 1000.0 + 10.0), "amadureceu com o jogo fechado: madura quando passa o tempo")
-	_conferir(depois.casas_maduras(5000.0) == [Vector2i(2, 2)], "a casa aparece entre as maduras")
-	_conferir(depois.colher(Vector2i(2, 2), 5000.0)["ok"] and depois.quantidade_colhida("milho") == 9, "e dá para colher")
+	_conferir(depois.estado_da_casa(Vector2i(8, 8)) == Farm.Estado.PLANTADO, "a planta continua plantada depois de carregar")
+	_conferir(not depois.esta_madura(Vector2i(8, 8), 1009.0), "ainda não está madura antes do fim do tempo")
+	_conferir(depois.esta_madura(Vector2i(8, 8), 1000.0 + 10.0), "amadureceu com o jogo fechado: madura quando passa o tempo")
+	_conferir(depois.casas_maduras(5000.0) == [Vector2i(8, 8)], "a casa aparece entre as maduras")
+	_conferir(depois.colher(Vector2i(8, 8), 5000.0)["ok"] and depois.quantidade_colhida("milho") == 9, "e dá para colher")
 
 	# O que não existe mais nas regras é deixado de fora.
 	var base := _via_json(_nova().para_dicionario())
@@ -873,10 +874,10 @@ func _testar_save() -> void:
 	estranho["terrenos"] = ["inicial", "fantasma", "leste", "leste"]
 	estranho["casas"] = [
 		{"x": 0, "y": 0, "cultura": "nabo", "plantado_em": 5.0},
-		{"x": 1, "y": 0, "cultura": "milho", "plantado_em": 8.0},
-		{"x": 50, "y": 50, "cultura": "", "plantado_em": 0.0},
-		{"x": 7, "y": 1, "cultura": "", "plantado_em": 0.0},
-		{"x": -9, "y": 0, "cultura": "milho", "plantado_em": 1.0},
+		{"x": 4, "y": 0, "cultura": "milho", "plantado_em": 8.0},
+		{"x": 200, "y": 200, "cultura": "", "plantado_em": 0.0},
+		{"x": 28, "y": 4, "cultura": "", "plantado_em": 0.0},
+		{"x": -36, "y": 0, "cultura": "milho", "plantado_em": 1.0},
 		"lixo",
 	]
 	var tolerante := _nova()
@@ -884,18 +885,18 @@ func _testar_save() -> void:
 	_conferir(not tolerante.sementes.has("nabo") and tolerante.quantidade_de_sementes("milho") == 5, "cultura desconhecida some das sementes")
 	_conferir(not tolerante.colheita.has("nabo") and tolerante.quantidade_colhida("trigo") == 2, "cultura desconhecida some da colheita")
 	_conferir(tolerante.estado_da_casa(Vector2i(0, 0)) == Farm.Estado.TERRA and tolerante.cultura_da_casa(Vector2i(0, 0)) == "", "casa com cultura desconhecida vira terra vazia")
-	_conferir(tolerante.cultura_da_casa(Vector2i(1, 0)) == "milho", "casa com cultura conhecida continua plantada")
-	_conferir(tolerante.estado_da_casa(Vector2i(50, 50)) == Farm.Estado.LIVRE, "casa fora da área é ignorada")
-	_conferir(tolerante.estado_da_casa(Vector2i(-9, 0)) == Farm.Estado.LIVRE, "casa à esquerda da área também")
-	_conferir(tolerante.estado_da_casa(Vector2i(7, 1)) == Farm.Estado.TERRA, "casa no terreno que o save lista é aceita")
+	_conferir(tolerante.cultura_da_casa(Vector2i(4, 0)) == "milho", "casa com cultura conhecida continua plantada")
+	_conferir(tolerante.estado_da_casa(Vector2i(200, 200)) == Farm.Estado.LIVRE, "casa fora da área é ignorada")
+	_conferir(tolerante.estado_da_casa(Vector2i(-36, 0)) == Farm.Estado.LIVRE, "casa à esquerda da área também")
+	_conferir(tolerante.estado_da_casa(Vector2i(28, 4)) == Farm.Estado.TERRA, "casa no terreno que o save lista é aceita")
 	_conferir(tolerante.casas_com_terra().size() == 3, "só as 3 casas válidas entram")
 	var esperados: Array[String] = ["inicial", "leste"]
 	_conferir(tolerante.terrenos_do_jogador() == esperados, "terreno desconhecido e repetido é ignorado")
 	var sem_terreno := base.duplicate(true)
-	sem_terreno["casas"] = [{"x": 7, "y": 1, "cultura": "", "plantado_em": 0.0}]
+	sem_terreno["casas"] = [{"x": 28, "y": 4, "cultura": "", "plantado_em": 0.0}]
 	var sozinha := _nova()
 	sozinha.carregar(sem_terreno)
-	_conferir(sozinha.estado_da_casa(Vector2i(7, 1)) == Farm.Estado.LIVRE, "casa de terreno que o save não lista é ignorada")
+	_conferir(sozinha.estado_da_casa(Vector2i(28, 4)) == Farm.Estado.LIVRE, "casa de terreno que o save não lista é ignorada")
 	_conferir(sozinha.tiles_colocados == 0, "ignorar a casa não conta como tile colocado")
 
 	# Save com campos faltando carrega com os padrões.
@@ -924,7 +925,7 @@ func _testar_save() -> void:
 	de_antes.carregar(antigo)
 	_conferir(de_antes.moedas == _fazenda_rica().moedas and de_antes.tiles_colocados == 3 and de_antes.casas_com_terra().size() == 3, "save antigo com vigor e vigor_em carrega o resto normalmente")
 	_conferir(not de_antes.para_dicionario().has("vigor") and not de_antes.para_dicionario().has("vigor_em"), "o save novo não guarda mais vigor nem vigor_em")
-	_conferir(de_antes.colocar_terra(Vector2i(5, 5), 0.0)["ok"], "a fazenda carregada de um save antigo coloca terra")
+	_conferir(de_antes.colocar_terra(Vector2i(20, 20), 0.0)["ok"], "a fazenda carregada de um save antigo coloca terra")
 
 	_testar_save_data()
 	_testar_repositorio_local()
@@ -1047,7 +1048,7 @@ func _testar_expansao() -> void:
 	_conferir(fazenda.limites_da_area() == inicial, "sem expansão, a área é o terreno inicial")
 	_conferir(fazenda.limites_do_mapa() == Rect2i(-3, -3, 35, 35), "o mapa é o limite do último estágio")
 	_conferir(not fazenda.dentro_da_area(Vector2i(7, 0)) and not fazenda.dentro_da_area(Vector2i(-1, 0)), "antes da compra, as casas do terreno novo estão fora da área")
-	_conferir(fazenda.colocar_terra(Vector2i(7, 0), 0.0)["motivo"] == Farm.RECUSA_FORA_DA_AREA, "não dava para colocar tile no terreno ainda não comprado")
+	_conferir(fazenda.colocar_terra(Vector2i(28, 0), 0.0)["motivo"] == Farm.RECUSA_FORA_DA_AREA, "não dava para colocar tile no terreno ainda não comprado")
 
 	# O custo: a soma das casas do bloco pela curva, com desconto, e o nível do estágio.
 	var custo := fazenda.custo_do_terreno("leste")
@@ -1086,8 +1087,8 @@ func _testar_expansao() -> void:
 	_conferir(not fazenda.dentro_da_area(Vector2i(9, 0)) and not fazenda.dentro_da_area(Vector2i(7, 6)), "e só com ele")
 	_conferir(fazenda.limites_da_area() == Rect2i(0, 0, 9, 6), "os limites da área incluem o terreno comprado")
 	_conferir(fazenda.limites_do_mapa() == Rect2i(-3, -3, 35, 35), "os limites do mapa não mudam com a compra")
-	_conferir(fazenda.colocar_terra(Vector2i(7, 0), 0.0)["ok"], "agora dá para colocar tile no terreno novo")
-	_conferir(fazenda.mover_tile(Vector2i(7, 0), Vector2i(8, 5))["ok"], "e mover tile para dentro dele")
+	_conferir(fazenda.colocar_terra(Vector2i(28, 0), 0.0)["ok"], "agora dá para colocar tile no terreno novo")
+	_conferir(fazenda.mover_tile(Vector2i(28, 0), Vector2i(32, 20))["ok"], "e mover tile para dentro dele")
 	_conferir(String(fazenda.historico[0]["tipo"]) == Farm.TIPO_EXPANSAO, "a compra entra no histórico")
 	_conferir(fazenda.casas_compradas() == 18 and fazenda.casas_da_area() == 54, "18 casas compradas, 54 na área")
 
@@ -1111,8 +1112,8 @@ func _testar_expansao() -> void:
 	_conferir(_preco_do_bloco(27, 18) > preco_do_leste, "a curva sobe: o mesmo tamanho custa mais depois")
 	_conferir(fazenda.dentro_da_area(Vector2i(-1, 0)) and fazenda.dentro_da_area(Vector2i(-3, 5)), "a área cresce para coordenadas negativas")
 	_conferir(not fazenda.dentro_da_area(Vector2i(-4, 0)) and not fazenda.dentro_da_area(Vector2i(-1, 6)), "e só até onde o terreno vai")
-	_conferir(fazenda.colocar_terra(Vector2i(-2, 3), 240.0)["ok"], "dá para colocar tile em coordenada negativa")
-	_conferir(fazenda.estado_da_casa(Vector2i(-2, 3)) == Farm.Estado.TERRA, "e o tile fica lá")
+	_conferir(fazenda.colocar_terra(Vector2i(-8, 12), 240.0)["ok"], "dá para colocar tile em coordenada negativa")
+	_conferir(fazenda.estado_da_casa(Vector2i(-8, 12)) == Farm.Estado.TERRA, "e o tile fica lá")
 	var quatro: Array[String] = ["inicial", "leste", "alem", "oeste"]
 	_conferir(fazenda.terrenos_do_jogador() == quatro, "os terrenos ficam na ordem da compra")
 	_conferir(fazenda.limites_da_area() == Rect2i(-3, 0, 15, 6), "os limites da área cobrem leste, além e oeste")
@@ -1124,7 +1125,7 @@ func _testar_expansao() -> void:
 	var recarregada := _nova({"moedas_iniciais": 1000})
 	recarregada.carregar(_via_json(fazenda.para_dicionario()))
 	_conferir(recarregada.terrenos_do_jogador() == quatro and recarregada.dentro_da_area(Vector2i(-2, 3)), "o save carrega os terrenos e as casas deles")
-	_conferir(recarregada.estado_da_casa(Vector2i(-2, 3)) == Farm.Estado.TERRA, "e os tiles em coordenadas negativas")
+	_conferir(recarregada.estado_da_casa(Vector2i(-8, 12)) == Farm.Estado.TERRA, "e os tiles em coordenadas negativas")
 	_conferir(recarregada.preco_da_casa() == fazenda.preco_da_casa(), "a curva de custo continua de onde parou")
 
 	# Sem bloco de expansão, nada está à venda.
@@ -1161,60 +1162,67 @@ func _centro(casa: Vector2i, tamanho: float) -> Vector3:
 	return Vector3((casa.x + 0.5) * tamanho, 0.0, (casa.y + 0.5) * tamanho)
 
 
-func _testar_caminho() -> void:
+func _testar_busca_de_caminho(achar: Callable, nome: String) -> void:
 	var area := Rect2i(0, 0, 6, 6)
 	var bloqueadas := {}
 	var livre := func(casa: Vector2i) -> bool: return area.has_point(casa) and not bloqueadas.has(casa)
 
 	# Grade livre: vai direto.
-	var reto := Caminho.achar(Vector2i(0, 0), Vector2i(3, 0), livre)
-	_conferir(reto == [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)], "em grade livre anda em linha reta")
-	var diagonal := Caminho.achar(Vector2i(0, 0), Vector2i(3, 3), livre)
-	_conferir(diagonal == [Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 2), Vector2i(3, 3)], "em grade livre vai pela diagonal")
-	var misto := Caminho.achar(Vector2i(0, 0), Vector2i(4, 2), livre)
-	_conferir(misto.size() == 5 and _caminho_e_valido(misto, Vector2i(0, 0), Vector2i(4, 2), bloqueadas), "diagonal e reta juntas: 4 passos, o menor caminho")
-	var volta := Caminho.achar(Vector2i(5, 5), Vector2i(0, 0), livre)
-	_conferir(volta.size() == 6 and volta.front() == Vector2i(5, 5) and volta.back() == Vector2i(0, 0), "o caminho de volta tem o mesmo tamanho")
-	_conferir(Caminho.achar(Vector2i(2, 2), Vector2i(2, 2), livre) == [Vector2i(2, 2)], "de == ate devolve uma casa só")
-	_conferir(Caminho.achar(Vector2i(2, 2), Vector2i(2, 2), func(_c: Vector2i) -> bool: return false) == [Vector2i(2, 2)], "de == ate vale até com tudo bloqueado")
+	var reto: Array[Vector2i] = achar.call(Vector2i(0, 0), Vector2i(3, 0), livre)
+	_conferir(reto == [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)], "em grade livre anda em linha reta" + nome)
+	var diagonal: Array[Vector2i] = achar.call(Vector2i(0, 0), Vector2i(3, 3), livre)
+	_conferir(diagonal == [Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 2), Vector2i(3, 3)], "em grade livre vai pela diagonal" + nome)
+	var misto: Array[Vector2i] = achar.call(Vector2i(0, 0), Vector2i(4, 2), livre)
+	_conferir(misto.size() == 5 and _caminho_e_valido(misto, Vector2i(0, 0), Vector2i(4, 2), bloqueadas), "diagonal e reta juntas: 4 passos, o menor caminho" + nome)
+	var volta: Array[Vector2i] = achar.call(Vector2i(5, 5), Vector2i(0, 0), livre)
+	_conferir(volta.size() == 6 and volta.front() == Vector2i(5, 5) and volta.back() == Vector2i(0, 0), "o caminho de volta tem o mesmo tamanho" + nome)
+	_conferir(achar.call(Vector2i(2, 2), Vector2i(2, 2), livre) == [Vector2i(2, 2)], "de == ate devolve uma casa só" + nome)
+	_conferir(achar.call(Vector2i(2, 2), Vector2i(2, 2), func(_c: Vector2i) -> bool: return false) == [Vector2i(2, 2)], "de == ate vale até com tudo bloqueado" + nome)
 
 	# Desvia de casas bloqueadas: um muro com uma brecha embaixo.
 	for linha in 5:
 		bloqueadas[Vector2i(2, linha)] = true
-	var desvio := Caminho.achar(Vector2i(0, 2), Vector2i(4, 2), livre)
-	_conferir(_caminho_e_valido(desvio, Vector2i(0, 2), Vector2i(4, 2), bloqueadas), "desvia do muro sem pisar em casa bloqueada")
-	_conferir(desvio.has(Vector2i(2, 5)), "e passa pela brecha")
-	_conferir(desvio.size() > 5, "o desvio é mais longo que o caminho reto")
+	var desvio: Array[Vector2i] = achar.call(Vector2i(0, 2), Vector2i(4, 2), livre)
+	_conferir(_caminho_e_valido(desvio, Vector2i(0, 2), Vector2i(4, 2), bloqueadas), "desvia do muro sem pisar em casa bloqueada" + nome)
+	_conferir(desvio.has(Vector2i(2, 5)), "e passa pela brecha" + nome)
+	_conferir(desvio.size() > 5, "o desvio é mais longo que o caminho reto" + nome)
 
 	# Não corta quina.
 	bloqueadas.clear()
 	bloqueadas[Vector2i(1, 0)] = true
 	bloqueadas[Vector2i(0, 1)] = true
-	_conferir(Caminho.achar(Vector2i(0, 0), Vector2i(1, 1), livre).is_empty(), "diagonal entre duas casas bloqueadas não passa")
+	_conferir(achar.call(Vector2i(0, 0), Vector2i(1, 1), livre).is_empty(), "diagonal entre duas casas bloqueadas não passa" + nome)
 	bloqueadas.clear()
 	bloqueadas[Vector2i(1, 0)] = true
-	var quina := Caminho.achar(Vector2i(0, 0), Vector2i(1, 1), livre)
-	_conferir(quina == [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)], "com uma casa do lado bloqueada, a diagonal também não corta a quina")
+	var quina: Array[Vector2i] = achar.call(Vector2i(0, 0), Vector2i(1, 1), livre)
+	_conferir(quina == [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)], "com uma casa do lado bloqueada, a diagonal também não corta a quina" + nome)
 
 	# As pontas valem mesmo bloqueadas.
 	bloqueadas.clear()
 	bloqueadas[Vector2i(0, 0)] = true
 	bloqueadas[Vector2i(3, 0)] = true
-	var pontas := Caminho.achar(Vector2i(0, 0), Vector2i(3, 0), livre)
-	_conferir(pontas.size() == 4 and pontas.front() == Vector2i(0, 0) and pontas.back() == Vector2i(3, 0), "início e fim valem mesmo bloqueados")
-	_conferir(_caminho_e_valido(pontas, Vector2i(0, 0), Vector2i(3, 0), bloqueadas), "e o meio não pisa em bloqueada")
+	var pontas: Array[Vector2i] = achar.call(Vector2i(0, 0), Vector2i(3, 0), livre)
+	_conferir(pontas.size() == 4 and pontas.front() == Vector2i(0, 0) and pontas.back() == Vector2i(3, 0), "início e fim valem mesmo bloqueados" + nome)
+	_conferir(_caminho_e_valido(pontas, Vector2i(0, 0), Vector2i(3, 0), bloqueadas), "e o meio não pisa em bloqueada" + nome)
 
 	# Destino cercado: não há caminho (a área limita a busca).
 	bloqueadas.clear()
 	for passo in Caminho.VIZINHAS:
 		bloqueadas[Vector2i(3, 3) + passo] = true
-	_conferir(Caminho.achar(Vector2i(0, 0), Vector2i(3, 3), livre).is_empty(), "destino cercado devolve vazio")
+	_conferir(achar.call(Vector2i(0, 0), Vector2i(3, 3), livre).is_empty(), "destino cercado devolve vazio" + nome)
 	bloqueadas.erase(Vector2i(3, 4))
-	var fresta := Caminho.achar(Vector2i(0, 0), Vector2i(3, 3), livre)
-	_conferir(not fresta.is_empty() and _caminho_e_valido(fresta, Vector2i(0, 0), Vector2i(3, 3), bloqueadas), "com uma fresta, o caminho aparece")
-	_conferir(fresta[fresta.size() - 2] == Vector2i(3, 4), "e entra pela fresta")
+	var fresta: Array[Vector2i] = achar.call(Vector2i(0, 0), Vector2i(3, 3), livre)
+	_conferir(not fresta.is_empty() and _caminho_e_valido(fresta, Vector2i(0, 0), Vector2i(3, 3), bloqueadas), "com uma fresta, o caminho aparece" + nome)
+	_conferir(fresta[fresta.size() - 2] == Vector2i(3, 4), "e entra pela fresta" + nome)
 	bloqueadas.clear()
-	_conferir(Caminho.achar(Vector2i(0, 0), Vector2i(20, 20), livre).is_empty(), "destino fora da área livre devolve vazio")
+	_conferir(achar.call(Vector2i(0, 0), Vector2i(20, 20), livre).is_empty(), "destino fora da área livre devolve vazio" + nome)
+
+
+func _testar_caminho() -> void:
+	_testar_busca_de_caminho(Caminho.achar, "")
+	var na_regiao := func(de: Vector2i, ate: Vector2i, livre: Callable) -> Array[Vector2i]:
+		return Caminho.achar_na_regiao(de, ate, Rect2i(-2, -2, 12, 12), livre)
+	_testar_busca_de_caminho(na_regiao, " (AStarGrid2D)")
 
 	# Encurtar: tira os pontos que não fazem falta.
 	var tamanho := 2.0
@@ -1323,9 +1331,9 @@ func _testar_dados_reais() -> void:
 	var cabe := true
 	for x in range(lugar.position.x, lugar.end.x):
 		for y in range(lugar.position.y, lugar.end.y):
-			cabe = cabe and com_deposito.dentro_da_area(Vector2i(x, y))
+			cabe = cabe and com_deposito.unidade_na_area(Vector2i(x, y))
 	_conferir(cabe, "o depósito começa dentro da área inicial")
-	_conferir(com_deposito.limites_da_area().get_area() - lugar.get_area() >= 16, "sobra espaço para plantar com o depósito no lugar")
+	_conferir(com_deposito.limites_da_area().get_area() * 16 - lugar.get_area() >= 16 * 16, "sobra espaço para plantar com o depósito no lugar")
 	for id: String in iniciais:
 		if todas.has(id):
 			var por_tile := int((todas[id] as Dictionary).get("colheita_por_tile", 0))
@@ -1412,8 +1420,8 @@ func _economia_com_deposito() -> Dictionary:
 	return {
 		"moedas_iniciais": 200,
 		"deposito": {
-			"tamanho": [2, 2],
-			"canto_inicial": [4, 0],
+			"tamanho": [8, 8],
+			"canto_inicial": [16, 0],
 			"niveis": [
 				{"capacidade": 9, "moedas": 0},
 				{"capacidade": 20, "moedas": 50},
@@ -1431,23 +1439,23 @@ func _testar_construcao_do_deposito() -> void:
 	_conferir(antiga.pode_melhorar_deposito()["motivo"] == Farm.RECUSA_DEPOSITO_NO_MAXIMO, "sem níveis, não há o que melhorar")
 
 	var fazenda := _nova(_economia_com_deposito())
-	_conferir(fazenda.retangulo_do_deposito() == Rect2i(4, 0, 2, 2), "o depósito começa no canto inicial")
-	_conferir(fazenda.casa_e_do_deposito(Vector2i(5, 1)), "a casa (5, 1) é do depósito")
-	_conferir(not fazenda.casa_e_do_deposito(Vector2i(3, 1)), "a casa (3, 1) não é do depósito")
+	_conferir(fazenda.retangulo_do_deposito() == Rect2i(16, 0, 8, 8), "o depósito começa no canto inicial")
+	_conferir(fazenda.casa_e_do_deposito(Vector2i(20, 4)), "a casa (5, 1) é do depósito")
+	_conferir(not fazenda.casa_e_do_deposito(Vector2i(12, 4)), "a casa (3, 1) não é do depósito")
 
 	# Tile não entra na casa do depósito.
-	_conferir(fazenda.pode_colocar_terra(Vector2i(4, 0), 0.0)["motivo"] == Farm.RECUSA_CASA_OCUPADA, "não dá para colocar terra em cima do depósito")
+	_conferir(fazenda.pode_colocar_terra(Vector2i(16, 0), 0.0)["motivo"] == Farm.RECUSA_CASA_OCUPADA, "não dá para colocar terra em cima do depósito")
 	fazenda.colocar_terra(Vector2i(0, 0), 0.0)
-	_conferir(fazenda.pode_mover_tile(Vector2i(0, 0), Vector2i(5, 0))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "não dá para mover um tile para cima do depósito")
+	_conferir(fazenda.pode_mover_tile(Vector2i(0, 0), Vector2i(20, 0))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "não dá para mover um tile para cima do depósito")
 
 	# Mover a construção.
-	_conferir(fazenda.pode_mover_deposito(Vector2i(5, 5))["motivo"] == Farm.RECUSA_FORA_DA_AREA, "o depósito não pode sair da área")
+	_conferir(fazenda.pode_mover_deposito(Vector2i(20, 20))["motivo"] == Farm.RECUSA_FORA_DA_AREA, "o depósito não pode sair da área")
 	_conferir(fazenda.pode_mover_deposito(Vector2i(0, 0))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "o depósito não pode ficar em cima de um tile")
-	_conferir(fazenda.pode_mover_deposito(Vector2i(4, 1))["ok"], "o depósito pode ir para um lugar que cruza o lugar atual")
-	_conferir(fazenda.mover_deposito(Vector2i(2, 3))["ok"], "mover o depósito para casas livres funciona")
-	_conferir(fazenda.retangulo_do_deposito() == Rect2i(2, 3, 2, 2), "o depósito mudou de lugar")
-	_conferir(fazenda.pode_colocar_terra(Vector2i(4, 0), 0.0)["ok"], "o lugar antigo do depósito ficou livre")
-	_conferir(fazenda.mover_deposito(Vector2i(0, 0))["ok"] == false and fazenda.retangulo_do_deposito().position == Vector2i(2, 3), "movimento recusado não muda o lugar")
+	_conferir(fazenda.pode_mover_deposito(Vector2i(16, 4))["ok"], "o depósito pode ir para um lugar que cruza o lugar atual")
+	_conferir(fazenda.mover_deposito(Vector2i(8, 12))["ok"], "mover o depósito para casas livres funciona")
+	_conferir(fazenda.retangulo_do_deposito() == Rect2i(8, 12, 8, 8), "o depósito mudou de lugar")
+	_conferir(fazenda.pode_colocar_terra(Vector2i(16, 0), 0.0)["ok"], "o lugar antigo do depósito ficou livre")
+	_conferir(fazenda.mover_deposito(Vector2i(0, 0))["ok"] == false and fazenda.retangulo_do_deposito().position == Vector2i(8, 12), "movimento recusado não muda o lugar")
 
 	# Melhorar: gasta moedas, aumenta a capacidade, é idempotente.
 	_conferir(fazenda.capacidade_do_deposito() == 9, "nível 1 guarda 9")
@@ -1473,21 +1481,21 @@ func _testar_construcao_do_deposito() -> void:
 	# Salvar e carregar mantém nível e lugar.
 	var copia := _nova(_economia_com_deposito())
 	copia.carregar(_via_json(fazenda.para_dicionario()))
-	_conferir(copia.nivel_do_deposito == 3 and copia.retangulo_do_deposito() == Rect2i(2, 3, 2, 2), "o save guarda o nível e o lugar do depósito")
+	_conferir(copia.nivel_do_deposito == 3 and copia.retangulo_do_deposito() == Rect2i(8, 12, 8, 8), "o save guarda o nível e o lugar do depósito")
 	_conferir(_via_json(copia.para_dicionario()) == _via_json(fazenda.para_dicionario()), "o estado com depósito vai e volta igual")
 
 	# Save antigo, sem depósito e com tile no canto inicial: a construção procura lugar livre.
 	var velha := _nova(_economia_com_deposito())
 	var dados := velha.para_dicionario()
 	dados.erase("deposito")
-	dados["casas"] = [{"x": 4, "y": 0, "cultura": "", "plantado_em": 0.0}, {"x": 0, "y": 0, "cultura": "", "plantado_em": 0.0}]
+	dados["casas"] = [{"x": 16, "y": 0, "cultura": "", "plantado_em": 0.0}, {"x": 0, "y": 0, "cultura": "", "plantado_em": 0.0}]
 	velha.carregar(_via_json(dados))
 	_conferir(velha.casas_com_terra().size() == 2, "o save antigo mantém os tiles")
 	var achado := velha.retangulo_do_deposito()
 	var livre := true
 	for x in range(achado.position.x, achado.end.x):
 		for y in range(achado.position.y, achado.end.y):
-			livre = livre and velha.dentro_da_area(Vector2i(x, y)) and velha.estado_da_casa(Vector2i(x, y)) == Farm.Estado.LIVRE
+			livre = livre and velha.unidade_na_area(Vector2i(x, y)) and velha.estado_da_casa(Vector2i(x, y)) == Farm.Estado.LIVRE
 	_conferir(livre, "no save antigo o depósito vai para casas livres")
 	_conferir(velha.nivel_do_deposito == 1, "no save antigo o depósito começa no nível 1")
 
@@ -1508,10 +1516,10 @@ func _testar_textos() -> void:
 func _construcoes_de_teste() -> Dictionary:
 	return {
 		"objetos": {
-			"banca": {"tipo": "construcao", "tamanho": [2, 1], "moedas": 50, "nivel_minimo": 2, "limite": 1, "efeito": {"bonus_de_venda_pct": 10}},
-			"poco": {"tipo": "construcao", "tamanho": [1, 1], "moedas": 30, "nivel_minimo": 1, "limite": 1, "efeito": {"adianto_do_plantio_pct": 50}},
-			"galinheiro": {"tipo": "construcao", "tamanho": [2, 2], "moedas": 40, "nivel_minimo": 1, "limite": 2, "producao": {"intervalo_s": 100, "maximo": 3, "moedas": 6, "xp": 2}},
-			"pedra": {"tipo": "decoracao", "tamanho": [1, 1], "moedas": 5},
+			"banca": {"tipo": "construcao", "tamanho": [8, 4], "moedas": 50, "nivel_minimo": 2, "limite": 1, "efeito": {"bonus_de_venda_pct": 10}},
+			"poco": {"tipo": "construcao", "tamanho": [4, 4], "moedas": 30, "nivel_minimo": 1, "limite": 1, "efeito": {"adianto_do_plantio_pct": 50}},
+			"galinheiro": {"tipo": "construcao", "tamanho": [8, 8], "moedas": 40, "nivel_minimo": 1, "limite": 2, "producao": {"intervalo_s": 100, "maximo": 3, "moedas": 6, "xp": 2}},
+			"pedra": {"tipo": "decoracao", "tamanho": [4, 4], "moedas": 5},
 		},
 		"ferramentas": {
 			"enxada": {"moedas": 20, "nivel_minimo": 1, "efeito": {"acao": "preparar", "duracao_pct": 50}},
@@ -1600,7 +1608,7 @@ func _testar_casas_avulsas() -> void:
 
 
 func _testar_objetos() -> void:
-	var fazenda := _nova_da_fase_2({"moedas_iniciais": 500, "deposito": {"capacidade": 0, "tamanho": [2, 2], "canto_inicial": [4, 4]}})
+	var fazenda := _nova_da_fase_2({"moedas_iniciais": 500, "deposito": {"capacidade": 0, "tamanho": [8, 8], "canto_inicial": [16, 16]}})
 	_conferir(fazenda.pode_comprar_objeto("nada")["motivo"] == Farm.RECUSA_OBJETO_DESCONHECIDO, "recusa objeto que não existe")
 	var baixo := fazenda.pode_comprar_objeto("banca")
 	_conferir(baixo["motivo"] == Farm.RECUSA_NIVEL_BAIXO and int(baixo["nivel"]) == 2, "a banca pede nível 2")
@@ -1609,56 +1617,56 @@ func _testar_objetos() -> void:
 	_conferir(fazenda.comprar_objeto("poco", 1.0, "o1")["ok"] and fazenda.moedas == 470, "a mesma operação não cobra duas vezes")
 	_conferir(fazenda.quantos_guardados("poco") == 1 and fazenda.quantos_tem("poco") == 1, "o comprado vai para os guardados")
 	_conferir(fazenda.pode_comprar_objeto("poco")["motivo"] == Farm.RECUSA_LIMITE_ATINGIDO, "o limite conta o guardado")
-	fazenda.colocar_terra(Vector2i(1, 0), 1.0)
-	_conferir(fazenda.pode_colocar_objeto("poco", Vector2i(1, 0))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "não coloca em cima de tile")
-	_conferir(fazenda.pode_colocar_objeto("poco", Vector2i(6, 0))["motivo"] == Farm.RECUSA_FORA_DA_AREA, "nem fora da área")
+	fazenda.colocar_terra(Vector2i(4, 0), 1.0)
+	_conferir(fazenda.pode_colocar_objeto("poco", Vector2i(4, 0))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "não coloca em cima de tile")
+	_conferir(fazenda.pode_colocar_objeto("poco", Vector2i(24, 0))["motivo"] == Farm.RECUSA_FORA_DA_AREA, "nem fora da área")
 	if fazenda.deposito_ocupa_casas():
 		_conferir(fazenda.pode_colocar_objeto("poco", fazenda.retangulo_do_deposito().position)["motivo"] == Farm.RECUSA_CASA_OCUPADA, "nem em cima do celeiro")
 	_conferir(fazenda.colocar_objeto("poco", Vector2i(0, 0), 0, 2.0)["ok"], "coloca o poço onde o jogador escolheu")
 	_conferir(fazenda.quantos_guardados("poco") == 0 and fazenda.quantos_tem("poco") == 1, "sai dos guardados e continua contando")
 	_conferir(fazenda.casa_tem_objeto(Vector2i(0, 0)) and fazenda.canto_do_objeto_em(Vector2i(0, 0)) == Vector2i(0, 0), "a casa fica ocupada")
 	_conferir(fazenda.colocar_terra(Vector2i(0, 0), 2.0)["motivo"] == Farm.RECUSA_CASA_OCUPADA, "tile não entra na casa do objeto")
-	_conferir(fazenda.mover_tile(Vector2i(1, 0), Vector2i(0, 0))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "nem movendo")
+	_conferir(fazenda.mover_tile(Vector2i(4, 0), Vector2i(0, 0))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "nem movendo")
 
 	# O poço adianta o plantio pela metade (50% no teste).
-	fazenda.plantar(Vector2i(1, 0), "milho", 100.0)
-	_conferir(not fazenda.esta_madura(Vector2i(1, 0), 104.0) and fazenda.esta_madura(Vector2i(1, 0), 105.0), "com o poço, o milho de 10 s amadurece em 5")
-	fazenda.colher(Vector2i(1, 0), 105.0)
+	fazenda.plantar(Vector2i(4, 0), "milho", 100.0)
+	_conferir(not fazenda.esta_madura(Vector2i(4, 0), 104.0) and fazenda.esta_madura(Vector2i(4, 0), 105.0), "com o poço, o milho de 10 s amadurece em 5")
+	fazenda.colher(Vector2i(4, 0), 105.0)
 
 	# Galinheiro: 2x2, gira, produz.
 	fazenda.comprar_objeto("galinheiro", 3.0)
 	fazenda.comprar_objeto("galinheiro", 3.0)
 	_conferir(fazenda.pode_comprar_objeto("galinheiro")["motivo"] == Farm.RECUSA_LIMITE_ATINGIDO, "o limite de dois galinheiros vale")
 	_conferir(fazenda.pode_colocar_objeto("galinheiro", Vector2i(0, 0))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "o galinheiro não cabe em cima do poço")
-	_conferir(fazenda.pode_colocar_objeto("galinheiro", Vector2i(5, 0))["motivo"] == Farm.RECUSA_FORA_DA_AREA, "nem saindo da área")
-	_conferir(fazenda.colocar_objeto("galinheiro", Vector2i(2, 2), 0, 1000.0)["ok"], "coloca o galinheiro")
-	_conferir(fazenda.casa_tem_objeto(Vector2i(3, 3)) and fazenda.canto_do_objeto_em(Vector2i(3, 3)) == Vector2i(2, 2), "ele ocupa as quatro casas")
-	_conferir(fazenda.producao_pronta(Vector2i(2, 2), 1099.0) == 0, "antes do intervalo não há ovo")
-	var cedo := fazenda.coletar_producao(Vector2i(2, 2), 1040.0)
+	_conferir(fazenda.pode_colocar_objeto("galinheiro", Vector2i(20, 0))["motivo"] == Farm.RECUSA_FORA_DA_AREA, "nem saindo da área")
+	_conferir(fazenda.colocar_objeto("galinheiro", Vector2i(8, 8), 0, 1000.0)["ok"], "coloca o galinheiro")
+	_conferir(fazenda.casa_tem_objeto(Vector2i(12, 12)) and fazenda.canto_do_objeto_em(Vector2i(12, 12)) == Vector2i(8, 8), "ele ocupa as quatro casas")
+	_conferir(fazenda.producao_pronta(Vector2i(8, 8), 1099.0) == 0, "antes do intervalo não há ovo")
+	var cedo := fazenda.coletar_producao(Vector2i(8, 8), 1040.0)
 	_conferir(cedo["motivo"] == Farm.RECUSA_NADA_A_COLETAR and _perto(float(cedo["falta"]), 60.0), "recusa e diz quanto falta")
-	_conferir(fazenda.producao_pronta(Vector2i(2, 2), 1250.0) == 2, "dois intervalos, dois ovos")
+	_conferir(fazenda.producao_pronta(Vector2i(8, 8), 1250.0) == 2, "dois intervalos, dois ovos")
 	var moedas_antes := fazenda.moedas
-	var coleta := fazenda.coletar_producao(Vector2i(2, 2), 1250.0, "p1")
+	var coleta := fazenda.coletar_producao(Vector2i(8, 8), 1250.0, "p1")
 	_conferir(coleta["ok"] and int(coleta["quantidade"]) == 2 and fazenda.moedas == moedas_antes + 12, "recolher paga 6 por ovo")
-	_conferir(fazenda.coletar_producao(Vector2i(2, 2), 1250.0, "p1")["ok"] and fazenda.moedas == moedas_antes + 12, "a mesma coleta não paga duas vezes")
-	_conferir(fazenda.producao_pronta(Vector2i(2, 2), 1300.0) == 1, "o tempo que sobrou continua valendo")
-	_conferir(fazenda.producao_pronta(Vector2i(2, 2), 99999.0) == 3, "a produção para no máximo")
-	fazenda.coletar_producao(Vector2i(2, 2), 99999.0)
-	_conferir(fazenda.producao_pronta(Vector2i(2, 2), 99999.0 + 99.0) == 0, "depois de recolher cheio, a contagem recomeça")
+	_conferir(fazenda.coletar_producao(Vector2i(8, 8), 1250.0, "p1")["ok"] and fazenda.moedas == moedas_antes + 12, "a mesma coleta não paga duas vezes")
+	_conferir(fazenda.producao_pronta(Vector2i(8, 8), 1300.0) == 1, "o tempo que sobrou continua valendo")
+	_conferir(fazenda.producao_pronta(Vector2i(8, 8), 99999.0) == 3, "a produção para no máximo")
+	fazenda.coletar_producao(Vector2i(8, 8), 99999.0)
+	_conferir(fazenda.producao_pronta(Vector2i(8, 8), 99999.0 + 99.0) == 0, "depois de recolher cheio, a contagem recomeça")
 	_conferir(fazenda.coletar_producao(Vector2i(0, 0), 99999.0)["motivo"] == Farm.RECUSA_NADA_A_COLETAR, "o poço não produz")
-	_conferir(fazenda.coletar_producao(Vector2i(5, 5), 99999.0)["motivo"] == Farm.RECUSA_SEM_OBJETO, "casa sem objeto não tem o que recolher")
+	_conferir(fazenda.coletar_producao(Vector2i(20, 20), 99999.0)["motivo"] == Farm.RECUSA_SEM_OBJETO, "casa sem objeto não tem o que recolher")
 
 	# Mover, girar e guardar.
-	_conferir(fazenda.mover_objeto(Vector2i(2, 2), Vector2i(3, 2), 1)["ok"], "move e gira o galinheiro; as casas dele mesmo não atrapalham")
-	_conferir(not fazenda.casa_tem_objeto(Vector2i(2, 2)) and fazenda.casa_tem_objeto(Vector2i(4, 3)), "as casas acompanham")
-	_conferir(int(fazenda.objeto_em(Vector2i(3, 2))["rot"]) == 1, "o giro fica guardado")
-	_conferir(fazenda.mover_objeto(Vector2i(3, 2), Vector2i(0, 0), 0)["motivo"] == Farm.RECUSA_CASA_OCUPADA, "não move para cima de outro objeto")
-	_conferir(fazenda.mover_objeto(Vector2i(1, 1), Vector2i(2, 2), 0)["motivo"] == Farm.RECUSA_SEM_OBJETO, "não move o que não existe")
+	_conferir(fazenda.mover_objeto(Vector2i(8, 8), Vector2i(12, 8), 1)["ok"], "move e gira o galinheiro; as casas dele mesmo não atrapalham")
+	_conferir(not fazenda.casa_tem_objeto(Vector2i(8, 8)) and fazenda.casa_tem_objeto(Vector2i(16, 12)), "as casas acompanham")
+	_conferir(int(fazenda.objeto_em(Vector2i(12, 8))["rot"]) == 1, "o giro fica guardado")
+	_conferir(fazenda.mover_objeto(Vector2i(12, 8), Vector2i(0, 0), 0)["motivo"] == Farm.RECUSA_CASA_OCUPADA, "não move para cima de outro objeto")
+	_conferir(fazenda.mover_objeto(Vector2i(4, 4), Vector2i(8, 8), 0)["motivo"] == Farm.RECUSA_SEM_OBJETO, "não move o que não existe")
 	_com_estado(fazenda, {"nivel": 2})
 	fazenda.comprar_objeto("banca", 4.0)
-	_conferir(fazenda.tamanho_do_objeto("banca", 1) == Vector2i(1, 2), "girada, a banca troca largura e fundo")
-	_conferir(fazenda.colocar_objeto("banca", Vector2i(0, 2), 1, 4.0)["ok"], "coloca a banca girada")
-	_conferir(fazenda.casa_tem_objeto(Vector2i(0, 3)) and not fazenda.casa_tem_objeto(Vector2i(1, 2)), "ela ocupa 1x2")
+	_conferir(fazenda.tamanho_do_objeto("banca", 1) == Vector2i(4, 8), "girada, a banca troca largura e fundo")
+	_conferir(fazenda.colocar_objeto("banca", Vector2i(0, 8), 1, 4.0)["ok"], "coloca a banca girada")
+	_conferir(fazenda.casa_tem_objeto(Vector2i(0, 12)) and not fazenda.casa_tem_objeto(Vector2i(4, 8)), "ela ocupa 1x2")
 
 	# A banca dá 10% a mais na venda.
 	fazenda.colheita["milho"] = 20
@@ -1668,20 +1676,20 @@ func _testar_objetos() -> void:
 	_conferir(fazenda.moedas == antes_da_venda + 11, "10 milhos de 1 moeda rendem 11 com a banca")
 	fazenda.vender_tudo(5.0)
 	_conferir(fazenda.moedas == antes_da_venda + 22, "vender tudo também leva o bônus")
-	_conferir(fazenda.guardar_objeto(Vector2i(0, 2))["ok"] and fazenda.quantos_guardados("banca") == 1, "guardar devolve aos guardados")
+	_conferir(fazenda.guardar_objeto(Vector2i(0, 8))["ok"] and fazenda.quantos_guardados("banca") == 1, "guardar devolve aos guardados")
 	fazenda.colheita["milho"] = 10
 	_conferir(fazenda.valor_do_deposito() == 10, "guardada, a banca não dá bônus")
-	_conferir(fazenda.guardar_objeto(Vector2i(0, 2))["motivo"] == Farm.RECUSA_SEM_OBJETO, "não guarda o que não está no terreno")
+	_conferir(fazenda.guardar_objeto(Vector2i(0, 8))["motivo"] == Farm.RECUSA_SEM_OBJETO, "não guarda o que não está no terreno")
 
 	# Save.
-	var outra := _nova_da_fase_2({"deposito": {"capacidade": 0, "tamanho": [2, 2], "canto_inicial": [4, 4]}})
+	var outra := _nova_da_fase_2({"deposito": {"capacidade": 0, "tamanho": [8, 8], "canto_inicial": [16, 16]}})
 	outra.carregar(_via_json(fazenda.para_dicionario()))
 	_conferir(outra.objetos().size() == 2 and outra.quantos_guardados("banca") == 1 and outra.quantos_guardados("galinheiro") == 1, "o save guarda objetos e guardados")
-	_conferir(outra.casa_tem_objeto(Vector2i(4, 3)) and int(outra.objeto_em(Vector2i(3, 2))["rot"]) == 1, "com lugar e giro")
+	_conferir(outra.casa_tem_objeto(Vector2i(16, 12)) and int(outra.objeto_em(Vector2i(12, 8))["rot"]) == 1, "com lugar e giro")
 	_conferir(Operacoes.resumo(outra.para_dicionario()) == Operacoes.resumo(fazenda.para_dicionario()), "o resumo das duas é igual")
 	# Save com objeto fora da área ou sobreposto: volta para os guardados.
 	var torto := fazenda.para_dicionario()
-	torto["objetos"] = [{"tipo": "poco", "x": 50, "y": 50, "rot": 0, "desde": 0.0}, {"tipo": "fantasma", "x": 1, "y": 1, "rot": 0, "desde": 0.0}]
+	torto["objetos"] = [{"tipo": "poco", "x": 200, "y": 200, "rot": 0, "desde": 0.0}, {"tipo": "fantasma", "x": 4, "y": 4, "rot": 0, "desde": 0.0}]
 	torto["guardados"] = {}
 	outra.carregar(_via_json(torto))
 	_conferir(outra.objetos().is_empty() and outra.quantos_guardados("poco") == 1 and outra.quantos_tem("fantasma") == 0, "objeto fora da área volta para os guardados e tipo desconhecido some")
@@ -1819,9 +1827,9 @@ func _testar_operacoes_da_fase_2() -> void:
 	_conferir(not fazenda.missoes_do_periodo("diaria").is_empty(), "aplicar uma operação renova as missões pelo relógio de quem aplica")
 	_conferir(Operacoes.aplicar(fazenda, Operacoes.COMPRAR_OBJETO, {"objeto": "galinheiro"}, t, "b")["ok"], "operação: comprar objeto")
 	_conferir(Operacoes.aplicar(fazenda, Operacoes.COLOCAR_OBJETO, {"objeto": "galinheiro", "x": 0, "y": 0, "rot": 0}, t, "c")["ok"], "operação: colocar objeto")
-	_conferir(Operacoes.aplicar(fazenda, Operacoes.MOVER_OBJETO, {"x": 0, "y": 0, "para_x": 1, "para_y": 1, "rot": 2}, t, "d")["ok"], "operação: mover objeto")
-	_conferir(Operacoes.aplicar(fazenda, Operacoes.COLETAR_PRODUCAO, {"x": 1, "y": 1}, t + 100.0, "e")["ok"], "operação: recolher produção")
-	_conferir(Operacoes.aplicar(fazenda, Operacoes.GUARDAR_OBJETO, {"x": 1, "y": 1}, t, "f")["ok"], "operação: guardar objeto")
+	_conferir(Operacoes.aplicar(fazenda, Operacoes.MOVER_OBJETO, {"x": 0, "y": 0, "para_x": 4, "para_y": 4, "rot": 2}, t, "d")["ok"], "operação: mover objeto")
+	_conferir(Operacoes.aplicar(fazenda, Operacoes.COLETAR_PRODUCAO, {"x": 4, "y": 4}, t + 100.0, "e")["ok"], "operação: recolher produção")
+	_conferir(Operacoes.aplicar(fazenda, Operacoes.GUARDAR_OBJETO, {"x": 4, "y": 4}, t, "f")["ok"], "operação: guardar objeto")
 	_conferir(Operacoes.aplicar(fazenda, Operacoes.COMPRAR_FERRAMENTA, {"ferramenta": "enxada"}, t, "g")["ok"], "operação: comprar ferramenta")
 	fazenda.estatisticas["colheitas"] = 500
 	fazenda.estatisticas["plantios"] = 500
@@ -1965,13 +1973,13 @@ func _testar_bonus_da_assinatura() -> void:
 	_conferir(Farm.com_pct(9, 10) == 10 and Farm.com_pct(8, 10) == 9 and Farm.com_pct(8, 5) == 8, "com_pct arredonda como o servidor")
 	_conferir(Farm.com_pct(100, 0) == 100 and Farm.com_pct(0, 35) == 0, "sem bônus ou sem valor, nada muda")
 	fazenda.colocar_terra(Vector2i(0, 0), 0.0)
-	fazenda.colocar_terra(Vector2i(1, 0), 0.0)
+	fazenda.colocar_terra(Vector2i(4, 0), 0.0)
 	fazenda.plantar(Vector2i(0, 0), "milho", 0.0)
-	fazenda.plantar(Vector2i(1, 0), "milho", 0.0)
+	fazenda.plantar(Vector2i(4, 0), "milho", 0.0)
 	var sem := fazenda.colher(Vector2i(0, 0), 100.0)
 	_conferir(int(sem["quantidade"]) == 9, "sem bônus, o milho rende 9")
 	fazenda.bonus = {"colheita_pct": 10, "xp_pct": 10, "deposito_pct": 35, "producao_velocidade_pct": 15}
-	var com := fazenda.colher(Vector2i(1, 0), 100.0)
+	var com := fazenda.colher(Vector2i(4, 0), 100.0)
 	_conferir(int(com["quantidade"]) == 10, "com 10% de colheita, o milho rende 10")
 	_conferir(int(com["xp"]) == Farm.com_pct(int(sem["xp"]), 10), "o XP da colheita leva o bônus de XP")
 	_conferir(fazenda.intervalo_da_producao({"intervalo_s": 100}) == 85.0, "construção 15% mais rápida produz a cada 85 s")
@@ -2087,7 +2095,7 @@ func _testar_obras() -> void:
 
 	# Lugar recusado não cobra nem reserva.
 	var antes := fazenda.moedas
-	_conferir(fazenda.iniciar_obra("banca", Vector2i(5, 5), 0, 2.0, "i0")["motivo"] == Farm.RECUSA_FORA_DA_AREA, "obra não cabe saindo da área")
+	_conferir(fazenda.iniciar_obra("banca", Vector2i(20, 20), 0, 2.0, "i0")["motivo"] == Farm.RECUSA_FORA_DA_AREA, "obra não cabe saindo da área")
 	_conferir(fazenda.moedas == antes and fazenda.objetos().is_empty(), "lugar recusado não cobra nem reserva espaço")
 	_conferir(fazenda.pode_pagar_obra("banca")["ok"], "antes de escolher o lugar, a loja só confere nível, limite e moedas")
 
@@ -2097,8 +2105,8 @@ func _testar_obras() -> void:
 		"a mesma operação não cobra nem põe a obra duas vezes")
 	_conferir(fazenda.em_obra(Vector2i(0, 0)) and fazenda.etapa_da_obra(Vector2i(0, 0)) == 0, "a obra começa na primeira etapa")
 	_conferir(fazenda.quantos_guardados("banca") == 0, "a obra não passa pelos guardados")
-	_conferir(fazenda.pode_iniciar_obra("banca", Vector2i(2, 2))["motivo"] == Farm.RECUSA_LIMITE_ATINGIDO, "a obra em andamento conta para o limite")
-	_conferir(fazenda.colocar_terra(Vector2i(1, 0), 2.0)["motivo"] == Farm.RECUSA_CASA_OCUPADA, "a obra reserva as casas dela")
+	_conferir(fazenda.pode_iniciar_obra("banca", Vector2i(8, 8))["motivo"] == Farm.RECUSA_LIMITE_ATINGIDO, "a obra em andamento conta para o limite")
+	_conferir(fazenda.colocar_terra(Vector2i(4, 0), 2.0)["motivo"] == Farm.RECUSA_CASA_OCUPADA, "a obra reserva as casas dela")
 
 	# Sem benefício enquanto está em obra.
 	fazenda.colheita["milho"] = 30
@@ -2108,7 +2116,7 @@ func _testar_obras() -> void:
 
 	# Materiais: comprar e entregar em partes.
 	_conferir(fazenda.entregar_material(Vector2i(0, 0), 3.0)["motivo"] == Farm.RECUSA_SEM_MATERIAL, "sem material não há o que entregar")
-	_conferir(fazenda.entregar_material(Vector2i(3, 3), 3.0)["motivo"] == Farm.RECUSA_SEM_OBJETO, "nem onde não há obra")
+	_conferir(fazenda.entregar_material(Vector2i(12, 12), 3.0)["motivo"] == Farm.RECUSA_SEM_OBJETO, "nem onde não há obra")
 	_conferir(fazenda.comprar_material("ouro", 1)["motivo"] == Farm.RECUSA_MATERIAL_DESCONHECIDO, "recusa material que não existe")
 	_conferir(fazenda.comprar_material("tabua", 0)["motivo"] == Farm.RECUSA_QUANTIDADE_INVALIDA, "recusa quantidade zero")
 	_conferir(fazenda.comprar_material("tela", 1)["motivo"] == Farm.RECUSA_NIVEL_BAIXO, "material pede nível")
@@ -2135,25 +2143,25 @@ func _testar_obras() -> void:
 	_conferir(Operacoes.resumo(copia.para_dicionario()) != Operacoes.resumo(fazenda.para_dicionario()), "o resumo muda quando a obra recebe material")
 
 	# Mover leva a obra junto.
-	_conferir(fazenda.mover_objeto(Vector2i(0, 0), Vector2i(0, 2), 0)["ok"] and int(fazenda.situacao_da_obra(Vector2i(0, 2))["itens"][0]["entregue"]) == 4,
+	_conferir(fazenda.mover_objeto(Vector2i(0, 0), Vector2i(0, 8), 0)["ok"] and int(fazenda.situacao_da_obra(Vector2i(0, 8))["itens"][0]["entregue"]) == 4,
 		"a obra muda de lugar com o que já recebeu")
 
 	# O resto fecha a etapa: avança UMA, e o que sobra fica com o jogador.
 	fazenda.materiais = {"tabua": 9, "prego": 2, "lona": 1}
-	var fecha := fazenda.entregar_material(Vector2i(0, 2), 6.0, "e2", 0)
-	fazenda.entregar_material(Vector2i(0, 2), 6.0, "e2", 0)
-	_conferir(fecha["avancou"] and not fecha["concluida"] and fazenda.etapa_da_obra(Vector2i(0, 2)) == 1, "a etapa fecha e a obra avança uma etapa, mesmo repetindo a operação")
+	var fecha := fazenda.entregar_material(Vector2i(0, 8), 6.0, "e2", 0)
+	fazenda.entregar_material(Vector2i(0, 8), 6.0, "e2", 0)
+	_conferir(fecha["avancou"] and not fecha["concluida"] and fazenda.etapa_da_obra(Vector2i(0, 8)) == 1, "a etapa fecha e a obra avança uma etapa, mesmo repetindo a operação")
 	_conferir(fazenda.quantos_materiais("tabua") == 3 and fazenda.quantos_materiais("lona") == 1, "sobra fica com o jogador e a lona da próxima etapa não foi gasta")
-	_conferir(fazenda.entregar_material(Vector2i(0, 2), 6.0, "e2b", 0)["motivo"] == Farm.RECUSA_ETAPA_ERRADA and fazenda.etapa_da_obra(Vector2i(0, 2)) == 1,
+	_conferir(fazenda.entregar_material(Vector2i(0, 8), 6.0, "e2b", 0)["motivo"] == Farm.RECUSA_ETAPA_ERRADA and fazenda.etapa_da_obra(Vector2i(0, 8)) == 1,
 		"entrega pensada para a etapa anterior é recusada")
 	_conferir(fazenda.efeito_dos_objetos("bonus_de_venda_pct") == 0, "na segunda etapa ainda não há bônus")
 
 	# Última etapa: pronta, e o bônus começa.
-	var fim := fazenda.entregar_material(Vector2i(0, 2), 7.0, "e3", 1)
-	_conferir(fim["concluida"] and not fazenda.em_obra(Vector2i(0, 2)), "a última etapa conclui a obra")
+	var fim := fazenda.entregar_material(Vector2i(0, 8), 7.0, "e3", 1)
+	_conferir(fim["concluida"] and not fazenda.em_obra(Vector2i(0, 8)), "a última etapa conclui a obra")
 	_conferir(fazenda.valor_do_deposito() == 33, "pronta, a banca dá os 10% na venda")
-	_conferir(fazenda.entregar_material(Vector2i(0, 2), 8.0)["motivo"] == Farm.RECUSA_OBRA_CONCLUIDA, "prédio pronto não recebe material")
-	_conferir(not fazenda.objetos()[0].has("obra") and fazenda.guardar_objeto(Vector2i(0, 2))["ok"], "e pode ser guardado como qualquer prédio")
+	_conferir(fazenda.entregar_material(Vector2i(0, 8), 8.0)["motivo"] == Farm.RECUSA_OBRA_CONCLUIDA, "prédio pronto não recebe material")
+	_conferir(not fazenda.objetos()[0].has("obra") and fazenda.guardar_objeto(Vector2i(0, 8))["ok"], "e pode ser guardado como qualquer prédio")
 	_conferir(int(fazenda.estatisticas.get("obras_concluidas", 0)) == 1, "a obra concluída é contada")
 
 	# Poço: só adianta o que for plantado depois de pronto.
@@ -2161,20 +2169,20 @@ func _testar_obras() -> void:
 	_com_estado(fazenda, {"nivel": 3, "moedas": 1000})
 	fazenda.materiais["tela"] = 2
 	fazenda.sementes["milho"] = 5
-	fazenda.colocar_terra(Vector2i(0, 5), 10.0)
-	fazenda.colocar_terra(Vector2i(1, 5), 10.0)
-	fazenda.iniciar_obra("poco", Vector2i(5, 5), 0, 10.0)
-	_conferir(_perto(float(fazenda.plantar(Vector2i(0, 5), "milho", 100.0)["plantado_em"]), 100.0), "poço em obra não adianta o plantio")
-	_conferir(fazenda.entregar_material(Vector2i(5, 5), 101.0)["concluida"], "o poço de uma etapa fica pronto na primeira entrega completa")
-	_conferir(_perto(float(fazenda.plantar(Vector2i(1, 5), "milho", 102.0)["plantado_em"]), 97.0), "com o poço pronto, o plantio novo nasce adiantado")
-	_conferir(_perto(fazenda.plantado_em(Vector2i(0, 5)), 100.0), "o que foi plantado antes não muda")
+	fazenda.colocar_terra(Vector2i(0, 20), 10.0)
+	fazenda.colocar_terra(Vector2i(4, 20), 10.0)
+	fazenda.iniciar_obra("poco", Vector2i(20, 20), 0, 10.0)
+	_conferir(_perto(float(fazenda.plantar(Vector2i(0, 20), "milho", 100.0)["plantado_em"]), 100.0), "poço em obra não adianta o plantio")
+	_conferir(fazenda.entregar_material(Vector2i(20, 20), 101.0)["concluida"], "o poço de uma etapa fica pronto na primeira entrega completa")
+	_conferir(_perto(float(fazenda.plantar(Vector2i(4, 20), "milho", 102.0)["plantado_em"]), 97.0), "com o poço pronto, o plantio novo nasce adiantado")
+	_conferir(_perto(fazenda.plantado_em(Vector2i(0, 20)), 100.0), "o que foi plantado antes não muda")
 
 	# Galinheiro: o primeiro ovo conta da conclusão.
-	fazenda.iniciar_obra("galinheiro", Vector2i(2, 0), 0, 200.0)
-	fazenda.entregar_material(Vector2i(2, 0), 200.0)
-	_conferir(fazenda.producao_pronta(Vector2i(2, 0), 99999.0) == 0, "galinheiro em obra não dá ovo, por mais que demore")
-	_conferir(fazenda.entregar_material(Vector2i(2, 0), 100000.0)["concluida"], "o galinheiro fica pronto")
-	_conferir(fazenda.producao_pronta(Vector2i(2, 0), 100099.0) == 0 and fazenda.producao_pronta(Vector2i(2, 0), 100100.0) == 1,
+	fazenda.iniciar_obra("galinheiro", Vector2i(8, 0), 0, 200.0)
+	fazenda.entregar_material(Vector2i(8, 0), 200.0)
+	_conferir(fazenda.producao_pronta(Vector2i(8, 0), 99999.0) == 0, "galinheiro em obra não dá ovo, por mais que demore")
+	_conferir(fazenda.entregar_material(Vector2i(8, 0), 100000.0)["concluida"], "o galinheiro fica pronto")
+	_conferir(fazenda.producao_pronta(Vector2i(8, 0), 100099.0) == 0 and fazenda.producao_pronta(Vector2i(8, 0), 100100.0) == 1,
 		"o primeiro ovo sai um intervalo depois da conclusão")
 
 	# Partida antiga: prédio sem "obra" no save está pronto e valendo.
@@ -2182,8 +2190,8 @@ func _testar_obras() -> void:
 	antiga.carregar({"nivel": 3, "moedas": 10, "colheita": {"milho": 10},
 		"objetos": [{"tipo": "banca", "x": 0, "y": 0, "rot": 0, "desde": 5.0}], "guardados": {"galinheiro": 1}})
 	_conferir(not antiga.em_obra(Vector2i(0, 0)) and antiga.valor_do_deposito() == 11, "a banca de uma partida antiga continua pronta e dando bônus")
-	_conferir(antiga.colocar_objeto("galinheiro", Vector2i(2, 2), 0, 6.0)["ok"] and not antiga.em_obra(Vector2i(2, 2)), "prédio que já estava guardado é posto pronto")
-	_conferir(antiga.pode_iniciar_obra("banca", Vector2i(3, 3))["motivo"] == Farm.RECUSA_LIMITE_ATINGIDO, "e conta para o limite das obras novas")
+	_conferir(antiga.colocar_objeto("galinheiro", Vector2i(8, 8), 0, 6.0)["ok"] and not antiga.em_obra(Vector2i(8, 8)), "prédio que já estava guardado é posto pronto")
+	_conferir(antiga.pode_iniciar_obra("banca", Vector2i(12, 12))["motivo"] == Farm.RECUSA_LIMITE_ATINGIDO, "e conta para o limite das obras novas")
 
 	# Achado da colheita: de 2 em 2, em rodízio.
 	var sortuda := _nova_com_obras()
@@ -2197,10 +2205,10 @@ func _testar_obras() -> void:
 	# As operações novas passam pelo mesmo caminho das outras.
 	var op := _nova_com_obras()
 	_com_estado(op, {"nivel": 2})
-	_conferir(Operacoes.aplicar(op, Operacoes.INICIAR_OBRA, {"objeto": "banca", "x": 1, "y": 1, "rot": 1}, 1.0, "a")["ok"] and int(op.objeto_em(Vector2i(1, 1))["rot"]) == 1, "operação: iniciar obra")
+	_conferir(Operacoes.aplicar(op, Operacoes.INICIAR_OBRA, {"objeto": "banca", "x": 4, "y": 4, "rot": 1}, 1.0, "a")["ok"] and int(op.objeto_em(Vector2i(4, 4))["rot"]) == 1, "operação: iniciar obra")
 	_conferir(Operacoes.aplicar(op, Operacoes.COMPRAR_MATERIAL, {"material": "tabua", "quantidade": 3}, 1.0, "b")["ok"], "operação: comprar material")
-	_conferir(Operacoes.aplicar(op, Operacoes.ENTREGAR_MATERIAL, {"x": 1, "y": 1, "etapa": 0}, 1.0, "c")["ok"] and op.quantos_materiais("tabua") == 0, "operação: entregar material")
-	_conferir(Operacoes.aplicar(op, Operacoes.ENTREGAR_MATERIAL, {"x": 1, "y": 1, "etapa": 1}, 1.0, "d")["motivo"] == Farm.RECUSA_ETAPA_ERRADA, "operação: entrega de outra etapa é recusada")
+	_conferir(Operacoes.aplicar(op, Operacoes.ENTREGAR_MATERIAL, {"x": 4, "y": 4, "etapa": 0}, 1.0, "c")["ok"] and op.quantos_materiais("tabua") == 0, "operação: entregar material")
+	_conferir(Operacoes.aplicar(op, Operacoes.ENTREGAR_MATERIAL, {"x": 4, "y": 4, "etapa": 1}, 1.0, "d")["motivo"] == Farm.RECUSA_ETAPA_ERRADA, "operação: entrega de outra etapa é recusada")
 
 
 ## As receitas de data/construcoes.json fecham: todo material existe, tem
@@ -2266,3 +2274,31 @@ func _testar_versao_do_jogo() -> void:
 	var janela := JanelaOpcoes.new()
 	_conferir(janela.rotulo_da_versao() != null and janela.rotulo_da_versao().text.begins_with("Versão "), "as Opções mostram a versão")
 	janela.free()
+
+
+## Os mesmos casos de supabase/tests/14_grade.sql: o jogo e o banco precisam
+## concordar em cada posicionamento da grade fina.
+func _testar_casos_de_posicionamento() -> void:
+	var arquivo: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tests/casos/posicionamento.json"))
+	_conferir(typeof(arquivo) == TYPE_DICTIONARY, "casos de posicionamento abrem")
+	if typeof(arquivo) != TYPE_DICTIONARY:
+		return
+	var casos: Array = (arquivo as Dictionary).get("casos", [])
+	_conferir(casos.size() >= 20, "os casos de posicionamento foram lidos")
+	for caso: Dictionary in casos:
+		var config: Dictionary = Regras.jogo().duplicate(true)
+		config["posicionamento"]["passo_minimo"] = int(caso.get("passo_minimo", 1))
+		# Como na configuração dos testes do banco: prédios sem obra, comprados prontos.
+		for tipo: String in config["construcoes"]["objetos"]:
+			(config["construcoes"]["objetos"][tipo] as Dictionary).erase("obra")
+		var fazenda := Farm.new(config, Regras.culturas())
+		_com_estado(fazenda, {"moedas": 1000000, "nivel": 30})
+		fazenda.sementes["milho"] = 10
+		var nome := String(caso["nome"])
+		for preparo: Array in caso.get("preparo", []):
+			var feito := Operacoes.aplicar(fazenda, String(preparo[0]), _via_json(preparo[1]), 1.0)
+			_conferir(feito["ok"], "caso \"%s\": preparo %s" % [nome, preparo[0]])
+		var operacao: Array = caso["operacao"]
+		var r := Operacoes.aplicar(fazenda, String(operacao[0]), _via_json(operacao[1]), 1.0)
+		var obtido := "ok" if r["ok"] else String(r.get("motivo", ""))
+		_conferir(obtido == String(caso["esperado"]), "caso \"%s\" (esperado %s, veio %s)" % [nome, caso["esperado"], obtido])

@@ -17,6 +17,7 @@ var _barras: Dictionary = {}
 var _rotulos_de_porcento: Dictionary = {}
 var _mudo: CheckButton
 var _dicas_de_acao: CheckButton
+var _ima: CheckButton
 var _botao_pular: Button
 var _atualizando := false
 var _versao: Label
@@ -55,6 +56,19 @@ func _init() -> void:
 		if not _atualizando:
 			mudou.emit("dicas_de_acao", ligado))
 	_corpo.add_child(_dicas_de_acao)
+	_ima = CheckButton.new()
+	_ima.name = "Ima"
+	_ima.text = Textos.t("opcoes.ima")
+	_ima.tooltip_text = Textos.t("opcoes.ima_dica")
+	_ima.focus_mode = Control.FOCUS_NONE
+	_ima.add_theme_font_override("font", Estilo.fonte_forte())
+	_ima.add_theme_font_size_override("font_size", 18)
+	for estado: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		_ima.add_theme_color_override(estado, Estilo.MARROM_ESCURO)
+	_ima.toggled.connect(func(ligado: bool) -> void:
+		if not _atualizando:
+			mudou.emit("ima", ligado))
+	_corpo.add_child(_ima)
 
 	_corpo.add_child(_titulo_de_secao(Textos.t("opcoes.tutorial")))
 	var botoes := HBoxContainer.new()
@@ -97,6 +111,7 @@ func mostrar(opcoes: Dictionary, tutorial_ativo: bool) -> void:
 		(_rotulos_de_porcento[chave] as Label).text = "%d%%" % roundi(valor * 100.0)
 	_mudo.button_pressed = bool(opcoes.get("mudo", false))
 	_dicas_de_acao.button_pressed = bool(opcoes.get("dicas_de_acao", true))
+	_ima.button_pressed = bool(opcoes.get("ima", true))
 	_botao_pular.visible = tutorial_ativo
 	_atualizando = false
 
@@ -111,6 +126,10 @@ func botao_mudo() -> CheckButton:
 
 func botao_das_dicas_de_acao() -> CheckButton:
 	return _dicas_de_acao
+
+
+func botao_do_ima() -> CheckButton:
+	return _ima
 
 
 func rotulo_da_versao() -> Label:

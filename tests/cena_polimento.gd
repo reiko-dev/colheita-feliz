@@ -134,7 +134,7 @@ func _primeira_sessao() -> void:
 	_cena.call("_escolher_ferramenta", 1)
 	await _quadros()
 	_conferir(hud.texto_da_dica() == Textos.t("dicas.toque_no_chao"), "com a Terra na mão, a dica pede o toque no chão")
-	var casas: Array[Vector2i] = [Vector2i(2, 2), Vector2i(3, 2)]
+	var casas: Array[Vector2i] = [Vector2i(8, 8), Vector2i(12, 8)]
 	for casa in casas:
 		_cena.call("_pedir", "colocar_terra", casa)
 	_conferir(await _ate(func() -> bool: return fazendeiro.animacao_atual() == "enxada"), "preparar a terra usa a animação da enxada")

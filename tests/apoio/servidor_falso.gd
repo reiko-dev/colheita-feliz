@@ -59,6 +59,12 @@ var meta := {
 	"participantes": 1, "amigos": [], "moedas": 300, "xp": 80, "resgatada": false,
 }
 
+## Como o banco: as funções da fazenda pedem o protocolo da grade fina, e o
+## jogo mais velho que isso recebe o erro cliente_desatualizado.
+var grade_minima := Grade.PROTOCOLO
+## O último protocolo recebido.
+var ultimo_protocolo: Dictionary = {}
+
 ## Nome de cada função chamada, na ordem.
 var chamadas: Array[String] = []
 ## Ids de operação aplicados de verdade (sem contar as repetições).
@@ -90,6 +96,11 @@ func chamar(funcao: String, parametros: Dictionary = {}) -> Dictionary:
 	if motivo_do_encerramento != "":
 		return {"ok": false, "erro": "sem_sessao"}
 	chamadas.append(funcao)
+	if funcao in Sincronizador.FUNCOES_COM_PROTOCOLO:
+		var protocolo: Variant = parametros.get("p_protocolo", {})
+		ultimo_protocolo = protocolo if typeof(protocolo) == TYPE_DICTIONARY else {}
+		if int(ultimo_protocolo.get("grade", 0)) < grade_minima:
+			return {"ok": false, "erro": "cliente_desatualizado"}
 	# Vai e volta do JSON, como numa chamada de verdade.
 	var recebido: Dictionary = JSON.parse_string(JSON.stringify(parametros))
 	var dados: Variant = _atender(funcao, recebido)
@@ -103,7 +114,7 @@ func estado() -> Dictionary:
 	# Como no banco: quem pede o estado já recebe as missões do período.
 	fazenda.renovar_missoes(agora())
 	return {
-		"versao": 1,
+		"versao": 2,
 		"salvo_em": agora(),
 		"agora": agora(),
 		"revisao": revisao,
