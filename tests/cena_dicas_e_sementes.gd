@@ -3,8 +3,9 @@ extends SceneTree
 ## - a dica da ferramenta aparece ao trocar de ferramenta e some sozinha em ~3 s;
 ## - a contagem de sementes mudando não traz a dica de volta;
 ## - a opção "Dicas de ação" desliga as dicas e fica guardada no aparelho;
-## - o seletor mostra só as sementes que o jogador tem e some depois do
-##   primeiro plantio; o indicador da semente e pegar Plantar de novo o reabrem;
+## - o seletor mostra as sementes liberadas no nível (cada plantio paga a
+##   semente na hora) e some depois do primeiro plantio; o indicador da
+##   semente e pegar Plantar de novo o reabrem;
 ## - "Colher tudo" só aparece com a ferramenta Colher.
 ##
 ## Uso, depois de importar o projeto uma vez:
@@ -113,22 +114,20 @@ func _rodar() -> void:
 	await process_frame
 	_conferir(hud.texto_da_dica_de_acao() == "", "redesenhar a interface não traz a dica de volta")
 
-	# 2. Seletor de sementes: só as que o jogador tem.
+	# 2. Seletor de sementes: as liberadas no nível do jogador.
 	await _ferramenta(NENHUMA)
 	fazenda.moedas += 1000
-	_cena.call("_ao_pedir_compra", "alface", 2)
-	_cena.call("_ao_pedir_compra", "milho", 5)
 	await _ferramenta(PLANTAR)
 	_conferir(hud.seletor_de_sementes_visivel(), "com Plantar, o seletor de sementes aparece")
-	var tem_alguma_sem := false
+	var tem_alguma_trancada := false
 	for id: String in (_cena.get("_culturas") as Dictionary):
-		var livres := int(_cena.call("_sementes_livres", id))
+		var liberada := fazenda.nivel >= fazenda.nivel_minimo(id)
 		var visivel := _botao_visivel(hud, "Semente_" + id)
-		_conferir(visivel == (livres > 0), "a semente de %s aparece só se houver semente (%d)" % [id, livres])
-		if livres <= 0:
-			tem_alguma_sem = true
-	_conferir(int(_cena.call("_sementes_livres", "alface")) == 2, "comprou 2 sementes de alface")
-	_conferir(tem_alguma_sem, "há cultura sem semente para o teste valer")
+		_conferir(visivel == liberada, "a semente de %s aparece só se estiver liberada no nível" % id)
+		if not liberada:
+			tem_alguma_trancada = true
+	_conferir(_botao_visivel(hud, "Semente_alface") and int(_cena.call("_sementes_livres", "alface")) == 0, "a alface aparece sem semente guardada")
+	_conferir(tem_alguma_trancada, "há cultura trancada para o teste valer")
 	_conferir(hud.texto_da_dica_de_acao() != "", "pegar Plantar mostra a dica")
 	await _esperar(0.4)
 	await _foto("02-seletor-so-com-sementes")
@@ -166,13 +165,13 @@ func _rodar() -> void:
 	await _ferramenta(PLANTAR)
 	_conferir(hud.seletor_de_sementes_visivel(), "pegar Plantar de novo reabre o seletor")
 
-	# 5. Acabou a semente escolhida: o seletor volta para escolher outra.
+	# 5. Sem moedas livres para a semente, o plantio é recusado na hora.
 	_cena.call("_escolher_semente", "alface")
-	_conferir(_cena.call("_pedir", "plantar", casas[2]), "planta a última alface")
-	await process_frame
-	_conferir(int(_cena.call("_sementes_livres", "alface")) == 0, "acabaram as alfaces")
-	_conferir(hud.seletor_de_sementes_visivel(), "sem semente da escolhida, o seletor volta")
-	_conferir(not _botao_visivel(hud, "Semente_alface"), "a alface sai do seletor")
+	var guardadas := fazenda.moedas
+	fazenda.moedas = int(_cena.call("_moedas_comprometidas")) + fazenda.preco_da_semente("alface") - 1
+	_conferir(not _cena.call("_pedir", "plantar", casas[2]), "sem moedas livres para a semente, não planta")
+	fazenda.moedas = guardadas
+	_conferir(_cena.call("_pedir", "plantar", casas[2]), "com moedas, planta a última alface")
 	_cena.call("_cancelar_tudo")
 	await process_frame
 

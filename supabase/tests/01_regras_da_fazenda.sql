@@ -37,7 +37,7 @@ begin
 	-- Plantar
 	perform teste.igual(teste.op('plantar', '{"x": 0, "y": 0, "cultura": "jabuticaba"}') ->> 'motivo', 'cultura_desconhecida', 'não planta cultura que não existe');
 	perform teste.igual(teste.op('plantar', '{"x": 12, "y": 12, "cultura": "milho"}') ->> 'motivo', 'sem_terra', 'não planta sem tile');
-	perform teste.igual(teste.op('plantar', '{"x": 0, "y": 0, "cultura": "cenoura"}') ->> 'motivo', 'sem_semente', 'não planta sem semente');
+	perform teste.igual(teste.op('plantar', '{"x": 0, "y": 0, "cultura": "cenoura"}') ->> 'motivo', 'nivel_baixo', 'sem semente guardada, não planta cultura acima do nível');
 	r := teste.op('plantar', '{"x": 0, "y": 0, "cultura": "milho"}');
 	perform teste.igual(r ->> 'ok', 'true', 'planta milho');
 	perform teste.igual((teste.fazenda('ana')).sementes ->> 'milho', '3', 'plantar gasta uma semente');
