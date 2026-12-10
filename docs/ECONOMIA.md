@@ -27,17 +27,17 @@ XP para passar do nível n ao seguinte: `25 x n^3.0`, arredondado. Nível máxim
 
 | Nível | XP do nível | XP acumulado | Jogo ativo até aqui | Libera |
 | --- | --- | --- | --- | --- |
-| 1 → 2 | 25 | 25 | 1 min 2 s | Rabanete, Arbusto, Banco de jardim, Toco com cogumelo, Quintais vizinhos |
-| 2 → 3 | 200 | 225 | 5 min 58 s | Cenoura, Lamparina, Espantalho, Enxada reforçada |
-| 3 → 4 | 675 | 900 | 15 min 41 s | Tomate, Banca de venda, Árvore, Plantadeira de mão |
-| 4 → 5 | 1.600 | 2.500 | 32 min 22 s | Batata, Poço, Pinheiro, Foice afiada |
-| 5 → 6 | 3.125 | 5.625 | 1 h 2 min | Galinheiro, Botas de couro, Pequeno sítio |
-| 6 → 7 | 5.400 | 11.025 | 1 h 47 min | Morango |
-| 7 → 8 | 8.575 | 19.600 | 2 h 45 min |  |
-| 8 → 9 | 12.800 | 32.400 | 4 h 1 min | Trigo |
-| 9 → 10 | 18.225 | 50.625 | 5 h 47 min |  |
-| 10 → 11 | 25.000 | 75.625 | 8 h 6 min |  |
-| 11 → 12 | 33.275 | 108.900 | 11 h 11 min | Abóbora, Propriedade rural |
+| 1 → 2 | 25 | 25 | 1 min 8 s | Rabanete, Arbusto, Banco de jardim, Toco com cogumelo, Quintais vizinhos |
+| 2 → 3 | 200 | 225 | 4 min 51 s | Cenoura, Lamparina, Espantalho, Enxada reforçada |
+| 3 → 4 | 675 | 900 | 13 min 49 s | Tomate, Banca de venda, Árvore, Plantadeira de mão |
+| 4 → 5 | 1.600 | 2.500 | 32 min 33 s | Batata, Poço, Pinheiro, Foice afiada |
+| 5 → 6 | 3.125 | 5.625 | 1 h | Galinheiro, Botas de couro, Pequeno sítio |
+| 6 → 7 | 5.400 | 11.025 | 1 h 45 min | Morango |
+| 7 → 8 | 8.575 | 19.600 | 2 h 40 min |  |
+| 8 → 9 | 12.800 | 32.400 | 3 h 53 min | Trigo |
+| 9 → 10 | 18.225 | 50.625 | 5 h 34 min |  |
+| 10 → 11 | 25.000 | 75.625 | 7 h 48 min |  |
+| 11 → 12 | 33.275 | 108.900 | 10 h 46 min | Abóbora, Propriedade rural |
 | 12 → 13 | 43.200 | 152.100 |  |  |
 | 13 → 14 | 54.925 | 207.025 |  |  |
 | 14 → 15 | 68.600 | 275.625 |  | Arroz |
@@ -52,16 +52,16 @@ XP para passar do nível n ao seguinte: `25 x n^3.0`, arredondado. Nível máxim
 
 ## Jogador novo até o nível 5
 
-Meta: cerca de 30 minutos de jogo ativo. A simulação joga sem parar: colhe o que amadureceu, vende quando o celeiro enche, compra a semente que dá mais XP por segundo entre as liberadas, planta em todo canteiro vazio, e com dinheiro sobrando melhora o celeiro e compra o bloco mais barato. Cada ação leva o tempo de `data/jogo.json` mais 0,5 s de caminhada; a Feirinha leva 4 s e a venda 3 s.
+Meta: cerca de 30 minutos de jogo ativo. A simulação joga sem parar: colhe o que amadureceu, vende quando o celeiro enche, compra a semente que dá mais XP por segundo entre as liberadas, planta em todo canteiro vazio, e com dinheiro sobrando melhora o celeiro e compra o bloco mais barato. Cada ação leva o tempo de `data/jogo.json` mais 0,5 s de caminhada; a Feirinha (celeiro e terrenos) leva 4 s, a semente é paga no plantio e a venda 3 s.
 
 | Chega ao nível | Com as missões do dia | Sem missões |
 | --- | --- | --- |
-| 2 | 1 min 2 s | 1 min 7 s |
-| 3 | 5 min 58 s | 5 min 33 s |
-| 4 | 15 min 41 s | 15 min 24 s |
-| 5 | 32 min 22 s | 32 min 58 s |
+| 2 | 1 min 8 s | 1 min 22 s |
+| 3 | 4 min 51 s | 6 min 3 s |
+| 4 | 13 min 49 s | 14 min 16 s |
+| 5 | 32 min 33 s | 28 min |
 
-Resultado: nível 5 em 32 min 22 s com as missões diárias e 32 min 58 s sem elas.
+Resultado: nível 5 em 32 min 33 s com as missões diárias e 28 min sem elas.
 
 ## Celeiro
 

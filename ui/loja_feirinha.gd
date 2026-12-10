@@ -2,7 +2,9 @@ class_name LojaFeirinha
 extends Control
 ## A loja do jogo, a "Feirinha", no visual Modern Organic: toldo listrado verde
 ## e creme, placa com folhas, categorias em botões na lateral, grade de cards
-## com páginas e, à direita, o detalhe do item com palco, quantidade e Comprar.
+## com páginas e, à direita, o detalhe do item com palco e o botão de ação.
+## Semente não se compra: o botão Plantar escolhe a semente e cada plantio
+## paga o preço dela na hora.
 ##
 ## Não conhece as regras: recebe os itens e o saldo, e avisa a compra por sinal.
 ## Cada item é um dicionário:
@@ -18,6 +20,8 @@ extends Control
 ## Semente aparece no palco como a imagem do produto. Construção ou decoração
 ## com modelo aparece em 3D (Vitrine3D), girando devagar. Sem modelo, fica a foto.
 
+## Escolha de uma semente para plantar (`quantidade` é sempre 1; não há mais
+## compra de semente para guardar).
 signal pediu_compra(cultura: String, quantidade: int)
 ## Compra de um item que não é semente (construção, decoração, expansão, ferramenta).
 signal pediu_item(aba: String, id: String)
@@ -353,7 +357,7 @@ func confirmar_compra() -> void:
 	var item := _item(_selecionado)
 	if item.is_empty() or not item.get("disponivel", false) or _falta_nivel(item):
 		return
-	pediu_compra.emit(_selecionado, _quantidade)
+	pediu_compra.emit(_selecionado, 1)
 
 
 # --- Montagem ---
@@ -856,49 +860,26 @@ func _montar_detalhe() -> void:
 	_numero(numeros, Textos.t("loja.colhe_titulo"), Textos.t("loja.por_tile", int(item.get("colheita", 0))), _arte("stat_basket"))
 	_numero(numeros, Textos.t("loja.xp"), "+%d" % int(item.get("xp", 0)), _arte("stat_star"))
 
-	# Quantidade: menos, número, mais e os atalhos, que somam ao que já está.
-	var linha_da_quantidade := HBoxContainer.new()
-	linha_da_quantidade.add_theme_constant_override("separation", 5)
-	_detalhe.add_child(linha_da_quantidade)
-	var menos := _atalho("−", 14.0, _quantidade <= 1)
-	menos.name = "Menos"
-	menos.tooltip_text = Textos.t("loja.menos")
-	menos.pressed.connect(func() -> void: definir_quantidade(_quantidade - 1))
-	linha_da_quantidade.add_child(menos)
-	var numero := Pecas.rotulo(str(_quantidade), 24 if _quantidade < 100 else 21)
-	numero.name = "Quantidade"
-	numero.custom_minimum_size.x = 40.0
-	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	linha_da_quantidade.add_child(numero)
-	var mais := _atalho("+", 14.0, _quantidade >= QUANTIDADE_MAXIMA)
-	mais.name = "Mais"
-	mais.tooltip_text = Textos.t("loja.mais")
-	mais.pressed.connect(func() -> void: definir_quantidade(_quantidade + 1))
-	linha_da_quantidade.add_child(mais)
-	var meio := Control.new()
-	meio.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	linha_da_quantidade.add_child(meio)
-	var maximo := quantidade_maxima()
-	for atalho in ATALHOS_DE_QUANTIDADE:
-		var botao := _atalho(Textos.t("loja.atalho", atalho), 9.0, _quantidade >= QUANTIDADE_MAXIMA)
-		botao.name = "Somar%d" % atalho
-		botao.tooltip_text = Textos.t("loja.atalho_dica", atalho)
-		botao.pressed.connect(somar_quantidade.bind(atalho))
-		linha_da_quantidade.add_child(botao)
-	# Máx: o máximo que as moedas pagam. Sem moedas nem para uma, fica apagado.
-	var botao_maximo := _atalho(Textos.t("loja.maximo"), 9.0, maximo < 1)
-	botao_maximo.name = "Maximo"
-	botao_maximo.tooltip_text = Textos.t("loja.maximo_dica", maximo) if maximo >= 1 else Textos.t("loja.maximo_sem_moedas")
-	botao_maximo.pressed.connect(escolher_maximo)
-	linha_da_quantidade.add_child(botao_maximo)
+	# Sem compra de semente (Vitor, 2026-12-10): a Feirinha só mostra a semente
+	# e o preço de cada plantio. Plantar põe a semente na mão; cada toque numa
+	# terra pronta já desconta o preço das moedas.
+	var custo := HBoxContainer.new()
+	custo.name = "CustoDoPlantio"
+	custo.add_theme_constant_override("separation", 6)
+	_detalhe.add_child(custo)
+	_numero(custo, Textos.t("loja.por_plantio"), str(preco), _moeda())
+	var explicacao := Pecas.rotulo(Textos.t("loja.como_plantar"), 13, Tokens.TEXTO_FRACO_NO_CLARO, Tokens.PESO_SEMI)
+	explicacao.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	explicacao.custom_minimum_size.x = 200.0
+	explicacao.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	explicacao.size_flags_stretch_ratio = 2.0
+	explicacao.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	custo.add_child(explicacao)
 
-	var total := preco * _quantidade
 	if _falta_nivel(item):
 		_detalhe.add_child(_botao_de_comprar(Textos.t("loja.libera_no_nivel", int(item.get("nivel_minimo", 1))), false, false))
-	elif total > _moedas:
-		_detalhe.add_child(_botao_de_comprar(Textos.t("loja.faltam", _moedas_por_extenso(total - _moedas)), false, false))
 	else:
-		_detalhe.add_child(_botao_de_comprar(Textos.t("loja.comprar_por", total), true, true))
+		_detalhe.add_child(_botao_de_comprar(Textos.t("loja.plantar"), false, true))
 	_acertar_largura()
 
 

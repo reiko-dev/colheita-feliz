@@ -4,7 +4,7 @@ extends Node3D
 ## A área jogável é uma grade de casas, formada pelos terrenos do jogador. Não
 ## existe lote pronto: o jogador escolhe a ferramenta Terra, toca na casa e o
 ## personagem vai até lá preparar o tile. Depois planta, espera crescer, colhe
-## com a foice, vende no depósito, compra semente na loja e compra o terreno
+## com a foice, vende no depósito, escolhe a semente na loja e compra o terreno
 ## vizinho. Um tile pode ser levado para outra casa (Mover) ou apagado de vez
 ## (Excluir).
 ##
@@ -2001,10 +2001,14 @@ func _recusa_ao_pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA
 				return _texto_do_lugar(lugar, _fazenda.retangulo_do_canteiro(casa), "recusas.deposito_nessa_casa_use_mover")
 		ACAO_PLANTAR:
 			var plantio := _fazenda.pode_plantar(casa, _cultura_escolhida)
-			if not plantio["ok"] and plantio["motivo"] != Farm.RECUSA_SEM_SEMENTE:
+			if not plantio["ok"]:
 				return _texto_da_recusa(plantio)
+			# Sem semente guardada livre, o plantio é pago com as moedas que a
+			# fila ainda não prometeu a outros plantios.
 			if _sementes_livres(_cultura_escolhida) <= 0:
-				return _texto_da_recusa({"motivo": Farm.RECUSA_SEM_SEMENTE})
+				var pagamento := _fazenda.pode_pagar_plantio(_cultura_escolhida, _moedas_livres())
+				if not pagamento["ok"]:
+					return _texto_da_recusa(pagamento)
 		ACAO_COLHER:
 			var colheita := _fazenda.pode_colher(casa, _relogio)
 			if not colheita["ok"]:
@@ -2288,6 +2292,30 @@ func _pendentes(tipo: String) -> int:
 	return total
 
 
+## Moedas que os plantios na fila vão gastar: cada um paga a semente na hora,
+## menos os que usam semente guardada (essas são gastas primeiro).
+func _moedas_comprometidas() -> int:
+	var por_cultura := {}
+	var ordens: Array = _fila.duplicate()
+	if not _ordem.is_empty():
+		ordens.append(_ordem)
+	for ordem: Dictionary in ordens:
+		if ordem["tipo"] == ACAO_PLANTAR:
+			var cultura := _cultura_da_ordem(ordem)
+			por_cultura[cultura] = int(por_cultura.get(cultura, 0)) + 1
+	var total := 0
+	for cultura: String in por_cultura:
+		var pagos := maxi(0, int(por_cultura[cultura]) - _fazenda.quantidade_de_sementes(cultura))
+		total += pagos * _fazenda.preco_da_semente(cultura)
+	return total
+
+
+## Moedas do jogador que ainda não estão prometidas a plantios na fila. É o
+## saldo que aparece no alto: o toque na terra já desconta a semente.
+func _moedas_livres() -> int:
+	return _fazenda.moedas - _moedas_comprometidas()
+
+
 ## Sementes de uma cultura que ainda não estão prometidas a ordens de plantio na fila.
 func _sementes_livres(cultura: String) -> int:
 	var total := _fazenda.quantidade_de_sementes(cultura)
@@ -2498,10 +2526,12 @@ func _escolher_ferramenta(ferramenta: Ferramenta) -> void:
 	_sair_da_edicao()
 	_movendo_deposito = false
 	_ferramenta = ferramenta
-	if ferramenta == Ferramenta.PLANTAR and _sementes_livres(_cultura_escolhida) <= 0:
-		# Sem semente da escolhida: pula para a primeira cultura que tem.
+	if ferramenta == Ferramenta.PLANTAR and _sementes_livres(_cultura_escolhida) <= 0 \
+			and _fazenda.nivel < _fazenda.nivel_minimo(_cultura_escolhida):
+		# A escolhida ainda não foi liberada (pode vir de outra conta): volta
+		# para a primeira cultura liberada.
 		for id: String in _culturas:
-			if _sementes_livres(id) > 0:
+			if _fazenda.nivel >= _fazenda.nivel_minimo(id):
 				_escolher_semente(id)
 				break
 	if ferramenta == Ferramenta.PLANTAR:
@@ -2518,8 +2548,10 @@ func _dica_da_ferramenta() -> String:
 		Ferramenta.TERRA:
 			return Textos.t("dicas.terra")
 		Ferramenta.PLANTAR:
-			var sementes := _sementes_livres(_cultura_escolhida)
-			return Textos.t("dicas.plantar", [_nome_minusculo(_cultura_escolhida), maxi(0, sementes)])
+			var guardadas := _sementes_livres(_cultura_escolhida)
+			if guardadas > 0:
+				return Textos.t("dicas.plantar_guardadas", [_nome_minusculo(_cultura_escolhida), guardadas])
+			return Textos.t("dicas.plantar", [_nome_minusculo(_cultura_escolhida), _moedas_por_extenso(_fazenda.preco_da_semente(_cultura_escolhida))])
 		Ferramenta.COLHER:
 			return Textos.t("dicas.colher")
 		Ferramenta.MOVER:
@@ -2773,23 +2805,24 @@ func _largar_semente_da_compra() -> void:
 	_semente_da_compra = ""
 
 
-func _ao_pedir_compra(cultura: String, quantidade: int) -> void:
-	var id_op := _novo_id()
-	var resultado := _fazenda.comprar_semente(cultura, quantidade, _relogio, id_op)
-	if not resultado["ok"]:
-		_hud.mostrar_aviso(_texto_da_recusa(resultado))
+## A Feirinha só mostra as sementes: escolher uma põe a ferramenta Plantar
+## na mão com ela, e cada toque numa terra pronta desconta o preço da semente
+## das moedas (não existe mais compra de semente para guardar).
+func _ao_pedir_compra(cultura: String, _quantidade: int = 1) -> void:
+	if not _culturas.has(cultura):
 		return
-	_enviar(Operacoes.COMPRAR_SEMENTE, {"cultura": cultura, "quantidade": quantidade}, id_op)
+	if _fazenda.quantidade_de_sementes(cultura) <= 0 and _fazenda.nivel < _fazenda.nivel_minimo(cultura):
+		_hud.mostrar_aviso(_texto_da_recusa({"motivo": Farm.RECUSA_NIVEL_BAIXO, "nivel": _fazenda.nivel_minimo(cultura)}))
+		return
 	Som.tocar("comprar")
 	_cumprir_dica("comprou")
-	# A Feirinha continua aberta, para comprar várias coisas seguidas. A última
-	# semente comprada vai para a mão quando a loja fechar (ver
-	# _ao_fechar_loja); comprada com a loja fechada, vai para a mão na hora.
 	_semente_da_compra = cultura
-	if not _hud.loja.aberta():
+	if _hud.loja.aberta():
+		# Fechar a loja põe a semente na mão (ver _ao_fechar_loja).
+		_hud.loja.fechar()
+	else:
 		_por_semente_comprada_na_mao()
-	var nome := Textos.t("formas.semente_um") if quantidade == 1 else Textos.t("formas.semente_varias", quantidade)
-	_hud.mostrar_aviso(Textos.t("avisos.comprou_semente", [nome, _nome_minusculo(cultura)]))
+	_hud.mostrar_aviso(Textos.t("avisos.escolheu_semente", [_nome_minusculo(cultura), _moedas_por_extenso(_fazenda.preco_da_semente(cultura))]))
 	_atualizar_interface()
 	_salvar()
 
@@ -2863,6 +2896,8 @@ func _resumo_das_culturas() -> Array:
 			"id": id,
 			"nome": _nome_da_cultura(id),
 			"sementes": maxi(0, _sementes_livres(id)),
+			"custo": _fazenda.preco_da_semente(id),
+			"liberada": _fazenda.nivel >= _fazenda.nivel_minimo(id) or _sementes_livres(id) > 0,
 			"colhido": _fazenda.quantidade_colhida(id),
 			"quantidade": _fazenda.quantidade_colhida(id),
 			"preco": _fazenda.preco_de_venda(id),
@@ -2934,7 +2969,9 @@ func _atualizar_interface() -> void:
 	# Os recursos no alto são sempre os do jogador, mesmo numa visita.
 	var minha := _fazenda_do_jogador()
 	_hud.atualizar_recursos({
-		"moedas": minha.moedas,
+		# O toque na terra já desconta a semente: o saldo no alto não conta
+		# as moedas prometidas aos plantios da fila.
+		"moedas": minha.moedas - (_moedas_comprometidas() if _visita.is_empty() else 0),
 		"gemas": minha.gemas,
 		"nivel": minha.nivel,
 		"xp": minha.xp,
@@ -2944,7 +2981,7 @@ func _atualizar_interface() -> void:
 	})
 	var resumo := _resumo_das_culturas()
 	_hud.atualizar_culturas(resumo, _cultura_escolhida)
-	_hud.loja.atualizar_saldo(_fazenda.moedas, _fazenda.gemas, _fazenda.nivel)
+	_hud.loja.atualizar_saldo(_moedas_livres(), _fazenda.gemas, _fazenda.nivel)
 	_hud.deposito.definir_materiais(_materiais_por_extenso(minha.materiais))
 	_hud.deposito.atualizar(resumo, _fazenda.capacidade_do_deposito(), _historico_com_texto(), _melhoria_do_deposito())
 	_atualizar_obra()

@@ -866,6 +866,9 @@ func remover_tile(casa: Vector2i) -> Dictionary:
 
 # --- Comprar semente ---
 
+## Mecânica antiga: só fica para operações que já estavam na fila offline de
+## clientes antigos. O jogo não oferece mais a compra (ver `plantar`).
+
 func pode_comprar_semente(cultura: String, quantidade: int) -> Dictionary:
 	if not _culturas.has(cultura):
 		return _recusa(RECUSA_CULTURA_DESCONHECIDA)
@@ -894,6 +897,10 @@ func comprar_semente(cultura: String, quantidade: int, agora: float = 0.0, id_op
 
 # --- Plantar ---
 
+## Não existe mais compra de semente (Vitor, 2026-12-10): o jogador escolhe a
+## cultura e cada plantio desconta o preço da semente das moedas na hora.
+## Sementes guardadas (presentes, roleta, passe, loja de Gemas e as que ficaram
+## da mecânica antiga) são gastas primeiro e não custam moedas.
 func pode_plantar(casa: Vector2i, cultura: String) -> Dictionary:
 	if not _culturas.has(cultura):
 		return _recusa(RECUSA_CULTURA_DESCONHECIDA)
@@ -902,24 +909,48 @@ func pode_plantar(casa: Vector2i, cultura: String) -> Dictionary:
 			return _recusa(RECUSA_SEM_TERRA)
 		Estado.PLANTADO:
 			return _recusa(RECUSA_JA_PLANTADO)
-	if quantidade_de_sementes(cultura) <= 0:
-		return _recusa(RECUSA_SEM_SEMENTE)
-	return _aceita()
+	if quantidade_de_sementes(cultura) > 0:
+		return _aceita({"preco": 0, "semente_guardada": true})
+	return pode_pagar_plantio(cultura, moedas)
 
 
-## Planta no instante `agora` (segundos). Gasta uma semente.
+## Se `disponivel` moedas pagam um plantio da cultura sem semente guardada.
+## A cena usa com as moedas que ainda não estão prometidas à fila.
+func pode_pagar_plantio(cultura: String, disponivel: int) -> Dictionary:
+	if not _culturas.has(cultura):
+		return _recusa(RECUSA_CULTURA_DESCONHECIDA)
+	if nivel < nivel_minimo(cultura):
+		return _recusa(RECUSA_NIVEL_BAIXO, {"nivel": nivel_minimo(cultura)})
+	var preco := preco_da_semente(cultura)
+	if disponivel < preco:
+		return _recusa(RECUSA_SEM_MOEDAS, {"falta": preco - disponivel})
+	return _aceita({"preco": preco})
+
+
+## Planta no instante `agora` (segundos). Gasta uma semente guardada, se tiver;
+## senão paga o preço da semente em moedas.
 func plantar(casa: Vector2i, cultura: String, agora: float, id_op: String = "") -> Dictionary:
 	if _ja_aplicada(id_op):
 		return _repetida()
 	var resultado := pode_plantar(casa, cultura)
 	if not resultado["ok"]:
 		return resultado
-	sementes[cultura] = quantidade_de_sementes(cultura) - 1
+	var preco := int(resultado["preco"])
+	if resultado.get("semente_guardada", false):
+		sementes[cultura] = quantidade_de_sementes(cultura) - 1
+	else:
+		moedas -= preco
+		# Cada plantio pago é uma semente comprada: missões e conquistas que
+		# contam compras continuam valendo.
+		_somar_estatistica("sementes_compradas", 1)
 	# Com o poço no terreno, a planta já nasce adiantada.
 	var quando := agora - _duracao(cultura) * float(efeito_dos_objetos("adianto_do_plantio_pct")) / 100.0
 	_casas[casa] = {"estado": Estado.PLANTADO, "cultura": cultura, "plantado_em": quando}
 	_somar_estatistica("plantios", 1)
-	_registrar(id_op, TIPO_PLANTIO, agora, {"cultura": cultura, "quantidade": 1})
+	var transacao := {"cultura": cultura, "quantidade": 1}
+	if preco > 0:
+		transacao["moedas"] = -preco
+	_registrar(id_op, TIPO_PLANTIO, agora, transacao)
 	resultado["plantado_em"] = quando
 	return resultado
 

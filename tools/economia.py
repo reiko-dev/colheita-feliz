@@ -243,8 +243,8 @@ class Jogador:
                 if cultura is not None:
                     dados = self.culturas[cultura]
                     comprar = min(vagas - self.sementes.get(cultura, 0), self.moedas // int(dados["preco_semente"]))
+                    # A semente é paga no próprio plantio (sem ida à Feirinha).
                     if comprar > 0:
-                        self.t += LOJA_S
                         self.moedas -= comprar * int(dados["preco_semente"])
                         self.sementes[cultura] = self.sementes.get(cultura, 0) + comprar
                         self.somar("sementes_compradas", comprar)
@@ -344,7 +344,7 @@ def montar() -> str:
     partes.append(f"Meta: cerca de {META_MIN} minutos de jogo ativo. A simulação joga sem parar: colhe o que amadureceu, "
                   "vende quando o celeiro enche, compra a semente que dá mais XP por segundo entre as liberadas, "
                   "planta em todo canteiro vazio, e com dinheiro sobrando melhora o celeiro e compra o bloco mais barato. "
-                  f"Cada ação leva o tempo de `data/jogo.json` mais {str(ANDAR_S).replace(".", ",")} s de caminhada; a Feirinha leva {LOJA_S:.0f} s e a venda {VENDA_S:.0f} s.\n")
+                  f"Cada ação leva o tempo de `data/jogo.json` mais {str(ANDAR_S).replace(".", ",")} s de caminhada; a Feirinha (celeiro e terrenos) leva {LOJA_S:.0f} s, a semente é paga no plantio e a venda {VENDA_S:.0f} s.\n")
     linhas = []
     for nivel in range(2, NIVEL_ALVO + 1):
         linhas.append([str(nivel), tempo(com.subiu_em[nivel]) if nivel in com.subiu_em else "", tempo(sem.subiu_em[nivel]) if nivel in sem.subiu_em else ""])

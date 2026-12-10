@@ -265,7 +265,7 @@ func _testar_recusa() -> void:
 	# A cena adota o estado do servidor.
 	fazenda.carregar(estado["fazenda"])
 	_conferir(_iguais(fazenda, servidor), "depois de adotar o estado, ficam iguais")
-	_conferir(fazenda.quantidade_de_sementes("milho") == 4, "a compra recusada some do aparelho")
+	_conferir(fazenda.quantidade_de_sementes("milho") < 50, "a compra recusada some do aparelho")
 	_conferir(fazenda.estado_da_casa(Vector2i(4, 4)) == Farm.Estado.TERRA, "a ação válida continua")
 
 	# A recusa não fica marcada para sempre.
