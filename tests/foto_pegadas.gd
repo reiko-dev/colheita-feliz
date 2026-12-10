@@ -1,9 +1,10 @@
 extends SceneTree
-## Foto da proposta de footprints (Etapa 3 da grade fina), versão 2: cada
-## objeto ocupa um número inteiro de metros (casas de 1 m) e o modelo é
-## aumentado ou diminuído para caber nele. Vermelho: o espaço de hoje.
-## Verde: o novo, com o modelo já na escala nova. Mais uma foto de uso: um
-## vão de 1 m entre canteiros, onde hoje nada cabe.
+## Foto da proposta de footprints (Etapa 3 da grade fina), versão 3: tudo
+## contado em tiles de 0,5 m (colunas × linhas, como se vê de cima). Para
+## cada objeto um número inteiro de tiles, e o modelo cresce ou diminui até
+## encher esses tiles vistos de cima. Vermelho: o espaço de hoje. Verde: o
+## novo, com o modelo já na escala nova. Mais uma foto de uso: um vão de 2
+## tiles entre canteiros, onde hoje nada cabe.
 ##
 ##   godot --path . --script res://tests/foto_pegadas.gd --resolution 1800x1150 -- --fotos=C:/pasta
 
@@ -15,7 +16,16 @@ const COLUNAS := 4
 const ORDEM := ["banca", "poco", "galinheiro", "canteiro", "pedra", "arbusto",
 	"banco", "toco", "lamparina", "espantalho", "arvore", "pinheiro"]
 
-## tipo -> [footprint novo em unidades, escala nova / escala de hoje]
+## Tiles escolhidos (colunas × linhas) e giro do modelo dentro deles, em
+## quartos de volta (o banco deita para ficar 3 colunas × 2 linhas).
+const ESCOLHA := {
+	"banca": [Vector2i(2, 4), 0], "poco": [Vector2i(3, 3), 0], "galinheiro": [Vector2i(4, 5), 0],
+	"canteiro": [Vector2i(2, 2), 0], "pedra": [Vector2i(2, 2), 0], "arbusto": [Vector2i(2, 2), 0],
+	"banco": [Vector2i(3, 2), 1], "toco": [Vector2i(2, 2), 0], "lamparina": [Vector2i(2, 3), 0],
+	"espantalho": [Vector2i(2, 4), 0], "arvore": [Vector2i(4, 4), 0], "pinheiro": [Vector2i(4, 4), 0],
+}
+
+## tipo -> [tiles, escala nova / escala de hoje, giro]
 var _proposta := {}
 
 const VERMELHO := Color(0.9, 0.18, 0.15)
@@ -38,7 +48,7 @@ func _init() -> void:
 func _rodar() -> void:
 	await process_frame
 	var objetos: Dictionary = Regras.ler("res://data/construcoes.json")["objetos"]
-	print("| Objeto | Hoje (m) | Base hoje (m) | Novo (m) | Modelo |")
+	print("| Objeto | Hoje (tiles) | Base hoje (m) | Novo (tiles) | Modelo |")
 	print("| --- | --- | --- | --- | --- |")
 	for tipo: String in ORDEM:
 		_proposta[tipo] = _medir(tipo, objetos[tipo])
@@ -49,7 +59,7 @@ func _rodar() -> void:
 		_cartao(tipo, objetos[tipo], centro)
 		i += 1
 	_apontar(Vector3((COLUNAS - 1) * CELULA * 0.5, 0.0, LINHA + 1.4), 20.0)
-	await _foto("pegadas-v2-1-metros-inteiros")
+	await _foto("pegadas-v3-1-tiles")
 
 	_palco.queue_free()
 	for r in _rotulos:
@@ -59,7 +69,7 @@ func _rodar() -> void:
 	_montar_palco()
 	_corredor(objetos)
 	_apontar(Vector3(0.0, 0.0, 0.3), 9.0)
-	await _foto("pegadas-v2-2-vao-de-1-m")
+	await _foto("pegadas-v3-2-vao-de-2-tiles")
 	quit()
 
 
@@ -122,11 +132,11 @@ func _chao(centro: Vector3, lado: Vector2) -> void:
 	var nz := int(round(lado.y / UNIDADE))
 	for k in nx + 1:
 		var x := -lado.x * 0.5 + k * UNIDADE
-		var grossa := k % 2 == 0
+		var grossa := false
 		_caixa(Vector3(0.035 if grossa else 0.015, 0.002, lado.y), centro + Vector3(x, 0.002, 0), linha)
 	for k in nz + 1:
 		var z := -lado.y * 0.5 + k * UNIDADE
-		var grossa := k % 2 == 0
+		var grossa := false
 		_caixa(Vector3(lado.x, 0.002, 0.035 if grossa else 0.015), centro + Vector3(0, 0.002, z), linha)
 
 
@@ -151,23 +161,37 @@ func _escala(dados: Dictionary, lado: Vector2) -> float:
 	return minf(altura, cabe)
 
 
-## Metros inteiros mais próximos do que a base de hoje pede (com a folga de
-## 90%), nunca menos de 1 m.
+## Escala que enche os tiles vistos de cima (sem folga), com o giro.
+func _escala_cheia(dados: Dictionary, tiles: Vector2i, giro: int) -> float:
+	var tamanho: Vector3 = ModeloGlb.carregar(String(dados["modelo"]))["tamanho"]
+	var base := Vector2(tamanho.x, tamanho.z)
+	if giro % 2 == 1:
+		base = Vector2(base.y, base.x)
+	return minf(tiles.x * UNIDADE / maxf(base.x, 0.001), tiles.y * UNIDADE / maxf(base.y, 0.001))
+
+
 func _medir(tipo: String, dados: Dictionary) -> Array:
 	var hoje := Vector2i(int(dados["tamanho"][0]), int(dados["tamanho"][1]))
 	var tamanho: Vector3 = ModeloGlb.carregar(String(dados["modelo"]))["tamanho"]
 	var escala_hoje := _escala(dados, Vector2(hoje) * UNIDADE)
-	var base := Vector2(tamanho.x, tamanho.z) * escala_hoje
-	var metros := Vector2i(maxi(1, roundi(base.x / ObjetoDoTerreno.OCUPACAO)), maxi(1, roundi(base.y / ObjetoDoTerreno.OCUPACAO)))
-	var escala := _escala(dados, Vector2(metros)) / escala_hoje
-	print("| %s | %s | %.2f × %.2f | %d × %d | %d%% |" % [tipo, _metros(hoje), base.x, base.y, metros.x, metros.y, roundi(escala * 100.0)])
-	return [metros * 2, escala]
+	var tiles: Vector2i = ESCOLHA[tipo][0]
+	var giro: int = ESCOLHA[tipo][1]
+	var escala := _escala_cheia(dados, tiles, giro) / escala_hoje
+	print("| %s | %d × %d | %.2f × %.2f | %d × %d | %d%% |" % [tipo, hoje.x, hoje.y, tamanho.x * escala_hoje, tamanho.z * escala_hoje, tiles.x, tiles.y, roundi(escala * 100.0)])
+	return [tiles, escala, giro]
 
 
 ## O modelo ajustado ao footprint (em unidades), como no jogo.
 func _modelo(tipo: String, dados: Dictionary, centro: Vector3) -> void:
 	var nova: Vector2i = _proposta[tipo][0]
-	var no := ObjetoDoTerreno.new(tipo, dados, Vector2(nova) * UNIDADE, 0)
+	var giro: int = _proposta[tipo][2]
+	# Sem teto de altura e com o lado dividido pela folga: o modelo enche os tiles.
+	var cheio := dados.duplicate()
+	cheio["altura"] = 100.0
+	var lado := Vector2(nova) * UNIDADE / ObjetoDoTerreno.OCUPACAO
+	if giro % 2 == 1:
+		lado = Vector2(lado.y, lado.x)
+	var no := ObjetoDoTerreno.new(tipo, cheio, lado, giro)
 	no.position = centro
 	_palco.add_child(no)
 
@@ -178,14 +202,18 @@ func _cartao(tipo: String, dados: Dictionary, centro: Vector3) -> void:
 	var escala: float = _proposta[tipo][1]
 	_chao(centro, Vector2(5, 5))
 	_retangulo(centro, hoje, VERMELHO, false, 0.008)
-	# Lado ímpar em metros: o centro anda 0,5 m para o canto cair na casa de 1 m.
-	var no_lugar := centro + Vector3(((nova.x / 2) % 2) * 0.5, 0, ((nova.y / 2) % 2) * 0.5)
+	# Lado ímpar em tiles: o centro anda meio tile para o canto cair na grade.
+	var no_lugar := centro + Vector3((nova.x % 2) * 0.25, 0, (nova.y % 2) * 0.25)
 	_retangulo(no_lugar, nova, VERDE, true, 0.012)
 	_modelo(tipo, dados, no_lugar)
-	var modelo := "modelo igual" if absf(escala - 1.0) < 0.02 else "modelo em %d%%" % roundi(escala * 100.0)
-	var texto := "%s\n%s  →  %s\n%s" % [String(dados.get("nome", tipo)), _metros(hoje),
-		"igual" if nova == hoje else _metros(nova), modelo]
+	var modelo := "tamanho do modelo: igual" if absf(escala - 1.0) < 0.02 else "tamanho do modelo: %d%%" % roundi(escala * 100.0)
+	var texto := "%s\n%s  →  %s\n%s" % [String(dados.get("nome", tipo)), _tiles(hoje),
+		"igual" if nova == hoje else _tiles(nova), modelo]
 	_rotular(texto, centro + Vector3(0, 0, 2.6), 16)
+
+
+func _tiles(u: Vector2i) -> String:
+	return "%d × %d tiles" % [u.x, u.y]
 
 
 func _metros(u: Vector2i) -> String:
@@ -217,8 +245,8 @@ func _corredor(objetos: Dictionary) -> void:
 	# Linha de cima: canteiro | 1,5 m | canteiro, com o corredor vazio (hoje).
 	# Linha de baixo: o mesmo, com decorações no corredor (proposta).
 	var linhas := [
-		[-1.7, "Hoje: nada cabe no vão de 1 m (toda decoração pede 2 × 2 m)", []],
-		[1.7, "Nova versão: no mesmo vão cabem pedras e arbusto, toco e banco, lamparina", ["pedra", "toco", "banco", "lamparina"]],
+		[-1.7, "Hoje: nada cabe no vão de 2 tiles (toda decoração pede 4 × 4 tiles)", []],
+		[1.7, "Nova versão: no mesmo vão cabem pedras e arbusto, toco e flores, a lamparina", ["pedra", "toco", "banco", "lamparina"]],
 	]
 	for linha in linhas:
 		var z: float = linha[0]
@@ -235,8 +263,8 @@ func _corredor(objetos: Dictionary) -> void:
 			continue
 		var arranjo := [
 			[["pedra", Vector3(-3.0, 0, z - 0.5)], ["arbusto", Vector3(-3.0, 0, z + 0.5)]],
-			[["toco", Vector3(0.0, 0, z - 0.5)], ["banco", Vector3(0.0, 0, z + 0.5)]],
-			[["lamparina", Vector3(3.0, 0, z)]],
+			[["toco", Vector3(0.0, 0, z - 0.5)], ["canteiro", Vector3(0.0, 0, z + 0.5)]],
+			[["lamparina", Vector3(3.0, 0, z - 0.25)]],
 		]
 		for vao in arranjo:
 			for item in vao:

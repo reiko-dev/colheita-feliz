@@ -158,30 +158,32 @@ Medida com `tests/medir_pegadas.gd`: a base do modelo na escala de hoje e o meno
 
 A banca chama atenção: a base medida (0,80 × 1,76 m) está de lado em relação ao footprint 8×4. Vale olhar o modelo antes de encolher.
 
-**Versão 2 (pedido do Vitor, 2026-12-10): só metros inteiros.** Cada objeto ocupa um número inteiro de casas de 1 m, o mais perto do que a base de hoje pede (com a folga de 90%), nunca menos de 1 m. O modelo aumenta ou diminui para caber. Gerada por `tests/foto_pegadas.gd`.
+**Versão 3 (pedido do Vitor, 2026-12-10).** Tudo contado em tiles de 0,5 m, em colunas × linhas como se vê de cima (o `tamanho` de `data/construcoes.json` já é isso). Cada objeto ocupa um número inteiro de tiles e o modelo cresce ou diminui até encher esses tiles vistos de cima, sem a folga de 90%. O banco deita (giro de 1/4 de volta no modelo) para ficar 3 colunas × 2 linhas. Gerada por `tests/foto_pegadas.gd`.
 
-| Objeto | Hoje | Novo | Modelo |
+| Objeto | Hoje (tiles) | Novo (tiles) | Tamanho do modelo |
 | --- | --- | --- | --- |
-| banca | 4 × 2 m | 1 × 2 m | igual |
-| poco | 2 × 2 m | 1 × 1 m | 71% |
-| galinheiro | 4 × 4 m | 2 × 3 m | 86% |
-| canteiro | 2 × 2 m | 1 × 1 m | 71% |
-| pedra | 2 × 2 m | 1 × 1 m | 78% |
-| arbusto | 2 × 2 m | 1 × 1 m | 80% |
-| banco | 2 × 2 m | 1 × 1 m | 75% |
-| toco | 2 × 2 m | 1 × 1 m | igual |
-| lamparina | 2 × 2 m | 1 × 2 m | igual |
-| espantalho | 2 × 2 m | 1 × 2 m | 88% |
-| arvore | 2 × 2 m | igual | igual |
-| pinheiro | 2 × 2 m | igual | igual |
+| banca | 8 × 4 | 2 × 4 | 113% |
+| poco | 4 × 4 | 3 × 3 | 118% |
+| galinheiro | 8 × 8 | 4 × 5 | 95% |
+| canteiro | 4 × 4 | 2 × 2 | 79% |
+| pedra | 4 × 4 | 2 × 2 | 87% |
+| arbusto | 4 × 4 | 2 × 2 | 89% |
+| banco | 4 × 4 | 3 × 2 (deitado) | 125% |
+| toco | 4 × 4 | 2 × 2 | 122% |
+| lamparina | 4 × 4 | 2 × 3 | 107% |
+| espantalho | 4 × 4 | 2 × 4 | igual |
+| arvore | 4 × 4 | 4 × 4 | 111% |
+| pinheiro | 4 × 4 | 4 × 4 | 111% |
+
+Para aplicar no jogo: `tamanho` novo em `data/construcoes.json` e no servidor, e dois campos por objeto, `enche` (o modelo enche os tiles, sem a folga e sem o teto de altura) e `giro_do_modelo` (só o banco).
 
 Vermelho: o espaço de hoje. Verde: o novo, com o modelo já na escala nova.
 
-![Metros inteiros](fotos/pegadas-v2-1-metros-inteiros.png)
+![Tiles](fotos/pegadas-v3-1-tiles.png)
 
-Um vão de 1 m entre canteiros, onde hoje nenhuma decoração cabe:
+Um vão de 2 tiles entre canteiros, onde hoje nenhuma decoração cabe:
 
-![Vão de 1 m](fotos/pegadas-v2-2-vao-de-1-m.png)
+![Vão de 2 tiles](fotos/pegadas-v3-2-vao-de-2-tiles.png)
 
 ### Etapa 4: canteiro livre, ímã e solo contínuo
 - **Depende de:** Etapa 3.
