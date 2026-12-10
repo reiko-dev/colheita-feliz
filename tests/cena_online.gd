@@ -113,7 +113,7 @@ func _testar_jogo_online() -> void:
 	_conferir(hud.texto_da_conexao() == "", "conectado não mostra aviso de conexão")
 
 	# 1. Preparar e plantar: o servidor recebe as mesmas ações.
-	var casas: Array[Vector2i] = [Vector2i(2, 2), Vector2i(3, 2)]
+	var casas: Array[Vector2i] = [Vector2i(8, 8), Vector2i(12, 8)]
 	for casa in casas:
 		_conferir(_cena.call("_pedir", "colocar_terra", casa), "aceita preparar %s" % casa)
 	_conferir(await _tudo_enviado(), "as terras chegam ao servidor")
@@ -132,37 +132,38 @@ func _testar_jogo_online() -> void:
 	_conferir(_iguais() and _servidor.fazenda.quantidade_de_sementes("milho") == 4, "a compra vale nos dois lados")
 
 	# 3. Mover o celeiro e um tile, e excluir um tile.
-	var canto := Vector2i(0, 4)
+	var canto := Vector2i(0, 16)
 	_cena.set("_movendo_deposito", true)
 	_cena.set("_tem_foco", true)
-	_cena.set("_casa_em_foco", canto)
+	# O celeiro (8 x 8 unidades) fica centrado no ponto apontado.
+	_cena.set("_ponto_em_foco", (Vector2(canto) + Vector2(4.0, 4.0)) * 0.5)
 	_cena.call("_ao_tocar_para_mover_o_deposito")
 	_conferir(_fazenda().retangulo_do_deposito().position == canto, "o celeiro muda de lugar no aparelho")
-	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(1, 1)), "prepara mais um tile")
+	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(4, 4)), "prepara mais um tile")
 	_conferir(await _tudo_enviado(), "celeiro e tile chegam ao servidor")
-	_conferir(_cena.call("_pedir", "mover", Vector2i(1, 1), Vector2i(1, 2)), "aceita mover o tile")
+	_conferir(_cena.call("_pedir", "mover", Vector2i(4, 4), Vector2i(4, 8)), "aceita mover o tile")
 	_conferir(await _tudo_enviado(), "o movimento chega ao servidor")
-	_conferir(_cena.call("_pedir", "excluir", Vector2i(1, 2)), "aceita excluir o tile")
+	_conferir(_cena.call("_pedir", "excluir", Vector2i(4, 8)), "aceita excluir o tile")
 	_conferir(await _tudo_enviado(), "a exclusão chega ao servidor")
 	_conferir(_servidor.fazenda.retangulo_do_deposito().position == canto, "o celeiro mudou no servidor")
-	_conferir(_servidor.fazenda.estado_da_casa(Vector2i(1, 2)) == Farm.Estado.LIVRE, "o tile movido e excluído sumiu no servidor")
+	_conferir(_servidor.fazenda.estado_da_casa(Vector2i(4, 8)) == Farm.Estado.LIVRE, "o tile movido e excluído sumiu no servidor")
 	_conferir(_iguais(), "aparelho e servidor iguais depois de mover e excluir")
 
 	# 4. Sem rede: o jogo segue, o HUD avisa e nada se perde.
 	_servidor.fora_do_ar = true
 	_cena.call("_ao_pedir_compra", "milho", 1)
-	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(4, 2)), "sem rede ainda aceita preparar terra")
+	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(16, 8)), "sem rede ainda aceita preparar terra")
 	_conferir(await _ate(func() -> bool: return not _cena.call("_ocupado") and not _sinc().conectado), "percebe a falta de rede")
 	_conferir(_sinc().pendentes() == 2, "duas ações esperando")
 	_conferir(hud.texto_da_conexao() != "", "o HUD avisa que está sem conexão")
-	_conferir(_fazenda().estado_da_casa(Vector2i(4, 2)) == Farm.Estado.TERRA, "a terra aparece no aparelho mesmo sem rede")
+	_conferir(_fazenda().estado_da_casa(Vector2i(16, 8)) == Farm.Estado.TERRA, "a terra aparece no aparelho mesmo sem rede")
 
 	# 5. Fecha o jogo sem rede e abre com rede: a fila sobe.
 	await _fechar()
 	_servidor.fora_do_ar = false
 	await _abrir(_servidor)
 	hud = _cena.get("_hud")
-	_conferir(_fazenda().estado_da_casa(Vector2i(4, 2)) == Farm.Estado.TERRA, "o save do aparelho traz o que foi feito sem rede")
+	_conferir(_fazenda().estado_da_casa(Vector2i(16, 8)) == Farm.Estado.TERRA, "o save do aparelho traz o que foi feito sem rede")
 	_conferir(await _tudo_enviado(), "na abertura seguinte a fila sobe")
 	_conferir(not _servidor.chamadas.has("migrar_save_local"), "save que já passou pelo servidor não migra")
 	_conferir(_iguais(), "aparelho e servidor iguais depois de voltar a rede")
@@ -170,13 +171,13 @@ func _testar_jogo_online() -> void:
 
 	# 6. O servidor mudou por fora (amigo, outro aparelho): a cena adota.
 	_servidor.fazenda.moedas += 25
-	_servidor.fazenda.colocar_terra(Vector2i(5, 5))
-	_servidor.fazenda.remover_tile(Vector2i(4, 2))
+	_servidor.fazenda.colocar_terra(Vector2i(20, 20))
+	_servidor.fazenda.remover_tile(Vector2i(16, 8))
 	_servidor.revisao += 1
 	_sinc().conferir_agora()
 	_conferir(await _ate(func() -> bool: return _iguais()), "a cena adota a fazenda do servidor")
-	_conferir(_fazenda().estado_da_casa(Vector2i(5, 5)) == Farm.Estado.TERRA, "tile novo do servidor aparece")
-	_conferir(_fazenda().estado_da_casa(Vector2i(4, 2)) == Farm.Estado.LIVRE, "tile que o servidor não tem some")
+	_conferir(_fazenda().estado_da_casa(Vector2i(20, 20)) == Farm.Estado.TERRA, "tile novo do servidor aparece")
+	_conferir(_fazenda().estado_da_casa(Vector2i(16, 8)) == Farm.Estado.LIVRE, "tile que o servidor não tem some")
 	_conferir(_fazenda().estado_da_casa(casas[0]) == Farm.Estado.PLANTADO, "o que estava plantado continua")
 
 	# 7. O aparelho inventa moedas: o servidor recusa e a cena volta atrás.
@@ -213,8 +214,8 @@ func _testar_conta_que_nunca_respondeu() -> void:
 	_servidor.com_defeito = true
 	await _abrir(_servidor)
 	_cena.call("_ao_pedir_compra", "milho", 3)
-	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(2, 2)), "joga com o servidor falhando")
-	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(3, 2)), "e joga mais")
+	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(8, 8)), "joga com o servidor falhando")
+	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(12, 8)), "e joga mais")
 	await _ate(func() -> bool: return not _cena.call("_ocupado") and _sinc().tentou and not _sinc().conectado)
 	_conferir(_sinc().pendentes() >= 3, "as ações ficam na fila")
 	var antes := Operacoes.resumo(_fazenda().para_dicionario())
@@ -236,7 +237,7 @@ func _testar_migracao_do_save() -> void:
 	await _abrir()
 	_conferir(_sinc() == null, "sem servidor a cena joga só no aparelho")
 	_cena.call("_ao_pedir_compra", "milho", 3)
-	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(2, 2)), "prepara terra na versão sem conta")
+	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(8, 8)), "prepara terra na versão sem conta")
 	await _ate(func() -> bool: return not _cena.call("_ocupado"))
 	var antes := Operacoes.resumo(_fazenda().para_dicionario())
 	await _fechar()
@@ -248,7 +249,7 @@ func _testar_migracao_do_save() -> void:
 	_conferir(_servidor.chamadas.count("migrar_save_local") == 1, "o save do aparelho sobe para a conta")
 	_conferir(Operacoes.resumo(_servidor.fazenda.para_dicionario()) == antes, "o servidor fica com o progresso do aparelho")
 	_conferir(_iguais(), "aparelho e servidor iguais depois da migração")
-	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(3, 2)), "segue jogando depois da migração")
+	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(12, 8)), "segue jogando depois da migração")
 	_conferir(await _tudo_enviado() and _iguais(), "e as ações novas sobem")
 	await _fechar()
 

@@ -106,7 +106,7 @@ func _rodar() -> void:
 	await _foto("01-partida-nova")
 
 	# 2. Preparar 4 tiles.
-	var casas: Array[Vector2i] = [Vector2i(2, 2), Vector2i(3, 2), Vector2i(2, 3), Vector2i(3, 3)]
+	var casas: Array[Vector2i] = [Vector2i(8, 8), Vector2i(12, 8), Vector2i(8, 12), Vector2i(12, 12)]
 	_cena.call("_escolher_ferramenta", 1)
 	for casa in casas:
 		_conferir(_cena.call("_pedir", "colocar_terra", casa), "aceita preparar a casa %s" % casa)
@@ -118,14 +118,14 @@ func _rodar() -> void:
 	_conferir(fazenda.casas_com_terra().size() == 4, "os 4 tiles foram preparados")
 
 	# 2b. O quinto tile entra do mesmo jeito.
-	_cena.call("_pedir", "colocar_terra", Vector2i(4, 2))
+	_cena.call("_pedir", "colocar_terra", Vector2i(16, 8))
 	await _livre()
-	_conferir(fazenda.estado_da_casa(Vector2i(4, 2)) == Farm.Estado.TERRA, "o quinto tile entra")
+	_conferir(fazenda.estado_da_casa(Vector2i(16, 8)) == Farm.Estado.TERRA, "o quinto tile entra")
 
 	# 6. Cancelar: uma ordem sai da fila quando o jogador toca de novo nela.
 	_cena.call("_pedir", "colocar_terra", Vector2i(0, 0))
-	_cena.call("_pedir", "colocar_terra", Vector2i(5, 5))
-	_conferir(_cena.call("_cancelar_ordem_da_casa", Vector2i(5, 5)), "cancela a ordem que está na fila")
+	_cena.call("_pedir", "colocar_terra", Vector2i(20, 20))
+	_conferir(_cena.call("_cancelar_ordem_da_casa", Vector2i(20, 20)), "cancela a ordem que está na fila")
 	_conferir(_cena.call("_cancelar_ordem_da_casa", Vector2i(0, 0)), "cancela a ordem em andamento")
 	_conferir(not _cena.call("_ocupado"), "sem ordens depois de cancelar as duas")
 	_conferir(fazenda.estado_da_casa(Vector2i(0, 0)) == Farm.Estado.LIVRE, "ordem cancelada não coloca o tile")
@@ -134,22 +134,22 @@ func _rodar() -> void:
 	var na_tela := camera.unproject_position(Vector3(1.0, 0.0, 9.0))
 	_cena.call("_atualizar_foco", na_tela)
 	_cena.call("_ao_tocar", na_tela)
-	_conferir(_cena.call("_tem_ordem_na_casa", Vector2i(0, 4)), "o toque com a Terra põe a casa na fila")
+	_conferir(_cena.call("_tem_ordem_na_casa", Vector2i(0, 16)), "o toque com a Terra põe a casa na fila")
 	_cena.call("_ao_tocar", na_tela)
-	_conferir(not _cena.call("_tem_ordem_na_casa", Vector2i(0, 4)), "o segundo toque na mesma casa cancela a ordem")
+	_conferir(not _cena.call("_tem_ordem_na_casa", Vector2i(0, 16)), "o segundo toque na mesma casa cancela a ordem")
 	# Toque num terreno vizinho: sem nível, só avisa o que falta.
 	var no_vizinho := camera.unproject_position(Vector3(15.0, 0.0, 5.0))
 	_cena.call("_atualizar_foco", no_vizinho)
 	_cena.call("_ao_tocar", no_vizinho)
 	_conferir(not hud.confirmacao_aberta(), "terreno vizinho sem nível não abre a compra")
-	fazenda.remover_tile(Vector2i(4, 2))
-	_cena.call("_pintar_casa", Vector2i(4, 2), 0.0)
+	fazenda.remover_tile(Vector2i(16, 8))
+	_cena.call("_pintar_casa", Vector2i(16, 8), 0.0)
 
 	# 3. Plantar em sequência, sem abrir menu.
 	_cena.call("_escolher_ferramenta", 2)
 	for casa in casas:
 		_conferir(_cena.call("_pedir", "plantar", casa), "aceita plantar em %s" % casa)
-	_conferir(not _cena.call("_pedir", "plantar", Vector2i(4, 2)), "recusa plantar sem terra")
+	_conferir(not _cena.call("_pedir", "plantar", Vector2i(16, 8)), "recusa plantar sem terra")
 	await _livre()
 	_conferir(fazenda.quantidade_de_sementes("milho") == 0, "as 4 sementes foram plantadas")
 	_cena.call("_escolher_ferramenta", 0)
@@ -191,9 +191,9 @@ func _rodar() -> void:
 
 	# 8. Colher tudo: planta mais uma (que não amadurece) e colhe só as maduras.
 	fazenda.sementes["milho"] = 1
-	fazenda.colocar_terra(Vector2i(4, 3), _cena.get("_relogio"))
-	_cena.call("_pintar_casa", Vector2i(4, 3), 1.0)
-	_cena.call("_pedir", "plantar", Vector2i(4, 3))
+	fazenda.colocar_terra(Vector2i(16, 12), _cena.get("_relogio"))
+	_cena.call("_pintar_casa", Vector2i(16, 12), 1.0)
+	_cena.call("_pedir", "plantar", Vector2i(16, 12))
 	await _livre()
 	_cena.call("_ao_pedir_colher_tudo")
 	_conferir(_cena.call("_pendentes", "colher") == 4, "Colher tudo põe na fila só os 4 maduros")
@@ -204,15 +204,15 @@ func _rodar() -> void:
 	await _foto("08-colhido")
 	_conferir(fazenda.quantidade_colhida("milho") == 36, "as 4 colheitas entraram no depósito")
 	_conferir(await _ate(func() -> bool: return campo.quantas() == 9, 6.0), "colhidas, as plantas saem do lote; a que cresce continua nele")
-	_conferir(fazenda.estado_da_casa(Vector2i(4, 3)) == Farm.Estado.PLANTADO, "a planta que ainda cresce não foi colhida")
+	_conferir(fazenda.estado_da_casa(Vector2i(16, 12)) == Farm.Estado.PLANTADO, "a planta que ainda cresce não foi colhida")
 	_conferir(fazenda.xp > 0 or fazenda.nivel > 1, "colher deu XP")
 
 	# 9. Depósito cheio: avisa e a planta continua lá.
 	fazenda.colheita["milho"] = fazenda.capacidade_do_deposito() - 3
 	_cena.set("_adianto", 40.0)
 	await _esperar(0.5)
-	_conferir(not _cena.call("_pedir", "colher", Vector2i(4, 3)), "recusa colher com o depósito cheio")
-	_conferir(fazenda.esta_madura(Vector2i(4, 3), _cena.get("_relogio")), "a planta continua madura no tile")
+	_conferir(not _cena.call("_pedir", "colher", Vector2i(16, 12)), "recusa colher com o depósito cheio")
+	_conferir(fazenda.esta_madura(Vector2i(16, 12), _cena.get("_relogio")), "a planta continua madura no tile")
 	_conferir(fazenda.quantidade_colhida("milho") == fazenda.capacidade_do_deposito() - 3, "nada se perdeu")
 	fazenda.colheita["milho"] = 36
 
@@ -301,7 +301,7 @@ func _rodar() -> void:
 	# Depósito como construção: ocupa casas, abre com o toque, muda de lugar e sobe de nível.
 	var celeiro: Celeiro = _cena.get("_celeiro")
 	var lugar := fazenda.retangulo_do_deposito()
-	_conferir(celeiro.visible and lugar.size == Vector2i(2, 2), "o depósito aparece no quintal e ocupa 2 x 2 casas")
+	_conferir(celeiro.visible and lugar.size == Vector2i(8, 8), "o depósito aparece no quintal e ocupa 2 x 2 casas")
 	_conferir(not _cena.call("_pedir", "colocar_terra", lugar.position), "não dá para preparar terra na casa do depósito")
 	_conferir(_cena.call("_casa_bloqueada", lugar.position), "o personagem desvia do depósito")
 	var olho: Camera3D = _cena.get("_camera")
@@ -334,8 +334,9 @@ func _rodar() -> void:
 	_cena.call("_atualizar_foco", em_cima_de_tile)
 	_cena.call("_ao_tocar", em_cima_de_tile)
 	_conferir(fazenda.retangulo_do_deposito() == lugar, "o celeiro não vai para cima de um tile")
-	var destino_do_celeiro := Vector2i(0, 4)
-	var no_destino := olho.unproject_position(Vector3(1.0, 0.0, 9.0))
+	var destino_do_celeiro := Vector2i(0, 16)
+	# O celeiro fica centrado no toque: o centro do lugar (0, 16) a (8, 24).
+	var no_destino := olho.unproject_position(Vector3(2.0, 0.0, 10.0))
 	_cena.call("_atualizar_foco", no_destino)
 	_cena.call("_ao_tocar", no_destino)
 	_conferir(fazenda.retangulo_do_deposito().position == destino_do_celeiro, "o celeiro muda para as casas livres tocadas")
@@ -361,7 +362,7 @@ func _rodar() -> void:
 	var botao_da_semente := hud.find_child("Semente_milho", true, false) as Control
 	_conferir(botao_da_semente != null and botao_da_semente.is_visible_in_tree(), "o seletor mostra a semente de milho")
 	var de := botao_da_semente.get_global_rect().get_center()
-	var ate := olho.unproject_position(Vector3((vazios[0].x + 0.5) * 2.0, 0.0, (vazios[0].y + 0.5) * 2.0))
+	var ate := olho.unproject_position(_cena.call("_centro_da_casa", vazios[0]))
 	_mouse(de, true, true)
 	for passo in 6:
 		_mouse(de.lerp(ate, float(passo + 1) / 6.0), true, false)
@@ -372,7 +373,7 @@ func _rodar() -> void:
 	_conferir(not hud.arrastando_semente(), "soltar larga a semente")
 	_conferir(_cena.call("_tem_ordem_na_casa", vazios[0]), "a semente solta no tile põe o plantio na fila")
 	for casa in vazios:
-		var no_tile := olho.unproject_position(Vector3((casa.x + 0.5) * 2.0, 0.0, (casa.y + 0.5) * 2.0))
+		var no_tile := olho.unproject_position(_cena.call("_centro_da_casa", casa))
 		_cena.call("_ao_arrastar_semente", "milho", no_tile)
 	_conferir(_cena.call("_pendentes", "plantar") == 2, "o arrasto planta só até acabarem as sementes")
 	hud.soltou_semente.emit("milho", olho.unproject_position(Vector3(-30.0, 0.0, -30.0)))
@@ -384,11 +385,11 @@ func _rodar() -> void:
 	_cena.set("_adianto", 80.0)
 	await _esperar(0.4)
 	var antes := fazenda.quantidade_colhida("milho")
-	_cena.call("_pedir", "colher", Vector2i(4, 3))
+	_cena.call("_pedir", "colher", Vector2i(16, 12))
 	var ordem: Dictionary = (_cena.get("_fila") as Array)[0].duplicate()
 	await _livre()
 	_conferir(fazenda.quantidade_colhida("milho") == antes + 9, "a colheita entra uma vez")
-	var repetida := fazenda.colher(Vector2i(4, 3), _cena.get("_relogio"), String(ordem["id_op"]))
+	var repetida := fazenda.colher(Vector2i(16, 12), _cena.get("_relogio"), String(ordem["id_op"]))
 	_conferir(repetida.get("repetida", false) and fazenda.quantidade_colhida("milho") == antes + 9, "repetir a mesma ordem não colhe de novo")
 
 	# 13 de novo: tudo isso sobrevive a fechar e abrir.
@@ -433,10 +434,14 @@ func _segurar(tecla: Key, segundos: float, a_cada_quadro: Callable = Callable())
 func _testar_setas_na_plantacao(fazenda: Farm, plantadas: Array[Vector2i]) -> void:
 	var fazendeiro: Farmer = _cena.get("_fazendeiro")
 	var tamanho: float = _cena.get("_tamanho")
+	# Canteiros e construções em unidades de 0,5 m: o centro de um canteiro, e a
+	# unidade sob um ponto (o canteiro dela, para saber se é plantação).
 	var centro := func(casa: Vector2i) -> Vector3:
-		return Vector3((casa.x + 0.5) * tamanho, 0.0, (casa.y + 0.5) * tamanho)
+		return _cena.call("_centro_da_casa", casa)
+	var unidade_de := func(ponto: Vector3) -> Vector2i:
+		return Vector2i(floori(ponto.x / 0.5), floori(ponto.z / 0.5))
 	var casa_de := func(ponto: Vector3) -> Vector2i:
-		return Vector2i(floori(ponto.x / tamanho), floori(ponto.z / tamanho))
+		return fazenda.canteiro_em(unidade_de.call(ponto))
 	_conferir(not _cena.call("_ocupado"), "sem fila antes de andar pelas setas")
 
 	# Dentro de uma casa plantada, cada seta tira ele do lugar.
@@ -460,20 +465,20 @@ func _testar_setas_na_plantacao(fazenda: Farm, plantadas: Array[Vector2i]) -> vo
 	_conferir((fazendeiro.position - meio).dot(rumo) > tamanho * 1.2, "e sai do outro lado")
 
 	# Construção: não entra pela seta, e quem ficou dentro sai.
-	var poco := Vector2i(1, 4)
+	var poco := Vector2i(4, 16)
 	fazenda.guardados["poco"] = fazenda.quantos_guardados("poco") + 1
 	_conferir(fazenda.colocar_objeto("poco", poco)["ok"], "põe um poço para o teste das setas")
 	fazendeiro.position = centro.call(poco)
 	for tecla: Key in [KEY_RIGHT, KEY_DOWN, KEY_LEFT, KEY_UP]:
-		if not fazenda.casa_tem_objeto(casa_de.call(fazendeiro.position)):
+		if not fazenda.casa_tem_objeto(unidade_de.call(fazendeiro.position)):
 			break
 		await _segurar(tecla, 0.8)
-	_conferir(not fazenda.casa_tem_objeto(casa_de.call(fazendeiro.position)), "quem está dentro de uma construção sai pelas setas")
+	_conferir(not fazenda.casa_tem_objeto(unidade_de.call(fazendeiro.position)), "quem está dentro de uma construção sai pelas setas")
 	var para_o_poco: Vector3 = (_cena.get("_suporte_da_camera") as Object).call("direcao_no_chao", Vector2(-1.0, 0.0))
 	fazendeiro.position = centro.call(poco) - para_o_poco.normalized() * tamanho * 1.2
 	var entrou := [false]
 	await _segurar(KEY_LEFT, 1.0, func() -> void:
-		if fazenda.casa_tem_objeto(casa_de.call(fazendeiro.position)):
+		if fazenda.casa_tem_objeto(unidade_de.call(fazendeiro.position)):
 			entrou[0] = true)
 	_conferir(not entrou[0], "pela seta ele não entra na construção")
 	_conferir(fazendeiro.position.distance_to(centro.call(poco)) < tamanho * 1.0, "mas chega encostado nela")
@@ -486,13 +491,13 @@ func _testar_setas_na_plantacao(fazenda: Farm, plantadas: Array[Vector2i]) -> vo
 func _testar_andar_so_anda(fazenda: Farm, casas: Array[Vector2i]) -> void:
 	var camera: Camera3D = _cena.get("_camera")
 	var fazendeiro: Farmer = _cena.get("_fazendeiro")
-	var vazia := Vector2i(4, 2)
+	var vazia := Vector2i(16, 8)
 	fazenda.colocar_terra(vazia, _cena.get("_relogio"))
 	_cena.call("_pintar_casa", vazia, 1.0)
 	fazenda.sementes["milho"] = 1
 	_cena.call("_escolher_ferramenta", 0)
 	var tocar := func(casa: Vector2i) -> void:
-		var ponto := camera.unproject_position(Vector3((casa.x + 0.5) * 2.0, 0.0, (casa.y + 0.5) * 2.0))
+		var ponto := camera.unproject_position(_cena.call("_centro_da_casa", casa))
 		_cena.call("_atualizar_foco", ponto)
 		_cena.call("_ao_tocar", ponto)
 
@@ -505,7 +510,7 @@ func _testar_andar_so_anda(fazenda: Farm, casas: Array[Vector2i]) -> void:
 	await _livre()
 	await _esperar(0.3)
 	_conferir(fazenda.estado_da_casa(vazia) == Farm.Estado.TERRA and fazenda.quantidade_de_sementes("milho") == 1, "a terra continua vazia e a semente continua guardada")
-	var na_grama := Vector2i(0, 5)
+	var na_grama := Vector2i(0, 20)
 	tocar.call(na_grama)
 	_conferir(not _cena.call("_tem_ordem_na_casa", na_grama), "com Andar, tocar na grama não prepara terra")
 	var chegou := func() -> bool:

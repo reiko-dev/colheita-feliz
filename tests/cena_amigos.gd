@@ -185,61 +185,61 @@ func _testar_presentes() -> void:
 
 func _testar_visita_e_rega() -> void:
 	# A Ana tem um tile; o Beto tem milho crescendo em duas casas e uma terra vazia.
-	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(1, 1)), "a Ana prepara um tile na fazenda dela")
+	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(4, 4)), "a Ana prepara um tile na fazenda dela")
 	_conferir(await _livre(), "o tile da Ana chega ao servidor")
-	for casa: Vector2i in [Vector2i(2, 2), Vector2i(3, 2), Vector2i(2, 3)]:
+	for casa: Vector2i in [Vector2i(8, 8), Vector2i(12, 8), Vector2i(8, 12)]:
 		_beto.fazenda.colocar_terra(casa)
-	_beto.fazenda.plantar(Vector2i(2, 2), "milho", _beto.agora())
-	_beto.fazenda.plantar(Vector2i(3, 2), "milho", _beto.agora())
+	_beto.fazenda.plantar(Vector2i(8, 8), "milho", _beto.agora())
+	_beto.fazenda.plantar(Vector2i(12, 8), "milho", _beto.agora())
 	var moedas_da_ana := _fazenda().moedas
 	var xp_da_ana := _ana.fazenda.xp
-	var plantado_antes := _beto.fazenda.plantado_em(Vector2i(2, 2))
+	var plantado_antes := _beto.fazenda.plantado_em(Vector2i(8, 8))
 
 	await _cena.call("_ao_pedir_visita", "beto")
 	_conferir(_visitando(), "a Ana entra na fazenda do Beto")
 	_conferir(_hud().em_visita() and _hud().texto_da_visita().contains("Beto"), "a faixa diz de quem é a fazenda")
-	_conferir(_fazenda().estado_da_casa(Vector2i(2, 2)) == Farm.Estado.PLANTADO, "a tela mostra a plantação do Beto")
-	_conferir(_fazenda().estado_da_casa(Vector2i(1, 1)) == Farm.Estado.LIVRE, "e não mostra o tile da Ana")
+	_conferir(_fazenda().estado_da_casa(Vector2i(8, 8)) == Farm.Estado.PLANTADO, "a tela mostra a plantação do Beto")
+	_conferir(_fazenda().estado_da_casa(Vector2i(4, 4)) == Farm.Estado.LIVRE, "e não mostra o tile da Ana")
 	_conferir((_cena.call("_fazenda_do_jogador") as Farm).moedas == moedas_da_ana, "a fazenda da Ana fica guardada")
 
 	# Na visita só dá para regar.
-	_conferir(not _cena.call("_pedir", "colocar_terra", Vector2i(4, 4)), "não dá para preparar terra na fazenda do amigo")
-	_conferir(not _cena.call("_pedir", "colher", Vector2i(2, 2)), "nem colher")
-	_conferir(not _cena.call("_pedir", "ajudar", Vector2i(2, 3)), "terra vazia não dá para regar")
+	_conferir(not _cena.call("_pedir", "colocar_terra", Vector2i(16, 16)), "não dá para preparar terra na fazenda do amigo")
+	_conferir(not _cena.call("_pedir", "colher", Vector2i(8, 8)), "nem colher")
+	_conferir(not _cena.call("_pedir", "ajudar", Vector2i(8, 12)), "terra vazia não dá para regar")
 	_cena.call("_abrir_loja")
 	_conferir(not _hud().loja.aberta(), "a loja não abre na visita")
 
 	# Regar.
-	_conferir(_cena.call("_pedir", "ajudar", Vector2i(2, 2)), "aceita regar o milho do Beto")
+	_conferir(_cena.call("_pedir", "ajudar", Vector2i(8, 8)), "aceita regar o milho do Beto")
 	_conferir(await _ate(func() -> bool: return _mundo.ajudas.size() == 1), "a rega chega ao servidor")
 	await _esperar(0.2)
-	_conferir(_beto.fazenda.plantado_em(Vector2i(2, 2)) < plantado_antes, "o milho do Beto fica pronto antes")
-	_conferir(absf(_fazenda().plantado_em(Vector2i(2, 2)) - _beto.fazenda.plantado_em(Vector2i(2, 2))) < 0.001, "a tela da Ana acompanha")
+	_conferir(_beto.fazenda.plantado_em(Vector2i(8, 8)) < plantado_antes, "o milho do Beto fica pronto antes")
+	_conferir(absf(_fazenda().plantado_em(Vector2i(8, 8)) - _beto.fazenda.plantado_em(Vector2i(8, 8))) < 0.001, "a tela da Ana acompanha")
 	_conferir(_ana.fazenda.xp == xp_da_ana + 1, "a Ana ganha XP no servidor")
 	_conferir(_hud().texto_da_visita().contains("4"), "a faixa mostra as regas que restam")
 
 	# Limite por planta: três regas na mesma.
 	for i in 2:
-		_conferir(_cena.call("_pedir", "ajudar", Vector2i(2, 2)), "aceita a rega %d na mesma planta" % (i + 2))
+		_conferir(_cena.call("_pedir", "ajudar", Vector2i(8, 8)), "aceita a rega %d na mesma planta" % (i + 2))
 		await _ate(func() -> bool: return _mundo.ajudas.size() == i + 2 and not _cena.call("_ocupado"))
 		await _esperar(0.2)
 	_conferir(_mundo.ajudas.size() == 3, "três regas na mesma planta")
-	_conferir(not _cena.call("_pedir", "ajudar", Vector2i(2, 2)), "a quarta rega na mesma planta é barrada")
+	_conferir(not _cena.call("_pedir", "ajudar", Vector2i(8, 8)), "a quarta rega na mesma planta é barrada")
 
 	# Limite por fazenda: cinco por dia.
 	for i in 2:
-		_conferir(_cena.call("_pedir", "ajudar", Vector2i(3, 2)), "aceita regar a outra planta (%d)" % (i + 1))
+		_conferir(_cena.call("_pedir", "ajudar", Vector2i(12, 8)), "aceita regar a outra planta (%d)" % (i + 1))
 		await _ate(func() -> bool: return _mundo.ajudas.size() == i + 4 and not _cena.call("_ocupado"))
 		await _esperar(0.2)
 	_conferir(_mundo.ajudas.size() == 5, "cinco regas na fazenda do Beto")
-	_conferir(not _cena.call("_pedir", "ajudar", Vector2i(3, 2)), "a sexta rega do dia nesta fazenda é barrada")
+	_conferir(not _cena.call("_pedir", "ajudar", Vector2i(12, 8)), "a sexta rega do dia nesta fazenda é barrada")
 	_conferir(not _hud().texto_da_visita().contains("Regas hoje"), "a faixa avisa que as regas acabaram")
 
 	# Voltar para casa.
 	_cena.call("_sair_da_visita")
 	_conferir(not _visitando() and not _hud().em_visita(), "a Ana volta para casa")
-	_conferir(_fazenda().estado_da_casa(Vector2i(1, 1)) == Farm.Estado.TERRA, "a tela volta a mostrar a fazenda da Ana")
-	_conferir(_fazenda().estado_da_casa(Vector2i(2, 2)) == Farm.Estado.LIVRE, "sem a plantação do Beto")
+	_conferir(_fazenda().estado_da_casa(Vector2i(4, 4)) == Farm.Estado.TERRA, "a tela volta a mostrar a fazenda da Ana")
+	_conferir(_fazenda().estado_da_casa(Vector2i(8, 8)) == Farm.Estado.LIVRE, "sem a plantação do Beto")
 	_conferir(await _ate(func() -> bool: return _fazenda().xp == _ana.fazenda.xp), "o XP das regas aparece na fazenda da Ana")
 	_conferir(_ana.fazenda.xp == xp_da_ana + 5 or _ana.fazenda.nivel > 1, "cinco regas, cinco de XP")
 	_conferir(Operacoes.resumo(_fazenda().para_dicionario()) == Operacoes.resumo(_ana.fazenda.para_dicionario()), "aparelho e servidor iguais depois da visita")
@@ -248,14 +248,14 @@ func _testar_visita_e_rega() -> void:
 
 func _testar_ajuda_recebida() -> void:
 	# A Ana planta; o Beto rega; a Ana fica sabendo.
-	_conferir(_cena.call("_pedir", "plantar", Vector2i(1, 1)), "a Ana planta no tile dela")
+	_conferir(_cena.call("_pedir", "plantar", Vector2i(4, 4)), "a Ana planta no tile dela")
 	_conferir(await _livre(), "o plantio chega ao servidor")
 	await _esperar(0.2)
-	var antes := _fazenda().plantado_em(Vector2i(1, 1))
-	_conferir(_mundo.operacao("beto", "ajudar", {"dono": "ana", "x": 1, "y": 1})["ok"], "o Beto rega a planta da Ana")
+	var antes := _fazenda().plantado_em(Vector2i(4, 4))
+	_conferir(_mundo.operacao("beto", "ajudar", {"dono": "ana", "x": 4, "y": 4})["ok"], "o Beto rega a planta da Ana")
 	_cena.set("_ultima_busca_de_novidades", -1000000)
 	_sinc().conferir_agora()
-	_conferir(await _ate(func() -> bool: return _fazenda().plantado_em(Vector2i(1, 1)) < antes), "a planta da Ana adianta no aparelho")
+	_conferir(await _ate(func() -> bool: return _fazenda().plantado_em(Vector2i(4, 4)) < antes), "a planta da Ana adianta no aparelho")
 	_conferir(await _ate(func() -> bool: return _hud().novidades_mostradas() == 1), "o botão Amigos avisa da ajuda")
 	_cena.call("_abrir_amigos")
 	_conferir(await _ate(func() -> bool: return _ana.chamadas.has("marcar_ajudas_vistas")), "abrir a janela marca a ajuda como vista")
@@ -288,7 +288,7 @@ func _testar_remocao_e_sem_rede() -> void:
 	await _cena.call("_ao_pedir_visita", "beto")
 	_conferir(not _visitando(), "sem rede não entra em visita")
 	janela.fechar()
-	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(4, 4)), "o jogo segue sem rede")
+	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(16, 16)), "o jogo segue sem rede")
 	await _ate(func() -> bool: return not _cena.call("_ocupado"))
 	_ana.fora_do_ar = false
 	_conferir(await _livre(), "e a fila sobe quando a rede volta")

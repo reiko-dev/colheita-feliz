@@ -204,7 +204,7 @@ func _testar_entrada_em_outra_conta() -> void:
 	# O aparelho tem uma ação ainda na fila quando o jogador entra na conta dele.
 	janela.fechar()
 	_servidor.fora_do_ar = true
-	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(4, 4)), "o jogador age sem rede")
+	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(16, 16)), "o jogador age sem rede")
 	await _ate(func() -> bool: return not _cena.call("_ocupado"))
 	_conferir(_sinc().pendentes() > 0, "a ação fica na fila")
 	_servidor.fora_do_ar = false
@@ -241,7 +241,7 @@ func _testar_entrada_em_outra_conta() -> void:
 
 	# Depois da troca o jogo continua normal, já na conta nova.
 	janela.fechar()
-	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(4, 4)), "o jogador age na conta nova")
+	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(16, 16)), "o jogador age na conta nova")
 	await _ate(func() -> bool: return not _cena.call("_ocupado"))
 	_conferir(await _ate(func() -> bool: return _sinc().pendentes() == 0 and _servidor.aplicadas.size() == 1), "e a ação chega ao servidor")
 
@@ -296,7 +296,7 @@ func _testar_saida_da_conta() -> void:
 	# Sair de verdade, com uma ação na fila: ela sobe antes.
 	janela.fechar()
 	_servidor.aplicadas.clear()
-	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(5, 5)), "o jogador age antes de sair")
+	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(20, 20)), "o jogador age antes de sair")
 	await _ate(func() -> bool: return not _cena.call("_ocupado"))
 	_cena.call("_salvar")
 	var saiu := [false]

@@ -46,7 +46,9 @@ const SHADER_COR: Shader = preload("res://shaders/toon_cor.gdshader")
 const CULTURA_INICIAL := "milho"
 ## Pés por lado do tile, quando a cultura não diz (data/culturas.json).
 const PLANTAS_POR_LADO := 3
-const TEXELS_POR_CASA := 2
+## Texels da máscara do chão por unidade de 0,5 m: o canto de um canteiro pode
+## cair em qualquer unidade.
+const TEXELS_POR_UNIDADE := 1
 const MARGEM_DA_MASCARA := 2
 ## Distância da cerca até a borda da área jogável, em metros.
 const FOLGA_DA_CERCA := 0.45
@@ -127,7 +129,11 @@ var _semente_da_compra := ""
 ## o seletor de sementes e o cursor de plantio.
 var _fotos: Dictionary = {}
 var _fazenda: Farm
+## Lado da casa (território), em metros.
 var _tamanho := 2.0
+## Unidades da grade fina por casa, e o lado da unidade em metros.
+var _upc := Grade.UNIDADES_POR_CASA
+var _lado := Grade.METROS_POR_UNIDADE
 ## Relógio do jogo: a hora do sistema, em segundos. É ele que as regras e as
 ## plantas recebem.
 var _relogio := 0.0
@@ -254,8 +260,16 @@ var _ferramenta := Ferramenta.NENHUMA
 var _origem_do_movimento := SEM_CASA
 ## Tile à espera da resposta da confirmação de exclusão.
 var _casa_a_excluir := SEM_CASA
+## O alvo da ferramenta: o canto (em unidades) do canteiro sob o ponteiro, ou
+## o canto onde um canteiro novo ficaria.
 var _casa_em_foco := Vector2i.ZERO
+## A unidade de 0,5 m sob o ponteiro, e o ponto do chão em metros (x, z).
+var _unidade_em_foco := Vector2i.ZERO
+var _ponto_em_foco := Vector2.ZERO
 var _tem_foco := false
+## Ímã ligado (Opções): ao pôr algo, o canto puxa para a beira de quem está
+## perto. Shift desliga enquanto estiver apertado.
+var _ima := true
 # nome da ferramenta -> {"textura": Texture2D, "ponta": Vector2}
 var _cursores: Dictionary = {}
 
@@ -318,6 +332,8 @@ func _ready() -> void:
 	_social = _carregar_json(CAMINHO_SOCIAL)
 	var area: Dictionary = _config.get("area_jogavel", {})
 	_tamanho = float(area.get("tamanho_da_casa", 2.0))
+	_upc = _fazenda.unidades_por_casa
+	_lado = _tamanho / float(_upc)
 	_semente_dos_ids = "%x%04x" % [int(Time.get_unix_time_from_system() * 1000.0), randi() % 65536]
 	_relogio = _agora()
 
@@ -1724,7 +1740,7 @@ func _ao_tocar(ponto_da_tela: Vector2) -> void:
 		_ao_tocar_para_comprar_casa(ponto_da_tela)
 		return
 	# Terreno vizinho à venda: o toque abre a compra, com qualquer ferramenta.
-	var terreno := _terreno_a_venda_em(_casa_sob(ponto_da_tela))
+	var terreno := _terreno_a_venda_em(_fazenda.casa_da_unidade(_casa_sob(ponto_da_tela)))
 	if terreno != "":
 		_pedir_compra_do_terreno(terreno)
 		return
@@ -1802,7 +1818,7 @@ func _ao_tocar_para_mover_o_deposito() -> void:
 		_movendo_deposito = false
 		_atualizar_interface()
 		return
-	var canto := _canto_do_deposito_em(_casa_em_foco)
+	var canto := _canto_do_deposito()
 	if canto == _fazenda.retangulo_do_deposito().position:
 		# Tocar no lugar onde ele já está desiste do movimento.
 		_movendo_deposito = false
@@ -1824,33 +1840,42 @@ func _ao_tocar_para_mover_o_deposito() -> void:
 	_salvar()
 
 
-## A casa tocada vira o canto do celeiro, puxado para dentro da área se ele
-## fosse sair pela borda de baixo ou da direita.
-func _canto_do_deposito_em(casa: Vector2i) -> Vector2i:
-	return _canto_que_cabe(casa, _fazenda.retangulo_do_deposito().size)
+## O celeiro centrado no ponteiro, puxado para dentro da área se fosse sair
+## pela borda.
+func _canto_do_deposito() -> Vector2i:
+	return _canto_que_cabe(_fazenda.retangulo_do_deposito().size, "deposito", true)
 
 
-## A casa tocada vira o canto de cima e da esquerda de algo com `tamanho`
-## casas, puxado para dentro da área se fosse sair por baixo ou pela direita.
-func _canto_que_cabe(casa: Vector2i, tamanho: Vector2i) -> Vector2i:
-	var canto := casa
+## Canto de algo com `tamanho` unidades centrado no ponteiro, puxado para
+## dentro da área se fosse sair por uma borda.
+func _canto_que_cabe(tamanho: Vector2i, tipo: String, deposito: bool = false) -> Vector2i:
+	var ignorar := Farm.SEM_CASA
+	if not _na_mao.is_empty():
+		ignorar = _na_mao["de"]
+	var canto := _canto_centrado(tamanho, tipo, ignorar, deposito)
+	var passo := maxi(1, _fazenda.passo_de(tipo))
 	for _i in tamanho.x:
-		if _fazenda.dentro_da_area(canto + Vector2i(tamanho.x - 1, 0)):
+		if _fazenda.unidade_na_area(canto + Vector2i(tamanho.x - 1, 0)):
 			break
-		canto.x -= 1
+		canto.x -= passo
+	for _i in tamanho.x:
+		if _fazenda.unidade_na_area(canto):
+			break
+		canto.x += passo
 	for _i in tamanho.y:
-		if _fazenda.dentro_da_area(canto + Vector2i(0, tamanho.y - 1)):
+		if _fazenda.unidade_na_area(canto + Vector2i(0, tamanho.y - 1)):
 			break
-		canto.y -= 1
+		canto.y -= passo
+	for _i in tamanho.y:
+		if _fazenda.unidade_na_area(canto):
+			break
+		canto.y += passo
 	return canto
 
 
 func _recusa_ao_mover_o_deposito(canto: Vector2i) -> String:
-	var retangulo := Rect2i(canto, _fazenda.retangulo_do_deposito().size)
-	for x in range(retangulo.position.x, retangulo.end.x):
-		for y in range(retangulo.position.y, retangulo.end.y):
-			if _tem_ordem_na_casa(Vector2i(x, y)):
-				return Textos.t("recusas.fila_no_lugar")
+	if _tem_ordem_no_retangulo(Rect2i(canto, _fazenda.retangulo_do_deposito().size)):
+		return Textos.t("recusas.fila_no_lugar")
 	var resultado := _fazenda.pode_mover_deposito(canto)
 	if resultado["ok"]:
 		return ""
@@ -1863,22 +1888,22 @@ func _recusa_ao_mover_o_deposito(canto: Vector2i) -> String:
 ## construção caiu em cima dele), vai para a casa livre mais perto.
 func _tirar_o_fazendeiro_do_caminho() -> void:
 	var casa := _casa_do_ponto(_fazendeiro.position)
-	if not _casa_bloqueada(casa) or _fazenda.estado_da_casa(casa) == Farm.Estado.PLANTADO:
+	if not _casa_barra_o_passo(casa):
 		return
-	var limites := _fazenda.limites_da_area()
+	var limites := _limites_em_unidades()
 	var melhor := SEM_CASA
 	var menor := INF
 	for x in range(limites.position.x, limites.end.x):
 		for y in range(limites.position.y, limites.end.y):
 			var outra := Vector2i(x, y)
-			if not _fazenda.dentro_da_area(outra) or _casa_bloqueada(outra):
+			if not _fazenda.unidade_na_area(outra) or _casa_bloqueada(outra):
 				continue
 			var distancia := Vector2(outra - casa).length_squared()
 			if distancia < menor:
 				menor = distancia
 				melhor = outra
 	if melhor != SEM_CASA:
-		_fazendeiro.position = _centro_da_casa(melhor)
+		_fazendeiro.position = _centro_da_unidade(melhor)
 
 
 func _ao_tocar_para_excluir() -> void:
@@ -1947,14 +1972,9 @@ func _recusa_ao_pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA
 		return Textos.t("visita.so_regar")
 	match tipo:
 		ACAO_TERRA:
-			if not _fazenda.dentro_da_area(casa):
-				return _texto_da_recusa({"motivo": Farm.RECUSA_FORA_DA_AREA})
-			if _fazenda.estado_da_casa(casa) != Farm.Estado.LIVRE:
-				return _texto_da_recusa({"motivo": Farm.RECUSA_CASA_OCUPADA})
-			if _fazenda.casa_e_do_deposito(casa):
-				return Textos.t("recusas.deposito_nessa_casa_use_mover")
-			if _fazenda.casa_tem_objeto(casa):
-				return Textos.t("recusas.objeto_nessa_casa")
+			var lugar := _fazenda.pode_colocar_terra(casa)
+			if not lugar["ok"]:
+				return _texto_do_lugar(lugar, _fazenda.retangulo_do_canteiro(casa), "recusas.deposito_nessa_casa_use_mover")
 		ACAO_PLANTAR:
 			var plantio := _fazenda.pode_plantar(casa, _cultura_escolhida)
 			if not plantio["ok"] and plantio["motivo"] != Farm.RECUSA_SEM_SEMENTE:
@@ -1971,18 +1991,29 @@ func _recusa_ao_pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA
 		ACAO_MOVER:
 			if _tem_ordem_na_casa(destino):
 				return Textos.t("recusas.destino_na_fila")
-			if _fazenda.casa_e_do_deposito(destino):
-				return Textos.t("recusas.deposito_nessa_casa")
-			if _fazenda.casa_tem_objeto(destino):
-				return Textos.t("recusas.objeto_nessa_casa")
 			var movimento := _fazenda.pode_mover_tile(casa, destino)
 			if not movimento["ok"]:
-				return _texto_da_recusa(movimento, tipo)
+				if movimento["motivo"] == Farm.RECUSA_SEM_TERRA:
+					return _texto_da_recusa(movimento, tipo)
+				return _texto_do_lugar(movimento, _fazenda.retangulo_do_canteiro(destino), "recusas.deposito_nessa_casa")
 		ACAO_EXCLUIR:
 			var exclusao := _fazenda.pode_remover_tile(casa)
 			if not exclusao["ok"]:
 				return _texto_da_recusa(exclusao, tipo)
 	return ""
+
+
+## Texto da recusa de um lugar: diz quando é o depósito ou uma construção que
+## está no caminho.
+func _texto_do_lugar(recusa: Dictionary, retangulo: Rect2i, texto_do_deposito: String) -> String:
+	if recusa["motivo"] == Farm.RECUSA_CASA_OCUPADA:
+		if _fazenda.deposito_ocupa_casas() and _fazenda.retangulo_do_deposito().intersects(retangulo):
+			return Textos.t(texto_do_deposito)
+		for x in range(retangulo.position.x, retangulo.end.x):
+			for y in range(retangulo.position.y, retangulo.end.y):
+				if _fazenda.casa_tem_objeto(Vector2i(x, y)):
+					return Textos.t("recusas.objeto_nessa_casa")
+	return _texto_da_recusa(recusa)
 
 
 func _conduzir_ordem(delta: float) -> void:
@@ -2323,9 +2354,26 @@ func _tem_ordem_na_casa(casa: Vector2i) -> bool:
 
 
 func _ordem_usa_a_casa(ordem: Dictionary, casa: Vector2i) -> bool:
+	return _ordem_toca(ordem, _fazenda.retangulo_do_canteiro(casa))
+
+
+## Verdadeiro se o canteiro da ordem (ou o destino dele, no Mover) cruza o retângulo.
+func _ordem_toca(ordem: Dictionary, retangulo: Rect2i) -> bool:
 	if ordem.is_empty():
 		return false
-	return ordem["casa"] == casa or ordem.get("destino", SEM_CASA) == casa
+	if _fazenda.retangulo_do_canteiro(ordem["casa"]).intersects(retangulo):
+		return true
+	var destino: Vector2i = ordem.get("destino", SEM_CASA)
+	return destino != SEM_CASA and _fazenda.retangulo_do_canteiro(destino).intersects(retangulo)
+
+
+func _tem_ordem_no_retangulo(retangulo: Rect2i) -> bool:
+	if _ordem_toca(_ordem, retangulo):
+		return true
+	for ordem in _fila:
+		if _ordem_toca(ordem, retangulo):
+			return true
+	return false
 
 
 func _alguma_casa_madura() -> bool:
@@ -2342,6 +2390,8 @@ func _texto_da_recusa(resultado: Dictionary, tipo: String = "") -> String:
 			return Textos.t("recusas.fora_da_area")
 		Farm.RECUSA_CASA_OCUPADA:
 			return Textos.t("recusas.casa_ocupada")
+		Farm.RECUSA_FORA_DO_PASSO:
+			return Textos.t("recusas.fora_do_passo")
 		Farm.RECUSA_SEM_MOEDAS:
 			return Textos.t("recusas.sem_moedas", _moedas_por_extenso(int(resultado.get("falta", 0))))
 		Farm.RECUSA_SEM_SEMENTE:
@@ -2917,8 +2967,56 @@ func _definir_opacidade_da_grade(valor: float) -> void:
 # --- Foco, tile fantasma e marcadores ---
 
 func _atualizar_foco(ponto_da_tela: Vector2) -> void:
-	_casa_em_foco = _casa_sob(ponto_da_tela)
-	_tem_foco = _fazenda.dentro_da_area(_casa_em_foco)
+	_unidade_em_foco = _casa_sob(ponto_da_tela)
+	var no_chao := _ponto_no_chao(ponto_da_tela)
+	_ponto_em_foco = Vector2(no_chao.x, no_chao.z)
+	_tem_foco = _fazenda.unidade_na_area(_unidade_em_foco)
+	_casa_em_foco = _alvo_da_ferramenta()
+
+
+## O canteiro que a ferramenta mira: o que está sob o ponteiro ou, ao pôr
+## terra ou escolher o destino do Mover, o lugar de um canteiro novo centrado
+## no ponteiro.
+func _alvo_da_ferramenta() -> Vector2i:
+	var pondo := _ferramenta == Ferramenta.TERRA or (_ferramenta == Ferramenta.MOVER and _origem_do_movimento != SEM_CASA)
+	if not pondo:
+		var canteiro := _fazenda.canteiro_em(_unidade_em_foco)
+		if canteiro != Farm.SEM_CASA:
+			return canteiro
+		if _ferramenta != Ferramenta.TERRA:
+			return _unidade_em_foco
+	var ignorar := _origem_do_movimento if _ferramenta == Ferramenta.MOVER else Farm.SEM_CASA
+	return _canto_centrado(_fazenda.tamanho_do_canteiro, "canteiro", ignorar)
+
+
+## Canto de algo com `tamanho` unidades centrado no ponteiro, no passo do tipo
+## e, com o ímã, encostado na beira de um vizinho a menos de `ima_m` metros.
+func _canto_centrado(tamanho: Vector2i, tipo: String, ignorar: Vector2i = Farm.SEM_CASA, ignorar_deposito: bool = false) -> Vector2i:
+	var ideal := _ponto_em_foco / _lado - Vector2(tamanho) * 0.5
+	var passo := _fazenda.passo_de(tipo)
+	var canto := Grade.ao_passo(Vector2i(roundi(ideal.x), roundi(ideal.y)), passo)
+	if _ima and not Input.is_key_pressed(KEY_SHIFT):
+		canto = _puxar_pelo_ima(canto, ideal, tamanho, passo, ignorar, ignorar_deposito)
+	return canto
+
+
+## O ímã: compara o canto ideal (com fração) com as beiras dos canteiros,
+## construções e do depósito perto dele, eixo por eixo.
+func _puxar_pelo_ima(canto: Vector2i, ideal: Vector2, tamanho: Vector2i, passo: int, ignorar: Vector2i, ignorar_deposito: bool) -> Vector2i:
+	var alcance := float(_fazenda.posicionamento().get("ima_m", 0.4)) / _lado
+	var perto := Rect2i(canto - tamanho - Vector2i(2, 2), tamanho * 3 + Vector2i(4, 4))
+	var melhor := Vector2(alcance + 0.001, alcance + 0.001)
+	var puxado := canto
+	for vizinho: Rect2i in _fazenda.retangulos_perto(perto, ignorar, ignorar_deposito):
+		for x: int in [vizinho.position.x, vizinho.end.x, vizinho.position.x - tamanho.x, vizinho.end.x - tamanho.x]:
+			if Grade.no_passo(Vector2i(x, 0), passo) and absf(ideal.x - x) < melhor.x:
+				melhor.x = absf(ideal.x - x)
+				puxado.x = x
+		for y: int in [vizinho.position.y, vizinho.end.y, vizinho.position.y - tamanho.y, vizinho.end.y - tamanho.y]:
+			if Grade.no_passo(Vector2i(0, y), passo) and absf(ideal.y - y) < melhor.y:
+				melhor.y = absf(ideal.y - y)
+				puxado.y = y
+	return puxado
 
 
 func _casa_sob(ponto_da_tela: Vector2) -> Vector2i:
@@ -2927,18 +3025,19 @@ func _casa_sob(ponto_da_tela: Vector2) -> Vector2i:
 		var selo: SeloDeColheita = _selos[casa]
 		if is_instance_valid(selo) and not selo.saindo() and not _camera.is_position_behind(selo.global_position):
 			if _camera.unproject_position(selo.global_position).distance_to(ponto_da_tela) < 30.0:
-				return casa
+				return casa + _fazenda.tamanho_do_canteiro / 2
 	var origem := _camera.project_ray_origin(ponto_da_tela)
 	var direcao := _camera.project_ray_normal(ponto_da_tela)
 	# O milho alto esconde parte da casa de trás. Se o raio passa por um pé já
 	# crescido, o toque é nele, e não no chão que aparece atrás.
 	var no_alto := _casa_no_plano(origem, direcao, 0.6)
-	if _fazenda.estado_da_casa(no_alto) == Farm.Estado.PLANTADO:
-		var cultura := _dados_da_cultura(_fazenda.cultura_da_casa(no_alto))
+	var canteiro_no_alto := _fazenda.canteiro_em(no_alto)
+	if canteiro_no_alto != Farm.SEM_CASA and _fazenda.estado_da_casa(canteiro_no_alto) == Farm.Estado.PLANTADO:
+		var cultura := _dados_da_cultura(_fazenda.cultura_da_casa(canteiro_no_alto))
 		var duracao := float(cultura.get("tempo_crescimento_s", 15.0))
 		# Só vale para planta alta: cenoura e alface não escondem a casa de trás.
 		if _altura_madura(cultura) >= 0.9 \
-				and CropGrowth.progresso(_fazenda.plantado_em(no_alto), _relogio, duracao) >= 0.6:
+				and CropGrowth.progresso(_fazenda.plantado_em(canteiro_no_alto), _relogio, duracao) >= 0.6:
 			return no_alto
 	return _casa_no_plano(origem, direcao, 0.0)
 
@@ -2955,7 +3054,7 @@ func _casa_no_plano(origem: Vector3, direcao: Vector3, altura: float) -> Vector2
 	if absf(direcao.y) < 0.0001:
 		return Vector2i(-1, -1)
 	var ponto := origem + direcao * ((altura - origem.y) / direcao.y)
-	return Vector2i(floori(ponto.x / _tamanho), floori(ponto.z / _tamanho))
+	return Vector2i(floori(ponto.x / _lado), floori(ponto.z / _lado))
 
 
 ## Ponto do chão embaixo de um ponto da tela.
@@ -2975,14 +3074,16 @@ func _andar_ate(ponto: Vector3) -> void:
 	_fazendeiro.seguir(_caminho_ate(destino, _casa_do_ponto(destino)))
 
 
+## A unidade da grade fina sob o ponto.
 func _casa_do_ponto(ponto: Vector3) -> Vector2i:
-	return Vector2i(floori(ponto.x / _tamanho), floori(ponto.z / _tamanho))
+	return Vector2i(floori(ponto.x / _lado), floori(ponto.z / _lado))
 
 
-## Verdadeiro se o personagem não deve pisar na casa: tem plantação nela.
+## Verdadeiro se o personagem não deve pisar na unidade: tem plantação nela.
 func _casa_bloqueada(casa: Vector2i) -> bool:
-	return _fazenda.estado_da_casa(casa) == Farm.Estado.PLANTADO or _fazenda.casa_e_do_deposito(casa) \
-			or _fazenda.casa_tem_objeto(casa)
+	var canteiro := _fazenda.canteiro_em(casa)
+	return (canteiro != Farm.SEM_CASA and _fazenda.estado_da_casa(canteiro) == Farm.Estado.PLANTADO) \
+			or _fazenda.casa_e_do_deposito(casa) or _fazenda.casa_tem_objeto(casa)
 
 
 ## Verdadeiro se o passeio pelo teclado não entra na casa: o celeiro e as
@@ -2997,19 +3098,21 @@ func _casa_barra_o_passo(casa: Vector2i) -> bool:
 func _caminho_ate(destino: Vector3, alvo: Vector2i) -> Array[Vector3]:
 	var partida := _casa_do_ponto(_fazendeiro.position)
 	var chegada := _casa_do_ponto(_prender_na_area(destino))
-	var limites := _fazenda.limites_da_area().grow(1)
+	var limites := _limites_em_unidades().grow(2)
 	var livre := func(casa: Vector2i) -> bool:
-		return limites.has_point(casa) and _fazenda.dentro_da_area(casa) and not _casa_bloqueada(casa)
+		return limites.has_point(casa) and _fazenda.unidade_na_area(casa) and not _casa_bloqueada(casa)
 	var casas := Caminho.achar(partida, chegada, livre)
 	var pontos: Array[Vector3] = [_fazendeiro.position]
 	for i in range(1, casas.size() - 1):
-		pontos.append(_centro_da_casa(casas[i]))
+		pontos.append(_centro_da_unidade(casas[i]))
 	pontos.append(destino)
 	if casas.is_empty():
 		return [destino]
+	# O canteiro da ordem vale como livre: o personagem trabalha na borda dele.
+	var do_alvo := _fazenda.retangulo_do_canteiro(alvo) if _fazenda.estado_da_casa(alvo) != Farm.Estado.LIVRE else Rect2i(alvo, Vector2i.ONE)
 	var bloqueada := func(casa: Vector2i) -> bool:
-		return casa != partida and casa != alvo and casa != chegada and _casa_bloqueada(casa)
-	var curto := Caminho.encurtar(pontos, _tamanho, bloqueada)
+		return casa != partida and not do_alvo.has_point(casa) and casa != chegada and _casa_bloqueada(casa)
+	var curto := Caminho.encurtar(pontos, _lado, bloqueada)
 	curto.remove_at(0)
 	return curto
 
@@ -3089,7 +3192,7 @@ func _comprar_terreno(id: String) -> void:
 	for x in range(casas.position.x, casas.end.x):
 		for y in range(casas.position.y, casas.end.y):
 			if (x + y) % 2 == 0:
-				_soltar_poeira(_centro_da_casa(Vector2i(x, y)))
+				_soltar_poeira(_centro_da_casa_do_terreno(Vector2i(x, y)))
 	_atualizar_cerca()
 	_atualizar_placas()
 	_atualizar_cenario()
@@ -3494,8 +3597,8 @@ func _atualizar_fantasma() -> void:
 	_fantasma.scale = Vector3.ONE
 	if _movendo_deposito and _tem_foco and not _hud.tem_janela_aberta():
 		# Fantasma do tamanho do celeiro, no lugar para onde ele iria.
-		var canto := _canto_do_deposito_em(_casa_em_foco)
-		var lugar := _em_metros(Rect2i(canto, _fazenda.retangulo_do_deposito().size))
+		var canto := _canto_do_deposito()
+		var lugar := _unidades_em_metros(Rect2i(canto, _fazenda.retangulo_do_deposito().size))
 		_fantasma.visible = true
 		_fantasma.scale = Vector3(lugar.size.x / _tamanho, 1.0, lugar.size.y / _tamanho)
 		_fantasma.position = Vector3(lugar.get_center().x, 0.04, lugar.get_center().y)
@@ -3505,8 +3608,8 @@ func _atualizar_fantasma() -> void:
 	elif not _na_mao.is_empty() and not _hud.tem_janela_aberta():
 		# Fantasma do tamanho do item na mão, com a prévia dele em cima.
 		var tamanho_do_item := _fazenda.tamanho_do_objeto(String(_na_mao["tipo"]), int(_na_mao["rot"]))
-		var canto_do_item := _canto_que_cabe(_casa_em_foco, tamanho_do_item) if _tem_foco else _casa_em_foco
-		var lugar_do_item := _em_metros(Rect2i(canto_do_item, tamanho_do_item))
+		var canto_do_item := _canto_que_cabe(tamanho_do_item, String(_na_mao["tipo"]))
+		var lugar_do_item := _unidades_em_metros(Rect2i(canto_do_item, tamanho_do_item))
 		_fantasma.visible = true
 		_fantasma.scale = Vector3(lugar_do_item.size.x / _tamanho, 1.0, lugar_do_item.size.y / _tamanho)
 		_fantasma.position = Vector3(lugar_do_item.get_center().x, 0.04, lugar_do_item.get_center().y)
@@ -3516,10 +3619,11 @@ func _atualizar_fantasma() -> void:
 			_previa.position = Vector3(lugar_do_item.get_center().x, 0.0, lugar_do_item.get_center().y)
 		mostrar = false
 	elif _comprando_casa and not _hud.tem_janela_aberta():
-		var centro_da_casa := _centro_da_casa(_casa_em_foco)
-		_fantasma.visible = not _fazenda.dentro_da_area(_casa_em_foco)
+		var casa_do_terreno := _fazenda.casa_da_unidade(_unidade_em_foco)
+		var centro_da_casa := _centro_da_casa_do_terreno(casa_do_terreno)
+		_fantasma.visible = not _fazenda.dentro_da_area(casa_do_terreno)
 		_fantasma.position = Vector3(centro_da_casa.x, 0.04, centro_da_casa.z)
-		_material_do_fantasma.set_shader_parameter("cor", COR_VALIDO if _fazenda.pode_comprar_casa(_casa_em_foco)["ok"] else COR_INVALIDO)
+		_material_do_fantasma.set_shader_parameter("cor", COR_VALIDO if _fazenda.pode_comprar_casa(casa_do_terreno)["ok"] else COR_INVALIDO)
 		_material_do_fantasma.set_shader_parameter("preenchimento", 0.38)
 		mostrar = false
 	else:
@@ -3580,13 +3684,35 @@ func _posicionar_indicador() -> void:
 
 # --- Mundo ---
 
+## Centro do canteiro com o canto em `casa` (unidades).
 func _centro_da_casa(casa: Vector2i) -> Vector3:
+	var centro := _unidades_em_metros(_fazenda.retangulo_do_canteiro(casa)).get_center()
+	return Vector3(centro.x, 0.0, centro.y)
+
+
+## Centro de uma casa do território (casas de 2 m).
+func _centro_da_casa_do_terreno(casa: Vector2i) -> Vector3:
 	return Vector3((casa.x + 0.5) * _tamanho, 0.0, (casa.y + 0.5) * _tamanho)
+
+
+func _centro_da_unidade(unidade: Vector2i) -> Vector3:
+	return Vector3((unidade.x + 0.5) * _lado, 0.0, (unidade.y + 0.5) * _lado)
 
 
 ## Retângulo de casas em metros (x e z).
 func _em_metros(casas: Rect2i) -> Rect2:
 	return Rect2(Vector2(casas.position) * _tamanho, Vector2(casas.size) * _tamanho)
+
+
+## Retângulo de unidades (canteiro, construção, depósito) em metros.
+func _unidades_em_metros(unidades: Rect2i) -> Rect2:
+	return Rect2(Vector2(unidades.position) * _lado, Vector2(unidades.size) * _lado)
+
+
+## A área do jogador em unidades (o retângulo que cobre os terrenos).
+func _limites_em_unidades() -> Rect2i:
+	var casas := _fazenda.limites_da_area()
+	return Rect2i(casas.position * _upc, casas.size * _upc)
 
 
 ## Ponto na borda do tile onde o personagem para para trabalhar. Prefere um lado
@@ -3596,11 +3722,13 @@ func _ponto_de_trabalho(casa: Vector2i) -> Vector3:
 	var melhor := centro
 	var menor_custo := INF
 	var lado_da_camera := _suporte_da_camera.lado_da_camera()
+	var tamanho := _fazenda.tamanho_do_canteiro
 	for lado: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
-		var vizinha := casa + lado
-		var ponto := centro + Vector3(lado.x, 0.0, lado.y) * (_tamanho * 0.5 + FOLGA_DE_TRABALHO)
+		# A unidade logo do lado de fora do meio daquela borda.
+		var vizinha := casa + tamanho / 2 + Vector2i(lado.x * (tamanho.x / 2 + (1 if lado.x < 0 else 0)), lado.y * (tamanho.y / 2 + (1 if lado.y < 0 else 0)))
+		var ponto := centro + Vector3(lado.x, 0.0, lado.y) * (tamanho.x * _lado * 0.5 + FOLGA_DE_TRABALHO)
 		var custo := ponto.distance_to(_fazendeiro.position)
-		if not _fazenda.dentro_da_area(vizinha):
+		if not _fazenda.unidade_na_area(vizinha):
 			custo += 60.0
 		elif _casa_bloqueada(vizinha):
 			custo += 100.0
@@ -3638,10 +3766,10 @@ func _plantas_da_casa(casa: Vector2i, id: String = "") -> Array:
 			var planta := CropPlant.new()
 			planta.name = "%s_%d_%d_%d_%d" % [id.capitalize(), casa.x, casa.y, linha, coluna]
 			planta.position = Vector3(
-				(casa.x + (coluna + 0.5) / float(por_lado)) * _tamanho
+				casa.x * _lado + (coluna + 0.5) / float(por_lado) * _tamanho
 						+ gerador.randf_range(-tremor, tremor),
 				0.0,
-				(casa.y + (linha + 0.5) / float(por_lado)) * _tamanho
+				casa.y * _lado + (linha + 0.5) / float(por_lado) * _tamanho
 			)
 			planta.rotation.y = gerador.randf_range(0.0, TAU)
 			planta.campo = _campo
@@ -3691,14 +3819,20 @@ func _animar_terra(casa: Vector2i, entrando: bool) -> void:
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
-## Pinta a terra da casa no canal R da máscara. `enviar` falso deixa para
-## mandar a textura depois, quando são muitas casas de uma vez.
+## Pinta a terra do canteiro com o canto em `casa` (unidades) no canal R da
+## máscara, e no canal B a fase do sulco dele: as linhas de plantio seguem as
+## plantas do canteiro, mesmo fora da grade de casas. `enviar` falso deixa
+## para mandar a textura depois, quando são muitos canteiros de uma vez.
 func _pintar_casa(casa: Vector2i, valor: float, enviar: bool = true) -> void:
-	var base := (casa - _canto_da_mascara) * TEXELS_POR_CASA
-	for dx in TEXELS_POR_CASA:
-		for dy in TEXELS_POR_CASA:
+	var retangulo := _fazenda.retangulo_do_canteiro(casa)
+	var base := (retangulo.position - _canto_da_mascara * _upc) * TEXELS_POR_UNIDADE
+	var fase := fposmod(casa.y * _lado / (_tamanho / float(PLANTAS_POR_LADO)), 1.0)
+	for dx in retangulo.size.x * TEXELS_POR_UNIDADE:
+		for dy in retangulo.size.y * TEXELS_POR_UNIDADE:
 			var cor := _imagem_do_solo.get_pixel(base.x + dx, base.y + dy)
 			cor.r = valor
+			if valor > 0.0:
+				cor.b = fase
 			_imagem_do_solo.set_pixel(base.x + dx, base.y + dy, cor)
 	if enviar:
 		_textura_do_solo.update(_imagem_do_solo)
@@ -3706,9 +3840,9 @@ func _pintar_casa(casa: Vector2i, valor: float, enviar: bool = true) -> void:
 
 ## Pinta o terreno como do jogador no canal G da máscara (de 0 a 1).
 func _pintar_dono(casas: Rect2i, valor: float, enviar: bool = true) -> void:
-	var base := (casas.position - _canto_da_mascara) * TEXELS_POR_CASA
-	for dx in casas.size.x * TEXELS_POR_CASA:
-		for dy in casas.size.y * TEXELS_POR_CASA:
+	var base := (casas.position - _canto_da_mascara) * _upc * TEXELS_POR_UNIDADE
+	for dx in casas.size.x * _upc * TEXELS_POR_UNIDADE:
+		for dy in casas.size.y * _upc * TEXELS_POR_UNIDADE:
 			var cor := _imagem_do_solo.get_pixel(base.x + dx, base.y + dy)
 			cor.g = valor
 			_imagem_do_solo.set_pixel(base.x + dx, base.y + dy, cor)
@@ -3801,8 +3935,8 @@ func _montar_chao() -> void:
 	var casas_na_mascara := mapa.size + Vector2i(MARGEM_DA_MASCARA, MARGEM_DA_MASCARA) * 2
 
 	_imagem_do_solo = Image.create_empty(
-		casas_na_mascara.x * TEXELS_POR_CASA,
-		casas_na_mascara.y * TEXELS_POR_CASA,
+		casas_na_mascara.x * _upc * TEXELS_POR_UNIDADE,
+		casas_na_mascara.y * _upc * TEXELS_POR_UNIDADE,
 		false,
 		Image.FORMAT_RGB8
 	)
@@ -3836,8 +3970,8 @@ func _montar_chao() -> void:
 
 ## Marca o terreno como do jogador antes de a textura existir.
 func _pintar_dono_sem_textura(casas: Rect2i) -> void:
-	var base := (casas.position - _canto_da_mascara) * TEXELS_POR_CASA
-	_imagem_do_solo.fill_rect(Rect2i(base, casas.size * TEXELS_POR_CASA), Color(0.0, 1.0, 0.0))
+	var base := (casas.position - _canto_da_mascara) * _upc * TEXELS_POR_UNIDADE
+	_imagem_do_solo.fill_rect(Rect2i(base, casas.size * _upc * TEXELS_POR_UNIDADE), Color(0.0, 1.0, 0.0))
 
 
 ## Flores, pedras, arbustos e árvores em volta do mapa.
@@ -3864,7 +3998,7 @@ func _atualizar_cerca() -> void:
 
 
 func _montar_celeiro() -> void:
-	var lado := Vector2(_fazenda.retangulo_do_deposito().size) * _tamanho
+	var lado := Vector2(_fazenda.retangulo_do_deposito().size) * _lado
 	_celeiro = Celeiro.new(lado if _fazenda.deposito_ocupa_casas() else Vector2(4.0, 4.0))
 	_celeiro.name = "Celeiro"
 	_celeiro.visible = _fazenda.deposito_ocupa_casas()
@@ -3873,7 +4007,7 @@ func _montar_celeiro() -> void:
 
 
 func _posicionar_celeiro() -> void:
-	var lugar := _em_metros(_fazenda.retangulo_do_deposito())
+	var lugar := _unidades_em_metros(_fazenda.retangulo_do_deposito())
 	_celeiro.position = Vector3(lugar.get_center().x, 0.0, lugar.get_center().y)
 
 
@@ -3881,7 +4015,7 @@ func _posicionar_celeiro() -> void:
 func _toque_no_celeiro(ponto_da_tela: Vector2) -> bool:
 	if not _fazenda.deposito_ocupa_casas():
 		return false
-	var lugar := _em_metros(_fazenda.retangulo_do_deposito()).grow(-_tamanho * 0.3)
+	var lugar := _unidades_em_metros(_fazenda.retangulo_do_deposito()).grow(-_tamanho * 0.3)
 	var caixa := AABB(Vector3(lugar.position.x, 0.0, lugar.position.y), Vector3(lugar.size.x, _celeiro.altura() * 0.85, lugar.size.y))
 	var origem := _camera.project_ray_origin(ponto_da_tela)
 	var direcao := _camera.project_ray_normal(ponto_da_tela)
@@ -4176,11 +4310,11 @@ func _sincronizar_objetos() -> void:
 
 
 func _criar_objeto(tipo: String, canto: Vector2i, rot: int) -> ObjetoDoTerreno:
-	var lado := Vector2(_fazenda.tamanho_do_objeto(tipo)) * _tamanho
+	var lado := Vector2(_fazenda.tamanho_do_objeto(tipo)) * _lado
 	var no := ObjetoDoTerreno.new(tipo, _fazenda.dados_do_objeto(tipo), lado, rot)
 	no.name = "%s_%d_%d" % [tipo.capitalize(), canto.x, canto.y]
 	_raiz_dos_objetos.add_child(no)
-	var lugar := _em_metros(Rect2i(canto, _fazenda.tamanho_do_objeto(tipo, rot)))
+	var lugar := _unidades_em_metros(Rect2i(canto, _fazenda.tamanho_do_objeto(tipo, rot)))
 	no.position = Vector3(lugar.get_center().x, 0.0, lugar.get_center().y)
 	return no
 
@@ -4204,7 +4338,7 @@ func _objeto_sob(ponto_da_tela: Vector2) -> Vector2i:
 		var no: ObjetoDoTerreno = _objetos_no_mundo[canto]
 		if not no.visible:
 			continue
-		var lugar := _em_metros(Rect2i(canto, _fazenda.tamanho_do_objeto(no.tipo, no.rot))).grow(-_tamanho * 0.15)
+		var lugar := _unidades_em_metros(Rect2i(canto, _fazenda.tamanho_do_objeto(no.tipo, no.rot))).grow(-_tamanho * 0.15)
 		var caixa := AABB(Vector3(lugar.position.x, 0.0, lugar.position.y), Vector3(lugar.size.x, maxf(0.3, no.altura() * 0.9), lugar.size.y))
 		var acerto: Variant = caixa.intersects_ray(origem, direcao)
 		if acerto != null and origem.distance_squared_to(acerto) < menor:
@@ -4475,11 +4609,11 @@ func _por_na_mao(tipo: String, rot: int, de: Vector2i, obra: bool = false) -> vo
 	_na_mao = {"tipo": tipo, "rot": posmod(rot, 4), "de": de, "obra": obra}
 	if de != SEM_CASA and _objetos_no_mundo.has(de):
 		(_objetos_no_mundo[de] as Node3D).visible = false
-	_previa = ObjetoDoTerreno.new(tipo, _fazenda.dados_do_objeto(tipo), Vector2(_fazenda.tamanho_do_objeto(tipo)) * _tamanho, rot)
+	_previa = ObjetoDoTerreno.new(tipo, _fazenda.dados_do_objeto(tipo), Vector2(_fazenda.tamanho_do_objeto(tipo)) * _lado, rot)
 	_previa.name = "Previa"
 	_previa.virar_previa()
 	_raiz_dos_objetos.add_child(_previa)
-	var inicio := _em_metros(Rect2i(de if de != SEM_CASA else _casa_do_ponto(_fazendeiro.position), _fazenda.tamanho_do_objeto(tipo, rot)))
+	var inicio := _unidades_em_metros(Rect2i(de if de != SEM_CASA else _casa_do_ponto(_fazendeiro.position), _fazenda.tamanho_do_objeto(tipo, rot)))
 	_previa.position = Vector3(inicio.get_center().x, 0.0, inicio.get_center().y)
 	_animar_grade(1.0)
 	_atualizar_interface()
@@ -4575,7 +4709,7 @@ func _ao_tocar_com_objeto_na_mao() -> void:
 	var tipo := String(_na_mao["tipo"])
 	var rot := int(_na_mao["rot"])
 	var de: Vector2i = _na_mao["de"]
-	var canto := _canto_que_cabe(_casa_em_foco, _fazenda.tamanho_do_objeto(tipo, rot))
+	var canto := _canto_que_cabe(_fazenda.tamanho_do_objeto(tipo, rot), tipo)
 	var recusa := _recusa_ao_por_objeto(canto)
 	if recusa != "":
 		_hud.mostrar_aviso(recusa)
@@ -4618,7 +4752,7 @@ func _ao_tocar_com_objeto_na_mao() -> void:
 
 ## Na compra de casas, cada toque numa casa vizinha da área compra aquela casa.
 func _ao_tocar_para_comprar_casa(ponto_da_tela: Vector2) -> void:
-	var casa := _casa_sob(ponto_da_tela)
+	var casa := _fazenda.casa_da_unidade(_casa_sob(ponto_da_tela))
 	if _fazenda.dentro_da_area(casa):
 		_hud.mostrar_aviso(Textos.t("recusas.terreno_ja_comprado"))
 		return
@@ -4633,7 +4767,7 @@ func _ao_tocar_para_comprar_casa(ponto_da_tela: Vector2) -> void:
 	var tween := create_tween()
 	tween.tween_method(func(valor: float) -> void: _pintar_dono(casas, valor), 0.0, 1.0, 0.5) \
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_soltar_poeira(_centro_da_casa(casa))
+	_soltar_poeira(_centro_da_casa_do_terreno(casa))
 	_atualizar_cerca()
 	_atualizar_placas()
 	_atualizar_cenario()
@@ -4986,8 +5120,8 @@ func _fotografar_tudo(culturas: Dictionary) -> void:
 ## plantio, câmera e passeio enquanto o milho cresce, um tile movido com o que
 ## estava plantado, colheita e um tile excluído com confirmação.
 func _rodar_demonstracao() -> void:
-	var casas: Array[Vector2i] = [Vector2i(2, 2), Vector2i(3, 2), Vector2i(1, 4)]
-	var destino := Vector2i(4, 4)
+	var casas: Array[Vector2i] = [Vector2i(8, 8), Vector2i(12, 8), Vector2i(4, 16)]
+	var destino := Vector2i(16, 16)
 
 	await _esperar(1.5)
 	_escolher_ferramenta(Ferramenta.TERRA)
@@ -5087,6 +5221,9 @@ func _rodar_demonstracao() -> void:
 ## Leva o "mouse" da demonstração até a casa e espera.
 func _focar(casa: Vector2i, segundos: float) -> void:
 	_casa_em_foco = casa
+	_unidade_em_foco = casa + _fazenda.tamanho_do_canteiro / 2
+	var centro := _centro_da_casa(casa)
+	_ponto_em_foco = Vector2(centro.x, centro.z)
 	_tem_foco = true
 	await _esperar(segundos)
 

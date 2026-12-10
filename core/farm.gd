@@ -247,6 +247,30 @@ func passo_de(tipo: String) -> int:
 	return maxi(maxi(1, passo), maxi(1, int(_posicionamento.get("passo_minimo", 1))))
 
 
+## As regras de posicionamento de data/jogo.json (passo, ímã).
+func posicionamento() -> Dictionary:
+	return _posicionamento
+
+
+## Os retângulos (em unidades) dos canteiros, construções e do depósito que
+## cruzam `area`. O canteiro ou a construção com o canto em `ignorar` fica de
+## fora (é o que está sendo movido), e o depósito com `ignorar_deposito`.
+func retangulos_perto(area: Rect2i, ignorar: Vector2i = SEM_CASA, ignorar_deposito: bool = false) -> Array[Rect2i]:
+	var lista: Array[Rect2i] = []
+	for canto: Vector2i in _casas:
+		var retangulo := retangulo_do_canteiro(canto)
+		if canto != ignorar and retangulo.intersects(area):
+			lista.append(retangulo)
+	for canto: Vector2i in _objetos:
+		var dados: Dictionary = _objetos[canto]
+		var retangulo := Rect2i(canto, tamanho_do_objeto(String(dados["tipo"]), int(dados["rot"])))
+		if canto != ignorar and retangulo.intersects(area):
+			lista.append(retangulo)
+	if not ignorar_deposito and deposito_ocupa_casas() and retangulo_do_deposito().intersects(area):
+		lista.append(retangulo_do_deposito())
+	return lista
+
+
 ## '' se o retângulo cabe livre, ou o motivo: fora_da_area quando alguma
 ## unidade sai da área, casa_ocupada quando alguma já tem algo. Os `ignorar_*`
 ## dizem o que não conta como ocupação (a própria coisa, ao mover).
