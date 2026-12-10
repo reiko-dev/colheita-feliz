@@ -514,6 +514,9 @@ func _testar_andar_so_anda(fazenda: Farm, casas: Array[Vector2i]) -> void:
 	await _livre()
 	await _esperar(0.3)
 	_conferir(fazenda.estado_da_casa(vazia) == Farm.Estado.TERRA and fazenda.quantidade_de_sementes("milho") == 1, "a terra continua vazia e a semente continua guardada")
+	# Sem o botão Plantar (Vitor, 2026-12-10), tocar na terra arada pega a semente.
+	_conferir(_cena.get("_ferramenta") == 2, "sem ferramenta, tocar na terra arada pega a semente (Plantar)")
+	_cena.call("_escolher_ferramenta", 0)
 	var na_grama := Vector2i(0, 20)
 	tocar.call(na_grama)
 	_conferir(not _cena.call("_tem_ordem_na_casa", na_grama), "com Andar, tocar na grama não prepara terra")

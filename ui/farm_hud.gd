@@ -50,11 +50,12 @@ const TEMPO_DA_SAIDA_DA_FOTO := 3.0
 const TEMPO_DA_DICA_DE_ACAO := 3.0
 ## Quanto tempo a dica do modo foto fica na tela ao entrar.
 const TEMPO_DA_DICA_DA_FOTO := 2.5
-## Ferramentas da barra: nome que vai no sinal, ícone e chave do rótulo (data/textos.json).
+## Ferramentas do speed dial: nome que vai no sinal, ícone e chave do rótulo
+## (data/textos.json). A barra de baixo saiu (Vitor, 2026-12-10): Andar e
+## Plantar deixaram de ser botões. Sem ferramenta o toque anda; plantar começa
+## tocando na terra arada ou com a semente comprada na Feirinha.
 const FERRAMENTAS: Array[Array] = [
-	["nenhuma", "ponteiro", "ferramentas.andar"],
-	["terra", "pa", "ferramentas.terra"],
-	["plantar", "plantar", "ferramentas.plantar"],
+	["terra", "pa", "ferramentas.arar"],
 	["colher", "foice", "ferramentas.colher"],
 	["mover", "mover", "ferramentas.mover"],
 	["excluir", "excluir", "ferramentas.excluir"],
@@ -70,22 +71,36 @@ const CAMERA: Array[Array] = [
 	["tela_cheia", "cam_tela_cheia", "camera.tela_cheia", "camera.card_tela_cheia"],
 	["foto", "cam_foto", "camera.modo_foto", "camera.card_foto"],
 ]
-## Menu da câmera em cards (Vitor, 2026-12-09, versão cards-1 em
-## /mnt/project-files/hud-nova/speed-dial/codex-cards): o "+" no canto abre
-## duas fileiras de 3 cards iguais aos do canto de baixo à esquerda (Loja,
-## Missões), sem fundo. Embaixo, perto do gatilho: Seguir, Afastar,
-## Aproximar; em cima: Tela cheia, Foto, Opções. Só o X fecha.
-## Abre em ~0,38 s: cada card sai do gatilho 35 ms depois do anterior.
+## Speed dial em cards (Vitor, 2026-12-09, cards-1; reorganizado em
+## 2026-12-10): o "+" no canto abre uma grade de 3 colunas e 4 fileiras de
+## cards iguais aos do canto de baixo à esquerda. Na ordem de leitura: Arar,
+## Colher, Mover, Excluir, Tela cheia, Foto, Opções, Seguir, Afastar e
+## Aproximar; a última fileira tem Aproximar, um vão e o X. Só o X fecha.
 const LADO_DO_CARD_DA_CAMERA := 84.0
 const VAO_DOS_CARDS_DA_CAMERA := 8.0
-## Coluna (0 = esquerda) e fileira (0 = de cima) de cada card, na ordem de
-## CAMERA mais as Opções no fim.
-const LUGARES_DA_CAMERA: Array[Vector2i] = [
-	Vector2i(2, 1), Vector2i(1, 1), Vector2i(0, 1), Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0),
+const COLUNAS_DO_SPEED_DIAL := 3
+const FILEIRAS_DO_SPEED_DIAL := 4
+## Na Web o gatilho (+ / X) tem metade do tamanho de um card (Vitor, 2026-12-10).
+const ESCALA_DO_GATILHO_NA_WEB := 0.5
+## Ordem dos cards no speed dial: ação e lugar (coluna, fileira; 0 = de cima).
+## A ordem é a de saída na animação, do mais perto do gatilho ao mais longe.
+## "ferramenta:x" é uma ferramenta, "opcoes" o card das Opções e o resto uma
+## ação da câmera (CAMERA).
+const LUGARES_DO_SPEED_DIAL: Array[Array] = [
+	["zoom_mais", Vector2i(0, 3)],
+	["zoom_menos", Vector2i(2, 2)],
+	["modo", Vector2i(1, 2)],
+	["opcoes", Vector2i(0, 2)],
+	["foto", Vector2i(2, 1)],
+	["tela_cheia", Vector2i(1, 1)],
+	["ferramenta:excluir", Vector2i(0, 1)],
+	["ferramenta:mover", Vector2i(2, 0)],
+	["ferramenta:colher", Vector2i(1, 0)],
+	["ferramenta:terra", Vector2i(0, 0)],
 ]
-const ESCALONAMENTO_DO_MENU_DA_CAMERA := 0.035
+const ESCALONAMENTO_DO_MENU_DA_CAMERA := 0.02
 const TEMPO_DO_BOTAO_DA_CAMERA := 0.2
-const ESCALONAMENTO_DO_FECHAR_DA_CAMERA := 0.022
+const ESCALONAMENTO_DO_FECHAR_DA_CAMERA := 0.014
 const TEMPO_DO_FECHAR_DA_CAMERA := 0.14
 
 var loja: LojaFeirinha
@@ -194,6 +209,10 @@ var _botao_das_opcoes: BotaoDeIcone
 var _gatilho_da_camera: BotaoDeIcone
 var _leque_da_camera: Control
 var _menu_da_camera_aberto := false
+## Gatilho do speed dial com metade do tamanho: na Web (Vitor, 2026-12-10).
+## Os testes podem ligar antes do HUD entrar na árvore.
+var gatilho_pequeno := OS.has_feature("web") or OS.get_cmdline_user_args().has("--gatilho-web")
+var _tamanho_da_figura_do_gatilho := 46.0
 var _animacao_do_menu_da_camera: Tween
 var _modo_foto := false
 var _camada_da_foto: Control
@@ -571,6 +590,9 @@ func definir_visita(texto: String) -> void:
 	_em_visita = texto != ""
 	_rotulo_da_visita.text = texto
 	_faixa_da_visita.visible = _em_visita
+	# Na fazenda de um amigo não há ferramenta: os cards delas ficam apagados.
+	for chave: String in _botoes_de_ferramenta:
+		(_botoes_de_ferramenta[chave] as BotaoDeIcone).disabled = _em_visita
 	_barra_de_ferramentas.visible = not _em_visita and not _em_edicao
 	_lugares.visible = _barra_de_ferramentas.visible
 	if _em_visita:
@@ -884,8 +906,8 @@ func _criar_selo(dono: Control, posicao: Vector2) -> PanelContainer:
 
 func _montar_camera() -> void:
 	# Só o gatilho "+" fica no canto; ao tocar, os cards saem de dentro dele,
-	# um depois do outro, e assentam em duas fileiras em cima dele. O mesmo
-	# botão, já com X, recolhe.
+	# um depois do outro, e assentam na grade em cima e à esquerda dele. O
+	# mesmo botão, já com X, recolhe.
 	var menu := Control.new()
 	menu.name = "MenuDaCamera"
 	menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -894,9 +916,11 @@ func _montar_camera() -> void:
 	menu.anchor_top = 1.0
 	menu.anchor_right = 1.0
 	menu.anchor_bottom = 1.0
-	var lado_do_menu := LADO_DO_CARD_DA_CAMERA * 3.0 + VAO_DOS_CARDS_DA_CAMERA * 2.0
-	menu.offset_left = -16.0 - lado_do_menu
-	menu.offset_top = -16.0 - lado_do_menu
+	var passo := LADO_DO_CARD_DA_CAMERA + VAO_DOS_CARDS_DA_CAMERA
+	var largura := passo * COLUNAS_DO_SPEED_DIAL - VAO_DOS_CARDS_DA_CAMERA
+	var altura := passo * FILEIRAS_DO_SPEED_DIAL - VAO_DOS_CARDS_DA_CAMERA
+	menu.offset_left = -16.0 - largura
+	menu.offset_top = -16.0 - altura
 	menu.offset_right = -16.0
 	menu.offset_bottom = -16.0
 
@@ -905,30 +929,52 @@ func _montar_camera() -> void:
 	_leque_da_camera.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu.add_child(_leque_da_camera)
 	_leque_da_camera.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var da_camera := {}
 	for item: Array in CAMERA:
-		var acao := String(item[0])
-		var botao := BotaoDeIcone.new(String(item[1]), Textos.t(String(item[3])), LADO_DO_CARD_DA_CAMERA, 44.0)
-		botao.tooltip_text = Textos.t(String(item[2]))
-		# O menu só fecha pelo X (Vitor): tocar num card não recolhe.
-		botao.pressed.connect(func() -> void: pediu_camera.emit(acao))
+		da_camera[String(item[0])] = item
+	var das_ferramentas := {}
+	for item: Array in FERRAMENTAS:
+		das_ferramentas[String(item[0])] = item
+	for lugar: Array in LUGARES_DO_SPEED_DIAL:
+		var acao := String(lugar[0])
+		var botao: BotaoDeIcone
+		if acao.begins_with("ferramenta:"):
+			var nome := acao.trim_prefix("ferramenta:")
+			var item: Array = das_ferramentas[nome]
+			botao = BotaoDeIcone.new(String(item[1]), Textos.t(String(item[2])), LADO_DO_CARD_DA_CAMERA, 44.0)
+			botao.name = "Ferramenta_" + nome
+			botao.pressed.connect(func() -> void: pediu_ferramenta.emit(nome))
+			_botoes_de_ferramenta[nome] = botao
+		elif acao == "opcoes":
+			# Opções (som e tutorial), sempre à mão.
+			botao = BotaoDeIcone.new("cam_opcoes", Textos.t("camera.card_opcoes"), LADO_DO_CARD_DA_CAMERA, 44.0)
+			botao.name = "BotaoDasOpcoes"
+			botao.tooltip_text = Textos.t("opcoes.titulo")
+			botao.pressed.connect(func() -> void: pediu_opcoes.emit())
+			_botao_das_opcoes = botao
+		else:
+			var item: Array = da_camera[acao]
+			botao = BotaoDeIcone.new(String(item[1]), Textos.t(String(item[3])), LADO_DO_CARD_DA_CAMERA, 44.0)
+			botao.tooltip_text = Textos.t(String(item[2]))
+			# O menu só fecha pelo X (Vitor): tocar num card não recolhe.
+			botao.pressed.connect(func() -> void: pediu_camera.emit(acao))
+			if acao == "modo":
+				botao.name = "BotaoDoModoDaCamera"
+				_botao_do_modo_da_camera = botao
+		botao.set_meta("lugar", lugar[1])
 		_leque_da_camera.add_child(botao)
-		if acao == "modo":
-			botao.name = "BotaoDoModoDaCamera"
-			_botao_do_modo_da_camera = botao
-	# Opções (som e tutorial) no canto de cima, sempre à mão.
-	var botao_das_opcoes := BotaoDeIcone.new("cam_opcoes", Textos.t("camera.card_opcoes"), LADO_DO_CARD_DA_CAMERA, 44.0)
-	botao_das_opcoes.name = "BotaoDasOpcoes"
-	botao_das_opcoes.tooltip_text = Textos.t("opcoes.titulo")
-	botao_das_opcoes.pressed.connect(func() -> void: pediu_opcoes.emit())
-	_leque_da_camera.add_child(botao_das_opcoes)
-	_botao_das_opcoes = botao_das_opcoes
 
-	_gatilho_da_camera = BotaoDeIcone.new("cam_abrir", "", LADO_DO_CARD_DA_CAMERA, 46.0)
+	# O gatilho fica na casa de baixo à direita, encostado no canto da tela.
+	# Na Web ele tem metade do tamanho.
+	var lado_do_gatilho := LADO_DO_CARD_DA_CAMERA * (ESCALA_DO_GATILHO_NA_WEB if gatilho_pequeno else 1.0)
+	_tamanho_da_figura_do_gatilho = 46.0 * lado_do_gatilho / LADO_DO_CARD_DA_CAMERA
+	_gatilho_da_camera = BotaoDeIcone.new("cam_abrir", "", lado_do_gatilho, _tamanho_da_figura_do_gatilho)
 	_gatilho_da_camera.name = "GatilhoDaCamera"
 	_gatilho_da_camera.pressed.connect(alternar_menu_da_camera)
 	menu.add_child(_gatilho_da_camera)
-	_gatilho_da_camera.size = Vector2.ONE * LADO_DO_CARD_DA_CAMERA
-	_gatilho_da_camera.position = Vector2.ONE * (lado_do_menu - LADO_DO_CARD_DA_CAMERA)
+	_gatilho_da_camera.custom_minimum_size = Vector2.ONE * lado_do_gatilho
+	_gatilho_da_camera.size = Vector2.ONE * lado_do_gatilho
+	_gatilho_da_camera.position = Vector2(largura, altura) - _gatilho_da_camera.size
 	_gatilho_da_camera.pivot_offset = _gatilho_da_camera.size * 0.5
 
 	for botao: Control in _leque_da_camera.get_children():
@@ -945,10 +991,10 @@ func _centro_do_gatilho() -> Vector2:
 	return _gatilho_da_camera.position + _gatilho_da_camera.size * 0.5
 
 
-## Centro do card `indice` quando o menu está aberto: duas fileiras de 3
-## em cima do gatilho, alinhadas pela direita (LUGARES_DA_CAMERA).
+## Centro do card `indice` quando o menu está aberto, pelo lugar dele em
+## LUGARES_DO_SPEED_DIAL.
 func _lugar_no_leque(indice: int, _total: int = 0) -> Vector2:
-	var lugar := LUGARES_DA_CAMERA[mini(indice, LUGARES_DA_CAMERA.size() - 1)]
+	var lugar: Vector2i = _leque_da_camera.get_child(indice).get_meta("lugar")
 	var passo := LADO_DO_CARD_DA_CAMERA + VAO_DOS_CARDS_DA_CAMERA
 	return Vector2(lugar.x * passo, lugar.y * passo) + Vector2.ONE * LADO_DO_CARD_DA_CAMERA * 0.5
 
@@ -966,7 +1012,7 @@ func abrir_menu_da_camera(animar: bool = true) -> void:
 		return
 	_menu_da_camera_aberto = true
 	_trocar_animacao_do_menu_da_camera()
-	_gatilho_da_camera.definir_figura(Tokens.icone_3d("cam_close"), 46.0)
+	_gatilho_da_camera.definir_figura(Tokens.icone_3d("cam_close"), _tamanho_da_figura_do_gatilho)
 	var botoes := _leque_da_camera.get_children()
 	for indice in botoes.size():
 		var botao := botoes[indice] as Control
@@ -998,7 +1044,7 @@ func fechar_menu_da_camera(animar: bool = true) -> void:
 		return
 	_menu_da_camera_aberto = false
 	_trocar_animacao_do_menu_da_camera()
-	_gatilho_da_camera.definir_figura(Tokens.icone_3d("cam_open"), 46.0)
+	_gatilho_da_camera.definir_figura(Tokens.icone_3d("cam_open"), _tamanho_da_figura_do_gatilho)
 	var botoes := _leque_da_camera.get_children()
 	var origem := _centro_do_gatilho()
 	if not animar:
@@ -1081,32 +1127,13 @@ func _montar_ferramentas() -> void:
 	_botao_colher_tudo.pressed.connect(func() -> void: pediu_colher_tudo.emit())
 	coluna.add_child(_botao_colher_tudo)
 
-	# A barra: as ferramentas numa bandeja creme no centro. O "Cancelar" fica
-	# fora da bandeja, e um vão igual do outro lado mantém a bandeja no meio.
+	# Embaixo no centro só fica o "Cancelar", quando há algo em andamento. As
+	# ferramentas foram para o speed dial (Vitor, 2026-12-10).
 	var faixa := HBoxContainer.new()
 	faixa.name = "Barra"
 	faixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	faixa.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	faixa.add_theme_constant_override("separation", 10)
 	coluna.add_child(faixa)
-	var contrapeso := Control.new()
-	contrapeso.custom_minimum_size.x = 76.0
-	contrapeso.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	faixa.add_child(contrapeso)
-	var bandeja := Pecas.painel(MaterialDeUI.bandeja().com_margem(8.0, 8.0))
-	bandeja.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	faixa.add_child(bandeja)
-	var barra := HBoxContainer.new()
-	barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	barra.add_theme_constant_override("separation", 7)
-	bandeja.add_child(barra)
-
-	for item: Array in FERRAMENTAS:
-		var nome := String(item[0])
-		var botao := BotaoDeIcone.new(String(item[1]), Textos.t(String(item[2])), 84.0, 44.0)
-		botao.pressed.connect(func() -> void: pediu_ferramenta.emit(nome))
-		barra.add_child(botao)
-		_botoes_de_ferramenta[nome] = botao
 	_barra_de_ferramentas = faixa
 
 	_botao_cancelar = BotaoDeIcone.new("fechar", Textos.t("ferramentas.cancelar"), 76.0, 30.0)
@@ -1486,6 +1513,9 @@ func _botao(nome: String) -> Control:
 			return _gatilho_da_camera
 		"roleta", "rankings", "season":
 			return _atalhos.get_node_or_null({"roleta": "BotaoDaRoleta", "rankings": "BotaoDosRankings", "season": "BotaoDaSeason"}[nome]) as Control
+	# Com o speed dial fechado, a dica aponta para o gatilho dele.
+	if _botoes_de_ferramenta.has(nome) and not _menu_da_camera_aberto:
+		return _gatilho_da_camera
 	return _botoes_de_ferramenta.get(nome)
 
 

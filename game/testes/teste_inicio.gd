@@ -1785,12 +1785,27 @@ func _ao_tocar(ponto_da_tela: Vector2) -> void:
 			_ao_tocar_sem_ferramenta(ponto_da_tela)
 
 
-## Com Andar (sem ferramenta), o toque só leva o fazendeiro até lá: na grama,
-## na terra ou na plantação. Preparar, plantar e colher pedem a ferramenta da
-## ação escolhida na barra (pedido do Vitor, 2026-12-07).
+## Sem ferramenta, o toque leva o fazendeiro até lá (pedido do Vitor,
+## 2026-12-07). Preparar, colher, mover e excluir pedem a ferramenta do speed
+## dial. Como o botão Plantar saiu (Vitor, 2026-12-10), tocar na terra arada
+## vazia pega a semente (ferramenta Plantar com o seletor aberto); o próximo
+## toque planta. Sem semente nenhuma, avisa para comprar na Feirinha.
 func _ao_tocar_sem_ferramenta(ponto_da_tela: Vector2) -> void:
+	if _visita.is_empty() and _tem_foco and _fazenda.estado_da_casa(_casa_em_foco) == Farm.Estado.TERRA:
+		if _tem_alguma_semente():
+			_escolher_ferramenta(Ferramenta.PLANTAR)
+		else:
+			_hud.mostrar_aviso(Textos.t("dicas.compre_sementes"))
+		return
 	if not _ocupado():
 		_andar_ate(_ponto_no_chao(ponto_da_tela))
+
+
+func _tem_alguma_semente() -> bool:
+	for id: String in _culturas:
+		if _sementes_livres(id) > 0:
+			return true
+	return false
 
 
 func _ao_tocar_para_mover() -> void:
@@ -3362,7 +3377,7 @@ func _atualizar_dica() -> void:
 			if vazia == SEM_CASA or _ocupado():
 				_hud.esconder_dica()
 			elif _ferramenta != Ferramenta.PLANTAR:
-				_hud.mostrar_dica(Textos.t("dicas.escolha_plantar"), _hud.ponto_do_botao("plantar"))
+				_hud.mostrar_dica(Textos.t("dicas.escolha_plantar"), _camera.unproject_position(_centro_da_casa(vazia) + Vector3.UP * 0.4))
 			else:
 				_hud.mostrar_dica(Textos.t("dicas.toque_para_plantar"), _camera.unproject_position(_centro_da_casa(vazia) + Vector3.UP * 0.4))
 		"colheu":

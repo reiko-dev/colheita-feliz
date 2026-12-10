@@ -79,10 +79,10 @@ func _rodar() -> void:
 
 	var gatilho := hud.gatilho_da_camera()
 	var leque := hud.find_child("Camera", true, false) as Control
-	var total := FarmHud.CAMERA.size() + 1
+	var total := FarmHud.LUGARES_DO_SPEED_DIAL.size()
 	_conferir(gatilho != null and gatilho.is_visible_in_tree(), "o gatilho da câmera aparece no canto")
 	_conferir(gatilho.figura() == Tokens.icone_3d("cam_open") and gatilho.tooltip_text == "", "fechado, o gatilho é um + sem rótulo por cima")
-	_conferir(leque != null and leque.get_child_count() == total, "o leque tem os 5 botões da câmera e as Opções")
+	_conferir(leque != null and leque.get_child_count() == total, "o leque tem as 4 ferramentas, os 5 botões da câmera e as Opções")
 	_conferir(not hud.menu_da_camera_aberto() and _visiveis(leque) == 0, "começa fechado: só o gatilho")
 	var tela: Vector2 = hud.get_viewport().get_visible_rect().size
 	var canto := gatilho.get_global_rect()
@@ -105,21 +105,39 @@ func _rodar() -> void:
 	await _esperar(0.2)
 	var duracao := Time.get_ticks_msec() - inicio
 	await _foto("05-aberto")
-	_conferir(_visiveis(leque) == total, "aberto, os 6 botões aparecem")
+	_conferir(_visiveis(leque) == total, "aberto, os 10 cards aparecem")
 	_conferir(FarmHud.ESCALONAMENTO_DO_MENU_DA_CAMERA * (total - 1) + FarmHud.TEMPO_DO_BOTAO_DA_CAMERA < 0.4, "a abertura inteira leva menos de 400 ms")
 	_conferir(duracao < 1500, "a animação terminou a tempo (%d ms)" % duracao)
 	_conferir(gatilho.figura() == Tokens.icone_3d("cam_close"), "aberto, o gatilho vira X")
 
-	# Grade de cards (Vitor, cards-1): Seguir, Afastar e Aproximar embaixo,
-	# Tela cheia, Foto e Opções em cima; Aproximar e Opções em cima do X.
-	var centro := gatilho.get_global_rect().get_center()
-	var c := func(i: int) -> Vector2: return (leque.get_child(i) as Control).get_global_rect().get_center()
+	# Grade 3 x 4 (Vitor, 2026-12-10), na ordem de leitura: Arar, Colher,
+	# Mover / Excluir, Tela cheia, Foto / Opções, Seguir, Afastar /
+	# Aproximar, vão, X.
 	var passo := FarmHud.LADO_DO_CARD_DA_CAMERA + FarmHud.VAO_DOS_CARDS_DA_CAMERA
-	_conferir(absf(c.call(0).x - centro.x) < 2.0 and absf(c.call(0).y - (centro.y - passo)) < 2.0, "Aproximar fica logo em cima do X")
-	_conferir(absf(c.call(5).x - centro.x) < 2.0 and absf(c.call(5).y - (centro.y - passo * 2.0)) < 2.0, "Opções fica em cima de Aproximar")
-	_conferir(absf(c.call(1).y - c.call(0).y) < 1.0 and absf(c.call(2).y - c.call(0).y) < 1.0 and c.call(2).x < c.call(1).x and c.call(1).x < c.call(0).x, "fileira de baixo: Seguir, Afastar, Aproximar")
-	_conferir(absf(c.call(3).y - c.call(5).y) < 1.0 and absf(c.call(4).y - c.call(5).y) < 1.0 and c.call(3).x < c.call(4).x and c.call(4).x < c.call(5).x, "fileira de cima: Tela cheia, Foto, Opções")
+	var por_nome := {}
+	for botao: Control in leque.get_children():
+		var rotulo := botao.find_children("*", "Label", true, false)
+		if not rotulo.is_empty():
+			por_nome[(rotulo[0] as Label).text] = botao.get_global_rect().get_center()
+	var esperado := [["Arar", "Colher", "Mover"], ["Excluir", "Tela cheia", "Foto"], ["Opções", "Seguir", "Afastar"], ["Aproximar"]]
+	var canto_da_grade: Vector2 = por_nome.get("Arar", Vector2.ZERO)
+	var na_grade := true
+	for fileira in esperado.size():
+		for coluna in (esperado[fileira] as Array).size():
+			var nome: String = esperado[fileira][coluna]
+			var alvo := canto_da_grade + Vector2(coluna, fileira) * passo
+			if not por_nome.has(nome) or (por_nome[nome] as Vector2).distance_to(alvo) > 2.0:
+				na_grade = false
+				printerr("fora do lugar: %s" % nome)
+	_conferir(na_grade, "os cards ficam na grade 3 x 4 na ordem pedida")
+	var centro := gatilho.get_global_rect().get_center()
+	var fim_da_grade := canto_da_grade + Vector2(2, 3) * passo + Vector2.ONE * FarmHud.LADO_DO_CARD_DA_CAMERA * 0.5
+	_conferir(gatilho.get_global_rect().end.distance_to(fim_da_grade) < 2.0, "o X fica na última casa, à direita da fileira do Aproximar")
+	_conferir(not por_nome.has("Andar") and not por_nome.has("Plantar") and not por_nome.has("Terra"), "Andar e Plantar saíram; Terra virou Arar")
+	_conferir(centro.y > (por_nome["Afastar"] as Vector2).y, "o X fica embaixo do Afastar")
 	var rotulos := (leque.get_child(2) as Control).find_children("*", "Label", true, false)
+	var barra_velha := hud.find_child("Barra", true, false) as Control
+	_conferir(barra_velha == null or barra_velha.find_children("Ferramenta_*", "", true, false).is_empty(), "a barra de baixo não tem mais ferramentas")
 	_conferir(rotulos.any(func(r: Label) -> bool: return r.text == "Seguir"), "cada card tem o nome embaixo do ícone, como Loja e Missões")
 	_conferir((leque.get_child(0) as Control).size.is_equal_approx((hud.find_child("BotaoDaLoja", true, false) as Control).size), "os cards têm o tamanho dos da esquerda")
 	_conferir(hud.find_child("FundoDoLeque", true, false) == null, "sem fundo atrás dos cards")
@@ -168,8 +186,18 @@ func _rodar() -> void:
 	(leque.get_child(2) as BaseButton).pressed.emit()
 	await process_frame
 	_conferir(hud.menu_da_camera_aberto(), "Seguir deixa o leque aberto")
+	var ferramentas: Array[String] = []
+	hud.pediu_ferramenta.connect(func(nome: String) -> void: ferramentas.append(nome))
+	(hud.find_child("Ferramenta_colher", true, false) as BaseButton).pressed.emit()
+	await process_frame
+	_conferir(ferramentas == ["colher"] and hud.menu_da_camera_aberto(), "Colher no speed dial pega a ferramenta e o leque fica aberto")
+	_conferir(_cena.get("_ferramenta") == 3, "a ferramenta em uso é Colher")
+	_conferir((hud.find_child("Ferramenta_colher", true, false) as BotaoDeIcone).ativo, "o card de Colher fica aceso")
+	await _foto("07-colher-na-mao")
 
 	hud.fechar_menu_da_camera(false)
+	await _esperar(0.1)
+	await _foto("08-fechado-com-colher")
 
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	LocalSaveRepository.new(SAVE).apagar()
