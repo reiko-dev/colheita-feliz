@@ -273,6 +273,10 @@ begin
 	if not privado.no_passo(v_px, v_py, privado.passo_de('canteiro')) then
 		return privado.recusa('fora_do_passo');
 	end if;
+	-- Ficar no mesmo lugar não é movimento.
+	if v_px = v_x and v_py = v_y then
+		return privado.recusa('casa_ocupada');
+	end if;
 	v_motivo := privado.lugar_livre(f.jogador_id, f.terrenos, f.objetos, array[f.deposito_x, f.deposito_y],
 		v_px, v_py, c[1], c[2], array[v_x, v_y]);
 	if v_motivo <> '' then

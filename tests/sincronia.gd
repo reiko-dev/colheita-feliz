@@ -106,6 +106,7 @@ func _rodar() -> void:
 	await _testar_sem_migracao()
 	await _testar_sessao()
 	await _testar_conferencia()
+	await _testar_grade_fina()
 	_testar_resumo()
 	_apagar_fila()
 	print("%d verificações, %d falhas" % [_total, _falhas])
@@ -124,7 +125,7 @@ func _testar_caminho_feliz() -> void:
 	_conferir(String(sinc.jogador.get("codigo_de_amigo", "")) == "ABC123", "guarda os dados do jogador")
 	_conferir(not servidor.chamadas.has("migrar_save_local"), "sem save do aparelho não há migração")
 
-	var casa := Operacoes.casa(Vector2i(2, 2))
+	var casa := Operacoes.casa(Vector2i(8, 8))
 	_conferir(_jogar(fazenda, sinc, Operacoes.COLOCAR_TERRA, casa)["ok"], "prepara a terra no aparelho")
 	var plantio := casa.duplicate()
 	plantio["cultura"] = "milho"
@@ -148,7 +149,7 @@ func _testar_servidor_com_defeito() -> void:
 	var sinc := _novo_sincronizador(servidor)
 	var fazenda := Farm.new(_config, _culturas)
 	for x in 2:
-		_jogar(fazenda, sinc, Operacoes.COLOCAR_TERRA, Operacoes.casa(Vector2i(x, 1)))
+		_jogar(fazenda, sinc, Operacoes.COLOCAR_TERRA, Operacoes.casa(Vector2i(x * 4, 4)))
 	await _esperar(0.4)
 	_conferir(not sinc.conectado and sinc.falha_do_servidor, "servidor com defeito não é chamado de falta de rede")
 	_conferir(sinc.pendentes() == 2, "as ações esperam na fila")
@@ -174,7 +175,7 @@ func _testar_sem_rede() -> void:
 
 	# Sem rede desde o começo: o jogo segue no aparelho.
 	for x in 3:
-		_conferir(_jogar(fazenda, sinc, Operacoes.COLOCAR_TERRA, Operacoes.casa(Vector2i(x, 1)))["ok"], "prepara terra sem rede (%d)" % x)
+		_conferir(_jogar(fazenda, sinc, Operacoes.COLOCAR_TERRA, Operacoes.casa(Vector2i(x * 4, 4)))["ok"], "prepara terra sem rede (%d)" % x)
 	await _esperar(0.4)
 	_conferir(not sinc.entrou and not sinc.conectado, "sem rede não entra")
 	_conferir(sinc.pendentes() == 3, "as ações esperam na fila")
@@ -191,7 +192,7 @@ func _testar_sem_rede() -> void:
 
 	# A rede cai no meio do jogo.
 	servidor.fora_do_ar = true
-	var plantio := Operacoes.casa(Vector2i(0, 1))
+	var plantio := Operacoes.casa(Vector2i(0, 4))
 	plantio["cultura"] = "milho"
 	_jogar(fazenda, sinc, Operacoes.PLANTAR, plantio)
 	_conferir(await _ate(func() -> bool: return not sinc.conectado), "percebe que a rede caiu")
@@ -229,7 +230,7 @@ func _testar_fila_sobrevive_a_fechar_o_jogo() -> void:
 	servidor.fora_do_ar = true
 	var sinc := _novo_sincronizador(servidor)
 	var fazenda := Farm.new(_config, _culturas)
-	_jogar(fazenda, sinc, Operacoes.COLOCAR_TERRA, Operacoes.casa(Vector2i(4, 4)))
+	_jogar(fazenda, sinc, Operacoes.COLOCAR_TERRA, Operacoes.casa(Vector2i(16, 16)))
 	_jogar(fazenda, sinc, Operacoes.COMPRAR_SEMENTE, {"cultura": "milho", "quantidade": 1})
 	await _esperar(0.1)
 	await _fechar([sinc])
@@ -255,7 +256,7 @@ func _testar_recusa() -> void:
 	fazenda.moedas = 100000
 	var compra := {"cultura": "milho", "quantidade": 50}
 	_conferir(_jogar(fazenda, sinc, Operacoes.COMPRAR_SEMENTE, compra)["ok"], "o aparelho aceita a compra")
-	_conferir(_jogar(fazenda, sinc, Operacoes.COLOCAR_TERRA, Operacoes.casa(Vector2i(1, 1)))["ok"], "e prepara uma terra")
+	_conferir(_jogar(fazenda, sinc, Operacoes.COLOCAR_TERRA, Operacoes.casa(Vector2i(4, 4)))["ok"], "e prepara uma terra")
 	_conferir(await _ate(func() -> bool: return sinc.pendentes() == 0), "a fila esvazia mesmo com recusa")
 	_conferir(_recebidos[-1]["recusa"], "a cena fica sabendo da recusa")
 	_conferir(servidor.aplicadas.size() == 1, "o servidor só aplicou a ação válida")
@@ -265,10 +266,10 @@ func _testar_recusa() -> void:
 	fazenda.carregar(estado["fazenda"])
 	_conferir(_iguais(fazenda, servidor), "depois de adotar o estado, ficam iguais")
 	_conferir(fazenda.quantidade_de_sementes("milho") == 4, "a compra recusada some do aparelho")
-	_conferir(fazenda.estado_da_casa(Vector2i(1, 1)) == Farm.Estado.TERRA, "a ação válida continua")
+	_conferir(fazenda.estado_da_casa(Vector2i(4, 4)) == Farm.Estado.TERRA, "a ação válida continua")
 
 	# A recusa não fica marcada para sempre.
-	_jogar(fazenda, sinc, Operacoes.COLOCAR_TERRA, Operacoes.casa(Vector2i(2, 1)))
+	_jogar(fazenda, sinc, Operacoes.COLOCAR_TERRA, Operacoes.casa(Vector2i(8, 4)))
 	await _ate(func() -> bool: return sinc.pendentes() == 0)
 	_conferir(not _recebidos[-1]["recusa"], "a ação seguinte sobe sem recusa")
 	await _fechar([sinc, servidor])
@@ -294,13 +295,13 @@ func _testar_migracao() -> void:
 	# O aparelho tem um save da versão sem conta: 300 moedas e duas terras.
 	var fazenda := Farm.new(_config, _culturas)
 	fazenda.moedas = 300
-	fazenda.colocar_terra(Vector2i(1, 1))
-	fazenda.colocar_terra(Vector2i(2, 1))
+	fazenda.colocar_terra(Vector2i(4, 4))
+	fazenda.colocar_terra(Vector2i(8, 4))
 	sinc.fornecer_save = func() -> Dictionary:
 		return SaveData.montar(fazenda.para_dicionario(), {}, Time.get_unix_time_from_system())
 
 	# Antes de a rede voltar o jogador ainda joga: isto já está no save.
-	_jogar(fazenda, sinc, Operacoes.COLOCAR_TERRA, Operacoes.casa(Vector2i(3, 1)))
+	_jogar(fazenda, sinc, Operacoes.COLOCAR_TERRA, Operacoes.casa(Vector2i(12, 4)))
 	await _esperar(0.1)
 	servidor.fora_do_ar = false
 	_conferir(await _ate(func() -> bool: return sinc.entrou and sinc.pendentes() == 0), "entra e esvazia a fila")
@@ -312,7 +313,7 @@ func _testar_migracao() -> void:
 	_conferir(_recebidos.size() == 1 and not _recebidos[0]["recusa"], "a cena recebe o estado migrado")
 
 	# O que vem depois sobe como ação normal.
-	_conferir(_jogar(fazenda, sinc, Operacoes.COLOCAR_TERRA, Operacoes.casa(Vector2i(1, 3)))["ok"], "joga depois da migração")
+	_conferir(_jogar(fazenda, sinc, Operacoes.COLOCAR_TERRA, Operacoes.casa(Vector2i(4, 12)))["ok"], "joga depois da migração")
 	await _ate(func() -> bool: return sinc.pendentes() == 0)
 	_conferir(servidor.aplicadas.size() == 1 and _iguais(fazenda, servidor), "as ações seguintes sobem normalmente")
 	await _fechar([sinc])
@@ -386,13 +387,96 @@ func _testar_resumo() -> void:
 	var a := Farm.new(_config, _culturas)
 	var b := Farm.new(_config, _culturas)
 	_conferir(Operacoes.resumo(a.para_dicionario()) == Operacoes.resumo(b.para_dicionario()), "fazendas novas têm o mesmo resumo")
-	a.colocar_terra(Vector2i(1, 1))
-	b.colocar_terra(Vector2i(1, 1))
-	a.plantar(Vector2i(1, 1), "milho", 100.0)
-	b.plantar(Vector2i(1, 1), "milho", 100.7)
+	a.colocar_terra(Vector2i(4, 4))
+	b.colocar_terra(Vector2i(4, 4))
+	a.plantar(Vector2i(4, 4), "milho", 100.0)
+	b.plantar(Vector2i(4, 4), "milho", 100.7)
 	_conferir(Operacoes.resumo(a.para_dicionario()) == Operacoes.resumo(b.para_dicionario()), "o instante do plantio não muda o resumo")
 	# Depois do JSON os números voltam como decimais; o resumo é o mesmo.
 	var pelo_json: Dictionary = JSON.parse_string(JSON.stringify(a.para_dicionario()))
 	_conferir(Operacoes.resumo(pelo_json) == Operacoes.resumo(a.para_dicionario()), "o resumo não muda ao passar pelo JSON")
 	b.comprar_semente("milho", 1)
 	_conferir(Operacoes.resumo(a.para_dicionario()) != Operacoes.resumo(b.para_dicionario()), "uma compra muda o resumo")
+
+
+func _escrever_fila(texto: String) -> void:
+	var arquivo := FileAccess.open(FILA, FileAccess.WRITE)
+	arquivo.store_string(texto)
+	arquivo.close()
+
+
+func _apagar_guardadas() -> void:
+	var base := FILA.get_basename() + ".guardada"
+	for caminho: String in [base + ".json", base + ".2.json", base + ".3.json"]:
+		if FileAccess.file_exists(caminho):
+			DirAccess.remove_absolute(caminho)
+
+
+## Grade fina: a fila antiga vira unidades, fila ilegível fica guardada ao
+## lado e o jogo desatualizado para de mandar (erro, não recusa: a fila fica).
+func _testar_grade_fina() -> void:
+	# Fila da grade 1 (sem cabeçalho), deixada por uma versão antiga do jogo.
+	_apagar_fila()
+	_apagar_guardadas()
+	_escrever_fila(JSON.stringify({"fila": [
+		{"id": "velha-1", "tipo": "colocar_terra", "dados": {"x": 2, "y": 1}},
+		{"id": "velha-2", "tipo": "comprar_casa", "dados": {"x": 6, "y": 0}},
+	]}))
+	var servidor := _novo_servidor()
+	servidor.fora_do_ar = true
+	var sinc := _novo_sincronizador(servidor)
+	var gravada: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILA))
+	_conferir(typeof(gravada) == TYPE_DICTIONARY and int(gravada.get("grade", 0)) == Grade.PROTOCOLO, "a fila antiga é regravada na grade fina")
+	var fila := sinc.fila()
+	_conferir(fila.size() == 2, "nenhuma operação da fila antiga se perde")
+	if fila.size() == 2:
+		_conferir(int(fila[0]["dados"]["x"]) == 8 and int(fila[0]["dados"]["y"]) == 4, "a posição da fila antiga vira unidades (×4)")
+		_conferir(int(fila[1]["dados"]["x"]) == 6, "a compra de casa continua em casas")
+	servidor.fora_do_ar = false
+	_conferir(await _ate(func() -> bool: return servidor.aplicadas.has("velha-1")), "a operação antiga convertida sobe")
+	_conferir(servidor.fazenda.estado_da_casa(Vector2i(8, 4)) == Farm.Estado.TERRA, "e cai no lugar certo")
+	_conferir(int(servidor.ultimo_protocolo.get("grade", 0)) == Grade.PROTOCOLO, "o jogo manda o protocolo da grade fina")
+	await _fechar([sinc, servidor])
+
+	# Fila ilegível e fila de uma grade mais nova: guardadas ao lado, nunca apagadas.
+	_apagar_fila()
+	_escrever_fila("{{ não é json")
+	servidor = _novo_servidor()
+	sinc = Sincronizador.new()
+	sinc.servidor = servidor
+	sinc.caminho_da_fila = FILA
+	var guardadas: Array[String] = []
+	sinc.fila_guardada_a_parte.connect(func(caminho: String) -> void: guardadas.append(caminho))
+	root.add_child(sinc)
+	await process_frame
+	var guardada := FILA.get_basename() + ".guardada.json"
+	_conferir(guardadas == [guardada], "avisa que a fila ilegível foi guardada")
+	_conferir(FileAccess.get_file_as_string(guardada) == "{{ não é json", "a fila ilegível fica guardada inteira")
+	_conferir(sinc.pendentes() == 0, "e o jogo segue com a fila vazia")
+	await _fechar([sinc, servidor])
+	_escrever_fila(JSON.stringify({"versao": 2, "grade": 3, "fila": [{"id": "futura", "tipo": "colocar_terra", "dados": {"x": 0, "y": 0}}]}))
+	servidor = _novo_servidor()
+	sinc = _novo_sincronizador(servidor)
+	_conferir(FileAccess.file_exists(FILA.get_basename() + ".guardada.2.json"), "a fila de uma grade mais nova também fica guardada, sem apagar a outra")
+	_conferir(sinc.pendentes() == 0, "e não é enviada")
+	await _fechar([sinc, servidor])
+	_apagar_guardadas()
+
+	# O banco já está numa grade mais nova: erro de versão, a fila fica.
+	_apagar_fila()
+	servidor = _novo_servidor()
+	servidor.grade_minima = Grade.PROTOCOLO + 1
+	sinc = _novo_sincronizador(servidor)
+	var avisos := [0]
+	sinc.cliente_desatualizado.connect(func() -> void: avisos[0] += 1)
+	_conferir(await _ate(func() -> bool: return sinc.desatualizado), "o jogo sabe que está desatualizado")
+	_conferir(avisos[0] == 1, "e avisa uma vez (Recarregue)")
+	var fazenda := Farm.new(_config, _culturas)
+	_jogar(fazenda, sinc, Operacoes.COLOCAR_TERRA, Operacoes.casa(Vector2i(0, 0)))
+	await _esperar(0.3)
+	_conferir(not servidor.chamadas.has("aplicar_operacoes"), "desatualizado, não manda mais nada")
+	_conferir(sinc.pendentes() == 1, "a ação fica na fila para a versão nova")
+	var lida: Variant = JSON.parse_string(FileAccess.get_file_as_string(FILA))
+	_conferir(typeof(lida) == TYPE_DICTIONARY and (lida["fila"] as Array).size() == 1, "e no arquivo, para depois de recarregar")
+	await _fechar([sinc, servidor])
+	_apagar_fila()

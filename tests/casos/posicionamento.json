@@ -16,6 +16,7 @@
 		{"nome": "passo mínimo 4 aceita canto de casa", "passo_minimo": 4, "operacao": ["colocar_terra", {"x": 4, "y": 4}], "esperado": "ok"},
 		{"nome": "mover canteiro sobre parte do próprio lugar", "preparo": [["colocar_terra", {"x": 0, "y": 0}]], "operacao": ["mover_tile", {"x": 0, "y": 0, "para_x": 2, "para_y": 1}], "esperado": "ok"},
 		{"nome": "mover canteiro sobre outro", "preparo": [["colocar_terra", {"x": 0, "y": 0}], ["colocar_terra", {"x": 8, "y": 0}]], "operacao": ["mover_tile", {"x": 0, "y": 0, "para_x": 6, "para_y": 0}], "esperado": "casa_ocupada"},
+		{"nome": "mover canteiro para o mesmo lugar", "preparo": [["colocar_terra", {"x": 1, "y": 1}]], "operacao": ["mover_tile", {"x": 1, "y": 1, "para_x": 1, "para_y": 1}], "esperado": "casa_ocupada"},
 		{"nome": "mover canteiro que não existe", "operacao": ["mover_tile", {"x": 1, "y": 1, "para_x": 8, "para_y": 8}], "esperado": "sem_terra"},
 		{"nome": "mover canteiro para fora do passo", "passo_minimo": 4, "preparo": [["colocar_terra", {"x": 0, "y": 0}]], "operacao": ["mover_tile", {"x": 0, "y": 0, "para_x": 5, "para_y": 0}], "esperado": "fora_do_passo"},
 		{"nome": "plantar pede o canto do canteiro", "preparo": [["colocar_terra", {"x": 1, "y": 1}]], "operacao": ["plantar", {"x": 2, "y": 2, "cultura": "milho"}], "esperado": "sem_terra"},

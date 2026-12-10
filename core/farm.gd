@@ -802,6 +802,9 @@ func pode_mover_tile(de: Vector2i, para: Vector2i) -> Dictionary:
 		return _recusa(RECUSA_SEM_TERRA)
 	if not Grade.no_passo(para, passo_de("canteiro")):
 		return _recusa(RECUSA_FORA_DO_PASSO)
+	# Ficar no mesmo lugar não é movimento.
+	if para == de:
+		return _recusa(RECUSA_CASA_OCUPADA)
 	var motivo := motivo_do_lugar(retangulo_do_canteiro(para), de)
 	if motivo != "":
 		return _recusa(motivo)
