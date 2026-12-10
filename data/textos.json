@@ -114,7 +114,6 @@
 		"deposito_cheio_sobrou": "O depósito está cheio: %s sem colher. Venda um pouco e volte.",
 		"solte_a_semente": "Solte a semente num tile de terra.",
 		"comprou_semente": "Comprou %s de %s.",
-		"escolheu_semente": "Plantando %s: %s por plantio.",
 		"deposito_melhorado": "Depósito no nível %d: agora cabem %d.",
 		"vendeu": "Vendeu %d por %s.",
 		"terreno_consulta": "%s: %s, nível %d. %s",

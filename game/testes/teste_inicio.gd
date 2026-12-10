@@ -2790,6 +2790,10 @@ func _por_semente_comprada_na_mao() -> void:
 		return
 	_escolher_semente(cultura)
 	_escolher_ferramenta(Ferramenta.PLANTAR)
+	# A semente já foi escolhida na Feirinha: só o indicador "Plantando" (com
+	# o X) aparece, sem o seletor de sementes (Vitor, 2026-12-10). Tocar no
+	# indicador ainda abre o seletor para trocar.
+	_hud.recolher_seletor_de_sementes()
 
 
 ## A Feirinha fechou (X, toque fora ou Esc): a última semente comprada nela
@@ -2822,7 +2826,6 @@ func _ao_pedir_compra(cultura: String, _quantidade: int = 1) -> void:
 		_hud.loja.fechar()
 	else:
 		_por_semente_comprada_na_mao()
-	_hud.mostrar_aviso(Textos.t("avisos.escolheu_semente", [_nome_minusculo(cultura), _moedas_por_extenso(_fazenda.preco_da_semente(cultura))]))
 	_atualizar_interface()
 	_salvar()
 

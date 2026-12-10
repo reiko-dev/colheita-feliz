@@ -252,6 +252,7 @@ func _rodar() -> void:
 	# cursor com a planta.
 	_conferir(int(_cena.get("_ferramenta")) == 2, "depois de escolher, a ferramenta Plantar fica em uso")
 	_conferir(hud.texto_da_semente_na_mao() == "Milho · 5 moedas por plantio", "o HUD mostra a semente na mão (%s)" % hud.texto_da_semente_na_mao())
+	_conferir(not hud.seletor_de_sementes_visivel(), "escolhida na Feirinha, a semente vai para a mão sem abrir o seletor")
 	var cursor_de_plantio: Dictionary = (_cena.get("_cursores") as Dictionary).get("plantar", {})
 	_conferir(not cursor_de_plantio.is_empty() and (cursor_de_plantio["textura"] as Texture2D).get_width() == 72, "o cursor de plantio é a seta com a planta")
 	await _esperar(0.4)
