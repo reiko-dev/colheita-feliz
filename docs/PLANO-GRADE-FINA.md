@@ -171,9 +171,11 @@ A banca chama atenção: a base medida (0,80 × 1,76 m) está de lado em relaç�
 | banco | 4 × 4 | 3 × 2 (deitado) | 125% |
 | toco | 4 × 4 | 2 × 2 | 122% |
 | lamparina | 4 × 4 | 2 × 3 | 107% |
-| espantalho | 4 × 4 | 2 × 4 | igual |
+| espantalho | 4 × 4 | 2 × 3 | 87% (em 2 × 2 cairia para 58%) |
 | arvore | 4 × 4 | 4 × 4 | 111% |
 | pinheiro | 4 × 4 | 4 × 4 | 111% |
+
+Aprovados pelo Vitor: canteiro de flores 2 × 2 (79%) e banca 2 × 4 em pé. Já aplicado no cliente (`data/construcoes.json`, `enche` e `giro_do_modelo` em `ObjetoDoTerreno`); falta o servidor. Para conferir: `godot --path . --script res://tools/vitrine_decoracoes.gd` e depois `godot --path . -- --offline --save=user://vitrine_decoracoes.json`.
 
 Para aplicar no jogo: `tamanho` novo em `data/construcoes.json` e no servidor, e dois campos por objeto, `enche` (o modelo enche os tiles, sem a folga e sem o teto de altura) e `giro_do_modelo` (só o banco).
 

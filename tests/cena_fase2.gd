@@ -113,7 +113,12 @@ func _tocar_na_casa(casa: Vector2i) -> void:
 	var camera: Camera3D = _cena.get("_camera")
 	var alvo: Vector3 = _cena.call("_centro_da_casa", casa)
 	var na_mao: Dictionary = _cena.get("_na_mao")
-	if not na_mao.is_empty():
+	var objeto := (_cena.get("_fazenda") as Farm).objeto_em(casa)
+	if na_mao.is_empty() and not objeto.is_empty():
+		# Mão vazia em cima de um item: toca no meio dele.
+		var meio := Vector2((objeto["casas"] as Rect2i).get_center()) * 0.5
+		alvo = Vector3(meio.x, 0.0, meio.y)
+	elif not na_mao.is_empty():
 		# O item na mão fica centrado no toque: toca no centro do lugar que ele
 		# teria com o canto em `casa`.
 		var fazenda: Farm = _cena.get("_fazenda")
@@ -231,7 +236,7 @@ func _rodar() -> void:
 	hud.responder_confirmacao(true)
 	_terminar_obra(Vector2i(0, 12))
 	_conferir(fazenda.objeto_em(Vector2i(0, 12)).get("tipo", "") == "galinheiro", "o galinheiro ocupa as casas livres tocadas")
-	_conferir(fazenda.casa_tem_objeto(Vector2i(4, 16)), "o galinheiro ocupa 2 x 2 casas")
+	_conferir(fazenda.casa_tem_objeto(Vector2i(3, 16)) and not fazenda.casa_tem_objeto(Vector2i(4, 16)), "o galinheiro ocupa 4 x 5 tiles")
 	_comprar_na_loja("Construções", "banca")
 	hud.pediu_girar.emit()
 	_conferir(int((_cena.get("_na_mao") as Dictionary)["rot"]) == 1, "o botão Girar gira o item da mão")
@@ -241,7 +246,7 @@ func _rodar() -> void:
 	_terminar_obra(Vector2i(12, 12))
 	var banca := fazenda.objeto_em(Vector2i(12, 12))
 	_conferir(banca.get("tipo", "") == "banca" and int(banca.get("rot", 0)) == 1, "a banca fica girada")
-	_conferir((banca["casas"] as Rect2i).size == Vector2i(4, 8), "girada, a banca ocupa 1 x 2 casas")
+	_conferir((banca["casas"] as Rect2i).size == Vector2i(4, 2), "girada, a banca ocupa 4 x 2 tiles")
 	_conferir(fazenda.efeito_dos_objetos("bonus_de_venda_pct") == 10, "com a banca no terreno, a venda rende mais")
 	await _foto("07-construcoes-no-terreno")
 

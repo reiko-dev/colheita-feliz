@@ -22,7 +22,7 @@ const ESCOLHA := {
 	"banca": [Vector2i(2, 4), 0], "poco": [Vector2i(3, 3), 0], "galinheiro": [Vector2i(4, 5), 0],
 	"canteiro": [Vector2i(2, 2), 0], "pedra": [Vector2i(2, 2), 0], "arbusto": [Vector2i(2, 2), 0],
 	"banco": [Vector2i(3, 2), 1], "toco": [Vector2i(2, 2), 0], "lamparina": [Vector2i(2, 3), 0],
-	"espantalho": [Vector2i(2, 4), 0], "arvore": [Vector2i(4, 4), 0], "pinheiro": [Vector2i(4, 4), 0],
+	"espantalho": [Vector2i(2, 3), 0], "arvore": [Vector2i(4, 4), 0], "pinheiro": [Vector2i(4, 4), 0],
 }
 
 ## tipo -> [tiles, escala nova / escala de hoje, giro]
