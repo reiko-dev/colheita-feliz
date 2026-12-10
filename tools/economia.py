@@ -118,8 +118,12 @@ class Jogador:
         self.colheita: dict[str, int] = {}
         self.canteiros: list[list] = []  # [cultura ou None, pronto_em]
         area = jogo["area_jogavel"]
+        # O tamanho do celeiro está em unidades da grade (4 x 4 por casa); a
+        # simulação conta casas, onde cabe um canteiro cada.
+        por_casa = int(jogo.get("grade", {}).get("unidades_por_casa", 1))
         celeiro = economia["deposito"].get("tamanho", [0, 0])
-        self.casas_livres = int(area["colunas"]) * int(area["linhas"]) - int(celeiro[0]) * int(celeiro[1])
+        casas_do_celeiro = -(-int(celeiro[0]) // por_casa) * -(-int(celeiro[1]) // por_casa)
+        self.casas_livres = int(area["colunas"]) * int(area["linhas"]) - casas_do_celeiro
         self.casas_compradas = 0
         self.blocos = list(jogo["expansao"]["terrenos"])
         self.estat = {"colheitas": 0, "plantios": 0, "unidades_vendidas": 0, "moedas_ganhas": 0, "sementes_compradas": 0}
@@ -398,7 +402,7 @@ def montar() -> str:
         linhas.append([id_, str(d["nome"]), "Construção" if d.get("tipo") == "construcao" else "Decoração",
                        f"{tamanho[0]} x {tamanho[1]}", numero(int(d.get("moedas", 0))), numero(custo_total_do_objeto(d, construcoes)), str(int(d.get("nivel_minimo", 1))),
                        str(int(d["limite"])) if int(d.get("limite", 0)) > 0 else "sem limite", efeito])
-    partes.append(tabela(["id", "Item", "Tipo", "Casas", "Preço (inicial, se tem obra)", "Total com materiais", "Nível", "Limite", "Efeito"], linhas))
+    partes.append(tabela(["id", "Item", "Tipo", "Unidades (0,5 m)", "Preço (inicial, se tem obra)", "Total com materiais", "Nível", "Limite", "Efeito"], linhas))
     partes.append("")
 
     # Obras por etapas.
