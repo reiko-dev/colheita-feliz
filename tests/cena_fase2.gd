@@ -295,11 +295,11 @@ func _rodar() -> void:
 	_conferir(no_galinheiro.producao_mostrada() == 2, "o selo mostra os 2 ovos prontos")
 	await _foto("08-galinheiro-com-ovos")
 	var antes := fazenda.moedas
-	# Com Andar o toque não recolhe: recolher é colheita e pede Colher.
+	# Com Mover ou Excluir o toque não recolhe; sem ferramenta, recolhe
+	# direto (colheita automática, Vitor, 2026-12-10).
+	_cena.call("_escolher_ferramenta", 4)
+	_conferir((_cena.call("_alvo_da_colheita_automatica", (_cena.get("_camera") as Camera3D).unproject_position(no_galinheiro.global_position)) as Dictionary).is_empty(), "com Mover, o galinheiro pronto não vira colheita automática")
 	_cena.call("_escolher_ferramenta", 0)
-	_tocar_na_casa(Vector2i(0, 12))
-	_conferir(fazenda.moedas == antes and no_galinheiro.producao_mostrada() == 2, "com Andar, tocar no galinheiro não recolhe os ovos")
-	_cena.call("_escolher_ferramenta", 3)
 	_tocar_na_casa(Vector2i(0, 12))
 	_conferir(fazenda.moedas == antes + 2 * int((fazenda.dados_do_objeto("galinheiro")["producao"] as Dictionary)["moedas"]), "recolher os ovos rende as moedas")
 	_conferir(await _tudo_enviado(), "mover, guardar e recolher chegam ao servidor")

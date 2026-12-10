@@ -505,10 +505,32 @@ func _testar_andar_so_anda(fazenda: Farm, casas: Array[Vector2i]) -> void:
 		_cena.call("_atualizar_foco", ponto)
 		_cena.call("_ao_tocar", ponto)
 
+	# Colheita automática (Vitor, 2026-12-10): sem ferramenta, o ponteiro na
+	# plantação madura vira o cursor de colher e o toque colhe.
+	var ponto_da_madura := camera.unproject_position(_cena.call("_centro_da_casa", casas[0]))
+	_cena.call("_atualizar_foco", ponto_da_madura)
+	_conferir(_cena.call("_cursor_atual") == (_cena.get("_cursores") as Dictionary).get("colher"), "sem ferramenta, o ponteiro na planta madura mostra o cursor de colher")
 	tocar.call(casas[0])
-	_conferir(not _cena.call("_tem_ordem_na_casa", casas[0]) and fazenda.esta_madura(casas[0], _cena.get("_relogio")), "com Andar, tocar na planta madura não colhe")
-	_conferir(fazendeiro.animacao_atual() != "parado", "com Andar, tocar na planta madura leva o fazendeiro até lá")
+	_conferir(_cena.call("_tem_ordem_na_casa", casas[0]), "sem ferramenta, tocar na planta madura colhe")
+	# Desfaz a ordem: o resto do teste precisa da planta madura.
+	_cena.call("_cancelar_ordem_da_casa", casas[0])
 	await _livre()
+	_cena.call("_escolher_ferramenta", 5)
+	_cena.call("_atualizar_foco", camera.unproject_position(_cena.call("_centro_da_casa", casas[1])))
+	_conferir((_cena.get("_colheita_automatica") as Dictionary).is_empty(), "com Excluir, a planta madura não vira colheita automática")
+	_cena.call("_escolher_ferramenta", 1)
+	_cena.call("_atualizar_foco", camera.unproject_position(_cena.call("_centro_da_casa", casas[1])))
+	_conferir(not (_cena.get("_colheita_automatica") as Dictionary).is_empty() and _cena.get("_casa_em_foco") == casas[1], "com Arar, a planta madura vira alvo da colheita")
+	_cena.call("_escolher_ferramenta", 0)
+	var ponto_da_foto := camera.unproject_position(_cena.call("_centro_da_casa", casas[1]))
+	_cena.call("_atualizar_foco", ponto_da_foto)
+	if _fotos != "":
+		# O cursor do sistema não sai na foto: um desenhado no lugar dele.
+		var cursor: Dictionary = _cena.call("_cursor_atual")
+		var hud_da_foto: FarmHud = _cena.get("_hud")
+		hud_da_foto.definir_cursor_falso(cursor["textura"], ponto_da_foto, cursor["ponta"])
+		await _foto("17-cursor-de-colher-sem-ferramenta")
+		hud_da_foto.definir_cursor_falso(null)
 	tocar.call(vazia)
 	_conferir(not _cena.call("_tem_ordem_na_casa", vazia), "com Andar, tocar na terra vazia não planta")
 	await _livre()

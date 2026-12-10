@@ -82,6 +82,11 @@ const COLUNAS_DO_SPEED_DIAL := 3
 const FILEIRAS_DO_SPEED_DIAL := 4
 ## Na Web o gatilho (+ / X) tem metade do tamanho de um card (Vitor, 2026-12-10).
 const ESCALA_DO_GATILHO_NA_WEB := 0.5
+## Lado do X e do + no gatilho, em fração do lado do card. O + é menor porque,
+## do mesmo lado, ele parece bem maior que o X (Vitor, 2026-12-10).
+const FRACAO_DO_XIS_NO_GATILHO := 0.8
+const FRACAO_DO_MAIS_NO_GATILHO := 0.72
+const TEMPO_DA_TROCA_DO_GATILHO := 0.24
 ## Ordem dos cards no speed dial: ação e lugar (coluna, fileira; 0 = de cima).
 ## A ordem é a de saída na animação, do mais perto do gatilho ao mais longe.
 ## "ferramenta:x" é uma ferramenta, "opcoes" o card das Opções e o resto uma
@@ -976,6 +981,7 @@ func _montar_camera() -> void:
 	_gatilho_da_camera.size = Vector2.ONE * lado_do_gatilho
 	_gatilho_da_camera.position = Vector2(largura, altura) - _gatilho_da_camera.size
 	_gatilho_da_camera.pivot_offset = _gatilho_da_camera.size * 0.5
+	_montar_simbolos_do_gatilho(lado_do_gatilho)
 
 	for botao: Control in _leque_da_camera.get_children():
 		botao.size = Vector2.ONE * LADO_DO_CARD_DA_CAMERA
@@ -1023,12 +1029,11 @@ func abrir_menu_da_camera(animar: bool = true) -> void:
 			botao.scale = Vector2.ONE
 			botao.modulate.a = 1.0
 	if not animar:
-		_gatilho_da_camera.rotation = 0.0
+		_pousar_simbolos_do_gatilho(true)
 		return
 	var tween := create_tween().set_parallel(true)
 	_animacao_do_menu_da_camera = tween
-	_gatilho_da_camera.rotation = -PI * 0.5
-	tween.tween_property(_gatilho_da_camera, "rotation", 0.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_animar_simbolos_do_gatilho(tween, true)
 	for indice in botoes.size():
 		var botao := botoes[indice] as Control
 		var destino := _lugar_no_leque(indice) - botao.size * 0.5
@@ -1053,11 +1058,11 @@ func fechar_menu_da_camera(animar: bool = true) -> void:
 			botao.scale = Vector2.ONE * 0.3
 			botao.modulate.a = 0.0
 			botao.visible = false
+		_pousar_simbolos_do_gatilho(false)
 		return
 	var tween := create_tween().set_parallel(true)
 	_animacao_do_menu_da_camera = tween
-	_gatilho_da_camera.rotation = PI * 0.5
-	tween.tween_property(_gatilho_da_camera, "rotation", 0.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_animar_simbolos_do_gatilho(tween, false)
 	var ultimo := botoes.size() - 1
 	for indice in botoes.size():
 		var botao := botoes[indice] as Control
@@ -1069,6 +1074,67 @@ func fechar_menu_da_camera(animar: bool = true) -> void:
 		if not _menu_da_camera_aberto:
 			for botao: Control in botoes:
 				botao.visible = false)
+
+
+## + e X do gatilho, um em cima do outro (Vitor, 2026-12-10): o + tem o mesmo
+## tamanho visual do X e a troca é um giro de 45° com os dois se cruzando,
+## como se o + virasse o X.
+func _montar_simbolos_do_gatilho(lado: float) -> void:
+	# A figura própria do botão fica invisível: ela só guarda qual é o símbolo
+	# da vez (figura()), e os dois símbolos de verdade ficam por cima.
+	_gatilho_da_camera.self_modulate.a = 1.0
+	var figura_propria: Control = _gatilho_da_camera.find_children("*", "TextureRect", true, false)[0]
+	figura_propria.modulate.a = 0.0
+	for dados: Array in [["SimboloMais", "cam_open", FRACAO_DO_MAIS_NO_GATILHO], ["SimboloXis", "cam_close", FRACAO_DO_XIS_NO_GATILHO]]:
+		var simbolo := TextureRect.new()
+		simbolo.name = String(dados[0])
+		simbolo.texture = Tokens.icone_3d(String(dados[1]))
+		simbolo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		simbolo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		simbolo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var lado_do_simbolo := lado * float(dados[2])
+		simbolo.size = Vector2.ONE * lado_do_simbolo
+		simbolo.position = Vector2.ONE * (lado - lado_do_simbolo) * 0.5
+		simbolo.pivot_offset = simbolo.size * 0.5
+		_gatilho_da_camera.add_child(simbolo)
+	_pousar_simbolos_do_gatilho(false)
+
+
+func _simbolo_do_gatilho(nome: String) -> Control:
+	return _gatilho_da_camera.get_node(nome) as Control
+
+
+func _pousar_simbolos_do_gatilho(aberto: bool) -> void:
+	var mais := _simbolo_do_gatilho("SimboloMais")
+	var xis := _simbolo_do_gatilho("SimboloXis")
+	mais.modulate.a = 0.0 if aberto else 1.0
+	mais.rotation = PI * 0.25 if aberto else 0.0
+	mais.scale = Vector2.ONE
+	xis.modulate.a = 1.0 if aberto else 0.0
+	xis.rotation = 0.0 if aberto else -PI * 0.25
+	xis.scale = Vector2.ONE
+	_gatilho_da_camera.scale = Vector2.ONE
+
+
+## O símbolo que sai gira 45° e some; o que entra vem girando dos -45° (ou
+## +45°) e assenta com um leve repique. O card dá uma apertadinha.
+func _animar_simbolos_do_gatilho(tween: Tween, abrindo: bool) -> void:
+	var sai := _simbolo_do_gatilho("SimboloMais" if abrindo else "SimboloXis")
+	var entra := _simbolo_do_gatilho("SimboloXis" if abrindo else "SimboloMais")
+	var giro := PI * 0.25 if abrindo else -PI * 0.25
+	sai.rotation = 0.0
+	sai.modulate.a = 1.0
+	entra.rotation = -giro
+	entra.modulate.a = 0.0
+	entra.scale = Vector2.ONE * 0.8
+	var tempo := TEMPO_DA_TROCA_DO_GATILHO
+	tween.tween_property(sai, "rotation", giro, tempo).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(sai, "modulate:a", 0.0, tempo * 0.6)
+	tween.tween_property(entra, "rotation", 0.0, tempo).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(entra, "scale", Vector2.ONE, tempo).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(entra, "modulate:a", 1.0, tempo * 0.6).set_delay(tempo * 0.15)
+	_gatilho_da_camera.scale = Vector2.ONE * 0.92
+	tween.tween_property(_gatilho_da_camera, "scale", Vector2.ONE, tempo).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _trocar_animacao_do_menu_da_camera() -> void:

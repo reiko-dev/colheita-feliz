@@ -270,6 +270,10 @@ var _casa_em_foco := Vector2i.ZERO
 var _unidade_em_foco := Vector2i.ZERO
 var _ponto_em_foco := Vector2.ZERO
 var _tem_foco := false
+## Plantação madura ou construção com produção pronta sob o ponteiro, que o
+## toque colhe sem a ferramenta Colher (Vitor, 2026-12-10). Vazio se não há.
+## {"tipo": "canteiro" ou "objeto", "canto": Vector2i}.
+var _colheita_automatica: Dictionary = {}
 ## Ímã ligado (Opções): ao pôr algo, o canto puxa para a beira de quem está
 ## perto. Shift desliga enquanto estiver apertado.
 var _ima := true
@@ -1760,6 +1764,17 @@ func _ao_tocar(ponto_da_tela: Vector2) -> void:
 		elif _ferramenta != Ferramenta.MOVER:
 			_abrir_deposito()
 		return
+	# Plantação madura ou produção pronta: o toque colhe com qualquer
+	# ferramenta menos Mover e Excluir (Vitor, 2026-12-10).
+	var automatica := _alvo_da_colheita_automatica(ponto_da_tela)
+	if not automatica.is_empty():
+		if String(automatica["tipo"]) == "canteiro":
+			_pedir(ACAO_COLHER, automatica["canto"])
+		else:
+			_coletar_producao(automatica["canto"])
+		_colheita_automatica = _alvo_da_colheita_automatica(ponto_da_tela)
+		_aplicar_cursor()
+		return
 	# Construção ou decoração: Mover pega, Excluir guarda, e sem isso recolhe.
 	var canto_do_objeto := _objeto_sob(ponto_da_tela)
 	if canto_do_objeto != SEM_CASA and _origem_do_movimento == SEM_CASA and not _movendo_deposito:
@@ -2576,6 +2591,8 @@ func _cursor_da_textura(textura: Texture2D, ponta: Vector2) -> Dictionary:
 
 
 func _cursor_atual() -> Dictionary:
+	if not _colheita_automatica.is_empty():
+		return _cursores.get("colher", {})
 	return _cursores.get(NOMES_DAS_FERRAMENTAS[_ferramenta], {})
 
 
@@ -2586,7 +2603,7 @@ func _aplicar_cursor() -> void:
 	if _hud != null and _hud.em_modo_foto():
 		# No modo foto a ferramenta continua escolhida, mas o cursor dela some.
 		cursor = {}
-	if _ferramenta == Ferramenta.NENHUMA or cursor.is_empty():
+	if (_ferramenta == Ferramenta.NENHUMA and _colheita_automatica.is_empty()) or cursor.is_empty():
 		# Sem ferramenta, vale a seta do sistema.
 		Input.set_custom_mouse_cursor(null)
 		return
@@ -3013,6 +3030,35 @@ func _atualizar_foco(ponto_da_tela: Vector2) -> void:
 		_material_da_grade.set_shader_parameter("centro_foco", _ponto_em_foco)
 	_tem_foco = _fazenda.unidade_na_area(_unidade_em_foco)
 	_casa_em_foco = _alvo_da_ferramenta()
+	var antes := _colheita_automatica
+	_colheita_automatica = _alvo_da_colheita_automatica(ponto_da_tela)
+	if String(_colheita_automatica.get("tipo", "")) == "canteiro":
+		# A plantação pronta vira o alvo, mesmo com Arar na mão.
+		_casa_em_foco = _colheita_automatica["canto"]
+	if antes.is_empty() != _colheita_automatica.is_empty():
+		_aplicar_cursor()
+
+
+## Colheita automática (Vitor, 2026-12-10): com qualquer ferramenta menos
+## Mover e Excluir, a plantação madura ou a construção com produção pronta sob
+## o ponteiro mostra o cursor de colher, e o toque colhe ou recolhe.
+func _alvo_da_colheita_automatica(ponto_da_tela: Vector2) -> Dictionary:
+	if not _visita.is_empty() or not _na_mao.is_empty() or _comprando_casa or _movendo_deposito:
+		return {}
+	if _ferramenta == Ferramenta.MOVER or _ferramenta == Ferramenta.EXCLUIR:
+		return {}
+	var canto_do_objeto := _objeto_sob(ponto_da_tela)
+	if canto_do_objeto != SEM_CASA:
+		if not _fazenda.em_obra(canto_do_objeto) and _fazenda.producao_pronta(canto_do_objeto, _relogio) > 0:
+			return {"tipo": "objeto", "canto": canto_do_objeto}
+		return {}
+	if not _fazenda.unidade_na_area(_unidade_em_foco):
+		return {}
+	var canteiro := _fazenda.canteiro_em(_unidade_em_foco)
+	if canteiro != Farm.SEM_CASA and _fazenda.estado_da_casa(canteiro) == Farm.Estado.PLANTADO \
+			and _fazenda.esta_madura(canteiro, _relogio) and not _tem_ordem_na_casa(canteiro):
+		return {"tipo": "canteiro", "canto": canteiro}
+	return {}
 
 
 ## O canteiro que a ferramenta mira: o que está sob o ponteiro ou, ao pôr
@@ -3384,9 +3430,10 @@ func _atualizar_dica() -> void:
 			var maduras := _maduras_sem_ordem()
 			if maduras.is_empty():
 				_hud.esconder_dica()
-			elif _ferramenta != Ferramenta.COLHER:
+			elif _ferramenta == Ferramenta.MOVER or _ferramenta == Ferramenta.EXCLUIR:
 				_hud.mostrar_dica(Textos.t("dicas.escolha_colher"), _hud.ponto_do_botao("colher"))
 			else:
+				# Colheita automática: tocar na plantação pronta já colhe.
 				var altura := _altura_madura(_dados_da_cultura(_fazenda.cultura_da_casa(maduras[0]))) + 1.25
 				_hud.mostrar_dica(Textos.t("dicas.pronto_para_colher"), _camera.unproject_position(_centro_da_casa(maduras[0]) + Vector3.UP * altura))
 		"vendeu":
@@ -3611,7 +3658,9 @@ func _atualizar_fantasma() -> void:
 	var preenchimento := 0.10
 	if mostrar:
 		var tem_tile := _fazenda.estado_da_casa(_casa_em_foco) != Farm.Estado.LIVRE
-		match _ferramenta:
+		# Com a colheita automática, o destaque é o da ferramenta Colher.
+		var automatica := String(_colheita_automatica.get("tipo", "")) == "canteiro"
+		match Ferramenta.COLHER if automatica else _ferramenta:
 			Ferramenta.TERRA:
 				# Tile fantasma: verde onde cabe, vermelho onde não cabe.
 				cor = COR_VALIDO if _recusa_ao_pedir(ACAO_TERRA, _casa_em_foco) == "" else COR_INVALIDO
@@ -4419,14 +4468,13 @@ func _ao_tocar_no_objeto(canto: Vector2i) -> void:
 				Textos.t("confirmacao.guardar_texto"), Textos.t("confirmacao.guardar_sim"), "deposito", false
 			)
 		_:
-			# A obra abre a janela dela com qualquer ferramenta. Recolher a
-			# produção (ovos, etc.) é colheita: só com a ferramenta Colher.
+			# A obra abre a janela dela com qualquer ferramenta. A produção
+			# pronta já foi recolhida no toque (colheita automática); aqui só
+			# chega a que ainda não está pronta, e o aviso diz quanto falta.
 			if _fazenda.em_obra(canto):
 				_abrir_obra(canto)
-			elif _fazenda.dados_do_objeto(tipo).has("producao") and _ferramenta == Ferramenta.COLHER:
-				_coletar_producao(canto)
 			elif _fazenda.dados_do_objeto(tipo).has("producao"):
-				_hud.mostrar_aviso(Textos.t("avisos.producao_pede_colher", _nome_do_objeto(tipo)))
+				_coletar_producao(canto)
 			else:
 				_hud.mostrar_aviso(Textos.t("avisos.objeto_tocado", _nome_do_objeto(tipo)))
 
