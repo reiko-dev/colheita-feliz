@@ -71,8 +71,6 @@ func _init() -> void:
 	_malha.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_pivo.add_child(_malha)
 
-	_particulas = _criar_particulas()
-	add_child(_particulas)
 
 
 func _ready() -> void:
@@ -318,6 +316,11 @@ func _parar_tween() -> void:
 
 
 func _soltar_particulas(cor: Color) -> void:
+	# As partículas só existem em quem já soltou alguma: numa fazenda cheia
+	# eram mais de mil emissores parados, que o motor conferia a cada quadro.
+	if _particulas == null:
+		_particulas = _criar_particulas()
+		add_child(_particulas)
 	_particulas.color = cor
 	_particulas.position.y = maxf(_altura_atual() * 0.45, 0.08)
 	_particulas.restart()

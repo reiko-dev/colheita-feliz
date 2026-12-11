@@ -40,7 +40,9 @@ static func deslocamento_para(base_do_campo: float, altura_visivel: float, altur
 
 
 func _deslocamento_agora() -> float:
-	if not DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+	# Na Web o motor não sabe a altura do teclado: perguntar só escreve um
+	# aviso no console do navegador, e num celular eram dois avisos por quadro.
+	if OS.has_feature("web") or not DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 		return 0.0
 	var altura_do_teclado := float(DisplayServer.virtual_keyboard_get_height())
 	if altura_do_teclado <= 0.0:

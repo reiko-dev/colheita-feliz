@@ -7,6 +7,50 @@ extends Node
 ## Tempo para a planta assentar depois da troca de fase, antes da foto.
 const ESPERA_S := 0.75
 const DIRECAO_DA_CAMERA := Vector3(0.55, 0.42, 1.0)
+## As fotos já tiradas ficam no projeto (tools/gerar_fotos.gd): o jogo abre
+## sem montar um palco 3D para cada cultura, o que num celular eram dezenas
+## de segundos de trancos e todos os modelos na memória de vídeo de uma vez.
+## Cultura ou item sem foto pronta continua sendo fotografado na hora.
+const PASTA_DAS_FOTOS := "res://assets/ui/fotos/"
+
+
+static func caminho_da_foto_da_cultura(id: String, fase: int) -> String:
+	return "%sculturas/%s_%d.png" % [PASTA_DAS_FOTOS, id, fase]
+
+
+static func caminho_da_foto_do_objeto(tipo: String) -> String:
+	return "%sobjetos/%s.png" % [PASTA_DAS_FOTOS, tipo]
+
+
+## As fotos prontas das `fases` primeiras fases da cultura, ou lista vazia se
+## faltar alguma.
+static func fotos_prontas_da_cultura(id: String, fases: int) -> Array[Texture2D]:
+	var fotos: Array[Texture2D] = []
+	for fase in fases:
+		var caminho := caminho_da_foto_da_cultura(id, fase)
+		var foto := (load(caminho) as Texture2D) if ResourceLoader.exists(caminho) else null
+		if foto == null:
+			return []
+		fotos.append(foto)
+	return fotos
+
+
+static func foto_pronta_do_objeto(tipo: String) -> Texture2D:
+	var caminho := caminho_da_foto_do_objeto(tipo)
+	return (load(caminho) as Texture2D) if ResourceLoader.exists(caminho) else null
+
+
+## O ponto de cada fase em que a foto é tirada: a fase no seu maior tamanho.
+static func progressos_das_fotos(cultura: Dictionary) -> Array:
+	var fases: Array = cultura.get("fases", [])
+	var progressos: Array = []
+	for i in fases.size():
+		var proxima := 1.0
+		if i + 1 < fases.size():
+			var seguinte: Dictionary = fases[i + 1]
+			proxima = float(seguinte.get("inicio", 1.0)) - 0.02
+		progressos.append(proxima)
+	return progressos
 
 
 ## Devolve uma textura quadrada por progresso pedido (0.0 a 1.0), na ordem.

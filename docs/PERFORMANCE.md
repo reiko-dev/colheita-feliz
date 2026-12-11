@@ -1,6 +1,59 @@
 # Performance
 
-## Ambiente da medição
+## Web e celulares fracos (2026-12-11)
+
+O jogo estava quase injogável na Web. O que foi achado, em ordem de peso, e o que mudou:
+
+| Causa | O que mudou |
+| --- | --- |
+| No celular o navegador entrega a tela na resolução cheia do aparelho (um aparelho de 412 x 915 pontos vira 1.081 x 2.401 pixels, medido no export Web), e o 3D era desenhado nela inteira, com suavização 4x e sombra de 4.096 px. | `game/world/qualidade.gd`: três níveis (baixa, média, alta) que limitam os pixels do 3D, a suavização e a sombra. A interface continua na resolução cheia. |
+| Não havia ajuste por aparelho. | O nível inicial sai da placa de vídeo, dos núcleos e da memória. Depois a resolução do 3D desce quando o jogo fica abaixo de 45 quadros por segundo e sobe quando sobra folga; se nem no mínimo anda, o nível desce e fica guardado no aparelho. |
+| Na abertura o jogo montava um palco 3D para fotografar cada fase de cada cultura e cada construção: cerca de 27 s de trabalho extra, com leitura da tela a cada foto e todos os modelos na memória de vídeo. | As 50 fotos vêm prontas em `assets/ui/fotos/` (`tools/gerar_fotos.gd`). Memória de vídeo na partida nova: de 158 MB para 114 MB no nível alto e 91 MB no baixo. |
+| No celular, na Web, o jogo perguntava a altura do teclado a cada quadro e o motor escrevia dois avisos no console do navegador por quadro. | `ui/ajuste_do_teclado.gd` não pergunta na Web. |
+| Cada canteiro maduro tinha um selo próprio: uma chamada de desenho e um `_process` por selo. | `game/world/selos_de_colheita.gd`: um MultiMesh por cultura, balanço no shader. Com 140 canteiros prontos, de 447 para 340 chamadas. |
+| Cada pé tinha um emissor de partículas parado (1.386 numa fazenda de 140 canteiros). | O emissor só é criado quando a planta solta partículas. |
+| O chão calcula 8 ruídos por pixel da tela inteira (32 senos). | Nos níveis baixo e médio o ruído vem de uma textura (`shaders/solo_e_grama_leve.gdshader`, `tools/gerar_ruido.py`). O nível alto continua igual. |
+
+### Níveis de qualidade
+
+| Nível | Pixels do 3D | Suavização | Sombra | Chão |
+| --- | --- | --- | --- | --- |
+| Baixa | até 0,64 milhão (1.066 x 600) | desligada | 1.024 px, borda dura | ruído em textura |
+| Média | até 1,3 milhão (1.520 x 855) | 2x | 2.048 px, suave | ruído em textura |
+| Alta | até 3,8 milhões (2.560 x 1.440) | 4x | 4.096 px, suave | ruído calculado (como era) |
+
+Em qualquer nível a resolução dinâmica pode descer até 60% do limite do nível. Em Opções, "Qualidade" troca o nível (o padrão é Automática) e "Mostrar desempenho" liga um painel com quadros por segundo, nível, resolução do 3D, chamadas de desenho, triângulos e a placa de vídeo. Na Web, `?qualidade=baixa` (media, alta) e `?desempenho=1` no endereço valem para a visita.
+
+### Trocar os modelos por imagens de longe
+
+Foi avaliado e não entrou. O motor já troca cada malha por versões simplificadas conforme ela encolhe na tela (LOD automático, gerado na importação), e as plantas e o cenário já são desenhados em lote. Com 1.372 plantas, a cena tem 439 mil triângulos na câmera padrão e 127 mil no afastamento máximo: de longe a geometria já não é o que pesa. Nos níveis baixo e médio a troca acontece mais cedo (`mesh_lod_threshold`).
+
+### Medições (contêiner, sem placa de vídeo)
+
+`xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 -s tests/medir_desempenho.gd` mede três fazendas e desliga uma coisa de cada vez. Os quadros por segundo daqui só servem para comparar uma medição com outra.
+
+| Cena, a 1.280 x 720 | Antes | Depois, alta | Depois, baixa |
+| --- | --- | --- | --- |
+| Partida nova | 159 chamadas, 105 mil triângulos, 158 MB | 157, 102 mil, 114 MB | 157, 85 mil, 91 MB |
+| Quintal cheio, 32 canteiros | 210, 165 mil, 259 MB | 190, 161 mil, 240 MB | 190, 134 mil, 217 MB |
+| Quintais vizinhos cheios, 140 canteiros | 447, 442 mil, 260 MB | 340, 439 mil, 241 MB | 340, 309 mil, 218 MB |
+| Quadros por segundo por software, partida nova | 10,3 | 10,5 | 20,3 |
+
+A lógica do jogo (sem desenho) custa 0,65 ms por quadro na partida nova e 4,1 ms com 1.372 plantas, no contêiner.
+
+**Falta medir em aparelho de verdade.** O ganho no celular vem principalmente de desenhar menos pixels, e isso o contêiner não mostra. Para medir: abrir a prévia no aparelho com `?desempenho=1` e anotar a linha do painel.
+
+### O que ainda pode ser feito
+
+- Sombra: metade dos triângulos e um terço das chamadas de desenho são da passada de sombra. No nível baixo, as plantas poderiam deixar de projetar sombra (muda o visual; precisa de aprovação).
+- Interface: 92 chamadas de desenho. Dá para reduzir com atlas dos ícones.
+- O véu desfocado dos cartões copia a tela inteira a cada quadro enquanto o cartão está aberto.
+- Shaders são compilados na primeira vez que aparecem (tranco). Dá para aquecê-los na tela de abertura.
+- Modelos com 3.000 triângulos: reduzir para 1.500 continua pendente (`assets/MANIFESTO.md`).
+
+## Medições antigas (2026-12-03)
+
+### Ambiente da medição
 
 - Contêiner Linux, Godot 4.7.2.
 - Renderizador Compatibility (OpenGL 3) em software (Mesa llvmpipe).

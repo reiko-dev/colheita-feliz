@@ -49,6 +49,7 @@ func _init() -> void:
 	_testar_numero_abreviado()
 	_testar_versao_do_jogo()
 	_testar_casos_de_posicionamento()
+	_testar_qualidade()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -2422,3 +2423,54 @@ func _testar_casos_de_posicionamento() -> void:
 		var r := Operacoes.aplicar(fazenda, String(operacao[0]), _via_json(operacao[1]), 1.0)
 		var obtido := "ok" if r["ok"] else String(r.get("motivo", ""))
 		_conferir(obtido == String(caso["esperado"]), "caso \"%s\" (esperado %s, veio %s)" % [nome, caso["esperado"], obtido])
+
+
+func _testar_qualidade() -> void:
+	# Nível de partida pelo aparelho.
+	_conferir(Qualidade.nivel_sugerido(true, "ANGLE (ARM, Mali-G52 MC2, OpenGL ES 3.2)", 8, 4.0) == Qualidade.Nivel.BAIXA, "celular com placa fraca começa no nível baixo")
+	_conferir(Qualidade.nivel_sugerido(true, "Adreno (TM) 720", 4, 8.0) == Qualidade.Nivel.BAIXA, "celular de 4 núcleos começa no nível baixo")
+	_conferir(Qualidade.nivel_sugerido(true, "Adreno (TM) 720", 8, 2.0) == Qualidade.Nivel.BAIXA, "celular com pouca memória começa no nível baixo")
+	_conferir(Qualidade.nivel_sugerido(true, "Apple GPU", 6, 0.0) == Qualidade.Nivel.MEDIA, "celular sem nada contra começa no nível médio")
+	_conferir(Qualidade.nivel_sugerido(true, "Adreno (TM) 830", 8, 8.0) == Qualidade.Nivel.ALTA, "celular topo de linha começa no nível alto")
+	_conferir(Qualidade.nivel_sugerido(false, "ANGLE (Intel, Intel(R) UHD Graphics 620)", 8, 8.0) == Qualidade.Nivel.MEDIA, "computador com placa integrada começa no nível médio")
+	_conferir(Qualidade.nivel_sugerido(false, "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060)", 12, 8.0) == Qualidade.Nivel.ALTA, "computador com placa dedicada começa no nível alto")
+	_conferir(Qualidade.nivel_sugerido(false, "llvmpipe (LLVM 20.1.2, 256 bits)", 4, 8.0) == Qualidade.Nivel.BAIXA, "sem placa de vídeo, nível baixo")
+	_conferir(Qualidade.nivel_pelo_nome("media") == Qualidade.Nivel.MEDIA and Qualidade.nivel_pelo_nome("xyz") == Qualidade.AUTOMATICA, "nome do nível vira o nível")
+	for nome: String in ["automatica", "baixa", "media", "alta"]:
+		_conferir(Textos.tem("opcoes.qualidade_" + nome), "existe o texto da qualidade %s" % nome)
+
+	# Resolução dinâmica: quadros baixos que melhoram ao reduzir a resolução
+	# levam ao mínimo do nível e depois ao nível de baixo.
+	var melhora := Qualidade.new()
+	melhora.nivel = Qualidade.Nivel.ALTA
+	var qps := 20.0
+	for _i in 40:
+		melhora._ajustar(qps)
+		qps = minf(qps + 1.0, 44.0)
+	_conferir(melhora.nivel < Qualidade.Nivel.ALTA, "no automático, o nível desce quando nem a resolução mínima resolve")
+	melhora.free()
+	# Escolhido pelo jogador, o nível não muda sozinho.
+	var fixa := Qualidade.new()
+	fixa.escolha = Qualidade.Nivel.ALTA
+	fixa.nivel = Qualidade.Nivel.ALTA
+	qps = 20.0
+	for _i in 40:
+		fixa._ajustar(qps)
+		qps = minf(qps + 1.0, 44.0)
+	_conferir(fixa.nivel == Qualidade.Nivel.ALTA and fixa._fator < 1.0, "o nível escolhido pelo jogador fica, só a resolução desce")
+	fixa.free()
+	# Navegador preso em 30 quadros: reduzir a resolução não adianta, então ela volta.
+	var presa := Qualidade.new()
+	presa.nivel = Qualidade.Nivel.ALTA
+	for _i in 12:
+		presa._ajustar(30.0)
+	_conferir(presa.nivel == Qualidade.Nivel.ALTA and is_equal_approx(presa._fator, 1.0), "sem ganho ao reduzir, a resolução volta ao que era")
+	presa.free()
+	# Com folga, a resolução volta a subir.
+	var folga := Qualidade.new()
+	folga.nivel = Qualidade.Nivel.MEDIA
+	folga._fator = 0.7
+	for _i in Qualidade.JANELAS_PARA_SUBIR:
+		folga._ajustar(60.0)
+	_conferir(folga._fator > 0.7, "com os quadros sobrando, a resolução sobe de novo")
+	folga.free()
