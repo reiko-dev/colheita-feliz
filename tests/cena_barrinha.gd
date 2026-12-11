@@ -156,7 +156,7 @@ func _rodar() -> void:
 	_conferir(not hud.barrinha_aberta(), "arar com o dedo não abre a barrinha")
 	_conferir(bool(_cena.call("_tem_ordem_na_casa", casa_do_dedo)), "arar com o dedo ara na hora")
 
-	# 2. Mover um canteiro com o dedo: barrinha só com ✓ e ✗, sem girar.
+	# 2. Mover um canteiro com o dedo também é direto, sem barrinha.
 	# Espera o fazendeiro arar o canteiro do passo 1.
 	for i in 300:
 		if not bool(_cena.call("_tem_ordem_na_casa", casa_do_dedo)):
@@ -171,17 +171,9 @@ func _rodar() -> void:
 	_conferir(origem != Vector2i(-99, -99), "o toque pega o canteiro")
 	_conferir(not hud.barrinha_aberta(), "pegar o canteiro não abre a barrinha")
 	var destino := _ponto_livre_para_canteiro(origem)
-	var ordens := _ordens()
 	await _tocar(destino)
-	_conferir(hud.barrinha_aberta(), "levar o canteiro com o dedo abre a barrinha")
-	_conferir(hud.botoes_da_barrinha() == ["confirmar", "cancelar"], "canteiro: só ✓ e ✗, sem girar (veio %s)" % [hud.botoes_da_barrinha()])
-	_conferir(_ordens() == ordens, "o toque ainda não moveu")
-	await _esperar(0.2)
-	await _foto("01-canteiro-barrinha")
-	hud.pediu_confirmar_lugar.emit()
-	await process_frame
-	_conferir(not hud.barrinha_aberta(), "o ✓ fecha a barrinha")
-	_conferir(bool(_cena.call("_tem_ordem_na_casa", origem)), "o ✓ manda mover o canteiro")
+	_conferir(not hud.barrinha_aberta(), "mover canteiro com o dedo não abre a barrinha")
+	_conferir(bool(_cena.call("_tem_ordem_na_casa", origem)), "mover canteiro com o dedo move na hora")
 
 	# 3. Decoração com o dedo: barrinha ✓ ↻ ✗, ✗ na ponta direita.
 	_cena.call("_escolher_ferramenta", NENHUMA)
@@ -218,6 +210,22 @@ func _rodar() -> void:
 	await process_frame
 	_conferir((_cena.get("_objetos_no_mundo") as Dictionary).size() == objetos_antes + 1, "o ✓ coloca a decoração")
 	_conferir(not hud.barrinha_aberta(), "a barrinha fecha depois de colocar")
+
+	# 3b. Mover a decoração que já está no terreno: direto, sem barrinha.
+	_cena.call("_escolher_ferramenta", MOVER)
+	var mundo: Dictionary = _cena.get("_objetos_no_mundo")
+	var canto_do_arbusto: Vector2i = Vector2i(-99, -99)
+	for canto: Vector2i in mundo:
+		if String(fazenda.objeto_em(canto).get("tipo", "")) == "arbusto":
+			canto_do_arbusto = canto
+	var no_arbusto := camera.unproject_position((mundo[canto_do_arbusto] as Node3D).global_position)
+	await _tocar(no_arbusto)
+	_conferir(not (_cena.get("_na_mao") as Dictionary).is_empty(), "Mover pega a decoração")
+	_conferir(not hud.barrinha_aberta(), "pegar para mover não abre a barrinha")
+	await _tocar(_ponto_livre_para_objeto())
+	_conferir(not hud.barrinha_aberta(), "mover decoração com o dedo não abre a barrinha")
+	_conferir((_cena.get("_na_mao") as Dictionary).is_empty(), "mover decoração com o dedo põe na hora")
+	_cena.call("_escolher_ferramenta", NENHUMA)
 
 	# 4. ✗ desiste: nada é colocado e a mão fica vazia.
 	_cena.call("_por_na_mao", "arbusto", 0, Vector2i(-99, -99))

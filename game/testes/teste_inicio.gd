@@ -5773,20 +5773,16 @@ func _esperar_ficar_livre() -> void:
 
 # --- Barrinha do celular (Vitor, 2026-12-11) ---
 
-## O que está sendo posto no terreno agora, para a barrinha: "objeto" (decoração,
-## obra ou cerca na mão; gira), "celeiro" ou "canteiro" (Mover com o canteiro
-## pego). Arar não usa a barrinha: ara no toque (Vitor, 2026-12-11).
-## Vazio se nada.
-func _colocacao_em_andamento(ponto_da_tela: Vector2) -> String:
-	if not _visita.is_empty():
+## "objeto" quando o toque vai pôr no terreno algo NOVO (decoração, obra ou
+## cerca comprada ou tirada dos guardados), que é quando a barrinha aparece.
+## Arar e mover (objeto, cerca, celeiro, canteiro) seguem direto no toque
+## (Vitor, 2026-12-11). Vazio se nada.
+func _colocacao_em_andamento(_ponto_da_tela: Vector2) -> String:
+	if not _visita.is_empty() or _na_mao.is_empty():
 		return ""
-	if not _na_mao.is_empty():
-		return "objeto"
-	if _movendo_deposito:
-		return "celeiro"
-	if _ferramenta == Ferramenta.MOVER and _origem_do_movimento != SEM_CASA:
-		return "canteiro"
-	return ""
+	if bool(_na_mao.get("cerca", false)):
+		return "objeto" if _na_mao.get("cerca_de", Cercas.SEM_CERCA) == Cercas.SEM_CERCA else ""
+	return "objeto" if _na_mao["de"] == SEM_CASA else ""
 
 
 ## No toque, em vez de colocar na hora, deixa o fantasma onde o dedo tocou e
@@ -5825,14 +5821,7 @@ func _acompanhar_lugar_pendente() -> void:
 func _ainda_colocando() -> bool:
 	if not _visita.is_empty():
 		return false
-	match _tipo_pendente:
-		"objeto":
-			return not _na_mao.is_empty()
-		"celeiro":
-			return _movendo_deposito
-		"canteiro":
-			return _ferramenta == Ferramenta.MOVER and _origem_do_movimento != SEM_CASA
-	return false
+	return _tipo_pendente == "objeto" and not _na_mao.is_empty()
 
 
 func _topo_do_fantasma_na_tela() -> Vector2:
