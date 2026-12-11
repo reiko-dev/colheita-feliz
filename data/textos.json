@@ -68,6 +68,7 @@
 	},
 	"hud": {
 		"nivel": "Nível",
+		"fazendeiro": "Fazendeiro",
 		"nivel_dica": "Nível e XP. Colher dá XP.",
 		"xp": "%d/%d XP",
 		"xp_inicial": "0/20 XP",
@@ -134,6 +135,8 @@
 		"gema_um": "Você achou 1 Gema!",
 		"gema_varias": "Você recebeu %d Gemas!",
 		"salvo": "Salvo",
+		"fila_para_salvar": "%d ações esperando para salvar",
+		"fila_para_salvar_um": "1 ação esperando para salvar",
 		"enviando": "Enviando",
 		"retorno_do_google_falhou": "Não deu para entrar com o Google. Tente de novo pela Conta."
 	},
