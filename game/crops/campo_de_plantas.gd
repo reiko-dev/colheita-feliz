@@ -16,6 +16,8 @@ const PASSO := 36
 var _lotes: Dictionary = {}
 ## Id da planta -> [chave do lote, vaga].
 var _lugares: Dictionary = {}
+## As plantas em lote fazem sombra? Desligada com a câmera longe.
+var _com_sombra := true
 
 
 ## Põe a planta no lote do modelo dela. `forma` é a transformação da malha no
@@ -84,6 +86,23 @@ func tirar(planta: Object) -> void:
 		_lotes.erase(lugar[0])
 
 
+## Liga ou desliga a sombra de todas as plantas em lote.
+func definir_sombra(ligada: bool) -> void:
+	if ligada == _com_sombra:
+		return
+	_com_sombra = ligada
+	for grupo: Dictionary in _lotes.values():
+		(grupo["no"] as MultiMeshInstance3D).cast_shadow = _modo_da_sombra()
+
+
+func com_sombra() -> bool:
+	return _com_sombra
+
+
+func _modo_da_sombra() -> GeometryInstance3D.ShadowCastingSetting:
+	return GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _com_sombra else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 ## Quantas plantas estão sendo desenhadas em lote.
 func quantas() -> int:
 	return _lugares.size()
@@ -110,7 +129,7 @@ func _criar_lote(chave: String, modelo: Dictionary, fruto_verde: float) -> Dicti
 	no.name = "Lote_" + chave.replace(":", "_").replace("/", "_").replace(".", "_")
 	no.multimesh = lote
 	no.material_override = material
-	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	no.cast_shadow = _modo_da_sombra()
 	# A caixa do bloco inteiro, com folga para a planta mais alta: o lote
 	# muda o tempo todo e o motor não precisa refazer a conta.
 	var partes := chave.split(":")

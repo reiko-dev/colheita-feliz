@@ -71,6 +71,33 @@ o jogo ficava lento em dois notebooks e melhorava depois de colher. Duas causas:
    de fase (no máximo 4 s, com folga sorteada) e a fila de ordens é lida uma
    vez por conferida. Pior quadro da lógica da cena: de 24 ms para 8 ms.
 
+Depois da revisão pelo Codex (GPT-6.2-Astra), no mesmo dia:
+
+- **Sombra das plantas só de perto.** `CampoDePlantas.definir_sombra` desliga a
+  sombra dos lotes quando a câmera passa do alcance do nível
+  (`sombra_das_plantas` em `Qualidade.NIVEIS`: 28, 45 e 55 m), com folga de 10%.
+- **Versões leves entrando mais cedo** (`ERRO_POR_CUBINHO` 0,2) e uma grade a
+  mais (0,5, cerca de 15 triângulos por pé). A troca dos pés por uma peça por
+  canteiro foi medida e não feita: a 166 m ou mais as plantas são só 20% do
+  quadro; o peso estava na câmera padrão (80% do quadro a 65 m).
+- **Save abre sem animar cada pé** (`CropPlant.plantar_ja_crescida`), o sorteio
+  do sono só antecipa, "Colher tudo" refaz a interface uma vez só e o toque só
+  projeta os selos perto do ponteiro.
+
+Mesma vista (2.240 pés de trigo maduro, câmera padrão a 65 m, nível alto,
+1280x720, desenho por software):
+
+| Estado | Tempo de quadro | Quadros por segundo |
+|---|---|---|
+| Antes | 4.237 ms | 0,2 |
+| Malhas leves de longe | 610 ms | 1,6 |
+| Sem sombra das plantas de longe | 541 ms | 1,8 |
+| Versões leves entrando mais cedo | 250 ms | 4,0 |
+
+No mapa inteiro (9.152 pés, câmera a 130 m) o quadro ficou em 306 ms; antes a
+medição não terminava em dez minutos. No nível baixo a vista de 2.240 pés dá
+86 ms.
+
 Atenção ao medir: o contador de triângulos do motor conta a malha de um lote
 uma vez só, não uma vez por planta. Em fazenda cheia ele engana para baixo;
 vale o tempo de quadro.

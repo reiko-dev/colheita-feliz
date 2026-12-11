@@ -14,11 +14,11 @@ extends EditorScenePostImport
 ## quando o cubinho dela fica menor que um ponto da tela.
 
 ## Lado do cubinho de cada versão, como fração da maior medida da malha.
-const GRADES := [0.035, 0.06, 0.1, 0.17, 0.3]
+const GRADES := [0.035, 0.06, 0.1, 0.17, 0.3, 0.5]
 ## Uma versão só vale se tiver no máximo esta fração da anterior.
 const GANHO_MINIMO := 0.75
 ## O erro que a versão declara ao motor, como fração do lado do cubinho.
-const ERRO_POR_CUBINHO := 0.35
+const ERRO_POR_CUBINHO := 0.2
 
 
 func _post_import(cena: Node) -> Object:

@@ -93,7 +93,29 @@ func _medir(nome: String) -> void:
 	var campo: CampoDePlantas = _cena.get("_campo")
 	print("\n== %s: %d plantas em %d lotes ==" % [nome, campo.quantas(), campo.lotes()])
 	var suporte: Object = _cena.get("_suporte_da_camera")
+	print("  distância da câmera: %.0f m, sombra das plantas %s" % [suporte.call("distancia"), "ligada" if campo.com_sombra() else "desligada"])
+	if _argumentos.has("--sombra-das-plantas"):
+		# Compara a mesma vista com e sem a sombra das plantas.
+		_cena.set_meta("sombra_das_plantas_fixa", true)
+		campo.definir_sombra(true)
+		await _linha("com a sombra das plantas")
+		campo.definir_sombra(false)
+		await _linha("sem a sombra das plantas")
+		_cena.remove_meta("sombra_das_plantas_fixa")
 	await _linha("câmera padrão")
+	if _argumentos.has("--teto-de-longe"):
+		# Quanto se ganharia, no máximo, trocando as plantas por outra coisa
+		# de longe: a mesma vista sem planta nenhuma.
+		for passos: int in [0, 2, 2]:
+			for _i in passos:
+				suporte.call("aproximar", 1.6)
+			await create_timer(1.5).timeout
+			var titulo := "a %.0f m" % float(suporte.call("distancia"))
+			await _linha(titulo + ", com as plantas")
+			campo.visible = false
+			await _linha(titulo + ", sem as plantas")
+			campo.visible = true
+		return
 	var foto := _opcao("foto")
 	if foto != "":
 		# Para comparar a olho o antes e o depois de uma mudança de malha.

@@ -268,6 +268,8 @@ var _plantas: Dictionary = {}
 var _cultura_das_plantas: Dictionary = {}
 ## Desenho em lote das plantas paradas.
 var _campo: CampoDePlantas
+## Verdadeiro enquanto várias ordens entram de uma vez.
+var _interface_em_espera := false
 ## Casa -> instante (relógio do aparelho) da próxima atualização das plantas dela.
 var _proxima_das_plantas: Dictionary = {}
 ## Casa -> instante até o qual as plantas dela são atualizadas todo quadro.
@@ -1705,6 +1707,15 @@ func _ajustar_sombra_a_distancia() -> void:
 	if _sol == null or _suporte_da_camera == null:
 		return
 	_sol.directional_shadow_max_distance = maxf(60.0, _suporte_da_camera.distancia() * 1.6)
+	# De longe as plantas deixam de fazer sombra (com folga, para não ficar
+	# ligando e desligando na beira do limite).
+	if _campo != null and _qualidade != null and not has_meta("sombra_das_plantas_fixa"):
+		var alcance := _qualidade.alcance_da_sombra_das_plantas()
+		var distancia: float = _suporte_da_camera.distancia()
+		if _campo.com_sombra() and distancia > alcance * 1.1:
+			_campo.definir_sombra(false)
+		elif not _campo.com_sombra() and distancia < alcance * 0.9:
+			_campo.definir_sombra(true)
 
 
 func _eixo(positiva: Key, negativa: Key) -> float:
@@ -2463,12 +2474,18 @@ func _ao_pedir_colher_tudo() -> void:
 		_hud.mostrar_aviso(Textos.t("avisos.nenhuma_pronta"))
 		return
 	var entraram := 0
+	_interface_em_espera = true
+	# O espaço é contado uma vez e descontado a cada ordem aceita.
+	var espaco := _espaco_livre_no_deposito()
 	for casa in Caminho.rota_curta(_casa_do_ponto(_fazendeiro.position), maduras):
-		var cultura := _dados_da_cultura(_fazenda.cultura_da_casa(casa))
-		if int(cultura.get("colheita_por_tile", 0)) > _espaco_livre_no_deposito():
+		var rende := int(_dados_da_cultura(_fazenda.cultura_da_casa(casa)).get("colheita_por_tile", 0))
+		if rende > espaco:
 			continue
 		if _pedir(ACAO_COLHER, casa):
 			entraram += 1
+			espaco -= rende
+	_interface_em_espera = false
+	_atualizar_interface()
 	var ficaram := maduras.size() - entraram
 	if ficaram > 0:
 		var quantos := Textos.t("avisos.tile_ficou") if ficaram == 1 else Textos.t("avisos.tiles_ficaram", ficaram)
@@ -3083,6 +3100,10 @@ func _historico_com_texto() -> Array:
 
 
 func _atualizar_interface() -> void:
+	if _interface_em_espera:
+		# Várias ordens de uma vez ("Colher tudo"): a interface é refeita uma
+		# vez só, no fim.
+		return
 	# Os recursos no alto são sempre os do jogador, mesmo numa visita.
 	var minha := _fazenda_do_jogador()
 	_hud.atualizar_recursos({
@@ -3230,8 +3251,15 @@ func _puxar_pelo_ima(canto: Vector2i, ideal: Vector2, tamanho: Vector2i, passo: 
 
 func _casa_sob(ponto_da_tela: Vector2) -> Vector2i:
 	# Tocar no selo de pronto vale como tocar no tile dele.
+	# Só os selos perto do ponto apontado são projetados na tela: com
+	# centenas de canteiros prontos, projetar todos a cada movimento do
+	# ponteiro pesava.
+	var apontado := _ponto_no_chao(ponto_da_tela)
+	var alcance := 6.0 + 0.05 * float(_suporte_da_camera.distancia())
 	for casa: Vector2i in _selos.casas():
 		var onde := _selos.posicao_de(casa)
+		if absf(onde.x - apontado.x) > alcance or absf(onde.z - apontado.z) > alcance:
+			continue
 		if not _camera.is_position_behind(onde) and _camera.unproject_position(onde).distance_to(ponto_da_tela) < 30.0:
 			return casa + _fazenda.tamanho_do_canteiro / 2
 	var origem := _camera.project_ray_origin(ponto_da_tela)
