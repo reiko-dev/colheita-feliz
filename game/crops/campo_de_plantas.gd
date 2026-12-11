@@ -18,8 +18,8 @@ const SHADER_DA_PECA: Shader = preload("res://shaders/canteiro_de_longe.gdshader
 const LADO_DA_PECA := 2.0
 const INTERVALO_DAS_PECAS := 0.5
 ## Quanto da altura da planta a peça tem, e a folga em volta dos pés.
-const ALTURA_DA_PECA := 0.8
-const FOLGA_DA_PECA := 0.22
+const ALTURA_DA_PECA := 0.5
+const FOLGA_DA_PECA := 0.1
 
 ## Chave do lote -> {"no", "lote", "plantas", "formas", "dados"}.
 var _lotes: Dictionary = {}
