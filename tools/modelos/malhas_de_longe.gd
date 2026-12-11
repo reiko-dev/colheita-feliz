@@ -10,20 +10,22 @@ extends EditorScenePostImport
 ## quadro. Aqui a redução é por grade: os vértices que caem no mesmo cubinho
 ## viram um só (o mais perto do meio do cubinho) e os triângulos que somem
 ## saem da lista. Nenhum vértice é criado, só a lista de triângulos muda, que
-## é o formato que o motor pede. De perto nada muda: cada versão só entra
-## quando o cubinho dela fica menor que um ponto da tela.
+## é o formato que o motor pede. De perto nada muda (ver GRADES).
 
-## Lado do cubinho de cada versão, como fração da maior medida da malha.
-const GRADES := [0.035, 0.06, 0.1, 0.17, 0.3, 0.5]
+## Cada versão: o lado do cubinho (fração da maior medida da malha) e a
+## altura máxima, em pontos da tela, que a planta pode ter para a versão
+## entrar no nível alto de qualidade. O estrago da redução depende do tamanho
+## do cubinho perto do tamanho da planta, então as versões grossas só entram
+## com a planta bem pequena na tela. (Entrando cedo demais, a meio zoom a
+## planta aparecia amassada e com a textura trocada.)
+const GRADES := [[0.035, 48.0], [0.06, 36.0], [0.1, 28.0], [0.17, 20.0], [0.3, 12.0], [0.5, 7.0]]
 ## Uma versão só vale se tiver no máximo esta fração da anterior.
 const GANHO_MINIMO := 0.75
-## O erro que a versão declara ao motor, como fração do lado do cubinho.
 ## Os canais e marcas de formato que a refação preserva (0xFF << 35 é a
 ## versão do formato, que o motor grava em toda superfície).
 const FORMATO_CONHECIDO := Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TANGENT \
 		| Mesh.ARRAY_FORMAT_COLOR | Mesh.ARRAY_FORMAT_TEX_UV | Mesh.ARRAY_FORMAT_TEX_UV2 | Mesh.ARRAY_FORMAT_INDEX \
 		| Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES | (0xFF << 35)
-const ERRO_POR_CUBINHO := 0.2
 
 
 func _post_import(cena: Node) -> Object:
@@ -96,7 +98,7 @@ static func refazer(malha: ArrayMesh) -> ArrayMesh:
 		var com_versoes: bool = tipo == Mesh.PRIMITIVE_TRIANGLES and arrays[Mesh.ARRAY_INDEX] != null and maior > 0.0
 		var versoes := {}
 		if com_versoes:
-			versoes = _versoes(arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_INDEX], _versoes_do_motor(malha, s), maior)
+			versoes = _versoes(arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_INDEX], _versoes_do_motor(malha, s), maior, true)
 		nova.add_surface_from_arrays(tipo, arrays, [], versoes, formato & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 		nova.surface_set_material(s, malha.surface_get_material(s))
 		nova.surface_set_name(s, malha.surface_get_name(s))
@@ -151,11 +153,13 @@ static func _versoes_do_motor(malha: ArrayMesh, s: int) -> Array:
 
 ## Junta as versões que o motor criou com as de grade e fica só com as que
 ## valem a pena: erro crescente e cada uma bem menor que a anterior.
-static func _versoes(vertices: PackedVector3Array, indices: PackedInt32Array, do_motor: Array, maior: float) -> Dictionary:
+static func _versoes(vertices: PackedVector3Array, indices: PackedInt32Array, do_motor: Array, maior: float, por_ilha: bool = false) -> Dictionary:
+	var ilhas := ilhas_de(vertices.size(), indices) if por_ilha else PackedInt32Array()
 	var candidatas: Array = do_motor.duplicate()
-	for fracao: float in GRADES:
-		var cubinho := maior * fracao
-		candidatas.append([cubinho * ERRO_POR_CUBINHO, agrupar(vertices, indices, cubinho)])
+	for grade: Array in GRADES:
+		# O motor troca quando o erro declarado fica menor que um ponto da
+		# tela (vezes o limiar do nível de qualidade).
+		candidatas.append([maior / float(grade[1]), agrupar(vertices, indices, maior * float(grade[0]), ilhas)])
 	candidatas.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var versoes := {}
 	var anterior := indices.size()
@@ -170,14 +174,18 @@ static func _versoes(vertices: PackedVector3Array, indices: PackedInt32Array, do
 
 ## Redução por grade: devolve a lista de triângulos com cada vértice trocado
 ## pelo representante do cubinho dele, sem os triângulos que sumiram nem os
-## repetidos.
-static func agrupar(vertices: PackedVector3Array, indices: PackedInt32Array, cubinho: float) -> PackedInt32Array:
-	var chaves := PackedInt64Array()
+## repetidos. Com `ilhas` (ver `ilhas_de`), o vértice só se junta com os da
+## mesma ilha de textura: um triângulo com pontas em ilhas diferentes pintaria
+## o que há entre elas no desenho da textura (o morango virava uma mancha
+## marrom).
+static func agrupar(vertices: PackedVector3Array, indices: PackedInt32Array, cubinho: float, ilhas: PackedInt32Array = PackedInt32Array()) -> PackedInt32Array:
+	var chaves: Array = []
 	chaves.resize(vertices.size())
 	var somas := {}
+	var com_ilhas := ilhas.size() == vertices.size()
 	for i in vertices.size():
 		var p := vertices[i] / cubinho
-		var chave := (int(floor(p.x)) + 524288) | ((int(floor(p.y)) + 524288) << 20) | ((int(floor(p.z)) + 524288) << 40)
+		var chave := Vector4i(int(floor(p.x)), int(floor(p.y)), int(floor(p.z)), ilhas[i] if com_ilhas else 0)
 		chaves[i] = chave
 		if somas.has(chave):
 			var soma: Array = somas[chave]
@@ -188,7 +196,7 @@ static func agrupar(vertices: PackedVector3Array, indices: PackedInt32Array, cub
 	var representante := {}
 	var distancia := {}
 	for i in vertices.size():
-		var chave := chaves[i]
+		var chave: Vector4i = chaves[i]
 		var soma: Array = somas[chave]
 		var d := vertices[i].distance_squared_to(soma[0] / float(soma[1]))
 		if not representante.has(chave) or d < float(distancia[chave]):
@@ -204,7 +212,7 @@ static func agrupar(vertices: PackedVector3Array, indices: PackedInt32Array, cub
 			continue
 		var ordem := [a, b, c]
 		ordem.sort()
-		var marca: int = ordem[0] | (ordem[1] << 21) | (ordem[2] << 42)
+		var marca := Vector3i(ordem[0], ordem[1], ordem[2])
 		if vistos.has(marca):
 			continue
 		vistos[marca] = true
@@ -212,3 +220,31 @@ static func agrupar(vertices: PackedVector3Array, indices: PackedInt32Array, cub
 		saida.append(b)
 		saida.append(c)
 	return saida
+
+
+## O número da ilha de cada vértice: vértices ligados por triângulos estão na
+## mesma ilha. O motor separa os vértices nas costuras da textura, então cada
+## ilha é um pedaço contínuo do desenho da textura.
+static func ilhas_de(quantos: int, indices: PackedInt32Array) -> PackedInt32Array:
+	var pai := PackedInt32Array()
+	pai.resize(quantos)
+	for i in quantos:
+		pai[i] = i
+	for t in range(0, indices.size() - 2, 3):
+		for par: Array in [[indices[t], indices[t + 1]], [indices[t + 1], indices[t + 2]]]:
+			var x: int = par[0]
+			while pai[x] != x:
+				pai[x] = pai[pai[x]]
+				x = pai[x]
+			var y: int = par[1]
+			while pai[y] != y:
+				pai[y] = pai[pai[y]]
+				y = pai[y]
+			if x != y:
+				pai[y] = x
+	for i in quantos:
+		var x := i
+		while pai[x] != x:
+			x = pai[x]
+		pai[i] = x
+	return pai

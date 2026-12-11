@@ -144,7 +144,12 @@ func _medir(nome: String) -> void:
 	if foto != "":
 		# Para comparar a olho o antes e o depois de uma mudança de malha.
 		root.get_texture().get_image().save_png(foto + "_padrao.png")
-		for _i in 4:
+		for _i in 2:
+			suporte.call("aproximar", 0.6)
+		await create_timer(1.5).timeout
+		await _linha("câmera a meio caminho (%.0f m)" % float(suporte.call("distancia")))
+		root.get_texture().get_image().save_png(foto + "_meio.png")
+		for _i in 2:
 			suporte.call("aproximar", 0.6)
 		await create_timer(1.5).timeout
 		await _linha("câmera mais perto")

@@ -33,13 +33,13 @@ const CHAVE_DO_MEDIDO := "medido"
 const NIVEIS := {
 	Nivel.BAIXA: {
 		"pixels": 640000.0, "escala_minima": 0.6, "msaa": Viewport.MSAA_DISABLED,
-		"sombra": 1024, "filtro": RenderingServer.SHADOW_QUALITY_HARD, "lod": 3.0,
+		"sombra": 1024, "filtro": RenderingServer.SHADOW_QUALITY_HARD, "lod": 2.0,
 		"sombra_das_plantas": 28.0, "vento_das_plantas": 35.0,
 		"pecas_de_longe": 110.0,
 	},
 	Nivel.MEDIA: {
 		"pixels": 1300000.0, "escala_minima": 0.6, "msaa": Viewport.MSAA_2X,
-		"sombra": 2048, "filtro": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, "lod": 1.5,
+		"sombra": 2048, "filtro": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, "lod": 1.25,
 		"sombra_das_plantas": 45.0, "vento_das_plantas": 50.0,
 		"pecas_de_longe": 140.0,
 	},
@@ -429,6 +429,11 @@ func _mostrar_painel() -> void:
 
 ## O texto do painel: quadros por segundo, nível, resolução do 3D e o que o
 ## motor desenhou no último quadro.
+## Linha a mais do painel, escrita por quem conhece a cena (zoom da câmera,
+## estado das plantas).
+var linha_da_cena := ""
+
+
 func texto_do_painel() -> String:
 	var tamanho := Vector2i.ZERO
 	if _tela is Window:
@@ -436,12 +441,15 @@ func texto_do_painel() -> String:
 	var modo := Textos.t("opcoes.qualidade_" + nome_do_nivel(nivel))
 	if escolha == AUTOMATICA:
 		modo += " (auto)"
-	return "%d qps · %s · 3D %d%% de %d×%d\n%d chamadas · %d mil triângulos · %s" % [
+	var texto := "%d qps · %s · 3D %d%% de %d×%d\n%d chamadas · %d mil triângulos · %s" % [
 		roundi(_qps), modo, roundi(escala() * 100.0), tamanho.x, tamanho.y,
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		roundi(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0),
 		RenderingServer.get_video_adapter_name(),
 	]
+	if linha_da_cena != "":
+		texto += "\n" + linha_da_cena
+	return texto
 
 
 func _atualizar_painel() -> void:

@@ -1723,6 +1723,13 @@ func _ajustar_sombra_a_distancia() -> void:
 			_campo.definir_vento(false)
 		elif not _campo.com_vento() and distancia < do_vento * 0.9:
 			_campo.definir_vento(true)
+		# Para o painel de desempenho: o zoom e o que está ligado nas plantas.
+		_qualidade.linha_da_cena = "câmera a %.0f m (zoom %d%%) · plantas: %s, %s, %s" % [
+			distancia, roundi(100.0 * float(_suporte_da_camera.distancia_padrao()) / maxf(distancia, 0.01)),
+			"com sombra" if _campo.com_sombra() else "sem sombra",
+			"com vento" if _campo.com_vento() else "sem vento",
+			"peças de longe" if _campo.de_longe() else "pés",
+		]
 		var das_pecas := _qualidade.distancia_das_pecas_de_longe()
 		if not _campo.de_longe() and distancia > das_pecas * 1.1:
 			_campo.definir_de_longe(true)
