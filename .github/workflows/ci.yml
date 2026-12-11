@@ -65,6 +65,9 @@ jobs:
       - name: Teste da conta (e-mail e Google)
         run: ~/godot/godot --headless --path . -s tests/cena_conta.gd
 
+      - name: Teste das molduras do perfil
+        run: ~/godot/godot --headless --path . -s tests/cena_molduras.gd
+
       - name: Google no celular (página de retorno)
         run: ~/godot/godot --headless --path . -s tests/retorno_do_google.gd
 
@@ -94,6 +97,9 @@ jobs:
 
       - name: Teste do modo foto
         run: ~/godot/godot --headless --path . -s tests/cena_modo_foto.gd
+
+      - name: Teste da barrinha do celular (✓ ↻ ✗ junto do fantasma)
+        run: ~/godot/godot --headless --path . -s tests/cena_barrinha.gd
 
       - name: Teste das dicas de ação, do seletor de sementes e do Colher tudo
         run: ~/godot/godot --headless --path . -s tests/cena_dicas_e_sementes.gd
