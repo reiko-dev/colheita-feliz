@@ -70,6 +70,8 @@ const COR_ORIGEM := Color(0.24, 0.77, 0.73)
 
 const ACAO_TERRA := "colocar_terra"
 const ACAO_PLANTAR := "plantar"
+## Arar de novo o canteiro que já foi colhido (Vitor, 2026-12-11).
+const ACAO_ARAR := "arar"
 const ACAO_COLHER := "colher"
 const ACAO_MOVER := "mover"
 const ACAO_EXCLUIR := "excluir"
@@ -1962,7 +1964,9 @@ func _ao_tocar(ponto_da_tela: Vector2) -> void:
 			return
 	match _ferramenta:
 		Ferramenta.TERRA:
-			if _tem_foco:
+			if _tem_foco and _visita.is_empty() and _fazenda.precisa_arar(_casa_em_foco):
+				_pedir(ACAO_ARAR, _casa_em_foco)
+			elif _tem_foco:
 				_pedir(ACAO_TERRA, _casa_em_foco)
 			else:
 				_hud.mostrar_aviso(_texto_da_recusa({"motivo": Farm.RECUSA_FORA_DA_AREA}))
@@ -2200,6 +2204,10 @@ func _recusa_ao_pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA
 			var lugar := _fazenda.pode_colocar_terra(casa)
 			if not lugar["ok"]:
 				return _texto_do_lugar(lugar, _fazenda.retangulo_do_canteiro(casa), "recusas.deposito_nessa_casa_use_mover")
+		ACAO_ARAR:
+			var aragem := _fazenda.pode_arar(casa)
+			if not aragem["ok"]:
+				return _texto_da_recusa(aragem, tipo)
 		ACAO_PLANTAR:
 			var plantio := _fazenda.pode_plantar(casa, _cultura_escolhida)
 			if not plantio["ok"]:
@@ -2280,10 +2288,13 @@ func _ao_chegar() -> void:
 		acao = {"nome": Textos.t("visita.regando"), "duracao_s": 1.0}
 	# As ferramentas compradas na loja encurtam a ação.
 	_duracao_da_acao = maxf(0.05, float(acao.get("duracao_s", 1.0)) * _fazenda_do_jogador().fator_da_acao(tipo))
+	var animacao := tipo
+	if tipo == ACAO_ARAR:
+		_animar_sem_arar(casa, false, _duracao_da_acao)
 	_tempo_da_acao = 0.0
 	_fase = Fase.TRABALHANDO
 	_fazendeiro.olhar_para(_centro_da_casa(casa))
-	_fazendeiro.trabalhar(tipo)
+	_fazendeiro.trabalhar(animacao)
 	if tipo == ACAO_AJUDAR:
 		Som.tocar("regar")
 	_indicador.mostrar(tipo, String(acao.get("nome", tipo)))
@@ -2303,6 +2314,11 @@ func _concluir_ordem() -> void:
 				_animar_terra(casa, true)
 				_soltar_poeira(_centro_da_casa(casa))
 				_cumprir_dica("terra")
+		ACAO_ARAR:
+			resultado = _fazenda.arar(casa, _relogio, id_op)
+			if resultado["ok"]:
+				Som.tocar("enxada")
+				_soltar_poeira(_centro_da_casa(casa))
 		ACAO_PLANTAR:
 			resultado = _fazenda.plantar(casa, _cultura_da_ordem(_ordem), _relogio, id_op)
 			if resultado["ok"]:
@@ -2315,6 +2331,7 @@ func _concluir_ordem() -> void:
 			if resultado["ok"] and not resultado.get("repetida", false):
 				Som.tocar("colher")
 				_cumprir_dica("colheu")
+				_animar_sem_arar(casa, true)
 				_mostrar_colheita(casa)
 				_mostrar_recompensa(casa, resultado)
 		ACAO_MOVER:
@@ -2363,6 +2380,8 @@ func _enviar_ordem(tipo: String, casa: Vector2i, id_op: String) -> void:
 	match tipo:
 		ACAO_TERRA:
 			_enviar(Operacoes.COLOCAR_TERRA, dados, id_op)
+		ACAO_ARAR:
+			_enviar(Operacoes.ARAR, dados, id_op)
 		ACAO_PLANTAR:
 			dados["cultura"] = _cultura_da_ordem(_ordem)
 			_enviar(Operacoes.PLANTAR, dados, id_op)
@@ -2463,6 +2482,8 @@ func _consultar(ordem: Dictionary) -> Dictionary:
 	match String(ordem["tipo"]):
 		ACAO_TERRA:
 			return _fazenda.pode_colocar_terra(casa, _relogio)
+		ACAO_ARAR:
+			return _fazenda.pode_arar(casa)
 		ACAO_PLANTAR:
 			return _fazenda.pode_plantar(casa, _cultura_da_ordem(ordem))
 		ACAO_COLHER:
@@ -2698,6 +2719,10 @@ func _texto_da_recusa(resultado: Dictionary, tipo: String = "") -> String:
 			return Textos.t("recusas.sem_terra")
 		Farm.RECUSA_JA_PLANTADO:
 			return Textos.t("recusas.ja_plantado")
+		Farm.RECUSA_JA_ARADO:
+			return Textos.t("recusas.ja_arado")
+		Farm.RECUSA_PRECISA_ARAR:
+			return Textos.t("recusas.precisa_arar")
 		Farm.RECUSA_NADA_PLANTADO:
 			return Textos.t("recusas.nada_plantado")
 		Farm.RECUSA_DEPOSITO_CHEIO:
@@ -3322,6 +3347,11 @@ func _alvo_da_colheita_automatica(ponto_da_tela: Vector2) -> Dictionary:
 ## no ponteiro.
 func _alvo_da_ferramenta() -> Vector2i:
 	var pondo := _ferramenta == Ferramenta.TERRA or (_ferramenta == Ferramenta.MOVER and _origem_do_movimento != SEM_CASA)
+	# Com o Arar sobre um canteiro colhido, o alvo é ele: arar de novo.
+	if _ferramenta == Ferramenta.TERRA and _visita.is_empty():
+		var colhido := _fazenda.canteiro_em(_unidade_em_foco)
+		if colhido != Farm.SEM_CASA and _fazenda.precisa_arar(colhido):
+			return colhido
 	if not pondo:
 		var canteiro := _fazenda.canteiro_em(_unidade_em_foco)
 		if canteiro != Farm.SEM_CASA:
@@ -3932,8 +3962,10 @@ func _atualizar_fantasma() -> void:
 		var automatica := String(_colheita_automatica.get("tipo", "")) == "canteiro"
 		match Ferramenta.COLHER if automatica else _ferramenta:
 			Ferramenta.TERRA:
-				# Tile fantasma: verde onde cabe, vermelho onde não cabe.
-				cor = COR_VALIDO if _recusa_ao_pedir(ACAO_TERRA, _casa_em_foco) == "" else COR_INVALIDO
+				# Tile fantasma: verde onde cabe, vermelho onde não cabe. Sobre um
+				# canteiro colhido, verde: o toque ara de novo.
+				var acao_da_terra := ACAO_ARAR if _fazenda.precisa_arar(_casa_em_foco) else ACAO_TERRA
+				cor = COR_VALIDO if _recusa_ao_pedir(acao_da_terra, _casa_em_foco) == "" else COR_INVALIDO
 				preenchimento = 0.38
 			Ferramenta.PLANTAR:
 				cor = COR_VALIDO if _recusa_ao_pedir(ACAO_PLANTAR, _casa_em_foco) == "" else COR_INVALIDO
@@ -4219,12 +4251,35 @@ func _pintar_casa(casa: Vector2i, valor: float, enviar: bool = true) -> void:
 	var retangulo := _fazenda.retangulo_do_canteiro(casa)
 	var base := (retangulo.position - _canto_da_mascara * _upc) * TEXELS_POR_UNIDADE
 	var fase := fposmod(casa.y * _lado / (_tamanho / float(PLANTAS_POR_LADO)), 1.0)
+	var seco := 1.0 if _fazenda.precisa_arar(casa) else 0.0
 	for dx in retangulo.size.x * TEXELS_POR_UNIDADE:
 		for dy in retangulo.size.y * TEXELS_POR_UNIDADE:
 			var cor := _imagem_do_solo.get_pixel(base.x + dx, base.y + dy)
 			cor.r = valor
 			if valor > 0.0:
 				cor.b = fase
+				cor.a = seco
+			_imagem_do_solo.set_pixel(base.x + dx, base.y + dy, cor)
+	if enviar:
+		_textura_do_solo.update(_imagem_do_solo)
+
+
+## O canteiro colhido passa a barro claro (precisa arar) ou volta a terra
+## arada, aos poucos. Canal A da máscara.
+func _animar_sem_arar(casa: Vector2i, secando: bool, duracao: float = 0.5) -> void:
+	var de := 0.0 if secando else 1.0
+	var tween := create_tween()
+	tween.tween_method(func(valor: float) -> void: _pintar_sem_arar(casa, valor), de, 1.0 - de, duracao) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _pintar_sem_arar(casa: Vector2i, valor: float, enviar: bool = true) -> void:
+	var retangulo := _fazenda.retangulo_do_canteiro(casa)
+	var base := (retangulo.position - _canto_da_mascara * _upc) * TEXELS_POR_UNIDADE
+	for dx in retangulo.size.x * TEXELS_POR_UNIDADE:
+		for dy in retangulo.size.y * TEXELS_POR_UNIDADE:
+			var cor := _imagem_do_solo.get_pixel(base.x + dx, base.y + dy)
+			cor.a = valor
 			_imagem_do_solo.set_pixel(base.x + dx, base.y + dy, cor)
 	if enviar:
 		_textura_do_solo.update(_imagem_do_solo)
@@ -4346,9 +4401,9 @@ func _montar_chao() -> void:
 		casas_na_mascara.x * _upc * TEXELS_POR_UNIDADE,
 		casas_na_mascara.y * _upc * TEXELS_POR_UNIDADE,
 		false,
-		Image.FORMAT_RGB8
+		Image.FORMAT_RGBA8
 	)
-	_imagem_do_solo.fill(Color(0.0, 0.0, 0.0))
+	_imagem_do_solo.fill(Color(0.0, 0.0, 0.0, 0.0))
 	for id in _fazenda.terrenos_do_jogador():
 		_pintar_dono_sem_textura(_fazenda.retangulo_do_terreno(id))
 	_textura_do_solo = ImageTexture.create_from_image(_imagem_do_solo)
@@ -4389,7 +4444,7 @@ func _aplicar_qualidade_ao_chao() -> void:
 ## Marca o terreno como do jogador antes de a textura existir.
 func _pintar_dono_sem_textura(casas: Rect2i) -> void:
 	var base := (casas.position - _canto_da_mascara) * _upc * TEXELS_POR_UNIDADE
-	_imagem_do_solo.fill_rect(Rect2i(base, casas.size * _upc * TEXELS_POR_UNIDADE), Color(0.0, 1.0, 0.0))
+	_imagem_do_solo.fill_rect(Rect2i(base, casas.size * _upc * TEXELS_POR_UNIDADE), Color(0.0, 1.0, 0.0, 0.0))
 
 
 ## Flores, pedras, arbustos e árvores em volta do mapa.

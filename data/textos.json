@@ -159,6 +159,8 @@
 		"sem_tile_excluir": "Aqui não tem tile para excluir.",
 		"sem_terra": "Coloque um tile de terra aqui antes de plantar.",
 		"ja_plantado": "Essa terra já está plantada.",
+		"ja_arado": "Essa terra já está arada.",
+		"precisa_arar": "Essa terra precisa ser arada antes. Use o Arar.",
 		"nada_plantado": "Não tem nada plantado aqui.",
 		"deposito_cheio": "O depósito está cheio. Venda um pouco antes de colher.",
 		"deposito_no_maximo": "O depósito já está no nível máximo.",

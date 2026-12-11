@@ -143,7 +143,9 @@ begin
 	perform teste.op('colocar_terra', '{"x": 4, "y": 0}');
 	perform teste.op('colocar_terra', '{"x": 8, "y": 0}');
 	perform teste.op('colocar_terra', '{"x": 12, "y": 0}');
+	perform teste.op('arar', '{"x": 0, "y": 0}');
 	perform teste.op('plantar', '{"x": 0, "y": 0, "cultura": "milho"}');
+	perform teste.op('arar', '{"x": 4, "y": 0}');
 	perform teste.op('plantar', '{"x": 4, "y": 0, "cultura": "milho"}');
 
 	perform teste.sou('soc_eva');
@@ -185,8 +187,11 @@ begin
 		perform teste.op('colocar_terra', '{"x": 0, "y": 0}');
 		perform teste.op('colocar_terra', '{"x": 4, "y": 0}');
 		perform teste.op('colocar_terra', '{"x": 8, "y": 0}');
+		perform teste.op('arar', '{"x": 0, "y": 0}');
 		perform teste.op('plantar', '{"x": 0, "y": 0, "cultura": "milho"}');
+		perform teste.op('arar', '{"x": 4, "y": 0}');
 		perform teste.op('plantar', '{"x": 4, "y": 0, "cultura": "milho"}');
+		perform teste.op('arar', '{"x": 8, "y": 0}');
 		perform teste.op('plantar', '{"x": 8, "y": 0, "cultura": "milho"}');
 	end loop;
 
@@ -261,6 +266,7 @@ begin
 		'ja_madura', 'não ajuda planta madura');
 	perform teste.sou('soc_ana');
 	perform teste.igual(teste.op('colher', '{"x": 0, "y": 0}') ->> 'ok', 'true', 'o dono colhe a planta ajudada');
+	perform teste.op('arar', '{"x": 0, "y": 0}');
 	perform teste.igual(teste.op('plantar', '{"x": 0, "y": 0, "cultura": "milho"}') ->> 'ok', 'true', 'o dono replanta');
 	perform teste.igual((select ajudas from public.casas where jogador_id = teste.id('soc_ana') and x = 0 and y = 0)::text, '0',
 		'replantar zera as ajudas do tile');
