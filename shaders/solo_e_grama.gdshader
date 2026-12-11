@@ -127,7 +127,30 @@ void fragment() {
 		vec3 cor_palha = mix(vec3(0.88, 0.75, 0.40), vec3(0.97, 0.88, 0.58), hash(cel + 1.7));
 		float tufo = ruido(p * 4.5 + 2.0) * 0.65 + ruido(p * 13.0) * 0.35;
 		vec3 broto = mix(grama_escura, grama_clara, ruido(p * 20.0));
-		if (variante_sem_arar == 1) {
+		if (variante_sem_arar == 6) {
+			// A1 Creme: mais clara e fria, quase areia de praia.
+			vec3 c = mix(vec3(0.74, 0.62, 0.46), vec3(0.83, 0.71, 0.53), mancha);
+			velha = c * (0.96 + 0.06 * ruido(p * 11.0));
+		} else if (variante_sem_arar == 7) {
+			// A2 Barro quente: clara puxando para o laranja/terracota.
+			vec3 c = mix(vec3(0.72, 0.47, 0.30), vec3(0.81, 0.57, 0.37), mancha);
+			velha = c * (0.95 + 0.08 * ruido(p * 11.0));
+		} else if (variante_sem_arar == 8) {
+			// A3 Granulada: a A com pedrinhas e grãos claros e escuros.
+			vec3 c = areia;
+			float g = hash(floor(p * 28.0));
+			c = mix(c, c * 0.80, step(0.93, g));
+			c = mix(c, c * 1.16, step(0.07, 1.0 - g) * step(g, 0.05) + step(0.995, g));
+			velha = c;
+		} else if (variante_sem_arar == 9) {
+			// A4 Sulco fantasma: a A com as linhas antigas bem apagadas.
+			float lf = smoothstep(-0.2, 0.25, linha);
+			velha = mix(areia * 0.93, areia * 1.04, lf);
+		} else if (variante_sem_arar == 10) {
+			// A5 Bordas macias: a A com o centro mais claro e a beira mais escura.
+			float centro = smoothstep(0.55, 0.95, campo);
+			velha = mix(areia * 0.86, areia * 1.05, centro);
+		} else if (variante_sem_arar == 1) {
 			// Lisa e clara (a mais próxima da referência): sem sulco, tom areia.
 			velha = areia;
 		} else if (variante_sem_arar == 2) {

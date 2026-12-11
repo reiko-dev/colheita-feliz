@@ -4,7 +4,7 @@ extends SceneTree
 
 const CENA := "res://game/testes/teste_inicio.tscn"
 const SAVE := "user://foto_sem_arar.json"
-const NOMES := ["0-hoje", "1-lisa-clara", "2-seca-rachada", "3-palhada", "4-mato-voltando", "5-mista"]
+const NOMES := ["0-hoje", "1-lisa-clara", "2-seca-rachada", "3-palhada", "4-mato-voltando", "5-mista", "6-a1-creme", "7-a2-barro-quente", "8-a3-granulada", "9-a4-sulco-fantasma", "10-a5-bordas-macias"]
 
 var _fotos := ""
 var _cena: Node
@@ -65,13 +65,13 @@ func _rodar() -> void:
 	var material: ShaderMaterial = _cena.get("_material_do_chao")
 	await _esperar(1.5)
 	for i in NOMES.size():
-		material.set_shader_parameter("variante_sem_arar", i)
+		material.set_shader_parameter("variante_sem_arar", NOMES[i].split("-")[0].to_int())
 		await _esperar(0.3)
 		await _foto("geral-" + NOMES[i])
 	rig.call("aproximar", 0.45)
 	await _esperar(1.5)
 	for i in NOMES.size():
-		material.set_shader_parameter("variante_sem_arar", i)
+		material.set_shader_parameter("variante_sem_arar", NOMES[i].split("-")[0].to_int())
 		await _esperar(0.3)
 		await _foto("perto-" + NOMES[i])
 	quit()
