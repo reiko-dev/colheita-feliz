@@ -61,6 +61,8 @@ const RECUSA_ETAPA_ERRADA := "etapa_errada"
 const RECUSA_SEM_MATERIAL := "sem_material"
 const RECUSA_MATERIAL_DESCONHECIDO := "material_desconhecido"
 const RECUSA_FORA_DO_PASSO := "fora_do_passo"
+const RECUSA_CERCA_DE_OUTRO_MODELO := "cerca_de_outro_modelo"
+const RECUSA_NAO_E_CERCA := "nao_e_cerca"
 
 const TIPO_TILE := "tile"
 const TIPO_COMPRA := "compra_semente"
@@ -143,6 +145,11 @@ var _estagio_atual := 0
 var _objetos: Dictionary = {}
 # Unidade -> canto do objeto que a ocupa.
 var _casas_dos_objetos: Dictionary = {}
+# Cercas do terreno, pela chave Vector3i(x, y, eixo) do nó de início (ver
+# Cercas) -> {"tipo", "desde"}.
+var _cercas: Dictionary = {}
+# Aresta da grade (Vector3i, ver Cercas.arestas) -> chave da cerca que passa nela.
+var _arestas_das_cercas: Dictionary = {}
 # Canteiros, pelo canto em unidades:
 # Vector2i -> {"estado": Estado, "cultura": String, "plantado_em": float}
 var _casas: Dictionary = {}
@@ -288,6 +295,9 @@ func motivo_do_lugar(retangulo: Rect2i, ignorar_canteiro: Vector2i = SEM_CASA, i
 			var objeto: Vector2i = _casas_dos_objetos.get(unidade, SEM_CASA)
 			if objeto != SEM_CASA and objeto != ignorar_objeto:
 				return RECUSA_CASA_OCUPADA
+	# Cerca que corta o retângulo por dentro (não na borda) também ocupa.
+	if not _arestas_das_cercas.is_empty() and Cercas.corta_retangulo(retangulo, _arestas_das_cercas):
+		return RECUSA_CASA_OCUPADA
 	return ""
 
 
@@ -1123,6 +1133,9 @@ func quantos_tem(tipo: String) -> int:
 	for canto: Vector2i in _objetos:
 		if String(_objetos[canto]["tipo"]) == tipo:
 			total += 1
+	for chave: Vector3i in _cercas:
+		if String(_cercas[chave]["tipo"]) == tipo:
+			total += 1
 	return total
 
 
@@ -1177,6 +1190,11 @@ func comprar_objeto(tipo: String, agora: float = 0.0, id_op: String = "") -> Dic
 	moedas -= int(resultado["moedas"])
 	guardados[tipo] = quantos_guardados(tipo) + 1
 	_somar_estatistica("objetos_comprados", 1)
+	# Item com "xp" (as cercas) dá experiência na compra. Guardar e pôr de
+	# novo não dá: só a compra conta.
+	var xp_da_compra := maxi(0, int(dados_do_objeto(tipo).get("xp", 0)))
+	resultado["xp"] = xp_da_compra
+	resultado["niveis_ganhos"] = _ganhar_xp(xp_da_compra) if xp_da_compra > 0 else 0
 	_registrar(id_op, TIPO_OBJETO, agora, {"objeto": tipo, "moedas": -int(resultado["moedas"])})
 	return resultado
 
@@ -1197,6 +1215,9 @@ func _objeto_cabe_no_passo(tipo: String, canto: Vector2i, rot: int, ignorar: Vec
 func pode_colocar_objeto(tipo: String, canto: Vector2i, rot: int = 0) -> Dictionary:
 	if dados_do_objeto(tipo).is_empty():
 		return _recusa(RECUSA_OBJETO_DESCONHECIDO)
+	# Cerca não ocupa casas: vai para as arestas, por `colocar_cerca`.
+	if e_cerca(tipo):
+		return _recusa(RECUSA_NAO_E_CERCA)
 	if quantos_guardados(tipo) <= 0:
 		return _recusa(RECUSA_SEM_OBJETO)
 	var motivo := _objeto_cabe_no_passo(tipo, canto, rot)
@@ -1250,6 +1271,196 @@ func guardar_objeto(canto: Vector2i) -> Dictionary:
 	guardados[tipo] = quantos_guardados(tipo) + 1
 	_refazer_casas_dos_objetos()
 	return _aceita({"objeto": tipo})
+
+
+# --- Cercas: peças nas arestas da grade fina (ver core/cercas.gd) ---
+
+## Verdadeiro se o item é uma cerca ("tipo": "cerca" em data/construcoes.json).
+func e_cerca(tipo: String) -> bool:
+	return String(dados_do_objeto(tipo).get("tipo", "")) == "cerca"
+
+
+## Regras de desenho e encaixe da cerca: {"modelo", "conexao", "comprimento",
+## "colisao", "postes_a_cada"}. Ver Cercas.regras.
+func regras_da_cerca(tipo: String) -> Dictionary:
+	return Cercas.regras(dados_do_objeto(tipo))
+
+
+## As cercas do terreno: [{"tipo", "x", "y", "eixo", "desde"}], em ordem.
+func cercas() -> Array:
+	var lista: Array = []
+	for chave: Vector3i in _cercas:
+		lista.append({"tipo": String(_cercas[chave]["tipo"]), "x": chave.x, "y": chave.y, "eixo": chave.z, "desde": float(_cercas[chave]["desde"])})
+	lista.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return Cercas.antes(Vector3i(a["x"], a["y"], a["eixo"]), Vector3i(b["x"], b["y"], b["eixo"])))
+	return lista
+
+
+## Tipo da cerca com a chave dada, ou vazio.
+func cerca_em(chave: Vector3i) -> String:
+	return String(_cercas[chave]["tipo"]) if _cercas.has(chave) else ""
+
+
+## Chave da cerca que passa na aresta, ou Cercas.SEM_CERCA.
+func cerca_na_aresta(aresta: Vector3i) -> Vector3i:
+	return _arestas_das_cercas.get(aresta, Cercas.SEM_CERCA)
+
+
+## As arestas ocupadas por cercas que barram o passo: aresta -> true.
+func arestas_que_barram() -> Dictionary:
+	var lista := {}
+	for aresta: Vector3i in _arestas_das_cercas:
+		var chave: Vector3i = _arestas_das_cercas[aresta]
+		if bool(regras_da_cerca(String(_cercas[chave]["tipo"]))["colisao"]):
+			lista[aresta] = true
+	return lista
+
+
+## Verdadeiro se andar de uma unidade para a vizinha (lado a lado) atravessa
+## uma cerca com colisão.
+func cerca_entre(de: Vector2i, para: Vector2i) -> bool:
+	var aresta := Cercas.aresta_entre(de, para)
+	if aresta == Cercas.SEM_CERCA or not _arestas_das_cercas.has(aresta):
+		return false
+	var chave: Vector3i = _arestas_das_cercas[aresta]
+	return bool(regras_da_cerca(String(_cercas[chave]["tipo"]))["colisao"])
+
+
+## '' se a cerca cabe com o início no nó `no` e o eixo dado, ou o motivo.
+## `ignorar` é a chave da própria cerca, ao mover.
+func motivo_da_cerca(tipo: String, no: Vector2i, eixo: int, ignorar: Vector3i = Cercas.SEM_CERCA) -> String:
+	if not e_cerca(tipo):
+		return RECUSA_NAO_E_CERCA
+	if eixo != 0 and eixo != 1:
+		return RECUSA_CASA_OCUPADA
+	if not Grade.no_passo(no, passo_de(tipo)):
+		return RECUSA_FORA_DO_PASSO
+	var regras := regras_da_cerca(tipo)
+	var arestas := Cercas.arestas(Vector3i(no.x, no.y, eixo), int(regras["comprimento"]))
+	for aresta in arestas:
+		# Dentro da área: a aresta encosta em pelo menos uma unidade do jogador.
+		var lados := Cercas.unidades_da_aresta(aresta)
+		if not unidade_na_area(lados[0]) and not unidade_na_area(lados[1]):
+			return RECUSA_FORA_DA_AREA
+		var outra: Vector3i = _arestas_das_cercas.get(aresta, Cercas.SEM_CERCA)
+		if outra != Cercas.SEM_CERCA and outra != ignorar:
+			return RECUSA_CASA_OCUPADA
+		# Não corta canteiro, construção nem o depósito por dentro.
+		if _mesma_coisa(lados[0], lados[1]):
+			return RECUSA_CASA_OCUPADA
+	# Modelos diferentes não dividem nó: nenhum nó da peça nova pode encostar
+	# numa cerca de outra conexão (o poste de uma atravessaria a outra).
+	var conexao := String(regras["conexao"])
+	var nos := Cercas.nos(Vector3i(no.x, no.y, eixo), int(regras["comprimento"]))
+	for n in nos:
+		for aresta in Cercas.arestas_do_no(n):
+			var outra: Vector3i = _arestas_das_cercas.get(aresta, Cercas.SEM_CERCA)
+			if outra == Cercas.SEM_CERCA or outra == ignorar:
+				continue
+			if String(regras_da_cerca(String(_cercas[outra]["tipo"]))["conexao"]) != conexao:
+				return RECUSA_CERCA_DE_OUTRO_MODELO
+	return ""
+
+
+## Verdadeiro se as duas unidades são da mesma coisa: o mesmo canteiro, a
+## mesma construção ou o depósito.
+func _mesma_coisa(a: Vector2i, b: Vector2i) -> bool:
+	var canteiro: Vector2i = _unidades_dos_canteiros.get(a, SEM_CASA)
+	if canteiro != SEM_CASA and canteiro == _unidades_dos_canteiros.get(b, SEM_CASA):
+		return true
+	var objeto: Vector2i = _casas_dos_objetos.get(a, SEM_CASA)
+	if objeto != SEM_CASA and objeto == _casas_dos_objetos.get(b, SEM_CASA):
+		return true
+	return casa_e_do_deposito(a) and casa_e_do_deposito(b)
+
+
+func pode_colocar_cerca(tipo: String, no: Vector2i, eixo: int) -> Dictionary:
+	if dados_do_objeto(tipo).is_empty():
+		return _recusa(RECUSA_OBJETO_DESCONHECIDO)
+	if not e_cerca(tipo):
+		return _recusa(RECUSA_NAO_E_CERCA)
+	if quantos_guardados(tipo) <= 0:
+		return _recusa(RECUSA_SEM_OBJETO)
+	var motivo := motivo_da_cerca(tipo, no, eixo)
+	if motivo != "":
+		return _recusa(motivo)
+	return _aceita()
+
+
+## Tira a cerca dos guardados e põe na aresta. Os encaixes saem das posições:
+## nada de conexão fica guardado.
+func colocar_cerca(tipo: String, no: Vector2i, eixo: int, agora: float = 0.0) -> Dictionary:
+	var resultado := pode_colocar_cerca(tipo, no, eixo)
+	if not resultado["ok"]:
+		return resultado
+	guardados[tipo] = quantos_guardados(tipo) - 1
+	_por_cerca(Vector3i(no.x, no.y, eixo), tipo, agora)
+	return resultado
+
+
+func pode_mover_cerca(de: Vector3i, no: Vector2i, eixo: int) -> Dictionary:
+	if not _cercas.has(de):
+		return _recusa(RECUSA_SEM_OBJETO)
+	var motivo := motivo_da_cerca(String(_cercas[de]["tipo"]), no, eixo, de)
+	if motivo != "":
+		return _recusa(motivo)
+	return _aceita()
+
+
+## Muda a cerca de lugar ou de eixo. Não custa nem dá nada.
+func mover_cerca(de: Vector3i, no: Vector2i, eixo: int) -> Dictionary:
+	var resultado := pode_mover_cerca(de, no, eixo)
+	if not resultado["ok"]:
+		return resultado
+	var dados: Dictionary = _cercas[de]
+	_tirar_cerca(de)
+	_por_cerca(Vector3i(no.x, no.y, eixo), String(dados["tipo"]), float(dados["desde"]))
+	return resultado
+
+
+## Tira a cerca do terreno e guarda (como guardar_objeto).
+func guardar_cerca(chave: Vector3i) -> Dictionary:
+	if not _cercas.has(chave):
+		return _recusa(RECUSA_SEM_OBJETO)
+	var tipo := String(_cercas[chave]["tipo"])
+	_tirar_cerca(chave)
+	guardados[tipo] = quantos_guardados(tipo) + 1
+	return _aceita({"objeto": tipo})
+
+
+func _por_cerca(chave: Vector3i, tipo: String, desde: float) -> void:
+	_cercas[chave] = {"tipo": tipo, "desde": desde}
+	for aresta in Cercas.arestas(chave, int(regras_da_cerca(tipo)["comprimento"])):
+		_arestas_das_cercas[aresta] = chave
+
+
+func _tirar_cerca(chave: Vector3i) -> void:
+	var tipo := String(_cercas[chave]["tipo"])
+	for aresta in Cercas.arestas(chave, int(regras_da_cerca(tipo)["comprimento"])):
+		if _arestas_das_cercas.get(aresta) == chave:
+			_arestas_das_cercas.erase(aresta)
+	_cercas.erase(chave)
+
+
+## Lê as cercas do save. A que não cabe mais onde estava volta para os guardados.
+func _carregar_cercas(dados: Dictionary) -> void:
+	_cercas.clear()
+	_arestas_das_cercas.clear()
+	var lista: Variant = dados.get("cercas", [])
+	if typeof(lista) != TYPE_ARRAY:
+		return
+	for item: Variant in lista:
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var tipo := String(item.get("tipo", ""))
+		if dados_do_objeto(tipo).is_empty() or not e_cerca(tipo):
+			continue
+		var no := Vector2i(int(item.get("x", 0)), int(item.get("y", 0)))
+		var eixo := int(item.get("eixo", 0))
+		if motivo_da_cerca(tipo, no, eixo) == "":
+			_por_cerca(Vector3i(no.x, no.y, eixo), tipo, float(item.get("desde", 0.0)))
+		else:
+			guardados[tipo] = quantos_guardados(tipo) + 1
 
 
 ## Quantas unidades a construção já produziu e ainda não foram recolhidas.
@@ -1819,6 +2030,7 @@ func para_dicionario() -> Dictionary:
 		"estatisticas": estatisticas.duplicate(),
 		"operacoes": _operacoes.duplicate(),
 		"objetos": objetos(),
+		"cercas": cercas(),
 		"guardados": guardados.duplicate(),
 		"materiais": materiais.duplicate(),
 		"ferramentas": ferramentas.duplicate(),
@@ -1881,6 +2093,7 @@ func carregar(dados: Dictionary) -> void:
 	tiles_colocados = maxi(tiles_colocados, _casas.size())
 	_acomodar_deposito()
 	_carregar_objetos(dados)
+	_carregar_cercas(dados)
 	_carregar_missoes(dados)
 
 	historico.clear()

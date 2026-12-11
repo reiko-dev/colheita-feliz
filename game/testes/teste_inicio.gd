@@ -76,6 +76,7 @@ const ACAO_AJUDAR := "ajudar"
 const ABA_CONSTRUCOES := "Construções"
 const ABA_MATERIAIS := "Materiais"
 const ABA_DECORACAO := "Decoração"
+const ABA_CERCAS := "Cercas"
 const ABA_EXPANSOES := "Expansões"
 const ABA_FERRAMENTAS := "Ferramentas"
 ## Id do item "uma casa de terreno" na aba Expansões.
@@ -215,6 +216,13 @@ var _previa: ObjetoDoTerreno
 var _comprando_casa := false
 ## Canto -> ObjetoDoTerreno do que está no chão.
 var _objetos_no_mundo: Dictionary = {}
+## As cercas do terreno (todas num nó só, com MultiMesh) e a prévia da cerca na mão.
+var _cercas_no_mundo: CercasDoTerreno
+var _previa_da_cerca: CercasDoTerreno
+var _cerca_a_guardar := Cercas.SEM_CERCA
+var _alvo_do_menu_cerca := Cercas.SEM_CERCA
+## As arestas com cerca que barram o passo (refeitas a cada mudança nas cercas).
+var _arestas_com_cerca: Dictionary = {}
 var _raiz_dos_objetos: Node3D
 var _fotos_dos_objetos: Dictionary = {}
 var _objeto_a_guardar := SEM_CASA
@@ -1787,6 +1795,12 @@ func _ao_tocar(ponto_da_tela: Vector2) -> void:
 		_colheita_automatica = _alvo_da_colheita_automatica(ponto_da_tela)
 		_aplicar_cursor()
 		return
+	# Cerca: Mover pega, Excluir guarda, e sem isso abre o menu.
+	var cerca := _cerca_sob(ponto_da_tela)
+	if cerca != Cercas.SEM_CERCA and _origem_do_movimento == SEM_CASA and not _movendo_deposito \
+			and _objeto_sob(ponto_da_tela) == SEM_CASA:
+		_ao_tocar_na_cerca(cerca)
+		return
 	# Construção ou decoração: Mover pega, Excluir guarda, e sem isso recolhe.
 	var canto_do_objeto := _objeto_sob(ponto_da_tela)
 	if canto_do_objeto != SEM_CASA and _origem_do_movimento == SEM_CASA and not _movendo_deposito:
@@ -2485,6 +2499,10 @@ func _texto_da_recusa(resultado: Dictionary, tipo: String = "") -> String:
 			return Textos.t("recusas.casa_ocupada")
 		Farm.RECUSA_FORA_DO_PASSO:
 			return Textos.t("recusas.fora_do_passo")
+		Farm.RECUSA_CERCA_DE_OUTRO_MODELO:
+			return Textos.t("recusas.cerca_de_outro_modelo")
+		Farm.RECUSA_NAO_E_CERCA:
+			return Textos.t("recusas.nao_e_cerca")
 		Farm.RECUSA_SEM_MOEDAS:
 			return Textos.t("recusas.sem_moedas", _moedas_por_extenso(int(resultado.get("falta", 0))))
 		Farm.RECUSA_SEM_SEMENTE:
@@ -3239,18 +3257,26 @@ func _caminho_ate(destino: Vector3, alvo: Vector2i) -> Array[Vector3]:
 	var limites := _limites_em_unidades().grow(2)
 	var livre := func(casa: Vector2i) -> bool:
 		return limites.has_point(casa) and _fazenda.unidade_na_area(casa) and not _casa_bloqueada(casa)
-	var casas := Caminho.achar_na_regiao(partida, chegada, limites, livre)
+	var casas := Caminho.achar_na_regiao(partida, chegada, limites, livre, _arestas_com_cerca, true)
+	if casas.is_empty():
+		return [destino]
+	var ultima: Vector2i = casas[casas.size() - 1]
+	if ultima != chegada:
+		# O destino está do outro lado de uma cerca. Perto dele, o personagem
+		# para na beira e trabalha dali; longe (ele está cercado), passa por
+		# cima da cerca: nunca fica preso.
+		if Vector2(ultima - chegada).length() > 3.0:
+			return [destino]
+		destino = _centro_da_unidade(ultima)
 	var pontos: Array[Vector3] = [_fazendeiro.position]
 	for i in range(1, casas.size() - 1):
 		pontos.append(_centro_da_unidade(casas[i]))
 	pontos.append(destino)
-	if casas.is_empty():
-		return [destino]
 	# O canteiro da ordem vale como livre: o personagem trabalha na borda dele.
 	var do_alvo := _fazenda.retangulo_do_canteiro(alvo) if _fazenda.estado_da_casa(alvo) != Farm.Estado.LIVRE else Rect2i(alvo, Vector2i.ONE)
 	var bloqueada := func(casa: Vector2i) -> bool:
 		return casa != partida and not do_alvo.has_point(casa) and casa != chegada and _casa_bloqueada(casa)
-	var curto := Caminho.encurtar(pontos, _lado, bloqueada)
+	var curto := Caminho.encurtar(pontos, _lado, bloqueada, 0.3, _arestas_com_cerca)
 	curto.remove_at(0)
 	return curto
 
@@ -3755,6 +3781,20 @@ func _atualizar_fantasma() -> void:
 		_material_do_fantasma.set_shader_parameter("cor", COR_VALIDO if _recusa_ao_mover_o_deposito(canto) == "" else COR_INVALIDO)
 		_material_do_fantasma.set_shader_parameter("preenchimento", 0.38)
 		mostrar = false
+	elif not _na_mao.is_empty() and bool(_na_mao.get("cerca", false)) and not _hud.tem_janela_aberta():
+		# Cerca na mão: uma faixa fina na linha da grade, verde ou vermelha,
+		# e a prévia da peça já encaixada no que existe.
+		var chave := _cerca_no_foco()
+		var comprimento := float(_fazenda.regras_da_cerca(String(_na_mao["tipo"]))["comprimento"]) * _lado
+		var meio := _centro_da_cerca(chave, String(_na_mao["tipo"]))
+		var largura := 0.22
+		_fantasma.visible = true
+		_fantasma.scale = Vector3(comprimento / _tamanho, 1.0, largura / _tamanho) if chave.z == 0 else Vector3(largura / _tamanho, 1.0, comprimento / _tamanho)
+		_fantasma.position = Vector3(meio.x, 0.04, meio.z)
+		_material_do_fantasma.set_shader_parameter("cor", COR_VALIDO if _recusa_ao_por_cerca(chave) == "" else COR_INVALIDO)
+		_material_do_fantasma.set_shader_parameter("preenchimento", 0.5)
+		_atualizar_previa_da_cerca(chave)
+		mostrar = false
 	elif not _na_mao.is_empty() and not _hud.tem_janela_aberta():
 		# Fantasma do tamanho do item na mão, com a prévia dele em cima.
 		var tamanho_do_item := _fazenda.tamanho_do_objeto(String(_na_mao["tipo"]), int(_na_mao["rot"]))
@@ -3792,6 +3832,8 @@ func _atualizar_fantasma() -> void:
 		_fantasma.visible = false
 	if _previa != null:
 		_previa.visible = not foto
+	if _previa_da_cerca != null:
+		_previa_da_cerca.visible = not foto
 
 	_marcador_da_origem.visible = _origem_do_movimento != SEM_CASA
 	if _marcador_da_origem.visible:
@@ -4262,6 +4304,11 @@ func _montar_fazendeiro() -> void:
 	# Ele anda livre até perto da cerca, não passa dela e não pisa na plantação.
 	_fazendeiro.prender = _prender_na_area
 	_fazendeiro.pode_pisar = func(ponto: Vector3) -> bool: return not _casa_barra_o_passo(_casa_do_ponto(ponto))
+	# A cerca segura o corpo dele um pouco antes da linha (0,15 m).
+	_fazendeiro.pode_ir = func(de: Vector3, para: Vector3) -> bool:
+		if _arestas_com_cerca.is_empty() or de.distance_squared_to(para) < 0.0000001:
+			return true
+		return not Caminho.reta_cruza_cerca(de, para + (para - de).normalized() * 0.15, _lado, _arestas_com_cerca)
 	_fazendeiro.chegou.connect(_ao_chegar)
 	_fazendeiro.golpe_de_enxada.connect(_ao_golpear_a_terra)
 	add_child(_fazendeiro)
@@ -4430,6 +4477,10 @@ func _montar_objetos() -> void:
 	_raiz_dos_objetos = Node3D.new()
 	_raiz_dos_objetos.name = "Objetos"
 	add_child(_raiz_dos_objetos)
+	_cercas_no_mundo = CercasDoTerreno.new()
+	_cercas_no_mundo.name = "CercasDoJogador"
+	_cercas_no_mundo.lado = _lado
+	add_child(_cercas_no_mundo)
 
 
 func _nome_do_objeto(tipo: String) -> String:
@@ -4464,6 +4515,29 @@ func _sincronizar_objetos() -> void:
 			(_objetos_no_mundo[canto] as Node3D).queue_free()
 			_objetos_no_mundo.erase(canto)
 	_atualizar_producao()
+	_sincronizar_cercas()
+
+
+## As peças de cerca no formato de CercasDoTerreno. `sem` é a chave de uma que
+## fica de fora (a que está na mão, sendo movida).
+func _pecas_de_cerca(sem: Vector3i = Cercas.SEM_CERCA) -> Array:
+	var pecas: Array = []
+	for item: Dictionary in _fazenda.cercas():
+		var chave := Vector3i(int(item["x"]), int(item["y"]), int(item["eixo"]))
+		if chave != sem:
+			pecas.append({"chave": chave, "regras": _fazenda.regras_da_cerca(String(item["tipo"]))})
+	return pecas
+
+
+## Redesenha as cercas. Os encaixes e os postes saem das posições.
+func _sincronizar_cercas() -> void:
+	if _cercas_no_mundo == null:
+		return
+	var movendo := Cercas.SEM_CERCA
+	if not _na_mao.is_empty() and bool(_na_mao.get("cerca", false)):
+		movendo = _na_mao["cerca_de"]
+	_cercas_no_mundo.montar(_pecas_de_cerca(movendo))
+	_arestas_com_cerca = _fazenda.arestas_que_barram()
 
 
 func _criar_objeto(tipo: String, canto: Vector2i, rot: int) -> ObjetoDoTerreno:
@@ -4507,6 +4581,173 @@ func _objeto_sob(ponto_da_tela: Vector2) -> Vector2i:
 	return no_chao if no_chao != Farm.SEM_CASA else SEM_CASA
 
 
+## Chave da cerca que o toque acerta, ou Cercas.SEM_CERCA: a aresta com cerca
+## mais perto do ponto do chão, a menos de 0,2 m.
+func _cerca_sob(ponto_da_tela: Vector2) -> Vector3i:
+	if _fazenda.cercas().is_empty():
+		return Cercas.SEM_CERCA
+	var ponto := _ponto_no_chao(ponto_da_tela)
+	var p := Vector2(ponto.x, ponto.z) / _lado
+	var melhor := Cercas.SEM_CERCA
+	var menor := 0.4 # unidades (0,2 m)
+	var base := Vector2i(floori(p.x), floori(p.y))
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			var no := base + Vector2i(dx, dy)
+			for aresta: Vector3i in [Vector3i(no.x, no.y, 0), Vector3i(no.x, no.y, 1)]:
+				var chave := _fazenda.cerca_na_aresta(aresta)
+				if chave == Cercas.SEM_CERCA:
+					continue
+				var pontas := Cercas.pontas_da_aresta(aresta)
+				var distancia := Geometry2D.get_closest_point_to_segment(p, Vector2(pontas[0]), Vector2(pontas[1])).distance_to(p)
+				if distancia < menor:
+					menor = distancia
+					melhor = chave
+	return melhor
+
+
+## Toque numa cerca: Mover pega, Excluir guarda; sem essas, abre o menu.
+func _ao_tocar_na_cerca(chave: Vector3i) -> void:
+	var tipo := _fazenda.cerca_em(chave)
+	if tipo == "":
+		return
+	match _ferramenta:
+		Ferramenta.MOVER:
+			_por_na_mao(tipo, chave.z, SEM_CASA, false, chave)
+		Ferramenta.EXCLUIR:
+			_pedir_para_guardar_cerca(chave)
+		_:
+			_abrir_menu_de_acoes(_ponteiro_do_ultimo_toque, {"tipo": "cerca", "canto": Vector2i(chave.x, chave.y), "chave": chave}, _nome_do_objeto(tipo), ["mover", "excluir"])
+
+
+func _pedir_para_guardar_cerca(chave: Vector3i) -> void:
+	_cerca_a_guardar = chave
+	_ao_confirmar = _ao_responder_guardar_cerca
+	_hud.pedir_confirmacao(
+		Textos.t("confirmacao.guardar_titulo", _nome_do_objeto(_fazenda.cerca_em(chave)).to_lower()),
+		Textos.t("confirmacao.guardar_texto"), Textos.t("confirmacao.guardar_sim"), "deposito", false
+	)
+
+
+func _ao_responder_guardar_cerca(aceitou: bool) -> void:
+	var chave := _cerca_a_guardar
+	_cerca_a_guardar = Cercas.SEM_CERCA
+	if aceitou and chave != Cercas.SEM_CERCA:
+		_guardar_cerca(chave)
+
+
+func _guardar_cerca(chave: Vector3i) -> void:
+	var resultado := _fazenda.guardar_cerca(chave)
+	if not resultado["ok"]:
+		_hud.mostrar_aviso(_texto_da_recusa(resultado))
+		return
+	_enviar(Operacoes.GUARDAR_CERCA, {"x": chave.x, "y": chave.y, "eixo": chave.z})
+	_soltar_poeira(_centro_da_cerca(chave, String(resultado["objeto"])))
+	_sincronizar_cercas()
+	_hud.mostrar_aviso(Textos.t("avisos.objeto_guardado", _nome_do_objeto(String(resultado["objeto"]))))
+	_atualizar_interface()
+	_salvar()
+
+
+## Meio da peça de cerca, em metros.
+func _centro_da_cerca(chave: Vector3i, tipo: String) -> Vector3:
+	var comprimento := int(_fazenda.regras_da_cerca(tipo)["comprimento"])
+	var meio := Vector2(chave.x, chave.y) + (Vector2(comprimento * 0.5, 0.0) if chave.z == 0 else Vector2(0.0, comprimento * 0.5))
+	return Vector3(meio.x * _lado, 0.0, meio.y * _lado)
+
+
+## Com a cerca na mão: a chave (nó de início e eixo) mais perto do ponteiro.
+## A peça fica centrada no ponteiro, na linha da grade mais próxima.
+func _cerca_no_foco() -> Vector3i:
+	var tipo := String(_na_mao["tipo"])
+	var eixo := int(_na_mao["rot"]) % 2
+	var comprimento := float(_fazenda.regras_da_cerca(tipo)["comprimento"])
+	var p := _ponto_em_foco / _lado
+	if eixo == 0:
+		return Vector3i(roundi(p.x - comprimento * 0.5), roundi(p.y), 0)
+	return Vector3i(roundi(p.x), roundi(p.y - comprimento * 0.5), 1)
+
+
+## Texto do motivo para a cerca da mão não caber em `chave`, ou vazio.
+func _recusa_ao_por_cerca(chave: Vector3i) -> String:
+	var tipo := String(_na_mao["tipo"])
+	var de: Vector3i = _na_mao["cerca_de"]
+	var resultado: Dictionary
+	if de == Cercas.SEM_CERCA and _fazenda.quantos_guardados(tipo) <= 0:
+		# Vai comprar no toque: vale o lugar e se dá para comprar.
+		var motivo := _fazenda.motivo_da_cerca(tipo, Vector2i(chave.x, chave.y), chave.z)
+		resultado = {"ok": true} if motivo == "" else {"ok": false, "motivo": motivo}
+		if resultado["ok"]:
+			resultado = _fazenda.pode_comprar_objeto(tipo)
+	elif de == Cercas.SEM_CERCA:
+		resultado = _fazenda.pode_colocar_cerca(tipo, Vector2i(chave.x, chave.y), chave.z)
+	else:
+		resultado = _fazenda.pode_mover_cerca(de, Vector2i(chave.x, chave.y), chave.z)
+	if resultado["ok"]:
+		return ""
+	if resultado["motivo"] == Farm.RECUSA_CASA_OCUPADA:
+		return Textos.t("recusas.cerca_sem_espaco")
+	if resultado["motivo"] == Farm.RECUSA_FORA_DA_AREA:
+		return Textos.t("recusas.objeto_nao_cabe")
+	return _texto_da_recusa(resultado)
+
+
+## Prévia da cerca na mão: mostra a peça já com o encaixe (os postes que o
+## terreno já tem no lugar não aparecem de novo).
+func _atualizar_previa_da_cerca(chave: Vector3i) -> void:
+	if _previa_da_cerca == null:
+		return
+	var regras := _fazenda.regras_da_cerca(String(_na_mao["tipo"]))
+	var existentes := _cercas_no_mundo.nos_com_poste()
+	var ja_tem := {}
+	for no: Vector2i in existentes:
+		if String(existentes[no]) == String(regras["conexao"]):
+			ja_tem[no] = existentes[no]
+	_previa_da_cerca.montar([{"chave": chave, "regras": regras}], ja_tem)
+
+
+## Toque com a cerca na mão: põe (ou move) ali. Com mais guardadas, a próxima
+## já vem para a mão: é assim que se faz um cercado sem voltar à loja.
+func _ao_tocar_com_cerca_na_mao() -> void:
+	var tipo := String(_na_mao["tipo"])
+	var de: Vector3i = _na_mao["cerca_de"]
+	var chave := _cerca_no_foco()
+	var recusa := _recusa_ao_por_cerca(chave)
+	if recusa != "":
+		_hud.mostrar_aviso(recusa)
+		return
+	var no := Vector2i(chave.x, chave.y)
+	if de == Cercas.SEM_CERCA and _fazenda.quantos_guardados(tipo) <= 0:
+		# Posicionamento contínuo: acabaram as guardadas, então este toque
+		# compra mais uma e já põe. A cobrança é deste toque, peça por peça.
+		var id_op := _novo_id()
+		var compra := _fazenda.comprar_objeto(tipo, _relogio, id_op)
+		if not compra["ok"]:
+			_hud.mostrar_aviso(_texto_da_recusa(compra))
+			return
+		_enviar(Operacoes.COMPRAR_OBJETO, {"objeto": tipo}, id_op)
+		Som.tocar("comprar")
+		if int(compra.get("niveis_ganhos", 0)) > 0:
+			_celebrar_nivel()
+	if de == Cercas.SEM_CERCA:
+		_fazenda.colocar_cerca(tipo, no, chave.z, _relogio)
+		_enviar(Operacoes.COLOCAR_CERCA, {"objeto": tipo, "x": no.x, "y": no.y, "eixo": chave.z})
+	elif chave != de:
+		_fazenda.mover_cerca(de, no, chave.z)
+		_enviar(Operacoes.MOVER_CERCA, {"x": de.x, "y": de.y, "eixo": de.z, "para_x": no.x, "para_y": no.y, "para_eixo": chave.z})
+	var eixo := chave.z
+	_sair_da_edicao()
+	_sincronizar_cercas()
+	_soltar_poeira(_centro_da_cerca(chave, tipo))
+	Som.tocar("colocar")
+	_cumprir_dica("colocou_objeto")
+	_salvar()
+	if de == Cercas.SEM_CERCA and (_fazenda.quantos_guardados(tipo) > 0 or _fazenda.pode_comprar_objeto(tipo)["ok"]):
+		_por_na_mao(tipo, eixo, SEM_CASA)
+	else:
+		_atualizar_interface()
+
+
 func _ao_tocar_no_objeto(canto: Vector2i) -> void:
 	var objeto := _fazenda.objeto_em(canto)
 	if objeto.is_empty():
@@ -4542,6 +4783,7 @@ func _ao_escolher_acao(acao: String) -> void:
 		return
 	var tipo := String(_alvo_do_menu["tipo"])
 	var canto: Vector2i = _alvo_do_menu["canto"]
+	_alvo_do_menu_cerca = _alvo_do_menu.get("chave", Cercas.SEM_CERCA)
 	_alvo_do_menu = {}
 	match tipo:
 		"canteiro":
@@ -4572,6 +4814,14 @@ func _ao_escolher_acao(acao: String) -> void:
 						Textos.t("confirmacao.guardar_titulo", _nome_do_objeto(nome_do_tipo).to_lower()),
 						Textos.t("confirmacao.guardar_texto"), Textos.t("confirmacao.guardar_sim"), "deposito", false
 					)
+		"cerca":
+			var chave: Vector3i = _alvo_do_menu_cerca
+			if _fazenda.cerca_em(chave) == "":
+				return
+			if acao == "mover":
+				_por_na_mao(_fazenda.cerca_em(chave), chave.z, SEM_CASA, false, chave)
+			elif acao == "excluir":
+				_pedir_para_guardar_cerca(chave)
 		"celeiro":
 			if acao == "abrir":
 				_abrir_deposito()
@@ -4805,10 +5055,22 @@ func _depois_de_ganhar(resultado: Dictionary) -> void:
 
 ## Pega um item para pôr no terreno. `de` é o canto de onde ele sai, ou
 ## SEM_CASA se vem dos guardados.
-func _por_na_mao(tipo: String, rot: int, de: Vector2i, obra: bool = false) -> void:
+func _por_na_mao(tipo: String, rot: int, de: Vector2i, obra: bool = false, cerca_de: Vector3i = Cercas.SEM_CERCA) -> void:
 	if not _visita.is_empty():
 		return
 	_escolher_ferramenta(Ferramenta.NENHUMA)
+	if _fazenda.e_cerca(tipo):
+		# Cerca: o "giro" é o eixo (0 corre para leste, 1 para o sul).
+		_na_mao = {"tipo": tipo, "rot": posmod(rot, 2), "de": SEM_CASA, "obra": false, "cerca": true, "cerca_de": cerca_de}
+		_previa_da_cerca = CercasDoTerreno.new()
+		_previa_da_cerca.name = "PreviaDaCerca"
+		_previa_da_cerca.lado = _lado
+		_previa_da_cerca.virar_previa()
+		add_child(_previa_da_cerca)
+		_sincronizar_cercas()
+		_animar_grade(1.0)
+		_atualizar_interface()
+		return
 	_na_mao = {"tipo": tipo, "rot": posmod(rot, 4), "de": de, "obra": obra}
 	if de != SEM_CASA and _objetos_no_mundo.has(de):
 		(_objetos_no_mundo[de] as Node3D).visible = false
@@ -4842,7 +5104,14 @@ func _sair_da_edicao() -> void:
 	if _previa != null:
 		_previa.queue_free()
 		_previa = null
+	var com_cerca := bool(_na_mao.get("cerca", false))
+	if _previa_da_cerca != null:
+		_previa_da_cerca.queue_free()
+		_previa_da_cerca = null
 	_na_mao = {}
+	if com_cerca:
+		# A cerca que estava sendo movida volta a aparecer no lugar.
+		_sincronizar_cercas()
 	_comprando_casa = false
 	if _material_da_grade != null:
 		_animar_grade(0.0)
@@ -4853,6 +5122,12 @@ func _sair_da_edicao() -> void:
 func _texto_da_edicao() -> String:
 	if not _na_mao.is_empty() and bool(_na_mao.get("obra", false)):
 		return Textos.t("edicao.obra", _nome_do_objeto(String(_na_mao["tipo"])).to_lower())
+	if not _na_mao.is_empty() and bool(_na_mao.get("cerca", false)) and _na_mao["cerca_de"] == Cercas.SEM_CERCA:
+		var tipo := String(_na_mao["tipo"])
+		var guardadas := _fazenda.quantos_guardados(tipo)
+		if guardadas > 0:
+			return Textos.t("edicao.cerca_guardadas", [_nome_do_objeto(tipo).to_lower(), guardadas])
+		return Textos.t("edicao.cerca_comprando", [_nome_do_objeto(tipo).to_lower(), _moedas_por_extenso(int(_fazenda.dados_do_objeto(tipo).get("moedas", 0)))])
 	if not _na_mao.is_empty():
 		return Textos.t("edicao.por", _nome_do_objeto(String(_na_mao["tipo"])).to_lower())
 	if _comprando_casa:
@@ -4863,6 +5138,9 @@ func _texto_da_edicao() -> String:
 func _ao_pedir_girar() -> void:
 	if _na_mao.is_empty():
 		return
+	if bool(_na_mao.get("cerca", false)):
+		_na_mao["rot"] = 1 - int(_na_mao["rot"])
+		return
 	_na_mao["rot"] = posmod(int(_na_mao["rot"]) + 1, 4)
 	if _previa != null:
 		_previa.definir_giro(int(_na_mao["rot"]))
@@ -4870,6 +5148,13 @@ func _ao_pedir_girar() -> void:
 
 ## Botão Guardar da faixa de edição: o item que saiu do terreno vai para os guardados.
 func _ao_pedir_guardar() -> void:
+	if not _na_mao.is_empty() and bool(_na_mao.get("cerca", false)):
+		var chave: Vector3i = _na_mao["cerca_de"]
+		if chave == Cercas.SEM_CERCA:
+			return
+		_sair_da_edicao()
+		_guardar_cerca(chave)
+		return
 	if _na_mao.is_empty() or _na_mao["de"] == SEM_CASA:
 		return
 	var de: Vector2i = _na_mao["de"]
@@ -4906,6 +5191,9 @@ func _recusa_ao_por_objeto(canto: Vector2i) -> String:
 ## Com um item na mão, o toque escolhe a casa do canto de cima e da esquerda.
 ## Ele aparece na hora, sem o personagem ir até lá.
 func _ao_tocar_com_objeto_na_mao() -> void:
+	if bool(_na_mao.get("cerca", false)):
+		_ao_tocar_com_cerca_na_mao()
+		return
 	if not _tem_foco:
 		_hud.mostrar_aviso(Textos.t("recusas.objeto_nao_cabe"))
 		return
@@ -4986,9 +5274,12 @@ func _atualizar_loja() -> void:
 		return
 	var construcoes: Array = []
 	var decoracoes: Array = []
+	var cercas: Array = []
 	for tipo: String in _fazenda.tipos_de_objeto():
 		var dados := _fazenda.dados_do_objeto(tipo)
-		var decoracao := String(dados.get("tipo", "")) == "decoracao"
+		# Cercas têm aba própria.
+		var cerca := String(dados.get("tipo", "")) == "cerca"
+		var decoracao := String(dados.get("tipo", "")) == "decoracao" or cerca
 		var tem := _fazenda.quantos_tem(tipo)
 		var guardados := _fazenda.quantos_guardados(tipo)
 		var tamanho := _fazenda.tamanho_do_objeto(tipo)
@@ -4996,7 +5287,7 @@ func _atualizar_loja() -> void:
 		var com_obra := _fazenda.tem_obra(tipo)
 		var item := {
 			"id": tipo, "nome": String(dados.get("nome", tipo)), "preco": preco,
-			"categoria": Textos.t("loja.categoria_decoracao") if decoracao else Textos.t("loja.categoria_construcao"),
+			"categoria": Textos.t("loja.categoria_cerca") if cerca else (Textos.t("loja.categoria_decoracao") if decoracao else Textos.t("loja.categoria_construcao")),
 			"descricao": String(dados.get("descricao", Textos.t("loja.descricao_decoracao"))),
 			"nivel_minimo": int(dados.get("nivel_minimo", 1)), "foto": _fotos_dos_objetos.get(tipo),
 			"modelo": String(dados.get("modelo", "")), "altura": float(dados.get("altura", 1.0)),
@@ -5006,6 +5297,14 @@ func _atualizar_loja() -> void:
 			],
 			"botao": _botao_da_compra(_fazenda.pode_comprar_objeto(tipo), preco),
 		}
+		if cerca:
+			# Cerca: o que importa é o comprimento da peça e o XP da compra.
+			var metros := float(_fazenda.regras_da_cerca(tipo)["comprimento"]) * _lado
+			item["numeros"] = [
+				[Textos.t("loja.comprimento"), Textos.t("loja.metros", String.num(metros, 1).replace(".", ","))],
+				[Textos.t("loja.xp"), "+%d" % int(dados.get("xp", 0))],
+				[Textos.t("loja.voce_tem"), Textos.t("loja.de_limite", [tem, int(dados.get("limite", 0))])],
+			]
 		if tem > 0:
 			item["selo"] = Textos.t("loja.selo_tem", tem)
 		if com_obra:
@@ -5028,9 +5327,13 @@ func _atualizar_loja() -> void:
 					item["selo"] = Textos.t("loja.selo_em_obra")
 		if guardados > 0:
 			item["segundo_botao"] = {"texto": Textos.t("loja.por_no_terreno", guardados)}
-		(decoracoes if decoracao else construcoes).append(item)
+		if cerca:
+			cercas.append(item)
+		else:
+			(decoracoes if decoracao else construcoes).append(item)
 	_hud.loja.definir_itens(ABA_CONSTRUCOES, construcoes)
 	_hud.loja.definir_itens(ABA_DECORACAO, decoracoes)
+	_hud.loja.definir_itens(ABA_CERCAS, cercas)
 
 	# Materiais de obra: um por toque aqui; a janela da obra compra o que falta.
 	var usos := {}
@@ -5123,7 +5426,7 @@ func _ao_pedir_item(aba: String, id: String) -> void:
 	match aba:
 		ABA_MATERIAIS:
 			_ao_pedir_comprar_material(id, 1)
-		ABA_CONSTRUCOES, ABA_DECORACAO:
+		ABA_CONSTRUCOES, ABA_DECORACAO, ABA_CERCAS:
 			if _fazenda.tem_obra(id):
 				# Prédio com obra: nada é cobrado aqui. O jogador escolhe o
 				# lugar e confirma; sair da escolha não custa nada.
@@ -5142,6 +5445,8 @@ func _ao_pedir_item(aba: String, id: String) -> void:
 				return
 			_enviar(Operacoes.COMPRAR_OBJETO, {"objeto": id}, id_op)
 			Som.tocar("comprar")
+			if int(resultado.get("niveis_ganhos", 0)) > 0:
+				_celebrar_nivel()
 			_salvar()
 			# O item comprado já vem para a mão: o jogador escolhe onde pôr.
 			_largar_semente_da_compra()

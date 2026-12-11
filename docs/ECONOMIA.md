@@ -159,6 +159,7 @@ Blocos, comprados na ordem de `data/jogo.json` (o preço real depende de quantas
 | espantalho | Espantalho | Decoração | 2 x 3 | 2.000 | 2.000 | 3 | 5 |  |
 | arvore | Árvore | Decoração | 4 x 4 | 3.000 | 3.000 | 4 | 15 |  |
 | pinheiro | Pinheiro | Decoração | 4 x 4 | 3.500 | 3.500 | 5 | 15 |  |
+| cerca_branca | Cerca branca | Decoração | 1 x 1 | 150 | 150 | 1 | 400 |  |
 
 ## Obras por etapas
 

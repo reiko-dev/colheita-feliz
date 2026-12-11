@@ -195,6 +195,18 @@
 			"limite": 15,
 			"modelo": "res://assets/models/cenario/pinheiro.glb",
 			"altura": 3.4
+		},
+		"cerca_branca": {
+			"nome": "Cerca branca",
+			"descricao": "Peça de 2 m, o lado de um canteiro. Encaixa sozinha nas outras cercas brancas e divide o poste com elas.",
+			"tipo": "cerca",
+			"cerca": { "modelo": "branca", "conexao": "branca", "comprimento": 4, "postes_a_cada": 1, "colisao": true },
+			"moedas": 150,
+			"xp": 5,
+			"nivel_minimo": 1,
+			"limite": 400,
+			"modelo": "res://assets/models/cercas/cerca_branca.glb",
+			"altura": 0.65
 		}
 	},
 	"ferramentas": {
