@@ -200,6 +200,11 @@ func distancia() -> float:
 	return _distancia
 
 
+## Distância da vista inicial: é o zoom de 100%.
+func distancia_padrao() -> float:
+	return _distancia_padrao
+
+
 func distancia_alvo() -> float:
 	return _distancia_alvo
 

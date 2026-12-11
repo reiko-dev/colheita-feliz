@@ -114,6 +114,24 @@ Segunda rodada das sugestões (pedido do Vitor, mesmo dia):
   para 14,9 quadros por segundo.
 - O script de importação deixa como está a malha de formato que ele não conhece.
 
+Correção do mesmo dia (o Vitor viu o morango perder forma e textura a meio
+zoom):
+
+- As versões por grade juntavam vértices de **ilhas de textura** diferentes, e
+  o triângulo pintava o que há entre elas no desenho da textura (o morango
+  virava uma mancha marrom). Agora o vértice só se junta com os da mesma ilha.
+- Cada versão entra pelo **tamanho da planta na tela** (`GRADES`: de 48 pontos
+  para a mais fina a 7 para a mais grossa, no nível alto), e os limiares de
+  versão dos níveis baixo e médio caíram para 2,0 e 1,25. O `ERRO_POR_CUBINHO`
+  saiu.
+- Custo: 2.240 pés de trigo na câmera padrão, nível alto, foram de 250 para
+  562 ms (antes de tudo eram 4.237 ms). A meio zoom o detalhe é o cheio de novo.
+- O painel de desempenho ganhou uma linha com a distância da câmera, o zoom e
+  o estado das plantas (sombra, vento, peças de longe).
+- Lição: conferir por foto mais de uma cultura e mais de um zoom antes de
+  mexer nessas versões (`medir_desempenho.gd -- --cultura=X --foto=...` tira
+  padrão, meio caminho e perto).
+
 Atenção ao medir: o contador de triângulos do motor conta a malha de um lote
 uma vez só, não uma vez por planta. Em fazenda cheia ele engana para baixo;
 vale o tempo de quadro.
