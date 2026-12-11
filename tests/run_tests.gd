@@ -2470,12 +2470,27 @@ func _testar_qualidade() -> void:
 	# levam ao mínimo do nível e depois ao nível de baixo.
 	var melhora := Qualidade.new()
 	melhora.nivel = Qualidade.Nivel.ALTA
+	melhora.em_celular = true
 	var qps := 20.0
 	for _i in 40:
 		melhora._ajustar(qps)
 		qps = minf(qps + 1.0, 44.0)
-	_conferir(melhora.nivel < Qualidade.Nivel.ALTA, "no automático, o nível desce quando nem a resolução mínima resolve")
+	_conferir(melhora.nivel < Qualidade.Nivel.ALTA, "no celular, no automático, o nível desce quando nem a resolução mínima resolve")
 	melhora.free()
+	# No computador o nível não desce sozinho e o 3D não fica borrado.
+	var mesa := Qualidade.new()
+	mesa.nivel = Qualidade.Nivel.ALTA
+	mesa.em_celular = false
+	qps = 20.0
+	for _i in 40:
+		mesa._ajustar(qps)
+		qps = minf(qps + 1.0, 44.0)
+	_conferir(mesa.nivel == Qualidade.Nivel.ALTA, "no computador o nível não desce sozinho")
+	mesa.free()
+	# Tela Retina de 3024x1964 no nível baixo, com a resolução dinâmica no mínimo.
+	_conferir(Qualidade.escala_para(3024.0 * 1964.0, 2100000.0, 0.7, false, 2.0) >= 0.75, "no computador o 3D nunca fica abaixo de 75% da resolução cheia")
+	_conferir(is_equal_approx(Qualidade.escala_para(1920.0 * 1080.0, 2100000.0, 0.7, false, 1.0), 1.0), "num monitor comum o 3D fica na resolução cheia")
+	_conferir(Qualidade.escala_para(1081.0 * 2401.0, 900000.0, 1.0, true, 2.6) < 0.7, "no celular o limite de pixels continua valendo")
 	# Escolhido pelo jogador, o nível não muda sozinho.
 	var fixa := Qualidade.new()
 	fixa.escolha = Qualidade.Nivel.ALTA
