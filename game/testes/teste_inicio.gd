@@ -3779,16 +3779,19 @@ func _atualizar_fantasma() -> void:
 	else:
 		_fantasma.visible = mostrar
 	if mostrar:
+		# Casa em foco da ferramenta: a cor é a dela (verde onde dá, vermelho
+		# onde não dá). O fantasma do item e o do celeiro já pintaram a sua
+		# acima e não podem ser repintados aqui.
 		var centro := _centro_da_casa(_casa_em_foco)
 		_fantasma.position = Vector3(centro.x, 0.04, centro.z)
+		_material_do_fantasma.set_shader_parameter("cor", cor)
+		_material_do_fantasma.set_shader_parameter("preenchimento", preenchimento)
 	# No modo foto não aparece nada do jogo: nem a casa em foco, nem o item na mão.
 	var foto := _hud.em_modo_foto()
 	if foto:
 		_fantasma.visible = false
 	if _previa != null:
 		_previa.visible = not foto
-		_material_do_fantasma.set_shader_parameter("cor", cor)
-		_material_do_fantasma.set_shader_parameter("preenchimento", preenchimento)
 
 	_marcador_da_origem.visible = _origem_do_movimento != SEM_CASA
 	if _marcador_da_origem.visible:

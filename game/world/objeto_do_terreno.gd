@@ -41,12 +41,22 @@ func _init(tipo_: String = "", dados: Dictionary = {}, lado: Vector2 = Vector2(2
 		var modelo := ModeloGlb.carregar(caminho)
 		var tamanho: Vector3 = modelo["tamanho"]
 		var altura := maxf(0.1, float(dados.get("altura", 1.0)))
+		# "enche": o modelo enche as casas vistas de cima, sem folga e sem o
+		# teto de altura. "giro_do_modelo": quartos de volta do modelo dentro
+		# das casas (o banco deita para ficar mais largo que fundo).
+		var enche := bool(dados.get("enche", false))
+		var giro_do_modelo := posmod(int(dados.get("giro_do_modelo", 0)), 4)
+		var base := Vector2(tamanho.x, tamanho.z)
+		if giro_do_modelo % 2 == 1:
+			base = Vector2(base.y, base.x)
+		var ocupacao := 1.0 if enche else OCUPACAO
 		# Altura 1 no modelo ajustado: a escala é a altura final, limitada pelo que cabe.
-		var cabe := minf(lado.x * OCUPACAO / maxf(tamanho.x, 0.001), lado.y * OCUPACAO / maxf(tamanho.z, 0.001))
-		_altura_do_modelo = minf(altura, cabe)
+		var cabe := minf(lado.x * ocupacao / maxf(base.x, 0.001), lado.y * ocupacao / maxf(base.y, 0.001))
+		_altura_do_modelo = cabe if enche else minf(altura, cabe)
 		_altura = _altura_do_modelo
 		_modelo = ModeloGlb.instanciar(caminho, _altura)
 		_modelo.name = "Modelo"
+		_modelo.rotation.y = -giro_do_modelo * PI * 0.5
 		_corpo.add_child(_modelo)
 	else:
 		_altura_do_modelo = maxf(0.1, float(dados.get("altura", 1.0)))
