@@ -8,15 +8,10 @@ extends SceneTree
 const CENA := "res://game/testes/teste_inicio.tscn"
 
 const ESTILOS := {
-	"0-atual": {"recuo": 0.0, "raio": 0.0},
-	"A-faixa-fina": {"recuo": 0.1, "raio": 0.12, "aba_forca": 0.45},
-	"B-faixa-larga": {"recuo": 0.22, "raio": 0.06, "ruido_borda": 0.35, "contorno": 0.9,
-			"largura_contorno": 0.2, "clarear_borda": 0.0, "aba_forca": 0.2},
-	"C-canteiro-fofo": {"recuo": 0.18, "raio": 0.32, "relevo": 3.0, "ruido_borda": 0.5,
-			"clarear_borda": 0.6, "aba_forca": 0.25},
-	"D-moldura-batida": {"recuo": 0.2, "raio": 0.14, "batida": 0.38, "ruido_borda": 0.4,
-			"clarear_borda": 0.0, "aba_forca": 0.15, "relevo": 1.5},
-	"E-organico": {"recuo": 0.16, "raio": 0.55, "ruido_borda": 2.2, "aba_forca": 0.8},
+	"0-atual": {"emenda": 0.0},
+	"A1-linha-fina": {"emenda": 0.06, "aba_forca": 0.45},
+	"A2-linha-media": {"emenda": 0.1, "aba_forca": 0.45},
+	"A3-linha-larga": {"emenda": 0.15, "aba_forca": 0.45},
 }
 
 var _fotos := ""
@@ -62,18 +57,18 @@ func _rodar() -> void:
 		var agora: float = _cena.get("_relogio")
 		for cultura in ["milho", "cenoura", "abobora", "alface"]:
 			fazenda.sementes[cultura] = 50
-		# Duas fileiras de 4 canteiros encostados e um solto, meia casa à frente.
+		# Duas fileiras de 4 canteiros encostados e um encostado só em parte.
 		for y in [8, 12]:
 			for x in [0, 4, 8, 12]:
 				fazenda.colocar_terra(Vector2i(x, y), agora)
-		fazenda.colocar_terra(Vector2i(17, 10), agora)
+		fazenda.colocar_terra(Vector2i(2, 16), agora)
 		for canto: Vector2i in [Vector2i(8, 8), Vector2i(4, 12)]:
 			fazenda.plantar(canto, "milho", agora - 99999.0)
 			fazenda.colher(canto, agora)
 		fazenda.plantar(Vector2i(0, 8), "milho", agora - 99999.0)
 		fazenda.plantar(Vector2i(8, 12), "cenoura", agora - 20.0)
 		fazenda.plantar(Vector2i(12, 8), "abobora", agora - 99999.0)
-		fazenda.plantar(Vector2i(17, 10), "alface", agora - 99999.0)
+		fazenda.plantar(Vector2i(2, 16), "alface", agora - 99999.0)
 		_cena.call("_salvar")
 		_cena.queue_free()
 		await _esperar(0.3)

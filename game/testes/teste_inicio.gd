@@ -54,9 +54,9 @@ const PLANTAS_POR_LADO := 3
 ## Texels da máscara do chão por unidade de 0,5 m: o canto de um canteiro pode
 ## cair em qualquer unidade.
 const TEXELS_POR_UNIDADE := 8
-## PROPOSTA (canteiros separados por grama): recuo de cada lado e raio do canto,
-## em metros. Recuo 0 = solo contínuo entre vizinhos, como antes.
-var estilo_do_canteiro := {"recuo": 0.125, "raio": 0.15}
+## PROPOSTA (canteiros separados por grama): quanto a terra recua (m) de cada
+## lado onde dois canteiros se encostam. 0 = solo contínuo, como antes.
+var estilo_do_canteiro := {"emenda": 0.1}
 ## Distância (m) em que o canal R vai de 0,5 a 1 a partir da borda.
 const LARGURA_DA_BORDA := 0.125
 const MARGEM_DA_MASCARA := 2
@@ -4158,29 +4158,49 @@ func _pintar_casa(casa: Vector2i, valor: float, enviar: bool = true) -> void:
 	var base := (retangulo.position - _canto_da_mascara * _upc) * TEXELS_POR_UNIDADE
 	var fase := fposmod(casa.y * _lado / (_tamanho / float(PLANTAS_POR_LADO)), 1.0)
 	var seco := 1.0 if _fazenda.precisa_arar(casa) else 0.0
-	# Canteiro como retângulo de cantos arredondados, recuado da divisa: o
-	# canal R guarda a distância até a borda (0,5 na borda), então dois
-	# canteiros encostados ficam com uma faixa de grama entre eles.
-	var recuo: float = estilo_do_canteiro.get("recuo", 0.0)
-	var raio: float = estilo_do_canteiro.get("raio", 0.0)
+	# A borda de fora fica como sempre. Só onde o canteiro encosta em outro a
+	# terra recua `emenda` metros de cada lado, deixando uma linha de grama
+	# entre os dois. O canal R guarda a distância até essa linha (0,5 nela).
+	var emenda: float = estilo_do_canteiro.get("emenda", 0.0)
 	var metros_por_texel := _lado / float(TEXELS_POR_UNIDADE)
-	var meio := Vector2(retangulo.size) * _lado * 0.5 - Vector2(recuo, recuo)
+	var vizinhos: Array[Rect2] = []
+	if emenda > 0.0:
+		var vistos := {}
+		for ux in range(retangulo.position.x - 1, retangulo.end.x + 1):
+			for uy in range(retangulo.position.y - 1, retangulo.end.y + 1):
+				var outro := _fazenda.canteiro_em(Vector2i(ux, uy))
+				if outro == Farm.SEM_CASA or outro == casa or vistos.has(outro):
+					continue
+				vistos[outro] = true
+				var r := _fazenda.retangulo_do_canteiro(outro)
+				vizinhos.append(Rect2(Vector2(r.position - retangulo.position) * _lado, Vector2(r.size) * _lado))
 	var margem := int(ceil(LARGURA_DA_BORDA / metros_por_texel)) + 1
 	var tamanho := retangulo.size * TEXELS_POR_UNIDADE
+	var medida := Vector2(retangulo.size) * _lado
 	for dx in range(-margem, tamanho.x + margem):
 		for dy in range(-margem, tamanho.y + margem):
 			var px := base.x + dx
 			var py := base.y + dy
 			if px < 0 or py < 0 or px >= _imagem_do_solo.get_width() or py >= _imagem_do_solo.get_height():
 				continue
-			var local := (Vector2(dx, dy) + Vector2(0.5, 0.5)) * metros_por_texel - Vector2(tamanho) * metros_por_texel * 0.5
-			var q := local.abs() - meio + Vector2(raio, raio)
-			var distancia := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - raio
-			var cobertura := clampf(0.5 - distancia / (LARGURA_DA_BORDA * 2.0), 0.0, 1.0)
-			if recuo <= 0.0 and dx >= 0 and dy >= 0 and dx < tamanho.x and dy < tamanho.y:
-				cobertura = 1.0
-			var cor := _imagem_do_solo.get_pixel(px, py)
 			var dentro := dx >= 0 and dy >= 0 and dx < tamanho.x and dy < tamanho.y
+			var ponto := (Vector2(dx, dy) + Vector2(0.5, 0.5)) * metros_por_texel
+			if not dentro:
+				# Fora do canteiro só se pinta onde não há outro canteiro.
+				var unidade := retangulo.position + Vector2i((ponto / _lado).floor())
+				var dono := _fazenda.canteiro_em(unidade)
+				if dono != Farm.SEM_CASA and dono != casa:
+					continue
+			var q := (ponto - medida * 0.5).abs() - medida * 0.5
+			var distancia := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0)
+			var cobertura := 1.0 if dentro else clampf(0.5 - distancia / (LARGURA_DA_BORDA * 2.0), 0.0, 1.0)
+			for vizinho in vizinhos:
+				var fora := Vector2(
+					maxf(maxf(vizinho.position.x - ponto.x, ponto.x - vizinho.end.x), 0.0),
+					maxf(maxf(vizinho.position.y - ponto.y, ponto.y - vizinho.end.y), 0.0)
+				).length()
+				cobertura = minf(cobertura, clampf(0.5 + (fora - emenda) / (LARGURA_DA_BORDA * 2.0), 0.0, 1.0))
+			var cor := _imagem_do_solo.get_pixel(px, py)
 			if dentro:
 				cor.r = cobertura * valor
 			else:
@@ -4343,7 +4363,7 @@ func _montar_chao() -> void:
 	_qualidade.mudou.connect(_aplicar_qualidade_ao_chao)
 	_material_do_chao.set_shader_parameter("mascara_solo", _textura_do_solo)
 	for chave in estilo_do_canteiro:
-		if chave != "recuo" and chave != "raio":
+		if chave != "emenda":
 			_material_do_chao.set_shader_parameter(chave, estilo_do_canteiro[chave])
 	_material_do_chao.set_shader_parameter("origem_grade", Vector2(_canto_da_mascara) * _tamanho)
 	_material_do_chao.set_shader_parameter("tamanho_grade", Vector2(casas_na_mascara) * _tamanho)
