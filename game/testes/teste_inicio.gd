@@ -4032,6 +4032,19 @@ func _pintar_casa(casa: Vector2i, valor: float, enviar: bool = true) -> void:
 		_textura_do_solo.update(_imagem_do_solo)
 
 
+## PROPOSTA (experimento): canal A = canteiro precisa ser arado de novo.
+func _pintar_sem_arar(casa: Vector2i, valor: float, enviar: bool = true) -> void:
+	var retangulo := _fazenda.retangulo_do_canteiro(casa)
+	var base := (retangulo.position - _canto_da_mascara * _upc) * TEXELS_POR_UNIDADE
+	for dx in retangulo.size.x * TEXELS_POR_UNIDADE:
+		for dy in retangulo.size.y * TEXELS_POR_UNIDADE:
+			var cor := _imagem_do_solo.get_pixel(base.x + dx, base.y + dy)
+			cor.a = valor
+			_imagem_do_solo.set_pixel(base.x + dx, base.y + dy, cor)
+	if enviar:
+		_textura_do_solo.update(_imagem_do_solo)
+
+
 ## Pinta o terreno como do jogador no canal G da máscara (de 0 a 1).
 func _pintar_dono(casas: Rect2i, valor: float, enviar: bool = true) -> void:
 	var base := (casas.position - _canto_da_mascara) * _upc * TEXELS_POR_UNIDADE
@@ -4132,9 +4145,9 @@ func _montar_chao() -> void:
 		casas_na_mascara.x * _upc * TEXELS_POR_UNIDADE,
 		casas_na_mascara.y * _upc * TEXELS_POR_UNIDADE,
 		false,
-		Image.FORMAT_RGB8
+		Image.FORMAT_RGBA8
 	)
-	_imagem_do_solo.fill(Color(0.0, 0.0, 0.0))
+	_imagem_do_solo.fill(Color(0.0, 0.0, 0.0, 0.0))
 	for id in _fazenda.terrenos_do_jogador():
 		_pintar_dono_sem_textura(_fazenda.retangulo_do_terreno(id))
 	_textura_do_solo = ImageTexture.create_from_image(_imagem_do_solo)
@@ -4165,7 +4178,7 @@ func _montar_chao() -> void:
 ## Marca o terreno como do jogador antes de a textura existir.
 func _pintar_dono_sem_textura(casas: Rect2i) -> void:
 	var base := (casas.position - _canto_da_mascara) * _upc * TEXELS_POR_UNIDADE
-	_imagem_do_solo.fill_rect(Rect2i(base, casas.size * _upc * TEXELS_POR_UNIDADE), Color(0.0, 1.0, 0.0))
+	_imagem_do_solo.fill_rect(Rect2i(base, casas.size * _upc * TEXELS_POR_UNIDADE), Color(0.0, 1.0, 0.0, 0.0))
 
 
 ## Flores, pedras, arbustos e árvores em volta do mapa.

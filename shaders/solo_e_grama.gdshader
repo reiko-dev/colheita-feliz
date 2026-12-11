@@ -24,6 +24,10 @@ uniform vec3 terra_clara : source_color = vec3(0.55, 0.36, 0.23);
 uniform float passo_sulco = 0.6667;
 uniform float deslocamento_sulco = 0.3333;
 
+group_uniforms sem_arar;
+// PROPOSTA: 0 desliga; 1 lisa clara; 2 seca rachada; 3 palhada; 4 mato; 5 mista.
+uniform int variante_sem_arar = 1;
+
 group_uniforms vizinhos;
 uniform vec3 cor_da_nevoa : source_color = vec3(0.78, 0.88, 0.80);
 uniform float dessaturar : hint_range(0.0, 1.0) = 0.45;
@@ -36,6 +40,27 @@ varying vec3 pos_mundo;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+vec2 hash2(vec2 p) {
+	return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
+}
+
+// Distância até a borda da célula de Voronoi mais próxima (rachaduras).
+float rachadura(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	float d1 = 8.0;
+	float d2 = 8.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			vec2 o = hash2(i + g) * 0.8 + 0.1;
+			float d = length(g + o - f);
+			if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+		}
+	}
+	return d2 - d1;
 }
 
 float ruido(vec2 p) {
@@ -82,6 +107,62 @@ void fragment() {
 	linha += (ruido(p * vec2(2.0, 7.0)) - 0.5) * 0.7;
 	vec3 terra = mix(terra_funda, terra_clara, smoothstep(-0.2, 0.25, linha));
 	terra *= 0.94 + 0.12 * ruido(p * 14.0);
+	// PROPOSTA: canteiro colhido que precisa ser arado de novo (canal A).
+	float seco = smoothstep(0.35, 0.65, mascara.a + (ruido(p * 2.6) - 0.5) * 0.25);
+	if (variante_sem_arar > 0 && seco > 0.0) {
+		vec3 velha = terra;
+		float mancha = ruido(p * 1.3 + 7.1);
+		vec3 areia = mix(vec3(0.66, 0.50, 0.33), vec3(0.75, 0.59, 0.40), mancha);
+		areia *= 0.95 + 0.08 * ruido(p * 11.0);
+		// Tocos e palha da colheita: riscos curtos espalhados.
+		vec2 cel = floor(p / 0.22);
+		vec2 f = fract(p / 0.22) - 0.5 + (hash2(cel) - 0.5) * 0.5;
+		float ang = hash(cel + 3.3) * 3.1416;
+		vec2 dir = vec2(cos(ang), sin(ang));
+		float t = clamp(dot(f, dir), -0.22, 0.22);
+		float dist = length(f - dir * t);
+		float tem = step(0.55, hash(cel + 9.1));
+		float palha = (1.0 - smoothstep(0.035, 0.06, dist)) * tem;
+		float sombra_palha = (1.0 - smoothstep(0.05, 0.09, length(f + vec2(0.04, -0.05) - dir * t))) * tem;
+		vec3 cor_palha = mix(vec3(0.88, 0.75, 0.40), vec3(0.97, 0.88, 0.58), hash(cel + 1.7));
+		float tufo = ruido(p * 4.5 + 2.0) * 0.65 + ruido(p * 13.0) * 0.35;
+		vec3 broto = mix(grama_escura, grama_clara, ruido(p * 20.0));
+		if (variante_sem_arar == 1) {
+			// Lisa e clara (a mais próxima da referência): sem sulco, tom areia.
+			velha = areia;
+		} else if (variante_sem_arar == 2) {
+			// Seca rachada: tom areia, rachaduras finas e irregulares.
+			vec2 w = p + vec2(ruido(p * 3.0), ruido(p * 3.0 + 5.0)) * 0.35;
+			float r = rachadura(w * 1.7);
+			float onde = smoothstep(0.35, 0.55, ruido(p * 0.9 + 11.0));
+			velha = mix(areia, vec3(0.42, 0.29, 0.19), (1.0 - smoothstep(0.015, 0.045, r)) * onde);
+		} else if (variante_sem_arar == 3) {
+			// Palhada: sulco quase apagado e restos de palha da colheita.
+			float linha_fraca = mix(0.5, smoothstep(-0.2, 0.25, linha), 0.3);
+			vec3 batida = mix(vec3(0.55, 0.40, 0.27), vec3(0.66, 0.50, 0.34), linha_fraca);
+			batida *= 0.95 + 0.08 * ruido(p * 12.0);
+			batida = mix(batida, batida * 0.72, sombra_palha * 0.6);
+			velha = mix(batida, cor_palha, palha);
+		} else if (variante_sem_arar == 4) {
+			// Mato voltando: terra apagada com tufos verdes nascendo.
+			float linha_fraca = mix(0.5, smoothstep(-0.2, 0.25, linha), 0.4);
+			vec3 batida = mix(vec3(0.47, 0.33, 0.22), vec3(0.60, 0.44, 0.29), linha_fraca);
+			float verde = smoothstep(0.55, 0.60, tufo);
+			float borda_tufo = smoothstep(0.50, 0.55, tufo) * (1.0 - verde);
+			batida = mix(batida, batida * 0.7, borda_tufo);
+			velha = mix(batida, broto, verde);
+		} else {
+			// Mista: seca clara, umas rachaduras, palha e algum brotinho.
+			vec2 w = p + vec2(ruido(p * 3.0), ruido(p * 3.0 + 5.0)) * 0.35;
+			float r = rachadura(w * 1.7);
+			float onde = smoothstep(0.45, 0.6, ruido(p * 0.9 + 11.0));
+			vec3 mista = mix(areia, vec3(0.45, 0.32, 0.21), (1.0 - smoothstep(0.015, 0.04, r)) * onde);
+			mista = mix(mista, mista * 0.75, sombra_palha * 0.5 * step(0.7, hash(cel + 4.4)));
+			mista = mix(mista, cor_palha, palha * step(0.7, hash(cel + 4.4)));
+			velha = mix(mista, broto, smoothstep(0.64, 0.68, tufo));
+		}
+		terra = mix(terra, velha, seco);
+	}
 	// Faixa de terra mais clara e solta perto do contorno.
 	terra = mix(terra_clara * 1.06, terra, smoothstep(0.53, 0.78, campo));
 
