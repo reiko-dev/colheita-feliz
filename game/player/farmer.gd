@@ -78,6 +78,9 @@ var prender := Callable()
 ## Recebe um ponto e diz se dá para pisar ali no passeio pelo teclado.
 ## Plantação deixa; celeiro e construções não.
 var pode_pisar := Callable()
+## Recebe dois pontos e diz se dá para ir de um ao outro no passeio pelo
+## teclado (as cercas barram o caminho entre duas casas livres).
+var pode_ir := Callable()
 ## Ligado enquanto ele executa uma ação parado.
 var trabalhando: bool:
 	get:
@@ -235,6 +238,8 @@ func _andar_pelo_teclado(passo: Vector3) -> void:
 		if tentativa.length_squared() < 0.0000001:
 			continue
 		var destino := _prender(position + tentativa)
+		if not preso_onde_esta and pode_ir.is_valid() and not pode_ir.call(position, destino):
+			continue
 		if preso_onde_esta or not pode_pisar.is_valid() or pode_pisar.call(destino):
 			position = Vector3(destino.x, 0.0, destino.z)
 			return

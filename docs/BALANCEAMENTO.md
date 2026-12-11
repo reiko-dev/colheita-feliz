@@ -177,7 +177,7 @@ Soma de todas as casas: 157.013.959 Moedinhas (o bloco inteiro sai 15% mais bara
 | Celeiro, do nível 2 ao 10 | 5.692.250 | cada nível custa perto de um dia de lucro da fase em que faz falta |
 | Ferramentas (as 4) | 9.100 | primeiro e segundo dia |
 | Construções (banca, poço e 2 galinheiros) | 37.880 | primeira semana |
-| Decorações, comprando o limite de todas | 149.900 | quando o jogador quiser |
+| Decorações, comprando o limite de todas | 1.089.900 | quando o jogador quiser |
 
 A banca dá 10% a mais em toda venda para sempre, por isso deixou de custar o mesmo que uma decoração. O ovo do galinheiro passou a valer 40 Moedinhas: no começo um galinheiro cheio é um bom dinheiro, e depois vira detalhe, porque o valor do ovo não cresce com o nível.
 

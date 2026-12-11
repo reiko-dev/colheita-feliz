@@ -159,6 +159,14 @@ Blocos, comprados na ordem de `data/jogo.json` (o preço real depende de quantas
 | espantalho | Espantalho | Decoração | 2 x 3 | 2.000 | 2.000 | 3 | 5 |  |
 | arvore | Árvore | Decoração | 4 x 4 | 3.000 | 3.000 | 4 | 15 |  |
 | pinheiro | Pinheiro | Decoração | 4 x 4 | 3.500 | 3.500 | 5 | 15 |  |
+| cerca_branca | Cerca branca | Decoração | 1 x 1 | 150 | 150 | 1 | 400 |  |
+| cerca_preta | Cerca preta | Decoração | 1 x 1 | 300 | 300 | 1 | 400 |  |
+| cerca_azul | Cerca azul | Decoração | 1 x 1 | 300 | 300 | 1 | 400 |  |
+| cerca_verde | Cerca verde | Decoração | 1 x 1 | 300 | 300 | 1 | 400 |  |
+| cerca_rosa | Cerca rosa | Decoração | 1 x 1 | 300 | 300 | 1 | 400 |  |
+| cerca_madeira | Cerca de madeira | Decoração | 1 x 1 | 375 | 375 | 1 | 400 |  |
+| cerca_concreto | Cerca de concreto | Decoração | 1 x 1 | 375 | 375 | 1 | 400 |  |
+| cerca_pequena | Cerca pequena | Decoração | 1 x 1 | 250 | 250 | 1 | 400 |  |
 
 ## Obras por etapas
 
