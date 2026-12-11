@@ -10,6 +10,10 @@ uniform float metros_por_texel = 0.5;
 // Linha de grama onde dois canteiros diferentes se encostam: a terra recua
 // esta distância (m) de cada lado da divisa. A ocupação não muda.
 uniform float emenda = 0.06;
+// Arredondamento dos cantos da terra onde duas linhas se cruzam (m).
+uniform float raio_da_emenda = 0.14;
+// Quanto a borda da linha ondula (m), como o contorno de fora.
+uniform float ondulacao_da_emenda = 0.025;
 
 group_uniforms grama;
 uniform vec3 grama_escura : source_color = vec3(0.35, 0.60, 0.25);
@@ -63,6 +67,15 @@ float ruido(vec2 p, int canal) {
 }
 #endif
 
+// Distância até a borda de uma quina formada por duas bordas retas (u e v são
+// as distâncias até cada uma), com a quina arredondada no raio r.
+float canto_redondo(float u, float v, float r) {
+	if (u < r && v < r) {
+		return r - length(vec2(r) - vec2(max(u, 0.0), max(v, 0.0))) + min(min(u, v), 0.0);
+	}
+	return min(u, v);
+}
+
 float numero_do_canteiro(ivec2 t) {
 	ivec2 limite = textureSize(canteiros, 0) - 1;
 	if (t.x < 0 || t.y < 0 || t.x > limite.x || t.y > limite.y) {
@@ -79,7 +92,11 @@ float distancia_da_divisa(vec2 uv, ivec2 t) {
 		return 99.0;
 	}
 	vec2 f = fract(uv * vec2(textureSize(canteiros, 0)));
-	float menor = 99.0;
+	// Lados em x, lados em z e cantos, separados: juntar x e z com um mínimo
+	// suave arredonda os cantos da terra onde as linhas se cruzam.
+	float em_x = 99.0;
+	float em_z = 99.0;
+	float em_canto = 99.0;
 	for (int dx = -1; dx <= 1; dx++) {
 		for (int dy = -1; dy <= 1; dy++) {
 			if (dx == 0 && dy == 0) {
@@ -92,11 +109,19 @@ float distancia_da_divisa(vec2 uv, ivec2 t) {
 					dx > 0 ? 1.0 - f.x : (dx < 0 ? f.x : 0.0),
 					dy > 0 ? 1.0 - f.y : (dy < 0 ? f.y : 0.0)
 				);
-				menor = min(menor, length(d) * metros_por_texel);
+				float distancia = length(d) * metros_por_texel;
+				if (dy == 0) {
+					em_x = min(em_x, distancia);
+				} else if (dx == 0) {
+					em_z = min(em_z, distancia);
+				} else {
+					em_canto = min(em_canto, distancia);
+				}
 			}
 		}
 	}
-	return menor;
+	float lados = emenda + canto_redondo(em_x - emenda, em_z - emenda, raio_da_emenda);
+	return min(lados, em_canto);
 }
 
 void vertex() {
@@ -147,6 +172,12 @@ void fragment() {
 	// lugar à grama. Só onde os dois se tocam, então a borda de fora e um
 	// canteiro encostado em parte ficam certos.
 	float divisa = min(distancia_da_divisa(uv, texel), 1.0);
+	// Onde a linha chega na borda de fora, a quina da terra também arredonda.
+	// A borda de fora fica a (R - 0,5) x 0,5 m: a máscara cai de 1 a 0 em meio metro.
+	float ate_a_borda = (campo - 0.5) * 0.5;
+	divisa = emenda + canto_redondo(divisa - emenda, ate_a_borda, raio_da_emenda);
+	// A mesma ondulação do contorno de fora, mais fraca para a linha não fechar.
+	divisa += ((ruido(p * 3.1, 0) - 0.5) * 0.7 + (ruido(p * 9.0, 1) - 0.5) * 0.3) * 2.0 * ondulacao_da_emenda;
 	// Meio pixel de suavização, sem passar de 2 cm: na troca de texel a
 	// distância salta e fwidth explodiria.
 	float aa = min(fwidth(divisa) * 0.75, 0.02) + 0.003;
@@ -154,6 +185,8 @@ void fragment() {
 	// Terra um pouco mais clara e solta junto da linha, como no contorno.
 	terra = mix(terra_clara * 1.06, terra, 0.35 + 0.65 * smoothstep(emenda, emenda + 0.08, divisa));
 	solo *= 1.0 - costura;
+	// Grama mais escura avançando um pouco sobre a linha, como na borda de fora.
+	aba = max(aba, costura * smoothstep(emenda * 0.3, emenda, divisa) * 0.7);
 
 	vec3 cor = mix(grama, terra, solo);
 	cor = mix(cor, grama_escura * 0.86, aba * 0.55);
