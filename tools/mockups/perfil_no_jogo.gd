@@ -46,4 +46,13 @@ func _rodar() -> void:
 	hud.definir_salvamento("salvo")
 	await create_timer(0.3).timeout
 	await _foto("03-convidado-nivel-23")
+	perfil.usar_moldura("iniciante")
+	hud.definir_conta(true, "Reiko", false)
+	perfil.mostrar_nivel(2, 40, 120)
+	await create_timer(0.3).timeout
+	await _foto("04-moldura-iniciante")
+	hud.definir_salvamento("sem_conexao", 1)
+	await create_timer(PerfilDoJogador.ESPERA_DO_AVISO + 0.5).timeout
+	perfil.mostrar_nivel(2, 40, 120)
+	await _foto("05-iniciante-sem-conexao")
 	quit()

@@ -25,7 +25,14 @@ const MOLDURAS := {
 	"lenda": {
 		"aro": 112.0, "furo_centro": Vector2(0.491, 0.525), "furo": Vector2(0.62, 0.63), "brasao": Vector2(36, 45), "brasao_desce": 0.80,
 		"cartao_margens": [115, 0, 200, 0], "cartao_altura": 74.0,
-		"texto": Color("fff6e7"), "contorno": Color("17300f"), "brilho": 0.0,
+		"texto": Color("fff6e7"), "numero": Color("fff6e7"), "contorno": Color("17300f"), "brilho": 0.0,
+	},
+	# A básica, de quem começa: madeira clara e creme, sem louros nem joia.
+	"iniciante": {
+		"aro": 112.0, "furo_centro": Vector2(0.49, 0.528), "furo": Vector2(0.63, 0.63),
+		"brasao": Vector2(34, 42), "brasao_desce": 0.78,
+		"cartao_margens": [115, 0, 120, 0], "cartao_altura": 74.0,
+		"texto": Color("2f4a2c"), "numero": Color("2f4a2c"), "contorno": Color("17300f"), "brilho": 0.0,
 	},
 }
 
@@ -161,7 +168,7 @@ func _montar() -> void:
 	add_child(_brasao)
 	_brasao.size = tamanho_do_brasao
 	_brasao.position = Vector2(lado * 0.5 - tamanho_do_brasao.x * 0.5, lado * float(m["brasao_desce"]) - tamanho_do_brasao.y * 0.35)
-	_numero = Pecas.rotulo_no_escuro("1", 20)
+	_numero = Pecas.rotulo("1", 20, m["numero"], Tokens.PESO_EXTRA)
 	_numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_numero.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_brasao.add_child(_numero)
@@ -216,6 +223,41 @@ func _montar() -> void:
 	_aviso.visible = false
 
 var _toque: Control
+
+
+## Troca a moldura e remonta o bloco, mantendo nome, nível e sincronia.
+func usar_moldura(id: String) -> void:
+	if not MOLDURAS.has(id) or id == moldura:
+		return
+	var nome_atual := _nome.text
+	var convidado := _ponto.visible
+	var numero := _numero.text
+	var valor := _barra.value
+	var maximo := _barra.max_value
+	var xp := _texto_xp.text
+	var dica := _toque.tooltip_text
+	var titulo := _aviso_titulo.text
+	var detalhe := _aviso_detalhe.text
+	moldura = id
+	for filho in get_children():
+		remove_child(filho)
+		filho.queue_free()
+	_montar()
+	_nome.text = nome_atual
+	_ponto.visible = convidado
+	_numero.text = numero
+	_barra.max_value = maximo
+	_barra.value = valor
+	_texto_xp.text = xp
+	_toque.tooltip_text = dica
+	_aviso_titulo.text = titulo
+	_aviso_detalhe.text = detalhe
+	_aviso_detalhe.visible = detalhe != ""
+	_atualizar_aviso()
+
+
+func moldura_atual() -> String:
+	return moldura
 
 
 func _mascara_redonda() -> ShaderMaterial:
