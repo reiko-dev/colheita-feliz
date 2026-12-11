@@ -39,6 +39,9 @@ signal mudou_modo_foto(ligado: bool)
 signal pediu_girar
 signal pediu_guardar
 signal pediu_sair_da_edicao
+## Barrinha do celular junto do fantasma (Vitor, 2026-12-11): ✓ e ✗.
+signal pediu_confirmar_lugar
+signal pediu_cancelar_lugar
 
 const COR_FEITO := Color("3f8a24")
 ## Distância, em pixels, a partir da qual o aperto na semente vira arrasto.
@@ -219,6 +222,7 @@ var _leque_da_camera: Control
 var _menu_da_camera_aberto := false
 ## Menu de ações (Mover, Excluir, Abrir) junto do ponto tocado (Vitor, 2026-12-10).
 var _menu_de_acoes: PanelContainer
+var _barrinha: HBoxContainer
 var _titulo_do_menu_de_acoes: Label
 var _opcoes_do_menu_de_acoes: HBoxContainer
 ## Gatilho do speed dial com metade do tamanho: na Web (Vitor, 2026-12-10).
@@ -252,6 +256,7 @@ func _init() -> void:
 	_montar_recursos()
 	_montar_camera()
 	_montar_menu_de_acoes()
+	_montar_barrinha()
 	_montar_ferramentas()
 	_montar_atalhos()
 
@@ -1022,6 +1027,67 @@ func _montar_menu_de_acoes() -> void:
 	_opcoes_do_menu_de_acoes.add_theme_constant_override("separation", 6)
 	_opcoes_do_menu_de_acoes.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	coluna.add_child(_opcoes_do_menu_de_acoes)
+
+
+## Barrinha do celular (Vitor, 2026-12-11): no toque, o objeto não é colocado
+## na hora. O fantasma fica onde o dedo tocou e a barrinha aparece em cima dele:
+## ✓ coloca, ↻ gira, ✗ desiste. O ✗ fica sempre na ponta direita, e o ↻ não
+## aparece para canteiro (terra arada ou plantação).
+func _montar_barrinha() -> void:
+	_barrinha = HBoxContainer.new()
+	_barrinha.name = "Barrinha"
+	_barrinha.visible = false
+	_barrinha.add_theme_constant_override("separation", 12)
+	_barrinha.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.add_child(_barrinha)
+	for qual: String in ["confirmar", "girar", "cancelar"]:
+		var botao := BotaoDaBarrinha.new(qual)
+		_barrinha.add_child(botao)
+		match qual:
+			"confirmar":
+				botao.pressed.connect(func() -> void: pediu_confirmar_lugar.emit())
+			"girar":
+				botao.pressed.connect(func() -> void: pediu_girar.emit())
+			_:
+				botao.pressed.connect(func() -> void: pediu_cancelar_lugar.emit())
+
+
+func mostrar_barrinha(ponto: Vector2, com_girar: bool) -> void:
+	_barrinha.get_node("Barrinha_girar").visible = com_girar
+	_barrinha.reset_size()
+	_barrinha.visible = true
+	posicionar_barrinha(ponto)
+
+
+## `ponto` é o alto do fantasma na tela; a barrinha fica centrada logo acima.
+func posicionar_barrinha(ponto: Vector2) -> void:
+	if not _barrinha.visible:
+		return
+	var tamanho := _barrinha.get_combined_minimum_size()
+	_barrinha.size = tamanho
+	var tela := _raiz.size
+	var lugar := ponto - Vector2(tamanho.x * 0.5, tamanho.y + 16.0)
+	lugar.x = clampf(lugar.x, 12.0, tela.x - tamanho.x - 12.0)
+	lugar.y = clampf(lugar.y, 70.0, tela.y - tamanho.y - 12.0)
+	_barrinha.position = lugar
+
+
+func esconder_barrinha() -> void:
+	if _barrinha != null:
+		_barrinha.visible = false
+
+
+func barrinha_aberta() -> bool:
+	return _barrinha != null and _barrinha.visible
+
+
+## Botões visíveis da barrinha, da esquerda para a direita.
+func botoes_da_barrinha() -> Array[String]:
+	var lista: Array[String] = []
+	for filho in _barrinha.get_children():
+		if (filho as Control).visible:
+			lista.append(String(filho.name).trim_prefix("Barrinha_"))
+	return lista
 
 
 ## Abre o menu em cima de `ponto` (tela) com as `acoes` na ordem dada.

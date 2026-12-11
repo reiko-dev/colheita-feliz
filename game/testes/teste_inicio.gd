@@ -106,6 +106,9 @@ const LADO_DO_CURSOR := 48
 ## Lado do cursor de plantio (seta com a planta num disco), em pixels. Os
 ## navegadores aceitam cursor de até 128 px.
 const LADO_DO_CURSOR_DE_PLANTIO := 72
+## Com a barrinha aberta, um arrasto que começa até esta distância (pixels) do
+## centro do fantasma arrasta o fantasma em vez da câmera.
+const RAIO_PARA_PEGAR_O_FANTASMA := 90.0
 ## Arrasto menor que isto, em pixels, ainda conta como toque.
 const LIMIAR_DE_ARRASTO := 8.0
 ## Faixa da borda da janela que leva a câmera livre, em fração da largura (nos
@@ -346,6 +349,20 @@ var _velocidade_base := 3.0
 var _som: Som
 ## Passo do tutorial mostrado da última vez (para tocar o som do passo novo).
 var _passo_do_tutorial := "?"
+## Barrinha do celular (Vitor, 2026-12-11): com o toque, o fantasma fica onde
+## o dedo tocou e só o ✓ da barrinha coloca. `_lugar_pendente` diz se ela está
+## aberta; `_chao_pendente` é o ponto do chão onde o fantasma ficou.
+var _lugar_pendente := false
+var _tipo_pendente := ""
+var _chao_pendente := Vector3.ZERO
+## Arrastando o fantasma com o dedo (o arrasto começou em cima dele).
+var _arrastando_fantasma := false
+## O último clique veio de um dedo (mouse emulado pelo toque).
+var _clique_por_toque := false
+## `-- --barrinha`: usa a barrinha também com o mouse (para testar no PC).
+var _barrinha_sempre := false
+## Durante o ✓ da barrinha o toque segue o caminho de sempre.
+var _confirmando_lugar := false
 
 
 func _ready() -> void:
@@ -353,6 +370,7 @@ func _ready() -> void:
 	if has_meta("argumentos_de_teste"):
 		# Os testes de cena passam os argumentos por aqui.
 		argumentos = get_meta("argumentos_de_teste")
+	_barrinha_sempre = "--barrinha" in argumentos
 	if "--demo" in argumentos:
 		# Demonstração para gravar: roda sozinha e ignora mouse e teclado.
 		_demonstracao = true
@@ -1402,6 +1420,7 @@ func _process(delta: float) -> void:
 	if _tempo_dos_selos >= INTERVALO_DOS_SELOS:
 		_tempo_dos_selos = 0.0
 		_atualizar_selos()
+	_acompanhar_lugar_pendente()
 	_atualizar_fantasma()
 	_posicionar_indicador()
 	_atualizar_dica()
@@ -1535,7 +1554,10 @@ func _unhandled_input(evento: InputEvent) -> void:
 			# Um arrasto curto ainda vale como toque.
 			if not _arrastando and movimento.position.distance_to(_ponto_do_aperto) > LIMIAR_DE_ARRASTO:
 				_arrastando = true
-			if _arrastando:
+			if _arrastando and _arrastando_fantasma:
+				# O dedo arrasta o fantasma (e a barrinha vai junto).
+				_chao_pendente = _ponto_no_chao(movimento.position)
+			elif _arrastando:
 				_hud.fechar_menu_de_acoes()
 				if _suporte_da_camera.seguindo:
 					_suporte_da_camera.arrastar(movimento.relative)
@@ -1543,7 +1565,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 					_suporte_da_camera.deslocar(movimento.relative, get_viewport().get_visible_rect().size.y)
 		else:
 			_apertou = false
-		_atualizar_foco(movimento.position)
+		if not _lugar_pendente:
+			_atualizar_foco(movimento.position)
 		return
 
 	var botao := evento as InputEventMouseButton
@@ -1560,6 +1583,10 @@ func _unhandled_input(evento: InputEvent) -> void:
 					_apertou = true
 					_ponto_do_aperto = botao.position
 					_arrastando = _toques.size() >= 2
+					_clique_por_toque = botao.device == InputEvent.DEVICE_ID_EMULATION or _barrinha_sempre
+					# Com a barrinha aberta, o arrasto que começa no fantasma move o fantasma.
+					_arrastando_fantasma = _lugar_pendente and \
+							_camera.unproject_position(_chao_pendente).distance_to(botao.position) < RAIO_PARA_PEGAR_O_FANTASMA
 				elif _apertou:
 					# O toque vale na soltura, e só se não virou arrasto.
 					_apertou = false
@@ -1571,6 +1598,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 						else:
 							_atualizar_foco(botao.position)
 							_ao_tocar(botao.position)
+					_arrastando_fantasma = false
 		get_viewport().set_input_as_handled()
 		return
 
@@ -1816,6 +1844,8 @@ func _ao_tocar(ponto_da_tela: Vector2) -> void:
 	# Com o menu de ações aberto, tocar fora só fecha o menu.
 	if _hud.menu_de_acoes_aberto():
 		_hud.fechar_menu_de_acoes()
+		return
+	if _talvez_abrir_barrinha(ponto_da_tela):
 		return
 	if not _na_mao.is_empty():
 		_ao_tocar_com_objeto_na_mao()
@@ -4604,6 +4634,8 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.missoes.pediu_conquista.connect(_ao_pedir_conquista)
 	_hud.missoes.pediu_meta.connect(_ao_pedir_meta)
 	_hud.pediu_girar.connect(_ao_pedir_girar)
+	_hud.pediu_confirmar_lugar.connect(_confirmar_lugar)
+	_hud.pediu_cancelar_lugar.connect(_cancelar_lugar)
 	_hud.pediu_guardar.connect(_ao_pedir_guardar)
 	_hud.pediu_sair_da_edicao.connect(_sair_da_edicao)
 	_hud.pediu_opcoes.connect(_abrir_opcoes)
@@ -5951,3 +5983,94 @@ func _esperar(segundos: float) -> void:
 func _esperar_ficar_livre() -> void:
 	while _ocupado():
 		await get_tree().process_frame
+
+
+# --- Barrinha do celular (Vitor, 2026-12-11) ---
+
+## "objeto" quando o toque vai pôr no terreno algo NOVO (decoração, obra ou
+## cerca comprada ou tirada dos guardados), que é quando a barrinha aparece.
+## Arar e mover (objeto, cerca, celeiro, canteiro) seguem direto no toque
+## (Vitor, 2026-12-11). Vazio se nada.
+func _colocacao_em_andamento(_ponto_da_tela: Vector2) -> String:
+	if not _visita.is_empty() or _na_mao.is_empty():
+		return ""
+	if bool(_na_mao.get("cerca", false)):
+		return "objeto" if _na_mao.get("cerca_de", Cercas.SEM_CERCA) == Cercas.SEM_CERCA else ""
+	return "objeto" if _na_mao["de"] == SEM_CASA else ""
+
+
+## No toque, em vez de colocar na hora, deixa o fantasma onde o dedo tocou e
+## abre a barrinha. Tocar de novo com ela aberta leva o fantasma para lá.
+func _talvez_abrir_barrinha(ponto_da_tela: Vector2) -> bool:
+	if _confirmando_lugar or not _clique_por_toque:
+		return false
+	var qual := _colocacao_em_andamento(ponto_da_tela)
+	if qual == "" and not _lugar_pendente:
+		return false
+	if qual == "":
+		_fechar_barrinha()
+		return false
+	_chao_pendente = _ponto_no_chao(ponto_da_tela)
+	_lugar_pendente = true
+	_tipo_pendente = qual
+	_hud.fechar_menu_de_acoes()
+	_hud.mostrar_barrinha(_topo_do_fantasma_na_tela(), qual == "objeto")
+	return true
+
+
+## Todo quadro, com a barrinha aberta: o fantasma fica no ponto do chão
+## escolhido (a câmera pode andar) e a barrinha segue em cima dele.
+func _acompanhar_lugar_pendente() -> void:
+	if not _lugar_pendente:
+		return
+	var ponto := _camera.unproject_position(_chao_pendente)
+	if not _ainda_colocando() or _hud.tem_janela_aberta():
+		_fechar_barrinha()
+		return
+	_atualizar_foco(ponto)
+	_hud.posicionar_barrinha(_topo_do_fantasma_na_tela())
+
+
+## O que abriu a barrinha continua na mão?
+func _ainda_colocando() -> bool:
+	if not _visita.is_empty():
+		return false
+	return _tipo_pendente == "objeto" and not _na_mao.is_empty()
+
+
+func _topo_do_fantasma_na_tela() -> Vector2:
+	var centro := _camera.unproject_position(_chao_pendente)
+	if _fantasma == null or not _fantasma.visible:
+		return centro - Vector2(0, 40)
+	# O canto mais alto na tela do retângulo do fantasma.
+	var meio := _fantasma.global_position
+	var meia := Vector3(_fantasma.scale.x, 0, _fantasma.scale.z) * _tamanho * 0.5
+	var mais_alto := centro.y
+	for canto: Vector3 in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, 1)]:
+		mais_alto = minf(mais_alto, _camera.unproject_position(meio + canto * meia).y)
+	return Vector2(centro.x, mais_alto)
+
+
+func _fechar_barrinha() -> void:
+	_lugar_pendente = false
+	_arrastando_fantasma = false
+	if _hud != null:
+		_hud.esconder_barrinha()
+
+
+## ✓: coloca no lugar do fantasma, pelo mesmo caminho do toque de sempre.
+func _confirmar_lugar() -> void:
+	if not _lugar_pendente:
+		return
+	var ponto := _camera.unproject_position(_chao_pendente)
+	_fechar_barrinha()
+	_confirmando_lugar = true
+	_atualizar_foco(ponto)
+	_ao_tocar(ponto)
+	_confirmando_lugar = false
+
+
+## ✗: desiste. Larga o que estava na mão, como o Esc.
+func _cancelar_lugar() -> void:
+	_fechar_barrinha()
+	_escolher_ferramenta(Ferramenta.NENHUMA)
