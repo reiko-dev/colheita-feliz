@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1500" viewBox="0 0 1400 1500" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <pattern id="tiles" width="40" height="40" patternUnits="userSpaceOnUse">
+      <rect width="40" height="40" fill="#8cc265"/>
+      <path d="M40 0 H0 V40" fill="none" stroke="#6fa64c" stroke-width="1.5"/>
+    </pattern>
+    <marker id="ponta" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#c0392b"/>
+    </marker>
+    <marker id="ponta-azul" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f6fb2"/>
+    </marker>
+    <g id="teclas">
+      <rect x="40" y="0" width="36" height="36" rx="6" fill="#fff" stroke="#555" stroke-width="2"/>
+      <rect x="0" y="40" width="36" height="36" rx="6" fill="#fff" stroke="#555" stroke-width="2"/>
+      <rect x="40" y="40" width="36" height="36" rx="6" fill="#fff" stroke="#555" stroke-width="2"/>
+      <rect x="80" y="40" width="36" height="36" rx="6" fill="#ffd86b" stroke="#555" stroke-width="3"/>
+      <text x="58" y="25" font-size="18" text-anchor="middle">↑</text>
+      <text x="18" y="65" font-size="18" text-anchor="middle">←</text>
+      <text x="58" y="65" font-size="18" text-anchor="middle">↓</text>
+      <text x="98" y="65" font-size="18" text-anchor="middle" font-weight="700">→</text>
+    </g>
+    <g id="fazendeiro">
+      <circle cx="0" cy="-14" r="9" fill="#f2c79a" stroke="#6b4a2b" stroke-width="2"/>
+      <rect x="-9" y="-5" width="18" height="22" rx="5" fill="#3d7bd9" stroke="#1d3f73" stroke-width="2"/>
+    </g>
+    <g id="banca">
+      <rect x="6" y="30" width="108" height="46" rx="5" fill="#c98f4e" stroke="#7a4f22" stroke-width="3"/>
+      <path d="M2 30 L12 6 H108 L118 30 Z" fill="#fff" stroke="#b5532f" stroke-width="3"/>
+      <path d="M26 6 L20 30 M50 6 L48 30 M72 6 L72 30 M96 6 L100 30" stroke="#d9563c" stroke-width="9"/>
+    </g>
+    <g id="banco">
+      <rect x="6" y="14" width="108" height="52" rx="6" fill="#c98f4e" stroke="#7a4f22" stroke-width="3"/>
+      <line x1="10" y1="30" x2="110" y2="30" stroke="#7a4f22" stroke-width="2"/>
+      <line x1="10" y1="48" x2="110" y2="48" stroke="#7a4f22" stroke-width="2"/>
+    </g>
+  </defs>
+
+  <rect width="1400" height="1500" fill="#f4f6ef"/>
+
+  <!-- ===================== PERGUNTA 1 ===================== -->
+  <text x="40" y="58" font-size="32" font-weight="700" fill="#22301c">1. No PC: o que as setas fazem quando há um objeto na mão?</text>
+  <text x="40" y="94" font-size="19" fill="#4a5a42">Você pegou um banco (3 × 2 tiles) para colocar. O fantasma segue o mouse. Você aperta a seta →.</text>
+
+  <!-- Opção A -->
+  <rect x="40" y="120" width="640" height="560" rx="18" fill="#fff" stroke="#9aa58f" stroke-width="2"/>
+  <text x="70" y="162" font-size="24" font-weight="700" fill="#22301c">Opção A — como é hoje</text>
+  <text x="70" y="192" font-size="18" fill="#4a5a42">A seta anda com o fazendeiro. O fantasma não se mexe.</text>
+  <rect x="80" y="220" width="560" height="320" fill="url(#tiles)" stroke="#5c8a3d" stroke-width="2"/>
+  <!-- fantasma parado -->
+  <g transform="translate(240,300)" opacity="0.55"><use href="#banco"/></g>
+  <rect x="240" y="300" width="120" height="80" fill="none" stroke="#2e9a45" stroke-width="4"/>
+  <text x="300" y="404" font-size="15" fill="#1f6b31" text-anchor="middle">fantasma: fica onde está</text>
+  <!-- fazendeiro andando -->
+  <g transform="translate(160,470)"><use href="#fazendeiro"/></g>
+  <g transform="translate(300,470)" opacity="0.35"><use href="#fazendeiro"/></g>
+  <path d="M180 470 H275" stroke="#c0392b" stroke-width="4" stroke-dasharray="8 6" marker-end="url(#ponta)"/>
+  <text x="230" y="515" font-size="15" fill="#8a2a1f" text-anchor="middle">o fazendeiro anda</text>
+  <g transform="translate(470,410)"><use href="#teclas"/></g>
+  <text x="530" y="510" font-size="15" fill="#555" text-anchor="middle">seta →</text>
+  <text x="70" y="580" font-size="18" fill="#22301c">Para acertar o lugar, só o mouse.</text>
+  <text x="70" y="608" font-size="18" fill="#22301c">Num tile de 0,5 m, a mão precisa ser bem precisa.</text>
+
+  <!-- Opção B -->
+  <rect x="720" y="120" width="640" height="560" rx="18" fill="#e3f0fb" stroke="#1f6fb2" stroke-width="3"/>
+  <text x="750" y="162" font-size="24" font-weight="700" fill="#22301c">Opção B — a seta empurra o fantasma</text>
+  <text x="750" y="192" font-size="18" fill="#1f4f7a">Cada toque na seta move o fantasma 1 tile (0,5 m).</text>
+  <rect x="760" y="220" width="560" height="320" fill="url(#tiles)" stroke="#5c8a3d" stroke-width="2"/>
+  <!-- posição antes -->
+  <rect x="920" y="300" width="120" height="80" fill="none" stroke="#2e9a45" stroke-width="3" stroke-dasharray="7 6" opacity="0.7"/>
+  <text x="980" y="290" font-size="14" fill="#1f6b31" text-anchor="middle">antes</text>
+  <!-- posição depois: 1 tile à direita -->
+  <g transform="translate(960,300)" opacity="0.6"><use href="#banco"/></g>
+  <rect x="960" y="300" width="120" height="80" fill="none" stroke="#2e9a45" stroke-width="4"/>
+  <path d="M930 400 H1000" stroke="#1f6fb2" stroke-width="5" marker-end="url(#ponta-azul)"/>
+  <text x="1080" y="406" font-size="15" fill="#1f4f7a" text-anchor="middle">+1 tile (0,5 m)</text>
+  <!-- fazendeiro parado -->
+  <g transform="translate(840,470)"><use href="#fazendeiro"/></g>
+  <text x="840" y="515" font-size="15" fill="#555" text-anchor="middle">fica parado</text>
+  <g transform="translate(1150,410)"><use href="#teclas"/></g>
+  <text x="1210" y="510" font-size="15" fill="#555" text-anchor="middle">seta →</text>
+  <text x="750" y="580" font-size="18" fill="#22301c">Mouse leva para perto; as setas fazem o ajuste fino.</text>
+  <text x="750" y="608" font-size="18" fill="#22301c">Enter coloca, Esc desiste. Sem objeto na mão,</text>
+  <text x="750" y="636" font-size="18" fill="#22301c">as setas voltam a andar com o fazendeiro.</text>
+
+  <text x="40" y="726" font-size="21" font-weight="700" fill="#22301c">A pergunta: com um objeto na mão, as setas devem fazer A ou B?</text>
+
+  <line x1="40" y1="760" x2="1360" y2="760" stroke="#c9cfc0" stroke-width="2" stroke-dasharray="8 8"/>
+
+  <!-- ===================== PERGUNTA 2 ===================== -->
+  <text x="40" y="812" font-size="32" font-weight="700" fill="#22301c">2. No celular: como confirmar onde o objeto fica?</text>
+  <text x="40" y="848" font-size="19" fill="#4a5a42">Você está colocando a banca de venda com o dedo.</text>
+
+  <!-- Hoje -->
+  <rect x="40" y="874" width="640" height="590" rx="18" fill="#fff" stroke="#9aa58f" stroke-width="2"/>
+  <text x="70" y="916" font-size="24" font-weight="700" fill="#22301c">Como é hoje</text>
+  <!-- celular -->
+  <rect x="200" y="940" width="320" height="440" rx="32" fill="#222"/>
+  <rect x="214" y="966" width="292" height="388" rx="10" fill="url(#tiles)"/>
+  <g transform="translate(300,1060)" opacity="0.75"><use href="#banca"/></g>
+  <rect x="300" y="1060" width="120" height="80" fill="none" stroke="#2e9a45" stroke-width="4"/>
+  <circle cx="360" cy="1100" r="18" fill="#f2c79a" opacity="0.85" stroke="#6b4a2b" stroke-width="2"/>
+  <!-- caixa no meio da tela (obras) -->
+  <rect x="232" y="1180" width="256" height="150" rx="14" fill="#fffdf6" stroke="#b8a77a" stroke-width="2"/>
+  <text x="360" y="1210" font-size="15" font-weight="700" fill="#22301c" text-anchor="middle">Começar a obra?</text>
+  <text x="360" y="1236" font-size="13" fill="#4a5a42" text-anchor="middle">Construir a banca por 1.000</text>
+  <rect x="250" y="1262" width="104" height="44" rx="10" fill="#ddd"/><text x="302" y="1290" font-size="15" text-anchor="middle">Não</text>
+  <rect x="366" y="1262" width="104" height="44" rx="10" fill="#3fa34d"/><text x="418" y="1290" font-size="15" fill="#fff" text-anchor="middle">Sim</text>
+  <text x="70" y="1414" font-size="17" fill="#22301c">Construção: o toque abre a caixa de sempre, no meio da tela.</text>
+  <text x="70" y="1440" font-size="17" fill="#22301c">Decoração: o toque já coloca na hora, sem pedir confirmação.</text>
+
+  <!-- Proposta -->
+  <rect x="720" y="874" width="640" height="590" rx="18" fill="#e3f0fb" stroke="#1f6fb2" stroke-width="3"/>
+  <text x="750" y="916" font-size="24" font-weight="700" fill="#22301c">Proposta: botões junto do fantasma</text>
+  <rect x="880" y="940" width="320" height="440" rx="32" fill="#222"/>
+  <rect x="894" y="966" width="292" height="388" rx="10" fill="url(#tiles)"/>
+  <g transform="translate(980,1100)" opacity="0.75"><use href="#banca"/></g>
+  <rect x="980" y="1100" width="120" height="80" fill="none" stroke="#2e9a45" stroke-width="4"/>
+  <!-- barra de botões acima do fantasma -->
+  <rect x="966" y="1030" width="148" height="56" rx="28" fill="#fff" stroke="#9aa58f" stroke-width="2"/>
+  <circle cx="996" cy="1058" r="21" fill="#e74c3c"/><text x="996" y="1066" font-size="22" fill="#fff" text-anchor="middle" font-weight="700">✗</text>
+  <circle cx="1040" cy="1058" r="21" fill="#7f8c8d"/><text x="1040" y="1066" font-size="22" fill="#fff" text-anchor="middle" font-weight="700">↻</text>
+  <circle cx="1084" cy="1058" r="21" fill="#3fa34d"/><text x="1084" y="1066" font-size="22" fill="#fff" text-anchor="middle" font-weight="700">✓</text>
+  <text x="1040" y="1220" font-size="14" fill="#1f4f7a" text-anchor="middle">arraste o dedo: o fantasma</text>
+  <text x="1040" y="1238" font-size="14" fill="#1f4f7a" text-anchor="middle">e os botões vão juntos</text>
+  <text x="750" y="1414" font-size="17" fill="#22301c">O toque só leva o fantasma. ✓ coloca, ✗ desiste, ↻ gira.</text>
+  <text x="750" y="1440" font-size="17" fill="#22301c">Vale para decoração e construção. Sem caixa no meio da tela.</text>
+</svg>
