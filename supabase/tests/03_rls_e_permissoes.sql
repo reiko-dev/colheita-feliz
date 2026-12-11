@@ -255,10 +255,10 @@ begin
 		select string_agg(distinct p.proname, ',' order by p.proname)
 		from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 		where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute')),
-		'amigos,aplicar_operacao,aplicar_operacoes,buscar_retorno_do_login,compra_simulada,concluir_anuncio,definir_apelido,definir_titulo,entrar,estado_da_fazenda,excluir_conta,gemas,guardar_retorno_do_login,'
+		'amigos,aplicar_operacao,aplicar_operacoes,buscar_retorno_do_login,compra_simulada,concluir_anuncio,definir_apelido,definir_moldura,definir_titulo,entrar,estado_da_fazenda,excluir_conta,gemas,guardar_retorno_do_login,'
 		|| 'loja_premium,marcar_ajudas_vistas,marcar_resultado_da_season_visto,meta_coletiva,migrar_save_local,novidades,pedir_amizade,'
 		|| 'pedir_anuncio,ranking,receber_premio,registrar_erros,registrar_eventos,remover_amigo,responder_amizade,roleta,salvar_sessao,season,visitar',
-		'authenticated executa exatamente as 31 funções liberadas de public');
+		'authenticated executa exatamente as 32 funções liberadas de public');
 	perform teste.igual((
 		select string_agg(p.proname, ',' order by p.proname)
 		from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -285,7 +285,7 @@ begin
 		'toda tabela de public tem RLS ligada');
 	perform teste.igual((
 		select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
-		where n.nspname = 'public' and c.relkind in ('r', 'p'))::text, '18', 'public tem as 18 tabelas do jogo');
+		where n.nspname = 'public' and c.relkind in ('r', 'p'))::text, '19', 'public tem as 19 tabelas do jogo');
 	perform teste.igual((
 		select coalesce(string_agg(c.relname || ':' || priv, ',' order by c.relname, priv), '')
 		from pg_class c join pg_namespace n on n.oid = c.relnamespace,
