@@ -11,9 +11,14 @@
     </g>
     <g id="barra">
       <rect x="0" y="0" width="160" height="60" rx="30" fill="#fff" stroke="#9aa58f" stroke-width="2"/>
-      <circle cx="32" cy="30" r="22" fill="#e74c3c"/><text x="32" y="39" font-size="24" fill="#fff" text-anchor="middle" font-weight="700">✗</text>
+      <circle cx="32" cy="30" r="22" fill="#3fa34d"/><text x="32" y="39" font-size="24" fill="#fff" text-anchor="middle" font-weight="700">✓</text>
       <circle cx="80" cy="30" r="22" fill="#7f8c8d"/><text x="80" y="39" font-size="24" fill="#fff" text-anchor="middle" font-weight="700">↻</text>
-      <circle cx="128" cy="30" r="22" fill="#3fa34d"/><text x="128" y="39" font-size="24" fill="#fff" text-anchor="middle" font-weight="700">✓</text>
+      <circle cx="128" cy="30" r="22" fill="#e74c3c"/><text x="128" y="39" font-size="24" fill="#fff" text-anchor="middle" font-weight="700">✗</text>
+    </g>
+    <g id="barra-sem-girar">
+      <rect x="0" y="0" width="112" height="60" rx="30" fill="#fff" stroke="#9aa58f" stroke-width="2"/>
+      <circle cx="32" cy="30" r="22" fill="#3fa34d"/><text x="32" y="39" font-size="24" fill="#fff" text-anchor="middle" font-weight="700">✓</text>
+      <circle cx="80" cy="30" r="22" fill="#e74c3c"/><text x="80" y="39" font-size="24" fill="#fff" text-anchor="middle" font-weight="700">✗</text>
     </g>
     <g id="dedo">
       <ellipse cx="0" cy="0" rx="20" ry="24" fill="#f2c79a" stroke="#6b4a2b" stroke-width="2" opacity="0.9"/>
@@ -65,17 +70,20 @@
     <use href="#celular"/>
     <g transform="translate(150,250)"><use href="#banca"/></g>
     <g transform="translate(130,170)"><use href="#barra"/></g>
-    <circle cx="258" cy="200" r="30" fill="none" stroke="#1f6fb2" stroke-width="4"/>
-    <g transform="translate(272,214)"><use href="#dedo"/></g>
+    <circle cx="162" cy="200" r="30" fill="none" stroke="#1f6fb2" stroke-width="4"/>
+    <g transform="translate(176,214)"><use href="#dedo"/></g>
   </g>
   <text x="1250" y="790" font-size="19" fill="#22301c" text-anchor="middle">Só agora a banca é colocada</text>
-  <text x="1250" y="818" font-size="19" fill="#22301c" text-anchor="middle">(ou a obra começa). ✗ desiste</text>
-  <text x="1250" y="846" font-size="19" fill="#22301c" text-anchor="middle">e a banca volta para a mão.</text>
+  <text x="1250" y="818" font-size="19" fill="#22301c" text-anchor="middle">(ou a obra começa). O ✗, sempre o</text>
+  <text x="1250" y="846" font-size="19" fill="#22301c" text-anchor="middle">último à direita, desiste.</text>
 
   <!-- Legenda da barra -->
-  <rect x="300" y="890" width="900" height="140" rx="18" fill="#fff" stroke="#9aa58f" stroke-width="2"/>
-  <g transform="translate(340,930)"><use href="#barra"/></g>
-  <text x="540" y="940" font-size="21" fill="#22301c"><tspan font-weight="700" fill="#c0392b">✗</tspan> desistir   <tspan font-weight="700" fill="#555">↻</tspan> girar   <tspan font-weight="700" fill="#2e7d32">✓</tspan> colocar aqui</text>
-  <text x="540" y="975" font-size="18" fill="#4a5a42">Fica sempre grudada no fantasma, então o dedo</text>
-  <text x="540" y="1001" font-size="18" fill="#4a5a42">não precisa ir até o meio ou o pé da tela.</text>
+  <rect x="60" y="885" width="1380" height="150" rx="18" fill="#fff" stroke="#9aa58f" stroke-width="2"/>
+  <g transform="translate(95,905)"><use href="#barra"/></g>
+  <text x="280" y="930" font-size="20" font-weight="700" fill="#22301c">Construção e decoração</text>
+  <text x="280" y="958" font-size="18" fill="#4a5a42"><tspan font-weight="700" fill="#2e7d32">✓</tspan> colocar  <tspan font-weight="700" fill="#555">↻</tspan> girar  <tspan font-weight="700" fill="#c0392b">✗</tspan> desistir</text>
+  <g transform="translate(760,905)"><use href="#barra-sem-girar"/></g>
+  <text x="895" y="930" font-size="20" font-weight="700" fill="#22301c">Plantação, terra arada ou pronta</text>
+  <text x="895" y="958" font-size="18" fill="#4a5a42"><tspan font-weight="700" fill="#2e7d32">✓</tspan> colocar  <tspan font-weight="700" fill="#c0392b">✗</tspan> desistir  (sem girar)</text>
+  <text x="750" y="1010" font-size="18" fill="#4a5a42" text-anchor="middle">A barrinha fica grudada no fantasma, e o ✗ é sempre o último à direita.</text>
 </svg>
