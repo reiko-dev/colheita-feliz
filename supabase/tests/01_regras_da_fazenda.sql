@@ -38,6 +38,7 @@ begin
 	perform teste.igual(teste.op('plantar', '{"x": 0, "y": 0, "cultura": "jabuticaba"}') ->> 'motivo', 'cultura_desconhecida', 'não planta cultura que não existe');
 	perform teste.igual(teste.op('plantar', '{"x": 12, "y": 12, "cultura": "milho"}') ->> 'motivo', 'sem_terra', 'não planta sem tile');
 	perform teste.igual(teste.op('plantar', '{"x": 0, "y": 0, "cultura": "cenoura"}') ->> 'motivo', 'nivel_baixo', 'sem semente guardada, não planta cultura acima do nível');
+	perform teste.op('arar', '{"x": 0, "y": 0}');
 	r := teste.op('plantar', '{"x": 0, "y": 0, "cultura": "milho"}');
 	perform teste.igual(r ->> 'ok', 'true', 'planta milho');
 	perform teste.igual((teste.fazenda('ana')).sementes ->> 'milho', '3', 'plantar gasta uma semente');
@@ -90,6 +91,7 @@ begin
 	perform teste.igual(teste.op('mover_tile', '{"x": 0, "y": 0, "para_x": 4, "para_y": 0}') ->> 'motivo', 'casa_ocupada', 'tile não vai para casa com tile');
 	perform teste.igual(teste.op('mover_tile', '{"x": 12, "y": 12, "para_x": 8, "para_y": 8}') ->> 'motivo', 'sem_terra', 'não move tile que não existe');
 	perform teste.igual(teste.op('mover_tile', '{"x": 0, "y": 0, "para_x": 0, "para_y": 36}') ->> 'motivo', 'fora_da_area', 'tile não sai da área');
+	perform teste.op('arar', '{"x": 4, "y": 0}');
 	perform teste.op('plantar', '{"x": 4, "y": 0, "cultura": "milho"}');
 	r := teste.op('mover_tile', '{"x": 4, "y": 0, "para_x": 8, "para_y": 8}');
 	perform teste.igual(r ->> 'cultura', 'milho', 'o tile muda de casa com a plantação');
@@ -116,6 +118,7 @@ begin
 
 	-- Subir de nível
 	update public.fazendas set xp = 119 where jogador_id = teste.id('ana');
+	perform teste.op('arar', '{"x": 0, "y": 0}');
 	perform teste.op('plantar', '{"x": 0, "y": 0, "cultura": "milho"}');
 	perform teste.passar_tempo('ana', 15);
 	r := teste.op('colher', '{"x": 0, "y": 0}');
@@ -148,6 +151,7 @@ begin
 
 	-- Depósito: capacidade e melhoria
 	update public.fazendas set colheita = '{"alface": 55}', sementes = '{"abobora": 1, "milho": 5}' where jogador_id = teste.id('ana');
+	perform teste.op('arar', '{"x": 0, "y": 0}');
 	perform teste.op('plantar', '{"x": 0, "y": 0, "cultura": "milho"}');
 	perform teste.passar_tempo('ana', 15);
 	r := teste.op('colher', '{"x": 0, "y": 0}');

@@ -2193,13 +2193,6 @@ func _ao_chegar() -> void:
 	# As ferramentas compradas na loja encurtam a ação.
 	_duracao_da_acao = maxf(0.05, float(acao.get("duracao_s", 1.0)) * _fazenda_do_jogador().fator_da_acao(tipo))
 	var animacao := tipo
-	# Plantar em terra sem arar: o fazendeiro ara e planta na mesma ida, e a
-	# ação dura as duas.
-	if tipo == ACAO_PLANTAR and _fazenda.precisa_arar(casa):
-		var aragem: Dictionary = acoes.get(ACAO_ARAR, {})
-		_duracao_da_acao += maxf(0.05, float(aragem.get("duracao_s", 1.0)) * _fazenda_do_jogador().fator_da_acao(ACAO_ARAR))
-		animacao = ACAO_ARAR
-		_animar_sem_arar(casa, false, _duracao_da_acao)
 	if tipo == ACAO_ARAR:
 		_animar_sem_arar(casa, false, _duracao_da_acao)
 	_tempo_da_acao = 0.0
@@ -2632,6 +2625,8 @@ func _texto_da_recusa(resultado: Dictionary, tipo: String = "") -> String:
 			return Textos.t("recusas.ja_plantado")
 		Farm.RECUSA_JA_ARADO:
 			return Textos.t("recusas.ja_arado")
+		Farm.RECUSA_PRECISA_ARAR:
+			return Textos.t("recusas.precisa_arar")
 		Farm.RECUSA_NADA_PLANTADO:
 			return Textos.t("recusas.nada_plantado")
 		Farm.RECUSA_DEPOSITO_CHEIO:

@@ -1,6 +1,6 @@
 -- Terra que precisa ser arada de novo (20261211190000_terra_sem_arar):
 -- canteiro novo vem arado, a colheita deixa sem arar, 'arar' volta, plantar
--- também ara (cliente antigo nunca é barrado), e o estado e a visita contam.
+-- só depois de arar (20261211220000_plantar_so_em_terra_arada), e o estado e a visita contam.
 
 do $$
 declare
@@ -42,14 +42,18 @@ begin
 		'arado de novo');
 	perform teste.igual((teste.fazenda('arado_ana')).sementes ->> 'milho', '4', 'arar não gasta nada');
 
-	-- Cliente antigo: planta direto na terra sem arar, e o plantio ara.
+	-- Terra sem arar recusa o plantio (20261211220000_plantar_so_em_terra_arada).
 	perform teste.op('plantar', '{"x": 0, "y": 0, "cultura": "milho"}');
 	perform teste.passar_tempo('arado_ana', 100000);
 	perform teste.op('colher', '{"x": 0, "y": 0}');
 	r := teste.op('plantar', '{"x": 0, "y": 0, "cultura": "milho"}');
-	perform teste.igual(r ->> 'ok', 'true', 'plantar na terra sem arar é aceito (cliente antigo)');
-	perform teste.confere(not (select sem_arar from public.casas where jogador_id = teste.id('arado_ana') and x = 0 and y = 0),
-		'o plantio ara a terra');
+	perform teste.igual(r ->> 'motivo', 'precisa_arar', 'plantar na terra sem arar é recusado');
+	perform teste.confere((select sem_arar and cultura is null from public.casas where jogador_id = teste.id('arado_ana') and x = 0 and y = 0),
+		'o plantio recusado não planta nem ara');
+	perform teste.igual((teste.fazenda('arado_ana')).sementes ->> 'milho', '3', 'o plantio recusado não gasta semente');
+	perform teste.op('arar', '{"x": 0, "y": 0}');
+	r := teste.op('plantar', '{"x": 0, "y": 0, "cultura": "milho"}');
+	perform teste.igual(r ->> 'ok', 'true', 'depois de arar, o plantio é aceito');
 
 	-- Mover leva o estado junto.
 	perform teste.passar_tempo('arado_ana', 100000);

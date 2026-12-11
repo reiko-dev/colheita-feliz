@@ -223,7 +223,8 @@ func _testar_fazenda() -> void:
 	_conferir(colhida["ok"], "colhe quando está madura")
 	_conferir(fazenda.quantidade_colhida("milho") == 9, "a colheita vai para o inventário")
 	_conferir(fazenda.estado_da_casa(Vector2i(12, 8)) == Farm.Estado.TERRA, "o tile volta a ser terra vazia")
-	_conferir(fazenda.plantar(Vector2i(12, 8), "milho", 120.0)["ok"], "dá para plantar de novo no mesmo tile")
+	fazenda.arar(Vector2i(12, 8), 116.0)
+	_conferir(fazenda.plantar(Vector2i(12, 8), "milho", 120.0)["ok"], "dá para plantar de novo no mesmo tile, depois de arar")
 
 	# Vender a colheita.
 	var antes := fazenda.moedas
@@ -330,6 +331,7 @@ func _testar_varias_culturas() -> void:
 	fazenda.vender("cenoura", 9)
 	_conferir(fazenda.moedas == antes + 18, "a cenoura vende pelo preço dela")
 	_conferir(fazenda.quantidade_colhida("milho") == 9, "vender cenoura não mexe no milho")
+	fazenda.arar(Vector2i(0, 0), 29.0)
 	_conferir(fazenda.plantar(Vector2i(0, 0), "cenoura", 30.0)["ok"], "o tile que tinha milho aceita cenoura")
 
 
@@ -474,12 +476,14 @@ func _testar_arar_de_novo() -> void:
 	_conferir(roca.arar(c, 11.0, "arar-1")["ok"] and not roca.precisa_arar(c), "arar volta a terra arada")
 	_conferir(roca.moedas == moedas, "arar não custa moedas")
 	_conferir(roca.arar(c, 11.0, "arar-1").get("repetida", false), "a mesma aragem não se aplica duas vezes")
-	# Plantar em terra sem arar também ara (cliente antigo nunca é barrado).
+	# Terra sem arar não aceita plantio: tem que arar antes (Vitor, 2026-12-11).
 	roca.plantar(c, "milho", 20.0)
 	roca.colher(c, 40.0)
-	_conferir(roca.pode_plantar(c, "milho")["ok"], "plantar em terra sem arar é aceito")
-	roca.plantar(c, "milho", 41.0)
-	_conferir(not roca.precisa_arar(c), "plantar tira o sem arar")
+	_conferir(roca.pode_plantar(c, "milho")["motivo"] == Farm.RECUSA_PRECISA_ARAR, "plantar em terra sem arar recusa")
+	var antes := roca.moedas
+	_conferir(not roca.plantar(c, "milho", 41.0)["ok"] and roca.moedas == antes and roca.precisa_arar(c), "o plantio recusado não cobra nem planta")
+	roca.arar(c, 42.0)
+	_conferir(roca.plantar(c, "milho", 43.0)["ok"], "depois de arar, planta")
 	roca.colher(c, 60.0)
 	# O estado vai e volta pelo save, e acompanha o canteiro que muda de lugar.
 	var copia := _nova()
@@ -719,6 +723,7 @@ func _testar_sem_duplicacao() -> void:
 	# Recusa não grava o id: ele continua livre para uma operação de verdade.
 	var ids_guardados: Array = fazenda.para_dicionario()["operacoes"]
 	_conferir(not ids_guardados.has("b"), "a operação recusada não guarda o id")
+	fazenda.arar(Vector2i(0, 0), 19.0)
 	fazenda.plantar(Vector2i(0, 0), "milho", 20.0, "p2")
 	_conferir(fazenda.colher(Vector2i(0, 0), 30.0, "b")["ok"], "o id da operação recusada ainda pode ser usado depois")
 	_conferir(fazenda.quantidade_colhida("milho") == 18, "a segunda colheita de verdade entra")

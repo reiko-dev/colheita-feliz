@@ -64,6 +64,7 @@ const RECUSA_FORA_DO_PASSO := "fora_do_passo"
 const RECUSA_CERCA_DE_OUTRO_MODELO := "cerca_de_outro_modelo"
 const RECUSA_NAO_E_CERCA := "nao_e_cerca"
 const RECUSA_JA_ARADO := "ja_arado"
+const RECUSA_PRECISA_ARAR := "precisa_arar"
 
 const TIPO_TILE := "tile"
 const TIPO_COMPRA := "compra_semente"
@@ -959,6 +960,9 @@ func pode_plantar(casa: Vector2i, cultura: String) -> Dictionary:
 			return _recusa(RECUSA_SEM_TERRA)
 		Estado.PLANTADO:
 			return _recusa(RECUSA_JA_PLANTADO)
+	# Canteiro colhido precisa ser arado antes de plantar de novo (Vitor, 2026-12-11).
+	if precisa_arar(casa):
+		return _recusa(RECUSA_PRECISA_ARAR)
 	if quantidade_de_sementes(cultura) > 0:
 		return _aceita({"preco": 0, "semente_guardada": true})
 	return pode_pagar_plantio(cultura, moedas)

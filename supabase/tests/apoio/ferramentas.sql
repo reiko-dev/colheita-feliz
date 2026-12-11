@@ -203,6 +203,8 @@ begin
 	update public.fazendas set sementes = privado.somar(sementes, p_cultura, p_quantos) where jogador_id = teste.id(p_nome);
 	for i in 0 .. p_quantos - 1 loop
 		perform teste.op('colocar_terra', jsonb_build_object('x', (i % 6) * 4, 'y', 8 + (i / 6) * 4));
+		-- Canteiro que já foi colhido precisa ser arado antes (recusa se já está arado).
+		perform teste.op('arar', jsonb_build_object('x', (i % 6) * 4, 'y', 8 + (i / 6) * 4));
 		perform teste.op('plantar', jsonb_build_object('x', (i % 6) * 4, 'y', 8 + (i / 6) * 4, 'cultura', p_cultura));
 	end loop;
 	perform teste.passar_tempo(p_nome, 100000);

@@ -242,6 +242,11 @@ func _rodar() -> void:
 	_conferir(_alfa_do_solo(casas[0]) < 0.01, "o canteiro arado volta à cor de terra arada")
 	_conferir(fazenda.casas_com_terra().size() == 5, "arar não abre canteiro novo")
 	_conferir(not _cena.call("_pedir", "arar", casas[0]), "recusa arar o que já está arado")
+	_cena.set("_cultura_escolhida", "milho")
+	_conferir(not _cena.call("_pedir", "plantar", casas[1]), "recusa plantar na terra sem arar")
+	_conferir(fazenda.pode_plantar(casas[0], "milho")["ok"], "a terra que acabou de ser arada aceita plantio")
+	for c in casas.slice(1):
+		fazenda.arar(c, 0.0)
 	_cena.call("_escolher_ferramenta", 0)
 
 	# 9. Depósito cheio: avisa e a planta continua lá.

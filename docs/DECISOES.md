@@ -204,6 +204,6 @@ Pedido do Vitor (2026-12-11), visual "A2 barro quente" escolhido entre propostas
 
 - Canteiro novo já vem arado (a primeira preparação continua grátis). Depois da colheita ele fica sem arar: `sem_arar` na casa (Farm e `public.casas`).
 - Arar não custa moedas nem dá XP. Com o Arar na mão, o toque num canteiro colhido ara ele de novo (operação `arar`); em qualquer outro lugar, o Arar continua abrindo canteiro novo.
-- Plantar em terra sem arar também ara: o fazendeiro passa a enxada e planta na mesma ida, e a ação dura as duas. Assim ninguém fica travado com a semente na mão, e um jogo antigo, que não conhece a aragem, nunca é barrado pelo servidor.
+- Plantar só em terra arada (Vitor, 2026-12-11, corrigindo a primeira versão em que plantar também arava): o canteiro sem arar recusa o plantio com `precisa_arar`, no jogo (fantasma vermelho e aviso "Use o Arar") e no servidor (`20261211220000_plantar_so_em_terra_arada`). Um jogo antigo que tentar plantar ali recebe a recusa e a fila tira a operação.
 - Visual: canal A da máscara do solo. O chão (`shaders/solo_e_grama.gdshaderinc`) troca a terra com sulcos por barro claro e liso (`barro_escuro`, `barro_claro`). A filtragem da máscara faz a passagem para o vizinho arado. Custo medido: mesmas chamadas e triângulos; a máscara passa de RGB para RGBA.
 
