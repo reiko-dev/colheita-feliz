@@ -256,6 +256,11 @@ var _material_do_chao: ShaderMaterial
 var _placas: Dictionary = {}
 var _imagem_do_solo: Image
 var _textura_do_solo: ImageTexture
+## Qual canteiro ocupa cada texel da máscara (RG8, um número de 16 bits por
+## canteiro, 0 = nenhum). O chão desenha uma linha de grama onde dois
+## canteiros diferentes se encostam.
+var _imagem_dos_canteiros: Image
+var _textura_dos_canteiros: ImageTexture
 var _canto_da_mascara := Vector2i.ZERO
 var _material_da_grade: ShaderMaterial
 var _opacidade_da_grade := 0.0
@@ -1455,7 +1460,7 @@ func _remontar_do_estado() -> void:
 		if _fazenda.estado_da_casa(casa) == Farm.Estado.PLANTADO:
 			for planta: CropPlant in _plantas_da_casa(casa, _fazenda.cultura_da_casa(casa)):
 				planta.plantar_ja_crescida(_fazenda.plantado_em(casa), _relogio)
-	_textura_do_solo.update(_imagem_do_solo)
+	_enviar_solo()
 
 
 func _exit_tree() -> void:
@@ -4252,6 +4257,7 @@ func _pintar_casa(casa: Vector2i, valor: float, enviar: bool = true) -> void:
 	var base := (retangulo.position - _canto_da_mascara * _upc) * TEXELS_POR_UNIDADE
 	var fase := fposmod(casa.y * _lado / (_tamanho / float(PLANTAS_POR_LADO)), 1.0)
 	var seco := 1.0 if _fazenda.precisa_arar(casa) else 0.0
+	var numero := _numero_do_canteiro(casa) if valor > 0.0 else Color(0.0, 0.0, 0.0)
 	for dx in retangulo.size.x * TEXELS_POR_UNIDADE:
 		for dy in retangulo.size.y * TEXELS_POR_UNIDADE:
 			var cor := _imagem_do_solo.get_pixel(base.x + dx, base.y + dy)
@@ -4260,8 +4266,23 @@ func _pintar_casa(casa: Vector2i, valor: float, enviar: bool = true) -> void:
 				cor.b = fase
 				cor.a = seco
 			_imagem_do_solo.set_pixel(base.x + dx, base.y + dy, cor)
+			_imagem_dos_canteiros.set_pixel(base.x + dx, base.y + dy, numero)
 	if enviar:
-		_textura_do_solo.update(_imagem_do_solo)
+		_enviar_solo()
+
+
+## Número do canteiro na textura de canteiros, tirado do canto (16 bits,
+## nunca 0). Dois vizinhos só repetiriam o número com 1 chance em 65 mil, e
+## aí a linha de grama entre eles não apareceria.
+func _numero_do_canteiro(casa: Vector2i) -> Color:
+	var numero := posmod(hash(casa), 65535) + 1
+	return Color8(numero >> 8, numero & 255, 0)
+
+
+## Manda para a placa de vídeo a máscara do solo e a textura de canteiros.
+func _enviar_solo() -> void:
+	_textura_do_solo.update(_imagem_do_solo)
+	_textura_dos_canteiros.update(_imagem_dos_canteiros)
 
 
 ## O canteiro colhido passa a barro claro (precisa arar) ou volta a terra
@@ -4282,7 +4303,7 @@ func _pintar_sem_arar(casa: Vector2i, valor: float, enviar: bool = true) -> void
 			cor.a = valor
 			_imagem_do_solo.set_pixel(base.x + dx, base.y + dy, cor)
 	if enviar:
-		_textura_do_solo.update(_imagem_do_solo)
+		_enviar_solo()
 
 
 ## Pinta o terreno como do jogador no canal G da máscara (de 0 a 1).
@@ -4294,7 +4315,7 @@ func _pintar_dono(casas: Rect2i, valor: float, enviar: bool = true) -> void:
 			cor.g = valor
 			_imagem_do_solo.set_pixel(base.x + dx, base.y + dy, cor)
 	if enviar:
-		_textura_do_solo.update(_imagem_do_solo)
+		_enviar_solo()
 
 
 func _soltar_poeira(posicao: Vector3, quantidade: int = 22) -> void:
@@ -4407,12 +4428,16 @@ func _montar_chao() -> void:
 	for id in _fazenda.terrenos_do_jogador():
 		_pintar_dono_sem_textura(_fazenda.retangulo_do_terreno(id))
 	_textura_do_solo = ImageTexture.create_from_image(_imagem_do_solo)
+	_imagem_dos_canteiros = Image.create_empty(_imagem_do_solo.get_width(), _imagem_do_solo.get_height(), false, Image.FORMAT_RG8)
+	_textura_dos_canteiros = ImageTexture.create_from_image(_imagem_dos_canteiros)
 
 	_material_do_chao = ShaderMaterial.new()
 	_material_do_chao.set_shader_parameter("textura_de_ruido", TEXTURA_DE_RUIDO)
 	_aplicar_qualidade_ao_chao()
 	_qualidade.mudou.connect(_aplicar_qualidade_ao_chao)
 	_material_do_chao.set_shader_parameter("mascara_solo", _textura_do_solo)
+	_material_do_chao.set_shader_parameter("canteiros", _textura_dos_canteiros)
+	_material_do_chao.set_shader_parameter("metros_por_texel", _lado / float(TEXELS_POR_UNIDADE))
 	_material_do_chao.set_shader_parameter("origem_grade", Vector2(_canto_da_mascara) * _tamanho)
 	_material_do_chao.set_shader_parameter("tamanho_grade", Vector2(casas_na_mascara) * _tamanho)
 	var passo := _tamanho / float(PLANTAS_POR_LADO)
