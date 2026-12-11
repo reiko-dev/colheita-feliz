@@ -49,6 +49,8 @@ func _init() -> void:
 	_testar_numero_abreviado()
 	_testar_versao_do_jogo()
 	_testar_casos_de_posicionamento()
+	_testar_qualidade()
+	_testar_malhas_de_longe()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -2422,3 +2424,95 @@ func _testar_casos_de_posicionamento() -> void:
 		var r := Operacoes.aplicar(fazenda, String(operacao[0]), _via_json(operacao[1]), 1.0)
 		var obtido := "ok" if r["ok"] else String(r.get("motivo", ""))
 		_conferir(obtido == String(caso["esperado"]), "caso \"%s\" (esperado %s, veio %s)" % [nome, caso["esperado"], obtido])
+
+
+func _testar_malhas_de_longe() -> void:
+	# Toda malha de cultura precisa ter uma versão bem leve para a câmera
+	# afastada (tools/modelos/malhas_de_longe.gd, na importação do GLB).
+	for pasta: String in ["abobora", "alface", "arroz", "batata", "cenoura", "milho", "morango", "rabanete", "tomate", "trigo"]:
+		for arquivo in DirAccess.get_files_at("res://assets/models/" + pasta):
+			if not arquivo.ends_with(".glb"):
+				continue
+			var malha := CropPlant._carregar_modelo("res://assets/models/%s/%s" % [pasta, arquivo])["malha"] as ArrayMesh
+			var menor := _menor_versao(malha) if malha != null else 0
+			_conferir(menor > 0 and menor <= 150, "%s tem versão leve de longe (menor: %d triângulos)" % [arquivo, menor])
+			var da_sombra := _menor_versao(malha.shadow_mesh) if malha != null and malha.shadow_mesh != null else 0
+			_conferir(da_sombra > 0 and da_sombra <= 150, "%s tem sombra leve de longe" % arquivo)
+	var vertices := PackedVector3Array([Vector3(0, 0, 0), Vector3(0.01, 0, 0), Vector3(1, 0, 0), Vector3(0, 1, 0)])
+	var reduzida: PackedInt32Array = (load("res://tools/modelos/malhas_de_longe.gd") as GDScript).call("agrupar", vertices, PackedInt32Array([0, 1, 3, 1, 2, 3]), 0.1)
+	_conferir(reduzida.size() == 3, "a redução por grade junta os vértices vizinhos e tira o triângulo que sumiu")
+
+
+func _menor_versao(malha: ArrayMesh) -> int:
+	var dados := RenderingServer.mesh_get_surface(malha.get_rid(), 0)
+	var versoes: Array = dados.get("lods", [])
+	if versoes.is_empty():
+		return 0
+	var passo := 4 if malha.surface_get_array_len(0) > 65536 else 2
+	return (versoes[-1]["index_data"] as PackedByteArray).size() / passo / 3
+
+
+func _testar_qualidade() -> void:
+	# Nível de partida pelo aparelho.
+	_conferir(Qualidade.nivel_sugerido(true, "ANGLE (ARM, Mali-G52 MC2, OpenGL ES 3.2)", 8, 4.0) == Qualidade.Nivel.BAIXA, "celular com placa fraca começa no nível baixo")
+	_conferir(Qualidade.nivel_sugerido(true, "Adreno (TM) 720", 4, 8.0) == Qualidade.Nivel.BAIXA, "celular de 4 núcleos começa no nível baixo")
+	_conferir(Qualidade.nivel_sugerido(true, "Adreno (TM) 720", 8, 2.0) == Qualidade.Nivel.BAIXA, "celular com pouca memória começa no nível baixo")
+	_conferir(Qualidade.nivel_sugerido(true, "Apple GPU", 6, 0.0) == Qualidade.Nivel.MEDIA, "celular sem nada contra começa no nível médio")
+	_conferir(Qualidade.nivel_sugerido(true, "Adreno (TM) 830", 8, 8.0) == Qualidade.Nivel.ALTA, "celular topo de linha começa no nível alto")
+	_conferir(Qualidade.nivel_sugerido(false, "ANGLE (Intel, Intel(R) UHD Graphics 620)", 8, 8.0) == Qualidade.Nivel.MEDIA, "computador com placa integrada começa no nível médio")
+	_conferir(Qualidade.nivel_sugerido(false, "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060)", 12, 8.0) == Qualidade.Nivel.ALTA, "computador com placa dedicada começa no nível alto")
+	_conferir(Qualidade.nivel_sugerido(false, "llvmpipe (LLVM 20.1.2, 256 bits)", 4, 8.0) == Qualidade.Nivel.BAIXA, "sem placa de vídeo, nível baixo")
+	_conferir(Qualidade.nivel_pelo_nome("media") == Qualidade.Nivel.MEDIA and Qualidade.nivel_pelo_nome("xyz") == Qualidade.AUTOMATICA, "nome do nível vira o nível")
+	for nome: String in ["automatica", "baixa", "media", "alta"]:
+		_conferir(Textos.tem("opcoes.qualidade_" + nome), "existe o texto da qualidade %s" % nome)
+
+	# Resolução dinâmica: quadros baixos que melhoram ao reduzir a resolução
+	# levam ao mínimo do nível e depois ao nível de baixo.
+	var melhora := Qualidade.new()
+	melhora.nivel = Qualidade.Nivel.ALTA
+	melhora.em_celular = true
+	var qps := 20.0
+	for _i in 40:
+		melhora._ajustar(qps)
+		qps = minf(qps + 1.0, 44.0)
+	_conferir(melhora.nivel < Qualidade.Nivel.ALTA, "no celular, no automático, o nível desce quando nem a resolução mínima resolve")
+	melhora.free()
+	# No computador o nível não desce sozinho e o 3D não fica borrado.
+	var mesa := Qualidade.new()
+	mesa.nivel = Qualidade.Nivel.ALTA
+	mesa.em_celular = false
+	qps = 20.0
+	for _i in 40:
+		mesa._ajustar(qps)
+		qps = minf(qps + 1.0, 44.0)
+	_conferir(mesa.nivel == Qualidade.Nivel.ALTA, "no computador o nível não desce sozinho")
+	mesa.free()
+	# Tela Retina de 3024x1964 no nível baixo, com a resolução dinâmica no mínimo.
+	_conferir(Qualidade.escala_para(3024.0 * 1964.0, 2100000.0, 0.7, false, 2.0) >= 0.75, "no computador o 3D nunca fica abaixo de 75% da resolução cheia")
+	_conferir(is_equal_approx(Qualidade.escala_para(1920.0 * 1080.0, 2100000.0, 0.7, false, 1.0), 1.0), "num monitor comum o 3D fica na resolução cheia")
+	_conferir(Qualidade.escala_para(1081.0 * 2401.0, 900000.0, 1.0, true, 2.6) < 0.7, "no celular o limite de pixels continua valendo")
+	# Escolhido pelo jogador, o nível não muda sozinho.
+	var fixa := Qualidade.new()
+	fixa.escolha = Qualidade.Nivel.ALTA
+	fixa.nivel = Qualidade.Nivel.ALTA
+	qps = 20.0
+	for _i in 40:
+		fixa._ajustar(qps)
+		qps = minf(qps + 1.0, 44.0)
+	_conferir(fixa.nivel == Qualidade.Nivel.ALTA and fixa._fator < 1.0, "o nível escolhido pelo jogador fica, só a resolução desce")
+	fixa.free()
+	# Navegador preso em 30 quadros: reduzir a resolução não adianta, então ela volta.
+	var presa := Qualidade.new()
+	presa.nivel = Qualidade.Nivel.ALTA
+	for _i in 12:
+		presa._ajustar(30.0)
+	_conferir(presa.nivel == Qualidade.Nivel.ALTA and is_equal_approx(presa._fator, 1.0), "sem ganho ao reduzir, a resolução volta ao que era")
+	presa.free()
+	# Com folga, a resolução volta a subir.
+	var folga := Qualidade.new()
+	folga.nivel = Qualidade.Nivel.MEDIA
+	folga._fator = 0.7
+	for _i in Qualidade.JANELAS_PARA_SUBIR:
+		folga._ajustar(60.0)
+	_conferir(folga._fator > 0.7, "com os quadros sobrando, a resolução sobe de novo")
+	folga.free()

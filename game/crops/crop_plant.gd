@@ -71,8 +71,6 @@ func _init() -> void:
 	_malha.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_pivo.add_child(_malha)
 
-	_particulas = _criar_particulas()
-	add_child(_particulas)
 
 
 func _ready() -> void:
@@ -105,6 +103,23 @@ func plantar(plantado_em: float) -> void:
 	_erguer = 0.0
 	_definir_brilho(0.0, 0.0)
 	estado = Estado.CRESCENDO
+
+
+## Mostra de uma vez a planta de um plantio antigo (a fazenda que veio do
+## save), já na fase em que está em `agora`, sem o salto de nascer nem as
+## partículas. Uma fazenda grande abria com um tween e um emissor por pé.
+func plantar_ja_crescida(plantado_em: float, agora: float) -> void:
+	plantar(plantado_em)
+	if estado != Estado.CRESCENDO:
+		return
+	_progresso = CropGrowth.progresso(_plantado_em, agora, _duracao)
+	_fase_logica = CropGrowth.indice_da_fase(_progresso, _inicios)
+	_mostrar_fase(_fase_logica)
+	if _progresso >= 1.0:
+		estado = Estado.MADURA
+		_definir_brilho(1.0, 0.0)
+		amadureceu.emit(self)
+	_aplicar_forma()
 
 
 ## Corrige o instante do plantio sem recomeçar a planta (o servidor informou
@@ -266,6 +281,18 @@ func em_lote() -> bool:
 	return _no_lote
 
 
+## Quantos segundos faltam para a planta trocar de fase ou amadurecer. Madura
+## (ou vazia), não muda mais: devolve um número grande.
+func segundos_ate_mudar() -> float:
+	if estado != Estado.CRESCENDO:
+		return 1.0e9
+	var limite := 1.0
+	for inicio: float in _inicios:
+		if inicio > _progresso:
+			limite = minf(limite, inicio)
+	return maxf((limite - _progresso) * _duracao, 0.0)
+
+
 ## Parada (sem animação em curso), a planta passa para o desenho em lote.
 ## Quando volta a animar, sai dele.
 func _acertar_lote() -> void:
@@ -318,6 +345,11 @@ func _parar_tween() -> void:
 
 
 func _soltar_particulas(cor: Color) -> void:
+	# As partículas só existem em quem já soltou alguma: numa fazenda cheia
+	# eram mais de mil emissores parados, que o motor conferia a cada quadro.
+	if _particulas == null:
+		_particulas = _criar_particulas()
+		add_child(_particulas)
 	_particulas.color = cor
 	_particulas.position.y = maxf(_altura_atual() * 0.45, 0.08)
 	_particulas.restart()
@@ -367,7 +399,7 @@ static func _carregar_modelo(caminho: String) -> Dictionary:
 	if _cache_modelos.has(caminho):
 		return _cache_modelos[caminho]
 
-	var dados := {"malha": null, "textura": null, "transformacao": Transform3D.IDENTITY, "largura": 1.0}
+	var dados := {"malha": null, "textura": null, "transformacao": Transform3D.IDENTITY, "largura": 1.0, "cor": Color(0.45, 0.6, 0.3)}
 	_cache_modelos[caminho] = dados
 
 	var cena := load(caminho) as PackedScene
@@ -383,6 +415,8 @@ static func _carregar_modelo(caminho: String) -> Dictionary:
 		return dados
 
 	var malha := no_malha.mesh
+	# Gravada na importação (tools/modelos/malhas_de_longe.gd).
+	dados["cor"] = no_malha.get_meta("cor_de_longe", dados["cor"])
 	var para_raiz := _transformacao_ate(no_malha, raiz)
 
 	var pontos := PackedVector3Array()

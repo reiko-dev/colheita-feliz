@@ -139,3 +139,13 @@ Direção de arte em `docs/ui/COLHEITA_ART_DIRECTION_UI.md`, com a imagem de ref
 | `assets/ui/icones3d/crop_*.png` | 10 ícones de produto das culturas para a Feirinha (milho, alface, rabanete, cenoura, tomate, batata, morango, trigo, abóbora, arroz), 256 px com transparência e sombra | Mesma origem e data dos ícones da HUD | amostra para aprovação |
 | `assets/ui/feirinha/*.png` | Artes da Feirinha: toldo listrado (`shop_awning`), palco do detalhe (`shop_stage_2`), ícones das categorias (`cat_*`), folhas e ramos (`leaf_*`) e ícones de crescimento, colheita e XP (`stat_*`) | Gerados pelo Codex CLI no Mac do Vitor em 2026-12-08, com as referências da Feirinha enviadas por ele como estilo. Mestres fora do repositório | amostra para aprovação |
 | `ui/showcase/fundo_do_quintal.jpg` | Fundo da vitrine de componentes | Captura do próprio jogo no modo foto | final |
+
+## Fotos prontas e ruído do chão (2026-12-11)
+
+| Arquivo | O que é | Origem | Status |
+| --- | --- | --- | --- |
+| `assets/ui/fotos/culturas/<cultura>_<fase>.png` | Foto de cada fase de cada cultura (256 px, fundo transparente), usada na Feirinha, no cursor de plantio e nos selos de colheita | Tiradas dos próprios modelos 3D por `tools/gerar_fotos.gd`. Rodar de novo quando um modelo, uma altura de fase ou o shader das plantas mudar | final |
+| `assets/ui/fotos/objetos/<tipo>.png` | Foto de cada construção e decoração | Mesma ferramenta | final |
+| `assets/texturas/ruido.png` | Quatro ruídos que se repetem sem emenda, um por canal, lidos pelo chão nos níveis de qualidade baixo e médio | `tools/gerar_ruido.py` | final |
+
+Cultura ou construção nova sem foto continua funcionando: o jogo fotografa na abertura, como antes. Rodar `tools/gerar_fotos.gd` tira esse custo.

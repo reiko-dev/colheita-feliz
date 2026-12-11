@@ -188,7 +188,7 @@ func _rodar() -> void:
 	_cena.set("_adianto", 16.0)
 	await _esperar(1.2)
 	_conferir(fazenda.casas_maduras(_cena.get("_relogio")).size() == 4, "as 4 plantas amadurecem no tempo configurado")
-	_conferir((_cena.get("_selos") as Dictionary).size() == 4, "cada tile maduro tem o selo de pronto")
+	_conferir((_cena.get("_selos") as SelosDeColheita).quantos() == 4, "cada tile maduro tem o selo de pronto")
 	await _foto("05-maduro")
 
 	# 5b. Com Andar, o toque só leva o fazendeiro: não colhe, não planta, não prepara.

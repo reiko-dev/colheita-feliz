@@ -1,7 +1,7 @@
 class_name JanelaOpcoes
 extends JanelaBase
 ## Opções do jogo: volume da música, dos efeitos e dos sons do campo, mudo,
-## dicas de ação (interface) e
+## dicas de ação (interface), qualidade gráfica e painel de desempenho, e
 ## o tutorial (ver de novo ou pular).
 ## No rodapé, a versão e o build (VersaoDoJogo).
 ##
@@ -18,6 +18,8 @@ var _rotulos_de_porcento: Dictionary = {}
 var _mudo: CheckButton
 var _dicas_de_acao: CheckButton
 var _ima: CheckButton
+var _qualidade: OptionButton
+var _painel_de_desempenho: CheckButton
 var _botao_pular: Button
 var _atualizando := false
 var _versao: Label
@@ -70,6 +72,41 @@ func _init() -> void:
 			mudou.emit("ima", ligado))
 	_corpo.add_child(_ima)
 
+	_corpo.add_child(_titulo_de_secao(Textos.t("opcoes.graficos")))
+	var linha_da_qualidade := HBoxContainer.new()
+	linha_da_qualidade.add_theme_constant_override("separation", 14)
+	var rotulo_da_qualidade := Estilo.rotulo(Textos.t("opcoes.qualidade"), 18, Estilo.MARROM_ESCURO, true)
+	rotulo_da_qualidade.custom_minimum_size.x = 170.0
+	linha_da_qualidade.add_child(rotulo_da_qualidade)
+	_qualidade = OptionButton.new()
+	_qualidade.name = "Qualidade"
+	_qualidade.focus_mode = Control.FOCUS_NONE
+	_qualidade.tooltip_text = Textos.t("opcoes.qualidade_dica")
+	_qualidade.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_qualidade.add_theme_font_override("font", Estilo.fonte_forte())
+	_qualidade.add_theme_font_size_override("font_size", 18)
+	# O id de cada item é o valor guardado mais um (automática é -1).
+	for item: Array in [[Qualidade.AUTOMATICA, "automatica"], [Qualidade.Nivel.BAIXA, "baixa"], [Qualidade.Nivel.MEDIA, "media"], [Qualidade.Nivel.ALTA, "alta"]]:
+		_qualidade.add_item(Textos.t("opcoes.qualidade_" + String(item[1])), int(item[0]) + 1)
+	_qualidade.item_selected.connect(func(indice: int) -> void:
+		if not _atualizando:
+			mudou.emit(Qualidade.CHAVE_DO_NIVEL, _qualidade.get_item_id(indice) - 1))
+	linha_da_qualidade.add_child(_qualidade)
+	_corpo.add_child(linha_da_qualidade)
+	_painel_de_desempenho = CheckButton.new()
+	_painel_de_desempenho.name = "PainelDeDesempenho"
+	_painel_de_desempenho.text = Textos.t("opcoes.desempenho")
+	_painel_de_desempenho.tooltip_text = Textos.t("opcoes.desempenho_dica")
+	_painel_de_desempenho.focus_mode = Control.FOCUS_NONE
+	_painel_de_desempenho.add_theme_font_override("font", Estilo.fonte_forte())
+	_painel_de_desempenho.add_theme_font_size_override("font_size", 18)
+	for estado: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		_painel_de_desempenho.add_theme_color_override(estado, Estilo.MARROM_ESCURO)
+	_painel_de_desempenho.toggled.connect(func(ligado: bool) -> void:
+		if not _atualizando:
+			mudou.emit(Qualidade.CHAVE_DO_PAINEL, ligado))
+	_corpo.add_child(_painel_de_desempenho)
+
 	_corpo.add_child(_titulo_de_secao(Textos.t("opcoes.tutorial")))
 	var botoes := HBoxContainer.new()
 	botoes.add_theme_constant_override("separation", 12)
@@ -112,6 +149,8 @@ func mostrar(opcoes: Dictionary, tutorial_ativo: bool) -> void:
 	_mudo.button_pressed = bool(opcoes.get("mudo", false))
 	_dicas_de_acao.button_pressed = bool(opcoes.get("dicas_de_acao", true))
 	_ima.button_pressed = bool(opcoes.get("ima", true))
+	_qualidade.select(_qualidade.get_item_index(int(opcoes.get(Qualidade.CHAVE_DO_NIVEL, Qualidade.AUTOMATICA)) + 1))
+	_painel_de_desempenho.button_pressed = bool(opcoes.get(Qualidade.CHAVE_DO_PAINEL, false))
 	_botao_pular.visible = tutorial_ativo
 	_atualizando = false
 
@@ -130,6 +169,14 @@ func botao_das_dicas_de_acao() -> CheckButton:
 
 func botao_do_ima() -> CheckButton:
 	return _ima
+
+
+func seletor_de_qualidade() -> OptionButton:
+	return _qualidade
+
+
+func botao_do_painel_de_desempenho() -> CheckButton:
+	return _painel_de_desempenho
 
 
 func rotulo_da_versao() -> Label:

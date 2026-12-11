@@ -38,6 +38,9 @@ const CAMINHO_LOJA := "res://data/loja.json"
 const CAMINHO_SOCIAL := "res://data/social.json"
 const CAMINHO_LEGAL := "res://data/legal.json"
 const SHADER_CHAO: Shader = preload("res://shaders/solo_e_grama.gdshader")
+## O mesmo chão com o ruído lido de uma textura: níveis de qualidade baixo e médio.
+const SHADER_CHAO_LEVE: Shader = preload("res://shaders/solo_e_grama_leve.gdshader")
+const TEXTURA_DE_RUIDO: Texture2D = preload("res://assets/texturas/ruido.png")
 const SHADER_GRADE: Shader = preload("res://shaders/grade_de_casas.gdshader")
 ## Raio, em metros, em que a grade aparece em volta do ponto apontado.
 const RAIO_DA_GRADE := 6.0
@@ -89,6 +92,10 @@ const INTERVALO_DAS_NOVIDADES_MS := 30000
 ## De quanto em quanto tempo, em segundos, o HUD confere o que muda sozinho
 ## (tiles que amadurecem).
 const INTERVALO_DE_CONFERENCIA := 0.25
+## De quanto em quanto tempo os selos de colheita são conferidos, em segundos.
+const INTERVALO_DOS_SELOS := 0.2
+## De quanto em quanto tempo, no máximo, um canteiro parado é conferido, em segundos.
+const ESPERA_MAXIMA_DAS_PLANTAS := 4.0
 ## Altura, em metros, de onde saem o popup e o produto da colheita.
 const ALTURA_DA_RECOMPENSA := 1.1
 
@@ -257,8 +264,10 @@ var _marcador_da_origem: MeshInstance3D
 var _marcador_do_destino: MeshInstance3D
 var _raiz_dos_marcadores: Node3D
 var _raiz_das_plantas: Node3D
-# Vector2i -> SeloDeColheita. Um selo por tile maduro, flutuando acima dele.
-var _selos: Dictionary = {}
+# Um selo por canteiro maduro, flutuando acima dele (desenhados em lote).
+var _selos: SelosDeColheita
+## Os selos são conferidos cinco vezes por segundo, e não a cada quadro.
+var _tempo_dos_selos := 0.0
 # Vector2i -> Array de CropPlant. As plantas de uma casa são criadas no
 # primeiro plantio e reaproveitadas nos seguintes da mesma cultura.
 var _plantas: Dictionary = {}
@@ -266,6 +275,8 @@ var _plantas: Dictionary = {}
 var _cultura_das_plantas: Dictionary = {}
 ## Desenho em lote das plantas paradas.
 var _campo: CampoDePlantas
+## Verdadeiro enquanto várias ordens entram de uma vez.
+var _interface_em_espera := false
 ## Casa -> instante (relógio do aparelho) da próxima atualização das plantas dela.
 var _proxima_das_plantas: Dictionary = {}
 ## Casa -> instante até o qual as plantas dela são atualizadas todo quadro.
@@ -313,6 +324,7 @@ var _distancia_dos_toques := 0.0
 var _meio_dos_toques := Vector2.ZERO
 ## O sol: o alcance da sombra cresce quando a câmera se afasta.
 var _sol: DirectionalLight3D
+var _qualidade: Qualidade
 ## Quanto cada clique da roda e cada toque nos botões + e - aproxima. Com o
 ## zoom indo de ~40 m a ~0,6 m, passos maiores evitam dezenas de cliques.
 const PASSO_DA_RODA := 0.85
@@ -382,6 +394,7 @@ func _ready() -> void:
 	_montar_som(argumentos)
 
 	_montar_ambiente()
+	_montar_qualidade(argumentos)
 	_montar_chao()
 	_montar_cenario()
 	_montar_cerca()
@@ -639,10 +652,7 @@ func _limpar_mundo() -> void:
 	for casa in _fazenda.casas_com_terra():
 		_pintar_casa(casa, 0.0, false)
 		_limpar_plantas(casa)
-	for casa: Vector2i in _selos.keys():
-		if is_instance_valid(_selos[casa]):
-			(_selos[casa] as SeloDeColheita).sair()
-	_selos.clear()
+	_selos.limpar()
 	for id in _fazenda.terrenos_do_jogador():
 		_pintar_dono(_fazenda.retangulo_do_terreno(id), 0.0, false)
 
@@ -1442,7 +1452,7 @@ func _remontar_do_estado() -> void:
 		_pintar_casa(casa, 1.0, false)
 		if _fazenda.estado_da_casa(casa) == Farm.Estado.PLANTADO:
 			for planta: CropPlant in _plantas_da_casa(casa, _fazenda.cultura_da_casa(casa)):
-				planta.plantar(_fazenda.plantado_em(casa))
+				planta.plantar_ja_crescida(_fazenda.plantado_em(casa), _relogio)
 	_textura_do_solo.update(_imagem_do_solo)
 
 
@@ -1465,7 +1475,10 @@ func _process(delta: float) -> void:
 		_conferir_o_que_muda_sozinho()
 		_talvez_mostrar_aviso_beta()
 
-	_atualizar_selos()
+	_tempo_dos_selos += delta
+	if _tempo_dos_selos >= INTERVALO_DOS_SELOS:
+		_tempo_dos_selos = 0.0
+		_atualizar_selos()
 	_acompanhar_lugar_pendente()
 	_atualizar_fantasma()
 	_posicionar_indicador()
@@ -1493,10 +1506,22 @@ func _atualizar_plantas(delta: float) -> void:
 			parada = parada and (planta.em_lote() or planta.estado == CropPlant.Estado.VAZIA)
 			crescendo = crescendo or planta.estado == CropPlant.Estado.CRESCENDO
 		if parada and agora_real >= float(_acordadas_ate.get(casa, 0.0)):
-			var espera := 0.5
+			# Canteiro maduro e parado não muda mais sozinho: é conferido de
+			# longe em longe. O que cresce é conferido a tempo de não perder a
+			# troca de fase, e no máximo a cada `ESPERA_MAXIMA_DAS_PLANTAS`.
+			var espera := ESPERA_MAXIMA_DAS_PLANTAS
 			if crescendo:
 				var duracao := float(_dados_da_cultura(String(_cultura_das_plantas.get(casa, ""))).get("tempo_crescimento_s", 15.0))
-				espera = clampf(duracao / 600.0, 0.05, 0.5)
+				espera = duracao / 300.0
+				for planta: CropPlant in _plantas[casa]:
+					espera = minf(espera, planta.segundos_ate_mudar())
+				espera = clampf(espera, 0.05, ESPERA_MAXIMA_DAS_PLANTAS)
+			# Um pouco de acaso: canteiros plantados juntos não acordam todos
+			# no mesmo quadro (com centenas deles, era um tranco a cada meio
+			# segundo). Só para menos: o canteiro nunca dorme além da troca
+			# de fase nem do teto.
+			if espera > 0.2:
+				espera *= randf_range(0.75, 1.0)
 			_proxima_das_plantas[casa] = agora_real + espera
 
 
@@ -1776,6 +1801,32 @@ func _ajustar_sombra_a_distancia() -> void:
 	if _sol == null or _suporte_da_camera == null:
 		return
 	_sol.directional_shadow_max_distance = maxf(60.0, _suporte_da_camera.distancia() * 1.6)
+	# De longe as plantas deixam de fazer sombra (com folga, para não ficar
+	# ligando e desligando na beira do limite).
+	if _campo != null and _qualidade != null and not has_meta("sombra_das_plantas_fixa"):
+		var alcance := _qualidade.alcance_da_sombra_das_plantas()
+		var distancia: float = _suporte_da_camera.distancia()
+		if _campo.com_sombra() and distancia > alcance * 1.1:
+			_campo.definir_sombra(false)
+		elif not _campo.com_sombra() and distancia < alcance * 0.9:
+			_campo.definir_sombra(true)
+		var do_vento := _qualidade.alcance_do_vento_das_plantas()
+		if _campo.com_vento() and distancia > do_vento * 1.1:
+			_campo.definir_vento(false)
+		elif not _campo.com_vento() and distancia < do_vento * 0.9:
+			_campo.definir_vento(true)
+		# Para o painel de desempenho: o zoom e o que está ligado nas plantas.
+		_qualidade.linha_da_cena = "câmera a %.0f m (zoom %d%%) · plantas: %s, %s, %s" % [
+			distancia, roundi(100.0 * float(_suporte_da_camera.distancia_padrao()) / maxf(distancia, 0.01)),
+			"com sombra" if _campo.com_sombra() else "sem sombra",
+			"com vento" if _campo.com_vento() else "sem vento",
+			"peças de longe" if _campo.de_longe() else "pés",
+		]
+		var das_pecas := _qualidade.distancia_das_pecas_de_longe()
+		if not _campo.de_longe() and distancia > das_pecas * 1.1:
+			_campo.definir_de_longe(true)
+		elif _campo.de_longe() and distancia < das_pecas * 0.9:
+			_campo.definir_de_longe(false)
 
 
 func _eixo(positiva: Key, negativa: Key) -> float:
@@ -2494,10 +2545,36 @@ func _espaco_livre_no_deposito() -> int:
 ## Tiles maduros que ainda não têm ordem na fila.
 func _maduras_sem_ordem() -> Array[Vector2i]:
 	var lista: Array[Vector2i] = []
+	var com_ordem := _canteiros_com_ordem()
 	for casa in _fazenda.casas_maduras(_relogio):
-		if not _tem_ordem_na_casa(casa):
+		if not com_ordem.has(casa):
 			lista.append(casa)
 	return lista
+
+
+## Os canteiros em que alguma ordem (a atual ou da fila) vai mexer, como
+## conjunto. Para quem pergunta por muitos canteiros de uma vez: perguntar um
+## a um com `_tem_ordem_na_casa` percorre a fila inteira a cada pergunta, e
+## com "Colher tudo" numa fazenda grande isso travava o jogo.
+func _canteiros_com_ordem() -> Dictionary:
+	var canteiros := {}
+	if _ordem.is_empty() and _fila.is_empty():
+		return canteiros
+	var ordens: Array = _fila.duplicate()
+	ordens.append(_ordem)
+	for ordem: Dictionary in ordens:
+		if ordem.is_empty():
+			continue
+		for canto: Vector2i in [ordem["casa"], ordem.get("destino", SEM_CASA)]:
+			if canto == SEM_CASA:
+				continue
+			var lugar := _fazenda.retangulo_do_canteiro(canto)
+			for x in range(lugar.position.x, lugar.end.x):
+				for y in range(lugar.position.y, lugar.end.y):
+					var canteiro := _fazenda.canteiro_em(Vector2i(x, y))
+					if canteiro != Farm.SEM_CASA:
+						canteiros[canteiro] = true
+	return canteiros
 
 
 ## "Colher tudo": põe na fila todos os tiles maduros, na ordem que deixa o
@@ -2510,12 +2587,18 @@ func _ao_pedir_colher_tudo() -> void:
 		_hud.mostrar_aviso(Textos.t("avisos.nenhuma_pronta"))
 		return
 	var entraram := 0
+	_interface_em_espera = true
+	# O espaço é contado uma vez e descontado a cada ordem aceita.
+	var espaco := _espaco_livre_no_deposito()
 	for casa in Caminho.rota_curta(_casa_do_ponto(_fazendeiro.position), maduras):
-		var cultura := _dados_da_cultura(_fazenda.cultura_da_casa(casa))
-		if int(cultura.get("colheita_por_tile", 0)) > _espaco_livre_no_deposito():
+		var rende := int(_dados_da_cultura(_fazenda.cultura_da_casa(casa)).get("colheita_por_tile", 0))
+		if rende > espaco:
 			continue
 		if _pedir(ACAO_COLHER, casa):
 			entraram += 1
+			espaco -= rende
+	_interface_em_espera = false
+	_atualizar_interface()
 	var ficaram := maduras.size() - entraram
 	if ficaram > 0:
 		var quantos := Textos.t("avisos.tile_ficou") if ficaram == 1 else Textos.t("avisos.tiles_ficaram", ficaram)
@@ -2779,27 +2862,32 @@ func _mostrar_cursor_da_demonstracao() -> void:
 ## Fotografa as fases de cada cultura a partir do modelo 3D: as fotos viram as
 ## miniaturas da loja, e a da planta madura vira o cursor de plantio.
 func _fotografar_culturas(culturas: Dictionary) -> void:
-	var fotografo := CropSnapshot.new()
-	fotografo.name = "Fotografo"
-	add_child(fotografo)
+	var fotografo: CropSnapshot = null
+	var mudou := false
 	for id: String in culturas:
 		var cultura: Dictionary = culturas[id]
-		var fases: Array = cultura.get("fases", [])
-		var progressos: Array = []
-		for i in fases.size():
-			# Cada fase no seu ponto mais crescido.
-			var proxima := 1.0
-			if i + 1 < fases.size():
-				var seguinte: Dictionary = fases[i + 1]
-				proxima = float(seguinte.get("inicio", 1.0)) - 0.02
-			progressos.append(proxima)
-		var fotos := await fotografo.fotografar(cultura, progressos)
+		var progressos := CropSnapshot.progressos_das_fotos(cultura)
+		var fotos := CropSnapshot.fotos_prontas_da_cultura(id, progressos.size())
+		var da_hora := fotos.is_empty()
+		if da_hora:
+			if fotografo == null:
+				fotografo = CropSnapshot.new()
+				fotografo.name = "Fotografo"
+				add_child(fotografo)
+			fotos = await fotografo.fotografar(cultura, progressos)
 		_fotos[id] = fotos
 		_hud.loja.definir_miniaturas(id, fotos)
 		if id == _cultura_escolhida:
 			_atualizar_cursor_de_plantio()
+		if da_hora:
+			# A foto demorou: a interface mostra cada uma assim que chega.
+			_atualizar_interface()
+		else:
+			mudou = true
+	if mudou:
 		_atualizar_interface()
-	fotografo.queue_free()
+	if fotografo != null:
+		fotografo.queue_free()
 
 
 ## O cursor de plantio é a seta com a planta madura da semente escolhida num
@@ -3125,6 +3213,10 @@ func _historico_com_texto() -> Array:
 
 
 func _atualizar_interface() -> void:
+	if _interface_em_espera:
+		# Várias ordens de uma vez ("Colher tudo"): a interface é refeita uma
+		# vez só, no fim.
+		return
 	# Os recursos no alto são sempre os do jogador, mesmo numa visita.
 	var minha := _fazenda_do_jogador()
 	_hud.atualizar_recursos({
@@ -3272,11 +3364,17 @@ func _puxar_pelo_ima(canto: Vector2i, ideal: Vector2, tamanho: Vector2i, passo: 
 
 func _casa_sob(ponto_da_tela: Vector2) -> Vector2i:
 	# Tocar no selo de pronto vale como tocar no tile dele.
-	for casa: Vector2i in _selos:
-		var selo: SeloDeColheita = _selos[casa]
-		if is_instance_valid(selo) and not selo.saindo() and not _camera.is_position_behind(selo.global_position):
-			if _camera.unproject_position(selo.global_position).distance_to(ponto_da_tela) < 30.0:
-				return casa + _fazenda.tamanho_do_canteiro / 2
+	# Só os selos perto do ponto apontado são projetados na tela: com
+	# centenas de canteiros prontos, projetar todos a cada movimento do
+	# ponteiro pesava.
+	var apontado := _ponto_no_chao(ponto_da_tela)
+	var alcance := 6.0 + 0.05 * float(_suporte_da_camera.distancia())
+	for casa: Vector2i in _selos.casas():
+		var onde := _selos.posicao_de(casa)
+		if absf(onde.x - apontado.x) > alcance or absf(onde.z - apontado.z) > alcance:
+			continue
+		if not _camera.is_position_behind(onde) and _camera.unproject_position(onde).distance_to(ponto_da_tela) < 30.0:
+			return casa + _fazenda.tamanho_do_canteiro / 2
 	var origem := _camera.project_ray_origin(ponto_da_tela)
 	var direcao := _camera.project_ray_normal(ponto_da_tela)
 	# O milho alto esconde parte da casa de trás. Se o raio passa por um pé já
@@ -3715,11 +3813,19 @@ func _abrir_opcoes() -> void:
 	var opcoes := _som.opcoes.duplicate()
 	opcoes[CHAVE_DAS_DICAS_DE_ACAO] = _hud.dicas_de_acao_ligadas()
 	opcoes[CHAVE_DO_IMA] = _ima
+	opcoes[Qualidade.CHAVE_DO_NIVEL] = _qualidade.escolha
+	opcoes[Qualidade.CHAVE_DO_PAINEL] = _qualidade.painel_ligado
 	_hud.opcoes.mostrar(opcoes, not Tutorial.encerrado(_dicas))
 	_hud.opcoes.abrir()
 
 
 func _ao_mudar_opcao(chave: String, valor: Variant) -> void:
+	if chave == Qualidade.CHAVE_DO_NIVEL:
+		_qualidade.escolher(int(valor))
+		return
+	if chave == Qualidade.CHAVE_DO_PAINEL:
+		_qualidade.ligar_painel(bool(valor))
+		return
 	if chave == CHAVE_DO_IMA:
 		_ima = bool(valor)
 		var do_ima := ConfigFile.new()
@@ -3797,34 +3903,23 @@ func _primeira_casa(estado: Farm.Estado) -> Vector2i:
 ## Põe um selo com a foto da cultura acima de cada tile maduro e tira dos que
 ## não estão mais maduros (colhidos, excluídos, movidos) ou já têm colheita na fila.
 func _atualizar_selos() -> void:
-	for casa: Vector2i in _selos.keys():
-		var selo: SeloDeColheita = _selos[casa]
-		if not is_instance_valid(selo):
-			_selos.erase(casa)
-			continue
-		if not _fazenda.esta_madura(casa, _relogio) or _tem_ordem_na_casa(casa):
-			selo.sair()
-			_selos.erase(casa)
+	var com_ordem := _canteiros_com_ordem()
+	for casa: Vector2i in _selos.casas():
+		if not _fazenda.esta_madura(casa, _relogio) or com_ordem.has(casa):
+			_selos.tirar(casa)
 			continue
 		# A foto da cultura pode chegar depois do selo: troca a estrela pela foto.
-		var id := _fazenda.cultura_da_casa(casa)
-		if selo.get_meta("tem_foto", false) == false and _foto_madura(id) != null:
-			selo.texture = SeloDeColheita.textura_do_selo(id, _foto_madura(id))
-			selo.set_meta("tem_foto", true)
+		var id := _selos.cultura_de(casa)
+		_selos.definir_foto(id, _foto_madura(id))
 	if not _visita.is_empty():
 		# Na fazenda de um amigo não há o que colher: nada de selo.
 		return
 	for casa in _fazenda.casas_com_terra():
-		if _selos.has(casa) or not _fazenda.esta_madura(casa, _relogio) or _tem_ordem_na_casa(casa):
+		if _selos.tem(casa) or com_ordem.has(casa) or not _fazenda.esta_madura(casa, _relogio):
 			continue
 		var id := _fazenda.cultura_da_casa(casa)
-		var selo := SeloDeColheita.new()
-		selo.name = "Selo_%d_%d" % [casa.x, casa.y]
-		_raiz_das_plantas.add_child(selo)
 		var altura := _altura_madura(_dados_da_cultura(id)) + 0.55
-		selo.configurar(id, _foto_madura(id), _centro_da_casa(casa) + Vector3(0.0, altura, 0.0))
-		selo.set_meta("tem_foto", _foto_madura(id) != null)
-		_selos[casa] = selo
+		_selos.por(casa, id, _foto_madura(id), _centro_da_casa(casa) + Vector3(0.0, altura, 0.0))
 
 
 func _atualizar_fantasma() -> void:
@@ -4101,7 +4196,11 @@ func _mostrar_colheita(casa: Vector2i) -> void:
 
 func _colher_planta(planta: CropPlant) -> void:
 	if not planta.colher():
-		planta.limpar()
+		# O canteiro podia estar dormindo quando amadureceu: a planta acerta
+		# o relógio antes de desistir da animação.
+		planta.atualizar(_relogio, 0.0)
+		if not planta.colher():
+			planta.limpar()
 
 
 ## A terra aparece ou some aos poucos, em vez de trocar de uma vez.
@@ -4219,6 +4318,22 @@ func _montar_ambiente() -> void:
 	_sol = sol
 
 
+## A qualidade gráfica (resolução do 3D, suavização e sombra) se ajusta ao
+## aparelho. Nos testes de cena e na demonstração fica fixa no nível alto,
+## para as fotos saírem sempre iguais; `--qualidade=baixa` (media, alta)
+## força um nível.
+func _montar_qualidade(argumentos: PackedStringArray) -> void:
+	var forcar := ""
+	if has_meta("argumentos_de_teste") or _demonstracao:
+		forcar = "alta"
+	for argumento in argumentos:
+		if argumento.begins_with("--qualidade="):
+			forcar = argumento.trim_prefix("--qualidade=")
+	_qualidade = Qualidade.new(_caminho_das_opcoes, forcar)
+	_qualidade.name = "Qualidade"
+	add_child(_qualidade)
+
+
 ## Chão único. A máscara cobre o mapa inteiro (os terrenos do jogador e os que
 ## estão à venda), com uma margem. Começa sem terra: cada tile colocado pinta a
 ## sua casa. Os terrenos do jogador já vêm marcados como dele.
@@ -4239,7 +4354,9 @@ func _montar_chao() -> void:
 	_textura_do_solo = ImageTexture.create_from_image(_imagem_do_solo)
 
 	_material_do_chao = ShaderMaterial.new()
-	_material_do_chao.shader = SHADER_CHAO
+	_material_do_chao.set_shader_parameter("textura_de_ruido", TEXTURA_DE_RUIDO)
+	_aplicar_qualidade_ao_chao()
+	_qualidade.mudou.connect(_aplicar_qualidade_ao_chao)
 	_material_do_chao.set_shader_parameter("mascara_solo", _textura_do_solo)
 	_material_do_chao.set_shader_parameter("origem_grade", Vector2(_canto_da_mascara) * _tamanho)
 	_material_do_chao.set_shader_parameter("tamanho_grade", Vector2(casas_na_mascara) * _tamanho)
@@ -4259,6 +4376,14 @@ func _montar_chao() -> void:
 	var centro := _em_metros(mapa).get_center()
 	chao.position = Vector3(centro.x, 0.0, centro.y)
 	add_child(chao)
+
+
+## No nível alto o chão calcula o ruído em cada pixel; nos outros, lê de uma
+## textura, que é bem mais barato para a placa de vídeo.
+func _aplicar_qualidade_ao_chao() -> void:
+	var shader := SHADER_CHAO if _qualidade.nivel == Qualidade.Nivel.ALTA else SHADER_CHAO_LEVE
+	if _material_do_chao.shader != shader:
+		_material_do_chao.shader = shader
 
 
 ## Marca o terreno como do jogador antes de a textura existir.
@@ -4373,6 +4498,9 @@ func _montar_grade_e_marcadores() -> void:
 	_raiz_das_plantas = Node3D.new()
 	_raiz_das_plantas.name = "Plantas"
 	add_child(_raiz_das_plantas)
+	_selos = SelosDeColheita.new()
+	_selos.name = "Selos"
+	add_child(_selos)
 	_campo = CampoDePlantas.new()
 	_campo.name = "CampoDePlantas"
 	add_child(_campo)
@@ -5707,14 +5835,20 @@ func _atualizar_cenario() -> void:
 
 func _fotografar_tudo(culturas: Dictionary) -> void:
 	# As construções primeiro: é uma foto só de cada, e as culturas demoram.
-	var fotografo := CropSnapshot.new()
-	fotografo.name = "FotografoDeObjetos"
-	add_child(fotografo)
+	# Quem tem foto pronta no projeto não passa pelo palco 3D.
+	var fotografo: CropSnapshot = null
 	for tipo: String in _fazenda.tipos_de_objeto():
-		var foto := await fotografo.fotografar_objeto(_fazenda.dados_do_objeto(tipo))
+		var foto := CropSnapshot.foto_pronta_do_objeto(tipo)
+		if foto == null:
+			if fotografo == null:
+				fotografo = CropSnapshot.new()
+				fotografo.name = "FotografoDeObjetos"
+				add_child(fotografo)
+			foto = await fotografo.fotografar_objeto(_fazenda.dados_do_objeto(tipo))
 		if foto != null:
 			_fotos_dos_objetos[tipo] = foto
-	fotografo.queue_free()
+	if fotografo != null:
+		fotografo.queue_free()
 	_atualizar_interface()
 	await _fotografar_culturas(culturas)
 
