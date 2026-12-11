@@ -131,8 +131,9 @@ O que ficou de fora do primeiro corte da grade fina (`docs/PLANO-GRADE-FINA.md`)
 
 | # | O que falta | Quem |
 | --- | --- | --- |
-| 10.1 | ~~Aplicar a 2.11 no Supabase real~~ (feito em 2026-12-10, conferido). Falta publicar a Web 0.2: merge na main e tag de release no "Publicar Web". Até lá o jogo antigo recebe `cliente_desatualizado`. | Vitor |
-| 10.2 | Aprovar a tabela de footprints da Etapa 3 (no plano). Hoje todos os objetos ficam no tamanho antigo × 4. A banca parece estar de lado em relação ao footprint. | Vitor |
+| 10.1 | ~~Aplicar a 2.11 no Supabase real e publicar a Web 0.2~~ (feito: migração em 2026-12-10, prévia 0.2.145 e depois 0.2.166 e 0.2.171). | — |
+| 10.2 | ~~Aprovar os tamanhos das decorações~~ (aprovado pelo Vitor em 2026-12-10 e aplicado no PR 56: tamanhos em quadradinhos inteiros, o modelo enche o espaço). | — |
 | 10.3 | Ajuste fino no PC pelas setas e modo carimbo (pôr vários canteiros seguidos). As setas hoje andam com o fazendeiro; falta decidir se, com algo na mão, elas passam a empurrar o fantasma. | Vitor decide, Claude faz |
 | 10.4 | Barra de ✓ ✗ girar no celular junto do fantasma. Hoje o toque já coloca centrado no dedo e o ímã encosta no vizinho; a confirmação é a caixa de sempre. | Claude |
-| 10.5 | `tests/cena_modo_foto.gd` tem 3 falhas que já existiam antes da grade fina (arrastar a câmera no modo foto). | Claude |
+| 10.5 | ~~`tests/cena_modo_foto.gd` com 3 falhas ao arrastar a câmera~~ (conferido em 2026-12-11: 36 verificações, 0 falhas, com e sem tela; o CI da main também passa). | — |
+| 10.6 | ~~Apagar as branches antigas da grade fina~~ (feito em 2026-12-11). | — |
