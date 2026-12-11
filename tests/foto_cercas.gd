@@ -81,7 +81,7 @@ func _init() -> void:
 	await _foto("09-previa-vermelha", Vector3(6.5, 0, 2.5), 0.24, 45.0, 30.0)
 	_cena.call("_sair_da_edicao")
 	_cena.call("_abrir_loja")
-	(_cena.get("_hud").loja).mostrar_aba("Cercas")
+	(_cena.get("_hud").loja).mostrar_aba("Decoração")
 	await create_timer(1.0).timeout
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("%s/10-feirinha-cercas.png" % _fotos)

@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c7rrluakq2ijl"
-path="res://.godot/imported/cat_fences.png-0d913d2528eebf2adce778ae6345f324.ctex"
+uid="uid://iv7wbby5qcxw"
+path="res://.godot/imported/cerca_concreto__albedo.png-355e83642228d9fb9e2f8d7744e46846.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "cde2abda02e16f036625bbf70ea8512f"
 }
 
 [deps]
 
-source_file="res://assets/ui/feirinha/cat_fences.png"
-dest_files=["res://.godot/imported/cat_fences.png-0d913d2528eebf2adce778ae6345f324.ctex"]
+source_file="res://assets/models/cercas/cerca_concreto__albedo.png"
+dest_files=["res://.godot/imported/cerca_concreto__albedo.png-355e83642228d9fb9e2f8d7744e46846.ctex"]
 
 [params]
 
@@ -23,7 +26,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

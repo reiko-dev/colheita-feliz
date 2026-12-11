@@ -76,7 +76,6 @@ const ACAO_AJUDAR := "ajudar"
 const ABA_CONSTRUCOES := "Construções"
 const ABA_MATERIAIS := "Materiais"
 const ABA_DECORACAO := "Decoração"
-const ABA_CERCAS := "Cercas"
 const ABA_EXPANSOES := "Expansões"
 const ABA_FERRAMENTAS := "Ferramentas"
 ## Id do item "uma casa de terreno" na aba Expansões.
@@ -5274,10 +5273,9 @@ func _atualizar_loja() -> void:
 		return
 	var construcoes: Array = []
 	var decoracoes: Array = []
-	var cercas: Array = []
 	for tipo: String in _fazenda.tipos_de_objeto():
 		var dados := _fazenda.dados_do_objeto(tipo)
-		# Cercas têm aba própria.
+		# Cercas ficam em Decoração (Vitor, 2026-12-11).
 		var cerca := String(dados.get("tipo", "")) == "cerca"
 		var decoracao := String(dados.get("tipo", "")) == "decoracao" or cerca
 		var tem := _fazenda.quantos_tem(tipo)
@@ -5287,7 +5285,7 @@ func _atualizar_loja() -> void:
 		var com_obra := _fazenda.tem_obra(tipo)
 		var item := {
 			"id": tipo, "nome": String(dados.get("nome", tipo)), "preco": preco,
-			"categoria": Textos.t("loja.categoria_cerca") if cerca else (Textos.t("loja.categoria_decoracao") if decoracao else Textos.t("loja.categoria_construcao")),
+			"categoria": Textos.t("loja.categoria_decoracao") if decoracao else Textos.t("loja.categoria_construcao"),
 			"descricao": String(dados.get("descricao", Textos.t("loja.descricao_decoracao"))),
 			"nivel_minimo": int(dados.get("nivel_minimo", 1)), "foto": _fotos_dos_objetos.get(tipo),
 			"modelo": String(dados.get("modelo", "")), "altura": float(dados.get("altura", 1.0)),
@@ -5327,13 +5325,9 @@ func _atualizar_loja() -> void:
 					item["selo"] = Textos.t("loja.selo_em_obra")
 		if guardados > 0:
 			item["segundo_botao"] = {"texto": Textos.t("loja.por_no_terreno", guardados)}
-		if cerca:
-			cercas.append(item)
-		else:
-			(decoracoes if decoracao else construcoes).append(item)
+		(decoracoes if decoracao else construcoes).append(item)
 	_hud.loja.definir_itens(ABA_CONSTRUCOES, construcoes)
 	_hud.loja.definir_itens(ABA_DECORACAO, decoracoes)
-	_hud.loja.definir_itens(ABA_CERCAS, cercas)
 
 	# Materiais de obra: um por toque aqui; a janela da obra compra o que falta.
 	var usos := {}
@@ -5426,7 +5420,7 @@ func _ao_pedir_item(aba: String, id: String) -> void:
 	match aba:
 		ABA_MATERIAIS:
 			_ao_pedir_comprar_material(id, 1)
-		ABA_CONSTRUCOES, ABA_DECORACAO, ABA_CERCAS:
+		ABA_CONSTRUCOES, ABA_DECORACAO:
 			if _fazenda.tem_obra(id):
 				# Prédio com obra: nada é cobrado aqui. O jogador escolhe o
 				# lugar e confirma; sair da escolha não custa nada.

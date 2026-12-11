@@ -1,6 +1,6 @@
 extends SceneTree
 ## Teste das cercas na cena, contra o servidor de mentira: comprar na aba
-## Cercas, pôr com a compra contínua, encaixe com poste dividido, girar,
+## Decoração, pôr com a compra contínua, encaixe com poste dividido, girar,
 ## mover, guardar, o caminho do fazendeiro respeitando a cerca e a
 ## fazenda do aparelho igual à do servidor.
 ##
@@ -140,11 +140,16 @@ func _rodar() -> void:
 
 	# 1. A aba Cercas vende a branca.
 	_cena.call("_abrir_loja")
-	_conferir(hud.loja.ids_da_aba("Cercas") == ["cerca_branca"], "a aba Cercas tem a cerca branca (piloto)")
-	_conferir(not hud.loja.ids_da_aba("Decoração").has("cerca_branca"), "a cerca não aparece em Decoração")
+	var decoracao: Array = hud.loja.ids_da_aba("Decoração")
+	for modelo in ["branca", "preta", "azul", "verde", "rosa", "madeira", "concreto", "pequena"]:
+		_conferir(decoracao.has("cerca_" + modelo), "a aba Decoração vende a cerca %s" % modelo)
+		var dados := fazenda.dados_do_objeto("cerca_" + modelo)
+		_conferir(String(fazenda.regras_da_cerca("cerca_" + modelo)["conexao"]) == modelo, "a cerca %s só encaixa no próprio modelo" % modelo)
+		_conferir(ResourceLoader.exists(String(dados.get("modelo", ""))), "a cerca %s tem o modelo 3D" % modelo)
+		_conferir(is_equal_approx(float(dados.get("altura", 0.0)), ModeloDeCerca.altura_de(modelo)), "a altura da cerca %s bate com o modelo" % modelo)
 	var moedas := fazenda.moedas
 	var xp_antes := fazenda.xp
-	hud.loja.mostrar_aba("Cercas")
+	hud.loja.mostrar_aba("Decoração")
 	hud.loja.selecionar("cerca_branca")
 	hud.loja.confirmar_compra()
 	_conferir(fazenda.moedas == moedas - preco, "a compra cobra o preço da cerca")

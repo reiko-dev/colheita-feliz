@@ -207,6 +207,90 @@
 			"limite": 400,
 			"modelo": "res://assets/models/cercas/cerca_branca.glb",
 			"altura": 0.65
+		},
+		"cerca_preta": {
+			"nome": "Cerca preta",
+			"descricao": "Peça de 2 m, o lado de um canteiro. Encaixa sozinha nas outras cercas pretas e divide o poste com elas.",
+			"tipo": "cerca",
+			"cerca": { "modelo": "preta", "conexao": "preta", "comprimento": 4, "postes_a_cada": 1, "colisao": true },
+			"moedas": 300,
+			"xp": 5,
+			"nivel_minimo": 1,
+			"limite": 400,
+			"modelo": "res://assets/models/cercas/cerca_preta.glb",
+			"altura": 0.65
+		},
+		"cerca_azul": {
+			"nome": "Cerca azul",
+			"descricao": "Peça de 2 m, o lado de um canteiro. Encaixa sozinha nas outras cercas azuis e divide o poste com elas.",
+			"tipo": "cerca",
+			"cerca": { "modelo": "azul", "conexao": "azul", "comprimento": 4, "postes_a_cada": 1, "colisao": true },
+			"moedas": 300,
+			"xp": 5,
+			"nivel_minimo": 1,
+			"limite": 400,
+			"modelo": "res://assets/models/cercas/cerca_azul.glb",
+			"altura": 0.65
+		},
+		"cerca_verde": {
+			"nome": "Cerca verde",
+			"descricao": "Peça de 2 m, o lado de um canteiro. Encaixa sozinha nas outras cercas verdes e divide o poste com elas.",
+			"tipo": "cerca",
+			"cerca": { "modelo": "verde", "conexao": "verde", "comprimento": 4, "postes_a_cada": 1, "colisao": true },
+			"moedas": 300,
+			"xp": 5,
+			"nivel_minimo": 1,
+			"limite": 400,
+			"modelo": "res://assets/models/cercas/cerca_verde.glb",
+			"altura": 0.65
+		},
+		"cerca_rosa": {
+			"nome": "Cerca rosa",
+			"descricao": "Peça de 2 m, o lado de um canteiro. Encaixa sozinha nas outras cercas rosa e divide o poste com elas.",
+			"tipo": "cerca",
+			"cerca": { "modelo": "rosa", "conexao": "rosa", "comprimento": 4, "postes_a_cada": 1, "colisao": true },
+			"moedas": 300,
+			"xp": 5,
+			"nivel_minimo": 1,
+			"limite": 400,
+			"modelo": "res://assets/models/cercas/cerca_rosa.glb",
+			"altura": 0.65
+		},
+		"cerca_madeira": {
+			"nome": "Cerca de madeira",
+			"descricao": "Peça rústica de 2 m, de ripas pontudas e pregos. Encaixa sozinha nas outras cercas de madeira.",
+			"tipo": "cerca",
+			"cerca": { "modelo": "madeira", "conexao": "madeira", "comprimento": 4, "postes_a_cada": 1, "colisao": true },
+			"moedas": 375,
+			"xp": 5,
+			"nivel_minimo": 1,
+			"limite": 400,
+			"modelo": "res://assets/models/cercas/cerca_madeira.glb",
+			"altura": 0.65
+		},
+		"cerca_concreto": {
+			"nome": "Cerca de concreto",
+			"descricao": "Peça de 2 m em placas com recorte, mais alta. Encaixa sozinha nas outras cercas de concreto.",
+			"tipo": "cerca",
+			"cerca": { "modelo": "concreto", "conexao": "concreto", "comprimento": 4, "postes_a_cada": 1, "colisao": true },
+			"moedas": 375,
+			"xp": 5,
+			"nivel_minimo": 1,
+			"limite": 400,
+			"modelo": "res://assets/models/cercas/cerca_concreto.glb",
+			"altura": 0.85
+		},
+		"cerca_pequena": {
+			"nome": "Cerca pequena",
+			"descricao": "Peça baixinha de 2 m, de ripinhas. Encaixa sozinha nas outras cercas pequenas.",
+			"tipo": "cerca",
+			"cerca": { "modelo": "pequena", "conexao": "pequena", "comprimento": 4, "postes_a_cada": 1, "colisao": true },
+			"moedas": 250,
+			"xp": 5,
+			"nivel_minimo": 1,
+			"limite": 400,
+			"modelo": "res://assets/models/cercas/cerca_pequena.glb",
+			"altura": 0.35
 		}
 	},
 	"ferramentas": {
