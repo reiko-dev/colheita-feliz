@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="980" viewBox="0 0 1400 980" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="1400" height="980" fill="#f4f6ef"/>
+  <text x="700" y="58" font-size="34" font-weight="700" fill="#22301c" text-anchor="middle">Como os tamanhos novos chegam ao jogo</text>
+  <text x="700" y="96" font-size="20" fill="#4a5a42" text-anchor="middle">Duas partes: o jogo (o que você abre) e o servidor (Supabase, que confere cada jogada)</text>
+
+  <!-- Linha de cada etapa: jogo | seta | servidor | resultado -->
+  <g id="etapas" font-size="20">
+    <!-- cabeçalhos -->
+    <text x="300" y="150" font-size="22" font-weight="700" fill="#22301c" text-anchor="middle">Jogo</text>
+    <text x="760" y="150" font-size="22" font-weight="700" fill="#22301c" text-anchor="middle">Servidor</text>
+    <text x="1170" y="150" font-size="22" font-weight="700" fill="#22301c" text-anchor="middle">Resultado</text>
+
+    <!-- HOJE -->
+    <text x="40" y="215" font-size="22" font-weight="700" fill="#22301c">Hoje</text>
+    <rect x="170" y="170" width="260" height="80" rx="14" fill="#ffffff" stroke="#9aa58f" stroke-width="2"/>
+    <text x="300" y="205" text-anchor="middle" fill="#22301c">jogo no ar</text>
+    <text x="300" y="232" text-anchor="middle" fill="#6b7763">tamanhos antigos (4×4)</text>
+    <path d="M440 210 H620" stroke="#6b7763" stroke-width="4" marker-end="url(#seta)"/>
+    <rect x="630" y="170" width="260" height="80" rx="14" fill="#ffffff" stroke="#9aa58f" stroke-width="2"/>
+    <text x="760" y="205" text-anchor="middle" fill="#22301c">servidor</text>
+    <text x="760" y="232" text-anchor="middle" fill="#6b7763">tamanhos antigos (4×4)</text>
+    <circle cx="1000" cy="210" r="24" fill="#3fa34d"/><path d="M988 210 l9 10 l17 -20" stroke="#fff" stroke-width="5" fill="none"/>
+    <text x="1040" y="217" fill="#22301c">funciona</text>
+
+    <!-- PASSO 1 -->
+    <text x="40" y="335" font-size="22" font-weight="700" fill="#1f6fb2">Passo 1</text>
+    <text x="40" y="362" font-size="17" fill="#1f6fb2">servidor</text>
+    <rect x="170" y="290" width="260" height="80" rx="14" fill="#ffffff" stroke="#9aa58f" stroke-width="2"/>
+    <text x="300" y="325" text-anchor="middle" fill="#22301c">jogo no ar</text>
+    <text x="300" y="352" text-anchor="middle" fill="#6b7763">ainda 4×4</text>
+    <path d="M440 330 H620" stroke="#6b7763" stroke-width="4" marker-end="url(#seta)"/>
+    <rect x="630" y="290" width="260" height="80" rx="14" fill="#e3f0fb" stroke="#1f6fb2" stroke-width="3"/>
+    <text x="760" y="325" text-anchor="middle" fill="#22301c" font-weight="700">servidor NOVO</text>
+    <text x="760" y="352" text-anchor="middle" fill="#1f6fb2">aceita 2×2</text>
+    <circle cx="1000" cy="330" r="24" fill="#3fa34d"/><path d="M988 330 l9 10 l17 -20" stroke="#fff" stroke-width="5" fill="none"/>
+    <text x="1040" y="322" fill="#22301c">funciona: o jogo pede 4×4,</text>
+    <text x="1040" y="348" fill="#22301c">e o servidor aceita até 2×2</text>
+
+    <!-- PASSO 2 -->
+    <text x="40" y="455" font-size="22" font-weight="700" fill="#1f6fb2">Passo 2</text>
+    <text x="40" y="482" font-size="17" fill="#1f6fb2">jogo</text>
+    <rect x="170" y="410" width="260" height="80" rx="14" fill="#e3f0fb" stroke="#1f6fb2" stroke-width="3"/>
+    <text x="300" y="445" text-anchor="middle" fill="#22301c" font-weight="700">jogo NOVO</text>
+    <text x="300" y="472" text-anchor="middle" fill="#1f6fb2">tamanhos novos (2×2)</text>
+    <path d="M440 450 H620" stroke="#6b7763" stroke-width="4" marker-end="url(#seta)"/>
+    <rect x="630" y="410" width="260" height="80" rx="14" fill="#e3f0fb" stroke="#1f6fb2" stroke-width="3"/>
+    <text x="760" y="445" text-anchor="middle" fill="#22301c" font-weight="700">servidor NOVO</text>
+    <text x="760" y="472" text-anchor="middle" fill="#1f6fb2">aceita 2×2</text>
+    <circle cx="1000" cy="450" r="24" fill="#3fa34d"/><path d="M988 450 l9 10 l17 -20" stroke="#fff" stroke-width="5" fill="none"/>
+    <text x="1040" y="457" fill="#22301c">tudo nos tamanhos novos</text>
+
+    <!-- ORDEM ERRADA -->
+    <line x1="40" y1="525" x2="1360" y2="525" stroke="#c9cfc0" stroke-width="2" stroke-dasharray="8 8"/>
+    <text x="40" y="580" font-size="22" font-weight="700" fill="#c0392b">Ordem</text>
+    <text x="40" y="607" font-size="22" font-weight="700" fill="#c0392b">errada</text>
+    <rect x="170" y="550" width="260" height="80" rx="14" fill="#e3f0fb" stroke="#1f6fb2" stroke-width="3"/>
+    <text x="300" y="585" text-anchor="middle" fill="#22301c" font-weight="700">jogo NOVO</text>
+    <text x="300" y="612" text-anchor="middle" fill="#1f6fb2">põe toco 2×2 encostado</text>
+    <path d="M440 590 H620" stroke="#6b7763" stroke-width="4" marker-end="url(#seta)"/>
+    <rect x="630" y="550" width="260" height="80" rx="14" fill="#fdeceb" stroke="#c0392b" stroke-width="3"/>
+    <text x="760" y="585" text-anchor="middle" fill="#22301c">servidor antigo</text>
+    <text x="760" y="612" text-anchor="middle" fill="#c0392b">ainda exige 4×4</text>
+    <circle cx="1000" cy="590" r="24" fill="#c0392b"/><path d="M990 580 l20 20 M1010 580 l-20 20" stroke="#fff" stroke-width="5"/>
+    <text x="1040" y="582" fill="#22301c">o servidor recusa e o</text>
+    <text x="1040" y="608" fill="#22301c">objeto volta para o lugar</text>
+  </g>
+
+  <!-- Pacotes do servidor -->
+  <rect x="40" y="670" width="1320" height="280" rx="18" fill="#ffffff" stroke="#9aa58f" stroke-width="2"/>
+  <text x="70" y="715" font-size="24" font-weight="700" fill="#22301c">No passo 1, o servidor recebe duas mudanças juntas</text>
+  <rect x="70" y="745" width="560" height="120" rx="14" fill="#fff6dc" stroke="#d9a425" stroke-width="2"/>
+  <text x="95" y="785" font-size="21" font-weight="700" fill="#22301c">① Plantar pagando com moedas</text>
+  <text x="95" y="815" font-size="18" fill="#5a4a1a">outro trabalho, já está na main,</text>
+  <text x="95" y="840" font-size="18" fill="#5a4a1a">ainda não foi para o servidor</text>
+  <text x="680" y="815" font-size="40" font-weight="700" fill="#6b7763" text-anchor="middle">+</text>
+  <rect x="730" y="745" width="600" height="120" rx="14" fill="#e3f0fb" stroke="#1f6fb2" stroke-width="2"/>
+  <text x="755" y="785" font-size="21" font-weight="700" fill="#22301c">② Tamanhos novos (PR #56)</text>
+  <text x="755" y="815" font-size="18" fill="#1f4f7a">banca 2×4, banco 3×2, toco 2×2…</text>
+  <text x="755" y="840" font-size="18" fill="#1f4f7a">e o fantasma vermelho</text>
+  <text x="70" y="905" font-size="19" fill="#22301c">Não dá para mandar só o ②: quando o ① subisse depois, ele levaria junto a lista antiga</text>
+  <text x="70" y="932" font-size="19" fill="#22301c">e voltaria os tamanhos de antes. Por isso os dois sobem juntos, numa vez só.</text>
+
+  <defs>
+    <marker id="seta" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#6b7763"/>
+    </marker>
+  </defs>
+</svg>

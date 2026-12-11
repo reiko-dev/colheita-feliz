@@ -126,10 +126,13 @@ func _testar_jogo_online() -> void:
 	_conferir(await _ate(func() -> bool: return absf(_fazenda().plantado_em(casas[0]) - no_servidor) < 0.001, 3.0), "o instante do plantio passa a ser o do servidor")
 	_conferir((_cena.get("_fazendeiro") as Node3D) != null and _fazenda().estado_da_casa(casas[0]) == Farm.Estado.PLANTADO, "a planta continua lá depois do acerto")
 
-	# 2. Loja e depósito: compra sobe com o mesmo id.
+	# 2. Feirinha: escolher a semente não é operação (não há compra); cada
+	# plantio acima já pagou a semente nos dois lados.
+	var aplicadas_antes := _servidor.aplicadas.size()
 	_cena.call("_ao_pedir_compra", "milho", 2)
-	_conferir(await _tudo_enviado(), "a compra chega ao servidor")
-	_conferir(_iguais() and _servidor.fazenda.quantidade_de_sementes("milho") == 4, "a compra vale nos dois lados")
+	_conferir(await _tudo_enviado(), "nada fica esperando depois de escolher a semente")
+	_conferir(_servidor.aplicadas.size() == aplicadas_antes, "escolher a semente não manda nada ao servidor")
+	_conferir(_iguais() and _servidor.fazenda.quantidade_de_sementes("milho") == 0, "os plantios pagos deixam os dois lados iguais")
 
 	# 3. Mover o celeiro e um tile, e excluir um tile.
 	var canto := Vector2i(0, 16)
@@ -151,8 +154,8 @@ func _testar_jogo_online() -> void:
 
 	# 4. Sem rede: o jogo segue, o HUD avisa e nada se perde.
 	_servidor.fora_do_ar = true
-	_cena.call("_ao_pedir_compra", "milho", 1)
 	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(16, 8)), "sem rede ainda aceita preparar terra")
+	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(20, 8)), "e outra terra")
 	_conferir(await _ate(func() -> bool: return not _cena.call("_ocupado") and not _sinc().conectado), "percebe a falta de rede")
 	_conferir(_sinc().pendentes() == 2, "duas ações esperando")
 	_conferir(hud.texto_da_conexao() != "", "o HUD avisa que está sem conexão")
@@ -180,12 +183,15 @@ func _testar_jogo_online() -> void:
 	_conferir(_fazenda().estado_da_casa(Vector2i(16, 8)) == Farm.Estado.LIVRE, "tile que o servidor não tem some")
 	_conferir(_fazenda().estado_da_casa(casas[0]) == Farm.Estado.PLANTADO, "o que estava plantado continua")
 
-	# 7. O aparelho inventa moedas: o servidor recusa e a cena volta atrás.
-	_fazenda().moedas += 100000
-	_cena.call("_ao_pedir_compra", "milho", 40)
-	_conferir(_fazenda().quantidade_de_sementes("milho") > 40, "o aparelho aceitou a compra indevida")
+	# 7. O aparelho inventa moedas: o servidor recusa o plantio pago e a cena volta atrás.
+	_servidor.fazenda.moedas = 0
+	_fazenda().moedas = 100000
+	_cena.call("_escolher_ferramenta", 2)
+	_conferir(_cena.call("_pedir", "plantar", Vector2i(20, 20)), "o aparelho aceita o plantio com moedas inventadas")
+	_conferir(await _ate(func() -> bool: return _fazenda().estado_da_casa(Vector2i(20, 20)) == Farm.Estado.PLANTADO, 5.0), "o aparelho planta")
 	_conferir(await _ate(func() -> bool: return _sinc().pendentes() == 0 and _iguais()), "depois da recusa a cena fica igual ao servidor")
-	_conferir(_fazenda().quantidade_de_sementes("milho") < 40, "as sementes indevidas somem")
+	_conferir(_fazenda().estado_da_casa(Vector2i(20, 20)) == Farm.Estado.TERRA and _fazenda().moedas == 0, "o plantio sem moedas some e as moedas inventadas também")
+	_cena.call("_escolher_ferramenta", 0)
 
 	# 8. O tempo passa nos dois relógios e a colheita vale nos dois lados.
 	var duracao := float((_culturas["milho"] as Dictionary).get("tempo_crescimento_s", 15.0))
@@ -213,9 +219,9 @@ func _testar_conta_que_nunca_respondeu() -> void:
 	_servidor = _novo_servidor()
 	_servidor.com_defeito = true
 	await _abrir(_servidor)
-	_cena.call("_ao_pedir_compra", "milho", 3)
-	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(8, 8)), "joga com o servidor falhando")
-	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(12, 8)), "e joga mais")
+	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(4, 8)), "joga com o servidor falhando")
+	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(8, 8)), "e joga mais")
+	_conferir(_cena.call("_pedir", "colocar_terra", Vector2i(12, 8)), "e mais")
 	await _ate(func() -> bool: return not _cena.call("_ocupado") and _sinc().tentou and not _sinc().conectado)
 	_conferir(_sinc().pendentes() >= 3, "as ações ficam na fila")
 	var antes := Operacoes.resumo(_fazenda().para_dicionario())

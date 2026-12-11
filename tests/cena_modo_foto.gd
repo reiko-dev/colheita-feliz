@@ -24,6 +24,9 @@ func _init() -> void:
 		if argumento.begins_with("--fotos="):
 			_fotos = argumento.trim_prefix("--fotos=")
 	LocalSaveRepository.new(SAVE).apagar()
+	# As opções de teste são de todas as cenas: outra (cena_camera, por
+	# exemplo) pode ter deixado a câmera seguindo o fazendeiro.
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://opcoes_de_teste.cfg"))
 	_rodar()
 
 

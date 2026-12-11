@@ -35,6 +35,7 @@ func _init() -> void:
 	_testar_textos()
 	_testar_casas_avulsas()
 	_testar_objetos()
+	_testar_cercas()
 	_testar_ferramentas()
 	_testar_missoes()
 	_testar_conquistas()
@@ -201,7 +202,8 @@ func _testar_fazenda() -> void:
 
 	# Plantar.
 	_conferir(fazenda.plantar(Vector2i(4, 4), "milho", 100.0)["motivo"] == Farm.RECUSA_SEM_TERRA, "recusa plantar em casa livre")
-	_conferir(pobre.plantar(Vector2i(0, 0), "milho", 100.0)["motivo"] == Farm.RECUSA_SEM_SEMENTE, "recusa plantar sem semente")
+	var sem_moedas := pobre.plantar(Vector2i(0, 0), "milho", 100.0)
+	_conferir(sem_moedas["motivo"] == Farm.RECUSA_SEM_MOEDAS and int(sem_moedas.get("falta", 0)) == 1, "sem semente guardada nem moedas para ela, não planta")
 	_conferir(fazenda.plantar(Vector2i(12, 8), "milho", 100.0)["ok"], "planta no tile de terra")
 	_conferir(fazenda.quantidade_de_sementes("milho") == 1, "plantar gasta uma semente")
 	_conferir(fazenda.estado_da_casa(Vector2i(12, 8)) == Farm.Estado.PLANTADO, "a casa fica plantada")
@@ -252,7 +254,7 @@ func _testar_fazenda() -> void:
 	_conferir(int(area.get("colunas", 0)) > 0 and int(area.get("linhas", 0)) > 0, "a área jogável tem tamanho")
 	var culturas: Variant = JSON.parse_string(FileAccess.get_file_as_string(CAMINHO_CULTURAS))
 	var de_verdade := Farm.new(dados, culturas if typeof(culturas) == TYPE_DICTIONARY else {})
-	_conferir(de_verdade.quantidade_de_sementes("milho") > 0, "a partida de verdade começa com semente de milho")
+	_conferir(de_verdade.moedas >= 4 * de_verdade.preco_da_semente("milho"), "a partida de verdade paga 4 plantios de milho")
 	for id: String in (culturas as Dictionary):
 		var rende := int(culturas[id].get("colheita_por_tile", 0)) * de_verdade.preco_de_venda(id)
 		_conferir(rende > de_verdade.preco_da_semente(id), "vender um tile de %s rende mais do que a semente custa" % id)
@@ -311,11 +313,10 @@ func _testar_varias_culturas() -> void:
 	fazenda.colocar_terra(Vector2i(0, 0))
 	fazenda.colocar_terra(Vector2i(4, 0))
 	_conferir(fazenda.quantidade_de_sementes("cenoura") == 0, "começa sem semente de cenoura")
-	_conferir(fazenda.plantar(Vector2i(4, 0), "cenoura", 0.0)["motivo"] == Farm.RECUSA_SEM_SEMENTE, "sem semente de cenoura não planta cenoura")
-	_conferir(fazenda.comprar_semente("cenoura", 2)["ok"] and fazenda.moedas == 34, "compra cenoura pelo preço dela")
-	_conferir(fazenda.plantar(Vector2i(0, 0), "milho", 0.0)["ok"], "planta milho num tile")
+	_conferir(fazenda.plantar(Vector2i(0, 0), "milho", 0.0)["ok"] and fazenda.moedas == 50, "planta milho com a semente guardada, sem custo")
 	_conferir(fazenda.plantar(Vector2i(4, 0), "cenoura", 0.0)["ok"], "planta cenoura no vizinho")
-	_conferir(fazenda.quantidade_de_sementes("milho") == 0 and fazenda.quantidade_de_sementes("cenoura") == 1, "cada plantio gasta a semente da sua cultura")
+	_conferir(fazenda.moedas == 42, "sem semente de cenoura guardada, o plantio paga o preço dela")
+	_conferir(fazenda.quantidade_de_sementes("milho") == 0 and fazenda.quantidade_de_sementes("cenoura") == 0, "cada plantio gasta a semente da sua cultura")
 	_conferir(fazenda.cultura_da_casa(Vector2i(4, 0)) == "cenoura", "a casa lembra a cultura plantada")
 	var cedo := fazenda.colher(Vector2i(4, 0), 20.0)
 	_conferir(cedo["motivo"] == Farm.RECUSA_AINDA_CRESCENDO and String(cedo.get("cultura", "")) == "cenoura", "a recusa diz qual cultura ainda cresce")
@@ -519,6 +520,23 @@ func _testar_xp_e_niveis() -> void:
 	_com_estado(curta, {"nivel": 3})
 	_conferir(curta.comprar_semente("raro", 1)["ok"], "no nível mínimo a compra passa")
 	_conferir(curta.quantidade_de_sementes("raro") == 1 and curta.moedas == moedas - 5, "a compra liberada entrega a semente e desconta o preço")
+
+	# Plantar pagando direto com moedas: sem semente guardada, o nível também barra.
+	var direto := _nova({}, false)
+	direto.sementes.clear()
+	direto.colocar_terra(Vector2i(0, 0))
+	direto.colocar_terra(Vector2i(4, 0))
+	var barrado := direto.plantar(Vector2i(0, 0), "raro", 0.0)
+	_conferir(barrado["motivo"] == Farm.RECUSA_NIVEL_BAIXO and int(barrado.get("nivel", 0)) == 3, "sem semente guardada, o plantio pede o nível da cultura")
+	var antes := direto.moedas
+	var pago := direto.plantar(Vector2i(0, 0), "milho", 0.0)
+	_conferir(pago["ok"] and int(pago["preco"]) == direto.preco_da_semente("milho"), "o plantio pago devolve o preço")
+	_conferir(direto.moedas == antes - direto.preco_da_semente("milho"), "o plantio desconta o preço da semente das moedas")
+	_conferir(int(direto.estatisticas.get("sementes_compradas", 0)) == 1, "plantio pago conta como semente comprada")
+	_conferir(int(direto.historico[-1].get("moedas", 0)) == -direto.preco_da_semente("milho"), "o histórico do plantio mostra as moedas")
+	_conferir(direto.pode_pagar_plantio("milho", 0)["motivo"] == Farm.RECUSA_SEM_MOEDAS, "sem moedas disponíveis, não paga o plantio")
+	direto.sementes["raro"] = 1
+	_conferir(direto.plantar(Vector2i(4, 0), "raro", 0.0)["ok"] and direto.moedas == antes - direto.preco_da_semente("milho"), "semente guardada planta sem custo, mesmo acima do nível")
 
 
 func _testar_deposito() -> void:
@@ -1306,12 +1324,12 @@ func _testar_dados_reais() -> void:
 		var cultura: Dictionary = todas[id]
 		_conferir(int(cultura.get("xp", 0)) > 0, "%s rende XP" % id)
 		_conferir(int(cultura.get("nivel_minimo", 0)) >= 1, "%s tem nível mínimo de 1 para cima" % id)
-	var iniciais: Dictionary = economia.get("sementes_iniciais", {})
 	var alguma_liberada := false
-	for id: String in iniciais:
-		if todas.has(id) and int((todas[id] as Dictionary).get("nivel_minimo", 0)) == 1:
+	for id: String in todas:
+		if int((todas[id] as Dictionary).get("nivel_minimo", 0)) == 1 \
+				and int((todas[id] as Dictionary).get("preco_semente", 0)) <= int(economia.get("moedas_iniciais", 0)):
 			alguma_liberada = true
-	_conferir(alguma_liberada, "pelo menos uma cultura da semente inicial é do nível 1")
+	_conferir(alguma_liberada, "as moedas iniciais pagam o plantio de uma cultura do nível 1")
 
 	# Depósito: cabe a colheita de 4 tiles da cultura inicial.
 	var deposito: Dictionary = economia.get("deposito", {})
@@ -1334,8 +1352,8 @@ func _testar_dados_reais() -> void:
 			cabe = cabe and com_deposito.unidade_na_area(Vector2i(x, y))
 	_conferir(cabe, "o depósito começa dentro da área inicial")
 	_conferir(com_deposito.limites_da_area().get_area() * 16 - lugar.get_area() >= 16 * 16, "sobra espaço para plantar com o depósito no lugar")
-	for id: String in iniciais:
-		if todas.has(id):
+	for id: String in todas:
+		if int((todas[id] as Dictionary).get("nivel_minimo", 0)) == 1:
 			var por_tile := int((todas[id] as Dictionary).get("colheita_por_tile", 0))
 			_conferir(capacidade >= 4 * por_tile, "o depósito comporta a colheita de 4 tiles de %s" % id)
 
@@ -1607,6 +1625,108 @@ func _testar_casas_avulsas() -> void:
 	_conferir(not cheia.terrenos_a_venda().has("leste"), "e sai da lista de venda")
 
 
+func _cerca_de_teste(modelo: String = "branca") -> Dictionary:
+	return {"nome": "Cerca " + modelo, "tipo": "cerca", "cerca": {"modelo": modelo, "conexao": modelo, "comprimento": 4, "postes_a_cada": 1, "colisao": true}, "moedas": 10, "xp": 5, "nivel_minimo": 1, "limite": 100}
+
+
+func _testar_cercas() -> void:
+	# Regras puras.
+	var arestas := Cercas.arestas(Vector3i(2, 3, 0), 4)
+	_conferir(arestas.size() == 4 and arestas[0] == Vector3i(2, 3, 0) and arestas[3] == Vector3i(5, 3, 0), "uma peça de 2 m ocupa 4 arestas")
+	_conferir(Cercas.nos(Vector3i(2, 3, 1), 4) == [Vector2i(2, 3), Vector2i(2, 4), Vector2i(2, 5), Vector2i(2, 6), Vector2i(2, 7)], "a peça vertical tem 5 nós")
+	_conferir(Cercas.unidades_da_aresta(Vector3i(2, 3, 0)) == [Vector2i(2, 2), Vector2i(2, 3)], "a aresta horizontal separa a unidade de cima e a de baixo")
+	_conferir(Cercas.aresta_entre(Vector2i(4, 4), Vector2i(5, 4)) == Vector3i(5, 4, 1), "andar para leste cruza a aresta vertical")
+	_conferir(Cercas.aresta_entre(Vector2i(4, 5), Vector2i(4, 4)) == Vector3i(4, 5, 0), "andar para o norte cruza a aresta horizontal")
+	_conferir(Cercas.corta_retangulo(Rect2i(0, 0, 4, 4), {Vector3i(1, 2, 0): true}), "aresta dentro do canteiro corta")
+	_conferir(not Cercas.corta_retangulo(Rect2i(0, 0, 4, 4), {Vector3i(0, 0, 0): true, Vector3i(0, 4, 0): true, Vector3i(0, 0, 1): true, Vector3i(4, 0, 1): true}), "aresta na borda do canteiro não corta")
+	# Postes e vãos: duas peças em linha dividem o poste do meio; esquina, T e cruz também.
+	var regras := Cercas.regras(_cerca_de_teste())
+	var linha := [{"chave": Vector3i(0, 0, 0), "regras": regras}, {"chave": Vector3i(4, 0, 0), "regras": regras}]
+	_conferir(Cercas.postes(linha).size() == 9, "duas peças em linha: 9 postes, o do meio é um só")
+	_conferir(Cercas.vaos(linha, Cercas.postes(linha)).size() == 8, "travessas de poste a poste: 8 vãos de 0,5 m")
+	var esquina := [{"chave": Vector3i(0, 0, 0), "regras": regras}, {"chave": Vector3i(0, 0, 1), "regras": regras}]
+	_conferir(Cercas.postes(esquina).size() == 9, "esquina: o poste do canto é um só")
+	var cruz := [{"chave": Vector3i(0, 2, 0), "regras": regras}, {"chave": Vector3i(2, 0, 1), "regras": regras}]
+	_conferir(Cercas.postes(cruz).size() == 9 and Cercas.postes(cruz).has(Vector2i(2, 2)), "cruz: um poste só no cruzamento")
+	var so_pontas := Cercas.regras({"cerca": {"postes_a_cada": 4}})
+	var longa := [{"chave": Vector3i(0, 0, 0), "regras": so_pontas}, {"chave": Vector3i(4, 0, 0), "regras": so_pontas}]
+	_conferir(Cercas.postes(longa).size() == 3 and Cercas.vaos(longa, Cercas.postes(longa)).size() == 2, "com poste só nas pontas, a travessa vai de ponta a ponta")
+	var t := [{"chave": Vector3i(0, 0, 0), "regras": so_pontas}, {"chave": Vector3i(2, 0, 1), "regras": so_pontas}]
+	_conferir(Cercas.postes(t).has(Vector2i(2, 0)) and Cercas.vaos(t, Cercas.postes(t)).size() == 3, "T: a ponta que encosta no meio ganha poste e corta a travessa")
+
+	# Na fazenda.
+	var config := _config_de_teste({"moedas_iniciais": 5000, "deposito": {"capacidade": 0, "tamanho": [8, 8], "canto_inicial": [16, 16]}})
+	config["construcoes"] = _construcoes_de_teste()
+	config["construcoes"]["objetos"]["cerca_branca"] = _cerca_de_teste("branca")
+	config["construcoes"]["objetos"]["cerca_azul"] = _cerca_de_teste("azul")
+	var fazenda := Farm.new(config, _culturas_de_teste())
+	var xp_antes := fazenda.xp
+	var compra := fazenda.comprar_objeto("cerca_branca", 1.0, "c1")
+	_conferir(compra["ok"] and fazenda.xp == xp_antes + 5 and fazenda.moedas == 4990, "comprar a cerca cobra e dá o XP")
+	_conferir(fazenda.comprar_objeto("cerca_branca", 1.0, "c1")["ok"] and fazenda.xp == xp_antes + 5, "a mesma compra repetida não dá XP de novo")
+	for i in 7:
+		fazenda.comprar_objeto("cerca_branca")
+	fazenda.comprar_objeto("cerca_azul")
+	_conferir(fazenda.pode_colocar_objeto("cerca_branca", Vector2i(0, 0))["motivo"] == Farm.RECUSA_NAO_E_CERCA, "cerca não vai para as casas")
+	# Quatro peças fecham um canteiro de 4 x 4 unidades.
+	fazenda.colocar_terra(Vector2i(4, 4))
+	_conferir(fazenda.colocar_cerca("cerca_branca", Vector2i(4, 4), 0)["ok"], "cerca na borda de cima do canteiro")
+	_conferir(fazenda.colocar_cerca("cerca_branca", Vector2i(4, 8), 0)["ok"], "cerca na borda de baixo")
+	_conferir(fazenda.colocar_cerca("cerca_branca", Vector2i(4, 4), 1)["ok"], "cerca na borda da esquerda (mesmo nó, outro eixo)")
+	_conferir(fazenda.colocar_cerca("cerca_branca", Vector2i(8, 4), 1)["ok"], "cerca na borda da direita")
+	_conferir(fazenda.cercas().size() == 4 and fazenda.quantos_tem("cerca_branca") == 8, "quatro cercas fecham o canteiro")
+	_conferir(not fazenda.unidade_ocupada(Vector2i(4, 3)) and not fazenda.unidade_ocupada(Vector2i(3, 4)), "as casas de fora continuam livres")
+	_conferir(fazenda.pode_colocar_cerca("cerca_branca", Vector2i(5, 6), 0)["motivo"] == Farm.RECUSA_CASA_OCUPADA, "cerca não corta o canteiro por dentro")
+	_conferir(fazenda.pode_colocar_cerca("cerca_branca", Vector2i(6, 4), 0)["motivo"] == Farm.RECUSA_CASA_OCUPADA, "nem passa por cima de outra cerca")
+	_conferir(fazenda.pode_colocar_cerca("cerca_branca", Vector2i(8, 4), 0)["ok"], "continuar a linha a partir da ponta pode")
+	_conferir(fazenda.pode_colocar_cerca("cerca_azul", Vector2i(8, 0), 1)["motivo"] == Farm.RECUSA_CERCA_DE_OUTRO_MODELO, "outro modelo não encosta no nó da branca")
+	_conferir(fazenda.pode_colocar_cerca("cerca_azul", Vector2i(9, 4), 1)["ok"], "outro modelo meio metro ao lado pode")
+	_conferir(fazenda.pode_colocar_cerca("cerca_branca", Vector2i(30, 0), 0)["motivo"] == Farm.RECUSA_FORA_DA_AREA, "fora da área não")
+	# Canteiro novo não pode ficar com cerca no meio.
+	_conferir(fazenda.colocar_terra(Vector2i(2, 2))["motivo"] == Farm.RECUSA_CASA_OCUPADA, "canteiro não nasce cortado por cerca")
+	_conferir(fazenda.colocar_terra(Vector2i(12, 4))["ok"], "canteiro encostado na cerca pode")
+	# Colisão: atravessar a aresta da cerca não dá; andar ao lado, sim.
+	_conferir(fazenda.cerca_entre(Vector2i(5, 3), Vector2i(5, 4)) and not fazenda.cerca_entre(Vector2i(5, 3), Vector2i(6, 3)), "a cerca barra o passo só na aresta dela")
+	_conferir(fazenda.arestas_que_barram().size() == 16, "quatro peças, dezesseis arestas que barram")
+	# Mover e guardar.
+	_conferir(fazenda.mover_cerca(Vector3i(4, 8, 0), Vector2i(4, 9), 0)["ok"] and fazenda.cerca_em(Vector3i(4, 9, 0)) == "cerca_branca", "move a cerca")
+	_conferir(fazenda.pode_mover_cerca(Vector3i(4, 9, 0), Vector2i(4, 9), 0)["ok"], "a cerca não conta ela mesma ao mover")
+	_conferir(fazenda.mover_cerca(Vector3i(4, 9, 0), Vector2i(4, 9), 1)["ok"], "gira a cerca no mesmo nó")
+	var guardadas := fazenda.quantos_guardados("cerca_branca")
+	_conferir(fazenda.guardar_cerca(Vector3i(4, 9, 1))["ok"] and fazenda.quantos_guardados("cerca_branca") == guardadas + 1, "guardar volta para os guardados")
+	_conferir(fazenda.cerca_na_aresta(Vector3i(4, 9, 1)) == Cercas.SEM_CERCA, "guardar libera as arestas")
+	# Save: volta igual.
+	var dados := fazenda.para_dicionario()
+	var de_novo := Farm.new(config, _culturas_de_teste())
+	de_novo.carregar(dados)
+	_conferir(de_novo.cercas().size() == fazenda.cercas().size() and Operacoes.resumo(de_novo.para_dicionario()) == Operacoes.resumo(dados), "as cercas voltam do save")
+	# Operações.
+	var por_op := Farm.new(config, _culturas_de_teste())
+	por_op.carregar(dados)
+	_conferir(Operacoes.aplicar(por_op, Operacoes.COLOCAR_CERCA, {"objeto": "cerca_branca", "x": 16, "y": 0, "eixo": 0}, 5.0)["ok"], "operação colocar_cerca")
+	_conferir(Operacoes.aplicar(por_op, Operacoes.MOVER_CERCA, {"x": 16, "y": 0, "eixo": 0, "para_x": 16, "para_y": 1, "para_eixo": 0}, 5.0)["ok"], "operação mover_cerca")
+	_conferir(Operacoes.aplicar(por_op, Operacoes.GUARDAR_CERCA, {"x": 16, "y": 1, "eixo": 0}, 5.0)["ok"], "operação guardar_cerca")
+	# Caminho: a cerca fecha a passagem; sem cerca, passa reto.
+	var regiao := Rect2i(0, 0, 10, 10)
+	var tudo_livre := func(_c: Vector2i) -> bool: return true
+	var parede := {}
+	for y in range(0, 9):
+		parede[Vector3i(5, y, 1)] = true
+	var volta := Caminho.achar_na_regiao(Vector2i(3, 4), Vector2i(7, 4), regiao, tudo_livre, parede)
+	_conferir(volta.size() > 6 and volta[volta.size() - 1] == Vector2i(7, 4), "o caminho dá a volta na cerca")
+	for i in volta.size() - 1:
+		_conferir(not Caminho.atravessa(volta[i], volta[i + 1], parede), "o passo %d não atravessa a cerca" % i)
+	parede[Vector3i(5, 9, 1)] = true
+	_conferir(Caminho.achar_na_regiao(Vector2i(3, 4), Vector2i(7, 4), regiao, tudo_livre, parede).is_empty(), "cerca de ponta a ponta: não há caminho")
+	var parcial := Caminho.achar_na_regiao(Vector2i(3, 4), Vector2i(7, 4), regiao, tudo_livre, parede, true)
+	_conferir(not parcial.is_empty() and parcial[parcial.size() - 1] == Vector2i(4, 4), "sem caminho, o parcial para na beira da cerca")
+	_conferir(Caminho.reta_cruza_cerca(Vector3(1.6, 0, 2.2), Vector3(3.2, 0, 2.2), 0.5, parede) and not Caminho.reta_cruza_cerca(Vector3(1.6, 0, 2.2), Vector3(2.2, 0, 2.2), 0.5, parede), "a reta que cruza a cerca é barrada")
+	# Os modelos: as partes existem e o poste de cada forma tem malha.
+	for estilo: String in ModeloDeCerca.ESTILOS:
+		var forma := ModeloDeCerca.forma_de(estilo)
+		_conferir(ModeloDeCerca.malha(forma, "poste").get_surface_count() == 1 and not ModeloDeCerca.pecas_do_vao(forma, 0.5).is_empty(), "a cerca %s tem poste e vão" % estilo)
+
+
 func _testar_objetos() -> void:
 	var fazenda := _nova_da_fase_2({"moedas_iniciais": 500, "deposito": {"capacidade": 0, "tamanho": [8, 8], "canto_inicial": [16, 16]}})
 	_conferir(fazenda.pode_comprar_objeto("nada")["motivo"] == Farm.RECUSA_OBJETO_DESCONHECIDO, "recusa objeto que não existe")
@@ -1842,7 +1962,7 @@ func _testar_operacoes_da_fase_2() -> void:
 	var tarde := Operacoes.aplicar(fazenda, Operacoes.RESGATAR_MISSAO, {"periodo": "diaria", "missao": antiga}, t + 86400.0 * 3.0, "j")
 	_conferir(not tarde["ok"], "resgate que chega depois da virada é recusado")
 	var resumo := Operacoes.resumo(fazenda.para_dicionario())
-	_conferir(resumo.split("|").size() == 15 and Operacoes.resumo_do_terreno(fazenda.para_dicionario()).split("|").size() == 4, "o resumo tem os campos da fase 2")
+	_conferir(resumo.split("|").size() == 16 and Operacoes.resumo_do_terreno(fazenda.para_dicionario()).split("|").size() == 5, "o resumo tem os campos da fase 2")
 
 
 # --- docs/ECONOMIA.md confere com data/ ---

@@ -99,9 +99,10 @@ func _rodar() -> void:
 	var fazenda: Farm = _cena.get("_fazenda")
 	var hud: FarmHud = _cena.get("_hud")
 
-	# 1. Partida nova: nenhuma terra, 4 sementes de milho.
+	# 1. Partida nova: nenhuma terra, nenhuma semente guardada e 60 moedas
+	# (pagam os 4 primeiros plantios de milho).
 	_conferir(fazenda.casas_com_terra().is_empty(), "a partida nova começa sem tile")
-	_conferir(fazenda.quantidade_de_sementes("milho") == 4, "a partida nova começa com 4 sementes de milho")
+	_conferir(fazenda.quantidade_de_sementes("milho") == 0 and fazenda.moedas == 60, "a partida nova começa sem semente guardada e com 60 moedas")
 	await _esperar(1.0)
 	await _foto("01-partida-nova")
 
@@ -147,11 +148,14 @@ func _rodar() -> void:
 
 	# 3. Plantar em sequência, sem abrir menu.
 	_cena.call("_escolher_ferramenta", 2)
+	var moedas_antes_do_plantio := fazenda.moedas
 	for casa in casas:
 		_conferir(_cena.call("_pedir", "plantar", casa), "aceita plantar em %s" % casa)
 	_conferir(not _cena.call("_pedir", "plantar", Vector2i(16, 8)), "recusa plantar sem terra")
+	# O toque já desconta a semente: o saldo no alto cai antes de o fazendeiro chegar.
+	_conferir(int(_cena.call("_moedas_livres")) == moedas_antes_do_plantio - 20, "cada toque de plantio já reserva o preço da semente")
 	await _livre()
-	_conferir(fazenda.quantidade_de_sementes("milho") == 0, "as 4 sementes foram plantadas")
+	_conferir(fazenda.moedas == moedas_antes_do_plantio - 20, "os 4 plantios pagaram 5 moedas cada")
 	_cena.call("_escolher_ferramenta", 0)
 	await _esperar(0.6)
 	await _foto("03-plantado")
@@ -162,6 +166,22 @@ func _rodar() -> void:
 	# 4 e 5. Crescimento pelo relógio: nada maduro antes, tudo maduro depois.
 	_conferir(fazenda.casas_maduras(_cena.get("_relogio")).is_empty(), "recém-plantado não está maduro")
 	_conferir(not _cena.call("_pedir", "colher", casas[0]), "recusa colher planta que ainda cresce")
+	# Menu de ações (Vitor, 2026-12-10): tocar na plantação que cresce abre
+	# Mover e Excluir; Mover pega o canteiro com a ferramenta Mover.
+	var na_que_cresce := camera.unproject_position(_cena.call("_centro_da_casa", casas[0]))
+	_cena.call("_escolher_ferramenta", 0)
+	_cena.call("_atualizar_foco", na_que_cresce)
+	_cena.call("_ao_tocar", na_que_cresce)
+	_conferir(hud.menu_de_acoes_aberto() and hud.acoes_do_menu() == ["mover", "excluir"], "tocar na plantação que cresce abre o menu com Mover e Excluir")
+	await _foto("04a-menu-de-acoes-da-plantacao")
+	(hud.find_child("Acao_mover", true, false) as BaseButton).pressed.emit()
+	_conferir(_cena.get("_ferramenta") == 4 and _cena.get("_origem_do_movimento") == casas[0] and not hud.menu_de_acoes_aberto(), "Mover no menu pega a plantação para mudar de lugar")
+	_cena.call("_escolher_ferramenta", 0)
+	_cena.call("_ao_tocar", na_que_cresce)
+	(hud.find_child("Acao_excluir", true, false) as BaseButton).pressed.emit()
+	_conferir(hud.confirmacao_aberta(), "Excluir no menu pede a confirmação")
+	hud.responder_confirmacao(false)
+	_conferir(fazenda.estado_da_casa(casas[0]) == Farm.Estado.PLANTADO, "dizer não mantém a plantação")
 	_cena.set("_adianto", 7.0)
 	await _esperar(0.8)
 	await _foto("04-crescendo")
@@ -232,25 +252,23 @@ func _rodar() -> void:
 	await _foto("10-historico")
 	hud.deposito.fechar()
 
-	# 11. Comprar semente: funciona com saldo e é bloqueada sem saldo.
+	# 11. Escolher semente na Feirinha: não existe compra; Plantar fecha a
+	# loja e põe a semente na mão, sem gastar nada até o plantio.
 	moedas = fazenda.moedas
 	_cena.call("_abrir_loja")
 	await _esperar(0.5)
 	await _foto("11-loja")
+	var botao_plantar := hud.loja.find_child("Comprar", true, false) as Button
+	_conferir(botao_plantar != null and botao_plantar.text == "Plantar", "a semente na Feirinha tem o botão Plantar (%s)" % (botao_plantar.text if botao_plantar != null else "nenhum"))
+	_conferir(hud.loja.find_child("CustoDoPlantio", true, false) != null and hud.loja.find_child("Quantidade", true, false) == null, "a Feirinha mostra o custo do plantio e não pede quantidade")
 	_cena.call("_ao_pedir_compra", "milho", 1)
-	_conferir(fazenda.moedas == moedas - 5 and fazenda.quantidade_de_sementes("milho") == 1, "compra 1 semente de milho")
-	# A Feirinha continua aberta depois de comprar, para comprar de novo.
-	_conferir(hud.loja.aberta(), "a Feirinha continua aberta depois de comprar")
-	_conferir(int(_cena.get("_ferramenta")) == 0, "com a Feirinha aberta a semente ainda não vai para a mão")
-	_cena.call("_ao_pedir_compra", "milho", 1)
-	_conferir(hud.loja.aberta() and fazenda.moedas == moedas - 10 and fazenda.quantidade_de_sementes("milho") == 2, "a segunda compra seguida também passa, com a loja aberta")
-	await _esperar(0.4)
-	await _foto("11a-loja-aberta-depois-de-comprar")
-	hud.loja.fechar()
-	# Ao fechar, a semente comprada fica na mão: ferramenta Plantar, indicador
-	# no HUD e cursor com a planta.
-	_conferir(int(_cena.get("_ferramenta")) == 2, "depois da compra a ferramenta Plantar fica em uso")
-	_conferir(hud.texto_da_semente_na_mao() == "Milho · 2 sementes", "o HUD mostra a semente na mão (%s)" % hud.texto_da_semente_na_mao())
+	_conferir(fazenda.moedas == moedas and fazenda.quantidade_de_sementes("milho") == 0, "escolher a semente não gasta moedas nem guarda semente")
+	_conferir(not hud.loja.aberta(), "escolher a semente fecha a Feirinha")
+	# A semente escolhida fica na mão: ferramenta Plantar, indicador no HUD e
+	# cursor com a planta.
+	_conferir(int(_cena.get("_ferramenta")) == 2, "depois de escolher, a ferramenta Plantar fica em uso")
+	_conferir(hud.texto_da_semente_na_mao() == "Milho · 5 moedas por plantio", "o HUD mostra a semente na mão (%s)" % hud.texto_da_semente_na_mao())
+	_conferir(not hud.seletor_de_sementes_visivel(), "escolhida na Feirinha, a semente vai para a mão sem abrir o seletor")
 	var cursor_de_plantio: Dictionary = (_cena.get("_cursores") as Dictionary).get("plantar", {})
 	_conferir(not cursor_de_plantio.is_empty() and (cursor_de_plantio["textura"] as Texture2D).get_width() == 72, "o cursor de plantio é a seta com a planta")
 	await _esperar(0.4)
@@ -259,9 +277,6 @@ func _rodar() -> void:
 	_conferir(largar != null and largar.is_visible_in_tree(), "o indicador tem o X para largar a semente")
 	largar.pressed.emit()
 	_conferir(int(_cena.get("_ferramenta")) == 0 and hud.texto_da_semente_na_mao() == "", "o X larga a semente e esconde o indicador")
-	moedas = fazenda.moedas
-	_cena.call("_ao_pedir_compra", "milho", 999)
-	_conferir(fazenda.moedas == moedas and fazenda.quantidade_de_sementes("milho") == 2, "compra sem saldo não acontece")
 
 	# 12. Expansão: recusada sem nível; comprada, muda a área e a cerca.
 	var terreno: String = fazenda.terrenos_a_venda()[0]
@@ -309,7 +324,9 @@ func _rodar() -> void:
 	_cena.call("_escolher_ferramenta", 0)
 	_cena.call("_atualizar_foco", no_celeiro)
 	_cena.call("_ao_tocar", no_celeiro)
-	_conferir(hud.deposito.aberta(), "tocar no celeiro abre o depósito")
+	_conferir(hud.menu_de_acoes_aberto() and hud.acoes_do_menu() == ["abrir", "mover"], "tocar no celeiro abre o menu com Abrir e Mover")
+	(hud.find_child("Acao_abrir", true, false) as BaseButton).pressed.emit()
+	_conferir(hud.deposito.aberta(), "Abrir no menu do celeiro abre o depósito")
 	estado = fazenda.para_dicionario()
 	var melhoria := fazenda.proxima_melhoria_do_deposito()
 	estado["moedas"] = int(melhoria["moedas"]) + 7
@@ -346,15 +363,17 @@ func _rodar() -> void:
 	await _esperar(0.8)
 	await _foto("16-celeiro-nivel-2-mudado")
 
-	# Arrastar a semente: planta em cada tile vazio por onde passa, sem passar das sementes.
+	# Arrastar a semente: planta em cada tile vazio por onde passa, sem passar das moedas.
 	_cena.call("_cancelar_tudo")
 	var vazios: Array[Vector2i] = []
 	for casa in fazenda.casas_com_terra():
 		if fazenda.estado_da_casa(casa) == Farm.Estado.TERRA:
 			vazios.append(casa)
 	_conferir(vazios.size() >= 3, "sobram tiles vazios para o teste do arrasto")
-	var tinha := fazenda.quantidade_de_sementes("milho")
-	_conferir(tinha == 2, "o teste do arrasto começa com 2 sementes de milho")
+	# Moedas para 2 plantios de milho, sem semente guardada.
+	fazenda.sementes.erase("milho")
+	fazenda.moedas = 2 * fazenda.preco_da_semente("milho")
+	_cena.call("_atualizar_interface")
 	# O primeiro tile recebe a semente pelo caminho de verdade: aperta no botão
 	# da semente, arrasta e solta em cima do tile.
 	_cena.call("_escolher_ferramenta", 2)
@@ -379,11 +398,11 @@ func _rodar() -> void:
 	for casa in vazios:
 		var no_tile := olho.unproject_position(_cena.call("_centro_da_casa", casa))
 		_cena.call("_ao_arrastar_semente", "milho", no_tile)
-	_conferir(_cena.call("_pendentes", "plantar") == 2, "o arrasto planta só até acabarem as sementes")
+	_conferir(_cena.call("_pendentes", "plantar") == 2, "o arrasto planta só até acabarem as moedas")
 	hud.soltou_semente.emit("milho", olho.unproject_position(Vector3(-30.0, 0.0, -30.0)))
 	_conferir(_cena.call("_pendentes", "plantar") == 2, "soltar fora da área não muda a fila")
 	await _livre()
-	_conferir(fazenda.quantidade_de_sementes("milho") == 0, "as duas sementes arrastadas foram plantadas")
+	_conferir(fazenda.moedas == 0, "os dois plantios arrastados foram pagos")
 
 	# 14. Sem duplicação: concluir duas vezes a mesma ordem aplica uma só.
 	_cena.set("_adianto", 80.0)
@@ -505,15 +524,40 @@ func _testar_andar_so_anda(fazenda: Farm, casas: Array[Vector2i]) -> void:
 		_cena.call("_atualizar_foco", ponto)
 		_cena.call("_ao_tocar", ponto)
 
+	# Colheita automática (Vitor, 2026-12-10): sem ferramenta, o ponteiro na
+	# plantação madura vira o cursor de colher e o toque colhe.
+	var ponto_da_madura := camera.unproject_position(_cena.call("_centro_da_casa", casas[0]))
+	_cena.call("_atualizar_foco", ponto_da_madura)
+	_conferir(_cena.call("_cursor_atual") == (_cena.get("_cursores") as Dictionary).get("colher"), "sem ferramenta, o ponteiro na planta madura mostra o cursor de colher")
 	tocar.call(casas[0])
-	_conferir(not _cena.call("_tem_ordem_na_casa", casas[0]) and fazenda.esta_madura(casas[0], _cena.get("_relogio")), "com Andar, tocar na planta madura não colhe")
-	_conferir(fazendeiro.animacao_atual() != "parado", "com Andar, tocar na planta madura leva o fazendeiro até lá")
+	_conferir(_cena.call("_tem_ordem_na_casa", casas[0]), "sem ferramenta, tocar na planta madura colhe")
+	# Desfaz a ordem: o resto do teste precisa da planta madura.
+	_cena.call("_cancelar_ordem_da_casa", casas[0])
 	await _livre()
+	_cena.call("_escolher_ferramenta", 5)
+	_cena.call("_atualizar_foco", camera.unproject_position(_cena.call("_centro_da_casa", casas[1])))
+	_conferir((_cena.get("_colheita_automatica") as Dictionary).is_empty(), "com Excluir, a planta madura não vira colheita automática")
+	_cena.call("_escolher_ferramenta", 1)
+	_cena.call("_atualizar_foco", camera.unproject_position(_cena.call("_centro_da_casa", casas[1])))
+	_conferir(not (_cena.get("_colheita_automatica") as Dictionary).is_empty() and _cena.get("_casa_em_foco") == casas[1], "com Arar, a planta madura vira alvo da colheita")
+	_cena.call("_escolher_ferramenta", 0)
+	var ponto_da_foto := camera.unproject_position(_cena.call("_centro_da_casa", casas[1]))
+	_cena.call("_atualizar_foco", ponto_da_foto)
+	if _fotos != "":
+		# O cursor do sistema não sai na foto: um desenhado no lugar dele.
+		var cursor: Dictionary = _cena.call("_cursor_atual")
+		var hud_da_foto: FarmHud = _cena.get("_hud")
+		hud_da_foto.definir_cursor_falso(cursor["textura"], ponto_da_foto, cursor["ponta"])
+		await _foto("17-cursor-de-colher-sem-ferramenta")
+		hud_da_foto.definir_cursor_falso(null)
 	tocar.call(vazia)
 	_conferir(not _cena.call("_tem_ordem_na_casa", vazia), "com Andar, tocar na terra vazia não planta")
 	await _livre()
 	await _esperar(0.3)
 	_conferir(fazenda.estado_da_casa(vazia) == Farm.Estado.TERRA and fazenda.quantidade_de_sementes("milho") == 1, "a terra continua vazia e a semente continua guardada")
+	# Sem o botão Plantar (Vitor, 2026-12-10), tocar na terra arada pega a semente.
+	_conferir(_cena.get("_ferramenta") == 2, "sem ferramenta, tocar na terra arada pega a semente (Plantar)")
+	_cena.call("_escolher_ferramenta", 0)
 	var na_grama := Vector2i(0, 20)
 	tocar.call(na_grama)
 	_conferir(not _cena.call("_tem_ordem_na_casa", na_grama), "com Andar, tocar na grama não prepara terra")

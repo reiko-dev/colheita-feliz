@@ -158,6 +158,35 @@ Medida com `tests/medir_pegadas.gd`: a base do modelo na escala de hoje e o meno
 
 A banca chama atenção: a base medida (0,80 × 1,76 m) está de lado em relação ao footprint 8×4. Vale olhar o modelo antes de encolher.
 
+**Versão 3 (pedido do Vitor, 2026-12-10).** Tudo contado em tiles de 0,5 m, em colunas × linhas como se vê de cima (o `tamanho` de `data/construcoes.json` já é isso). Cada objeto ocupa um número inteiro de tiles e o modelo cresce ou diminui até encher esses tiles vistos de cima, sem a folga de 90%. O banco deita (giro de 1/4 de volta no modelo) para ficar 3 colunas × 2 linhas. Gerada por `tests/foto_pegadas.gd`.
+
+| Objeto | Hoje (tiles) | Novo (tiles) | Tamanho do modelo |
+| --- | --- | --- | --- |
+| banca | 8 × 4 | 2 × 4 | 113% |
+| poco | 4 × 4 | 3 × 3 | 118% |
+| galinheiro | 8 × 8 | 4 × 5 | 95% |
+| canteiro | 4 × 4 | 2 × 2 | 79% |
+| pedra | 4 × 4 | 2 × 2 | 87% |
+| arbusto | 4 × 4 | 2 × 2 | 89% |
+| banco | 4 × 4 | 3 × 2 (deitado) | 125% |
+| toco | 4 × 4 | 2 × 2 | 122% |
+| lamparina | 4 × 4 | 2 × 3 | 107% |
+| espantalho | 4 × 4 | 2 × 3 | 87% (em 2 × 2 cairia para 58%) |
+| arvore | 4 × 4 | 4 × 4 | 111% |
+| pinheiro | 4 × 4 | 4 × 4 | 111% |
+
+Aprovados pelo Vitor: canteiro de flores 2 × 2 (79%) e banca 2 × 4 em pé. Já aplicado no cliente (`data/construcoes.json`, `enche` e `giro_do_modelo` em `ObjetoDoTerreno`); falta o servidor. Para conferir: `godot --path . --script res://tools/vitrine_decoracoes.gd` e depois `godot --path . -- --offline --save=user://vitrine_decoracoes.json`.
+
+Para aplicar no jogo: `tamanho` novo em `data/construcoes.json` e no servidor, e dois campos por objeto, `enche` (o modelo enche os tiles, sem a folga e sem o teto de altura) e `giro_do_modelo` (só o banco).
+
+Vermelho: o espaço de hoje. Verde: o novo, com o modelo já na escala nova.
+
+![Tiles](fotos/pegadas-v3-1-tiles.png)
+
+Um vão de 2 tiles entre canteiros, onde hoje nenhuma decoração cabe:
+
+![Vão de 2 tiles](fotos/pegadas-v3-2-vao-de-2-tiles.png)
+
 ### Etapa 4: canteiro livre, ímã e solo contínuo
 - **Depende de:** Etapa 3.
 - **Canteiro:**

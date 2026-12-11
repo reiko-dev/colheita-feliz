@@ -31,10 +31,8 @@
 		"build_minimo": 0
 	},
 	"economia": {
-		"moedas_iniciais": 40,
-		"sementes_iniciais": {
-			"milho": 4
-		},
+		"moedas_iniciais": 60,
+		"sementes_iniciais": {},
 		"gemas_iniciais": 0,
 		"deposito": {
 			"tamanho": [

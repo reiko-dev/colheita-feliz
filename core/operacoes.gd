@@ -30,6 +30,9 @@ const RESGATAR_CONQUISTA := "resgatar_conquista"
 const INICIAR_OBRA := "iniciar_obra"
 const ENTREGAR_MATERIAL := "entregar_material"
 const COMPRAR_MATERIAL := "comprar_material"
+const COLOCAR_CERCA := "colocar_cerca"
+const MOVER_CERCA := "mover_cerca"
+const GUARDAR_CERCA := "guardar_cerca"
 
 
 ## {"x", "y"} de uma casa, para o campo "dados".
@@ -88,6 +91,12 @@ static func aplicar(fazenda: Farm, tipo: String, dados: Dictionary, agora: float
 			return fazenda.iniciar_obra(String(dados.get("objeto", "")), c, int(dados.get("rot", 0)), agora, id_op)
 		ENTREGAR_MATERIAL:
 			return fazenda.entregar_material(c, agora, id_op, int(dados.get("etapa", -1)))
+		COLOCAR_CERCA:
+			return fazenda.colocar_cerca(String(dados.get("objeto", "")), c, int(dados.get("eixo", 0)), agora)
+		MOVER_CERCA:
+			return fazenda.mover_cerca(Vector3i(c.x, c.y, int(dados.get("eixo", 0))), para, int(dados.get("para_eixo", 0)))
+		GUARDAR_CERCA:
+			return fazenda.guardar_cerca(Vector3i(c.x, c.y, int(dados.get("eixo", 0))))
 		COMPRAR_MATERIAL:
 			return fazenda.comprar_material(String(dados.get("material", "")), int(dados.get("quantidade", 0)), agora, id_op)
 	return {"ok": false, "motivo": "operacao_desconhecida"}
@@ -128,13 +137,14 @@ static func resumo(fazenda: Dictionary) -> String:
 		",".join(terrenos),
 		"%d,%d,%d" % [int(deposito.get("nivel", 1)), int(deposito.get("x", 0)), int(deposito.get("y", 0))],
 		_objetos(fazenda.get("objetos", [])),
+		_cercas(fazenda.get("cercas", [])),
 		";".join(casas),
 	])
 
 
 ## Quantos campos do fim do resumo descrevem o que está no chão: terrenos,
-## celeiro, construções e tiles.
-const CAMPOS_DO_TERRENO := 4
+## celeiro, construções, cercas e tiles.
+const CAMPOS_DO_TERRENO := 5
 
 
 ## Só a parte do resumo que descreve o que está no chão.
@@ -163,6 +173,17 @@ static func _objetos(origem: Variant) -> String:
 				if typeof(obra) == TYPE_DICTIONARY:
 					parte += ",obra%d:%s" % [int(obra.get("etapa", 0)), _quantidades(obra.get("entregue", {})).replace(",", "+")]
 				partes.append(parte)
+	partes.sort()
+	return ";".join(partes)
+
+
+## Cada cerca como "tipo,x,y,eixo".
+static func _cercas(origem: Variant) -> String:
+	var partes: Array = []
+	if typeof(origem) == TYPE_ARRAY:
+		for item: Variant in origem:
+			if typeof(item) == TYPE_DICTIONARY:
+				partes.append("%s,%d,%d,%d" % [String(item.get("tipo", "")), int(item.get("x", 0)), int(item.get("y", 0)), int(item.get("eixo", 0))])
 	partes.sort()
 	return ";".join(partes)
 

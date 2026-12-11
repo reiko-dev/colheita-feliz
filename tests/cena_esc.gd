@@ -64,7 +64,7 @@ func _rodar() -> void:
 
 	# Semente na mão, para ver que o Esc de uma janela não larga a semente.
 	_cena.call("_ao_pedir_compra", "milho", 2)
-	_conferir(_ferramenta() == PLANTAR and fazenda.quantidade_de_sementes("milho") >= 2, "comprou semente e ficou com ela na mão")
+	_conferir(_ferramenta() == PLANTAR and fazenda.quantidade_de_sementes("milho") == 0, "escolheu a semente e ficou com ela na mão")
 
 	# As janelas abrem direto pelo HUD: abrir a loja pela cena larga a
 	# ferramenta de propósito, e aqui a semente na mão mostra se o Esc vazou.

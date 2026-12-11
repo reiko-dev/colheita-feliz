@@ -27,17 +27,17 @@ XP para passar do nível n ao seguinte: `25 x n^3.0`, arredondado. Nível máxim
 
 | Nível | XP do nível | XP acumulado | Jogo ativo até aqui | Libera |
 | --- | --- | --- | --- | --- |
-| 1 → 2 | 25 | 25 | 1 min 2 s | Rabanete, Arbusto, Banco de jardim, Toco com cogumelo, Quintais vizinhos |
-| 2 → 3 | 200 | 225 | 5 min 58 s | Cenoura, Lamparina, Espantalho, Enxada reforçada |
-| 3 → 4 | 675 | 900 | 15 min 41 s | Tomate, Banca de venda, Árvore, Plantadeira de mão |
-| 4 → 5 | 1.600 | 2.500 | 32 min 22 s | Batata, Poço, Pinheiro, Foice afiada |
-| 5 → 6 | 3.125 | 5.625 | 1 h 2 min | Galinheiro, Botas de couro, Pequeno sítio |
-| 6 → 7 | 5.400 | 11.025 | 1 h 47 min | Morango |
-| 7 → 8 | 8.575 | 19.600 | 2 h 45 min |  |
-| 8 → 9 | 12.800 | 32.400 | 4 h 1 min | Trigo |
-| 9 → 10 | 18.225 | 50.625 | 5 h 47 min |  |
-| 10 → 11 | 25.000 | 75.625 | 8 h 6 min |  |
-| 11 → 12 | 33.275 | 108.900 | 11 h 11 min | Abóbora, Propriedade rural |
+| 1 → 2 | 25 | 25 | 1 min 8 s | Rabanete, Arbusto, Banco de jardim, Toco com cogumelo, Quintais vizinhos |
+| 2 → 3 | 200 | 225 | 4 min 51 s | Cenoura, Lamparina, Espantalho, Enxada reforçada |
+| 3 → 4 | 675 | 900 | 13 min 49 s | Tomate, Banca de venda, Árvore, Plantadeira de mão |
+| 4 → 5 | 1.600 | 2.500 | 32 min 33 s | Batata, Poço, Pinheiro, Foice afiada |
+| 5 → 6 | 3.125 | 5.625 | 1 h | Galinheiro, Botas de couro, Pequeno sítio |
+| 6 → 7 | 5.400 | 11.025 | 1 h 45 min | Morango |
+| 7 → 8 | 8.575 | 19.600 | 2 h 40 min |  |
+| 8 → 9 | 12.800 | 32.400 | 3 h 53 min | Trigo |
+| 9 → 10 | 18.225 | 50.625 | 5 h 34 min |  |
+| 10 → 11 | 25.000 | 75.625 | 7 h 48 min |  |
+| 11 → 12 | 33.275 | 108.900 | 10 h 46 min | Abóbora, Propriedade rural |
 | 12 → 13 | 43.200 | 152.100 |  |  |
 | 13 → 14 | 54.925 | 207.025 |  |  |
 | 14 → 15 | 68.600 | 275.625 |  | Arroz |
@@ -52,16 +52,16 @@ XP para passar do nível n ao seguinte: `25 x n^3.0`, arredondado. Nível máxim
 
 ## Jogador novo até o nível 5
 
-Meta: cerca de 30 minutos de jogo ativo. A simulação joga sem parar: colhe o que amadureceu, vende quando o celeiro enche, compra a semente que dá mais XP por segundo entre as liberadas, planta em todo canteiro vazio, e com dinheiro sobrando melhora o celeiro e compra o bloco mais barato. Cada ação leva o tempo de `data/jogo.json` mais 0,5 s de caminhada; a Feirinha leva 4 s e a venda 3 s.
+Meta: cerca de 30 minutos de jogo ativo. A simulação joga sem parar: colhe o que amadureceu, vende quando o celeiro enche, compra a semente que dá mais XP por segundo entre as liberadas, planta em todo canteiro vazio, e com dinheiro sobrando melhora o celeiro e compra o bloco mais barato. Cada ação leva o tempo de `data/jogo.json` mais 0,5 s de caminhada; a Feirinha (celeiro e terrenos) leva 4 s, a semente é paga no plantio e a venda 3 s.
 
 | Chega ao nível | Com as missões do dia | Sem missões |
 | --- | --- | --- |
-| 2 | 1 min 2 s | 1 min 7 s |
-| 3 | 5 min 58 s | 5 min 33 s |
-| 4 | 15 min 41 s | 15 min 24 s |
-| 5 | 32 min 22 s | 32 min 58 s |
+| 2 | 1 min 8 s | 1 min 22 s |
+| 3 | 4 min 51 s | 6 min 3 s |
+| 4 | 13 min 49 s | 14 min 16 s |
+| 5 | 32 min 33 s | 28 min |
 
-Resultado: nível 5 em 32 min 22 s com as missões diárias e 32 min 58 s sem elas.
+Resultado: nível 5 em 32 min 33 s com as missões diárias e 28 min sem elas.
 
 ## Celeiro
 
@@ -147,18 +147,26 @@ Blocos, comprados na ordem de `data/jogo.json` (o preço real depende de quantas
 
 | id | Item | Tipo | Unidades (0,5 m) | Preço (inicial, se tem obra) | Total com materiais | Nível | Limite | Efeito |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| banca | Banca de venda | Construção | 8 x 4 | 1.000 | 2.870 | 4 | 1 | bonus_de_venda_pct 10 |
-| poco | Poço | Construção | 4 x 4 | 2.000 | 5.750 | 5 | 1 | adianto_do_plantio_pct 10 |
-| galinheiro | Galinheiro | Construção | 8 x 8 | 5.000 | 14.630 | 6 | 2 | 40 moedas e 4 XP a cada 10 min, até 8 (240 moedas/h) |
-| canteiro | Canteiro de flores | Decoração | 4 x 4 | 150 | 150 | 1 | 30 |  |
-| pedra | Pedras | Decoração | 4 x 4 | 120 | 120 | 1 | 20 |  |
-| arbusto | Arbusto | Decoração | 4 x 4 | 250 | 250 | 2 | 30 |  |
-| banco | Banco de jardim | Decoração | 4 x 4 | 600 | 600 | 2 | 10 |  |
-| toco | Toco com cogumelo | Decoração | 4 x 4 | 200 | 200 | 2 | 20 |  |
-| lamparina | Lamparina | Decoração | 4 x 4 | 900 | 900 | 3 | 20 |  |
-| espantalho | Espantalho | Decoração | 4 x 4 | 2.000 | 2.000 | 3 | 5 |  |
+| banca | Banca de venda | Construção | 2 x 4 | 1.000 | 2.870 | 4 | 1 | bonus_de_venda_pct 10 |
+| poco | Poço | Construção | 3 x 3 | 2.000 | 5.750 | 5 | 1 | adianto_do_plantio_pct 10 |
+| galinheiro | Galinheiro | Construção | 4 x 5 | 5.000 | 14.630 | 6 | 2 | 40 moedas e 4 XP a cada 10 min, até 8 (240 moedas/h) |
+| canteiro | Canteiro de flores | Decoração | 2 x 2 | 150 | 150 | 1 | 30 |  |
+| pedra | Pedras | Decoração | 2 x 2 | 120 | 120 | 1 | 20 |  |
+| arbusto | Arbusto | Decoração | 2 x 2 | 250 | 250 | 2 | 30 |  |
+| banco | Banco de jardim | Decoração | 3 x 2 | 600 | 600 | 2 | 10 |  |
+| toco | Toco com cogumelo | Decoração | 2 x 2 | 200 | 200 | 2 | 20 |  |
+| lamparina | Lamparina | Decoração | 2 x 3 | 900 | 900 | 3 | 20 |  |
+| espantalho | Espantalho | Decoração | 2 x 3 | 2.000 | 2.000 | 3 | 5 |  |
 | arvore | Árvore | Decoração | 4 x 4 | 3.000 | 3.000 | 4 | 15 |  |
 | pinheiro | Pinheiro | Decoração | 4 x 4 | 3.500 | 3.500 | 5 | 15 |  |
+| cerca_branca | Cerca branca | Decoração | 1 x 1 | 150 | 150 | 1 | 400 |  |
+| cerca_preta | Cerca preta | Decoração | 1 x 1 | 300 | 300 | 1 | 400 |  |
+| cerca_azul | Cerca azul | Decoração | 1 x 1 | 300 | 300 | 1 | 400 |  |
+| cerca_verde | Cerca verde | Decoração | 1 x 1 | 300 | 300 | 1 | 400 |  |
+| cerca_rosa | Cerca rosa | Decoração | 1 x 1 | 300 | 300 | 1 | 400 |  |
+| cerca_madeira | Cerca de madeira | Decoração | 1 x 1 | 375 | 375 | 1 | 400 |  |
+| cerca_concreto | Cerca de concreto | Decoração | 1 x 1 | 375 | 375 | 1 | 400 |  |
+| cerca_pequena | Cerca pequena | Decoração | 1 x 1 | 250 | 250 | 1 | 400 |  |
 
 ## Obras por etapas
 

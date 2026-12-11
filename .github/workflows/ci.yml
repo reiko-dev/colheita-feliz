@@ -101,6 +101,12 @@ jobs:
       - name: Teste do speed dial da câmera
         run: ~/godot/godot --headless --path . -s tests/cena_menu_da_camera.gd
 
+      - name: Teste do laboratório de modelos 3D
+        run: ~/godot/godot --headless --path . -s tests/cena_laboratorio.gd
+
+      - name: Teste das cercas na cena
+        run: ~/godot/godot --headless --path . -s tests/cena_cercas.gd
+
       - name: Build Web
         run: |
           mkdir -p build/web

@@ -29,7 +29,7 @@ Passo a passo completo em `docs/SIMULADO.md`, seção "Antes de lançar".
 
 ## 2. Supabase real (projeto `colheita-feliz`)
 
-O projeto real só tem as 5 migrações da fase 1B. Nada abaixo foi aplicado: tudo espera o ok do Vitor. Para quem já joga, os preços, tempos e níveis mudam quando a configuração nova entrar.
+**Tudo aplicado** (conferido em 2026-12-11): o Supabase real tem as 26 migrações de `supabase/migrations/`, até as cercas. A tabela fica como histórico do que cada uma faz e de como desfazer.
 
 | # | Migração | Origem |
 | --- | --- | --- |
@@ -44,9 +44,12 @@ O projeto real só tem as 5 migrações da fase 1B. Nada abaixo foi aplicado: tu
 
 | 2.9 | `20261207010000_migracao_completa` e `20261207175444_config_do_jogo` | Migração completa do save do aparelho para conta vazia (revisão 0): sem os tetos da Fase 1B e com construções, obras, ferramentas, missões, conquistas e materiais. Feita para os testadores que jogaram com o defeito do gzip na Web. **Antes de abrir ao público: `"completa": false` em `data/social.json`** (com ela ligada, quem cria conta nova pode subir um save editado). |
 | 2.10 | `20261209233900_remover_verba_de_teste` | Remove `verba_de_teste`, `sou_testador` e `pacote_de_teste` (pedido do Vitor, 2026-12-09). O jogo novo já não mostra o botão. Aplicar **antes** de publicar o jogo novo não quebra nada: o jogo antigo só perde a seção de testes nas Opções. |
-| 2.11 | `20261210000000_grade_fina` e `20261210005612_config_do_jogo` | Grade fina de 0,5 m (`docs/PLANO-GRADE-FINA.md`). Converte as posições ×4 numa transação só, com cópia em `privado.backup_grade_v1_*` e conferência que desfaz tudo se algo não bater. **Aplicada no Supabase real em 2026-12-10**, depois de um dump local. Ensaiada antes na cópia anônima: 35 fazendas, 429 canteiros e 48 ajudas, nada perdido, e o jogo carrega todas. **Publicar o jogo novo (versão 0.2) logo em seguida**: o jogo antigo passa a receber `cliente_desatualizado` (a fila dele fica guardada no aparelho) e o novo mostra "Recarregar". Para voltar atrás: `supabase/desfazer/grade_v2_desfazer.sql` mais o build anterior. |
+| 2.11 | `20261210000000_grade_fina` e `20261210005612_config_do_jogo` | Grade fina de 0,5 m (`docs/PLANO-GRADE-FINA.md`). Converte as posições ×4 numa transação só, com cópia em `privado.backup_grade_v1_*` e conferência que desfaz tudo se algo não bater. **Aplicada no Supabase real em 2026-12-10**, depois de um dump local. Ensaiada antes na cópia anônima: 35 fazendas, 429 canteiros e 48 ajudas, nada perdido, e o jogo carrega todas. **Publicar o jogo novo (versão 0.2) logo em seguida**: o jogo antigo passa a receber `cliente_desatualizado` (a fila dele fica guardada no aparelho) e o novo mostra "Recarregar". As cópias `privado.backup_grade_v1_*` foram apagadas em 2026-12-11 (pedido do Vitor); o `grade_v2_desfazer.sql` precisaria delas, então voltar atrás agora só pelo dump local (fora do repositório). |
+| 2.12 | `20261210180000_plantar_com_moedas` e `20261210180738_config_do_jogo` | Plantar pagando direto com moedas (pedido do Vitor, 2026-12-10): sem compra de semente; cada plantio desconta o preço da semente, e sementes guardadas (presentes, roleta, passe, as que sobraram) saem primeiro sem custo. Fazenda nova começa com 60 moedas e nenhuma semente (antes 40 + 4 de milho). Não mexe em dados de ninguém. **Aplicar antes de publicar o jogo novo**: o jogo novo contra o banco antigo tem o plantio sem semente recusado. O jogo antigo continua funcionando com o banco novo (a compra de semente segue aceita). Desfazer: `supabase/desfazer/plantar_com_moedas_desfazer.sql`. |
+| 2.13 | `20261210230402_config_do_jogo` | Tamanhos novos das construções e decorações em tiles inteiros (PR 56). Aplicada junto com a 2.12 em 2026-12-10, numa transação só, e conferida contra o teste local. |
+| 2.14 | `20261211080000_cercas` e `20261211080001_config_do_jogo` | Cercas modulares (PR 58). Aplicada em 2026-12-11. As cópias `privado.backup_cercas_20261211_*` continuam no banco. |
 
-Caminho recomendado: configurar o workflow **Publicar banco** (seção 4) e aplicar tudo de uma vez, na ordem dos nomes, com backup antes. Sem o workflow, o SQL Editor pede que o Vitor cole cada script.
+Próximas migrações: pelo workflow **Publicar banco** (seção 4), na ordem dos nomes, com backup antes.
 
 Depois de aplicar:
 
@@ -130,8 +133,8 @@ O que ficou de fora do primeiro corte da grade fina (`docs/PLANO-GRADE-FINA.md`)
 
 | # | O que falta | Quem |
 | --- | --- | --- |
-| 10.1 | ~~Aplicar a 2.11 no Supabase real~~ (feito em 2026-12-10, conferido). Falta publicar a Web 0.2: merge na main e tag de release no "Publicar Web". Até lá o jogo antigo recebe `cliente_desatualizado`. | Vitor |
-| 10.2 | Aprovar a tabela de footprints da Etapa 3 (no plano). Hoje todos os objetos ficam no tamanho antigo × 4. A banca parece estar de lado em relação ao footprint. | Vitor |
-| 10.3 | Ajuste fino no PC pelas setas e modo carimbo (pôr vários canteiros seguidos). As setas hoje andam com o fazendeiro; falta decidir se, com algo na mão, elas passam a empurrar o fantasma. | Vitor decide, Claude faz |
+| 10.1 | ~~Aplicar a 2.11 e publicar a Web 0.2~~ (feito: a prévia `colheita.kepzen.com` está na 0.2.171 em 2026-12-11). Produção (tag `v*`) ainda não existe; ver seção 4. | — |
+| 10.2 | ~~Aprovar a tabela de footprints da Etapa 3~~ (aprovada pelo Vitor em 2026-12-10 e publicada: PR 56, migração 2.13). | — |
+| 10.3 | ~~Setas no PC com item na mão~~: o Vitor decidiu em 2026-12-11 que nada muda (as setas só andam com o fazendeiro; o fantasma segue o mouse). Fica em aberto só o modo carimbo (pôr vários canteiros seguidos). | Vitor decide, Claude faz |
 | 10.4 | Barra de ✓ ✗ girar no celular junto do fantasma. Hoje o toque já coloca centrado no dedo e o ímã encosta no vizinho; a confirmação é a caixa de sempre. | Claude |
-| 10.5 | `tests/cena_modo_foto.gd` tem 3 falhas que já existiam antes da grade fina (arrastar a câmera no modo foto). | Claude |
+| 10.5 | ~~`tests/cena_modo_foto.gd` com 3 falhas ao arrastar a câmera~~: o teste lia `user://opcoes_de_teste.cfg`, que outra cena (`cena_camera`) deixa com a câmera seguindo o fazendeiro; passava ou falhava conforme a ordem. Agora ele apaga esse arquivo ao começar. O mesmo em `cena_loja`, que também esperava os botões de quantidade que saíram com o plantio pago em moedas. | — |
