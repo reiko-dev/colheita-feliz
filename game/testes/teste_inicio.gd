@@ -237,6 +237,8 @@ const CHAVE_DO_IMA := "ima"
 const CHAVE_DO_AVISO_BETA := "aviso_beta_visto"
 ## Moldura do perfil escolhida neste aparelho.
 const CHAVE_DA_MOLDURA := "moldura"
+## Última equipada que o servidor mandou, para seguir só quando muda.
+var _moldura_do_servidor := ""
 var _material_do_chao: ShaderMaterial
 # id do terreno à venda -> Node3D com a placa e o contorno.
 var _placas: Dictionary = {}
@@ -860,16 +862,43 @@ func _abrir_molduras() -> void:
 
 func _ao_escolher_moldura(id: String) -> void:
 	_hud.usar_moldura(id)
+	_guardar_moldura(id)
+	# O servidor guarda a equipada para os amigos e a visita verem. Sem rede,
+	# fica a do aparelho e o servidor recebe na próxima escolha.
+	if _sinc == null:
+		return
+	var resultado := await _chamar_servidor("definir_moldura", {"p_moldura": id})
+	if resultado.get("ok", false):
+		_sinc.jogador["moldura"] = id
+		_moldura_do_servidor = id
+
+
+func _guardar_moldura(id: String) -> void:
 	var arquivo := ConfigFile.new()
 	arquivo.load(_caminho_das_opcoes)
 	arquivo.set_value(SECAO_DA_INTERFACE, CHAVE_DA_MOLDURA, id)
 	arquivo.save(_caminho_das_opcoes)
 
 
+## Quando o servidor diz uma equipada nova (escolhida em outro aparelho, ou a
+## guardada perdeu a validade), o perfil segue o servidor.
+func _seguir_moldura_do_servidor() -> void:
+	if _sinc == null or _hud == null:
+		return
+	var do_servidor := String(_sinc.jogador.get("moldura", ""))
+	if do_servidor == "" or do_servidor == _moldura_do_servidor:
+		return
+	_moldura_do_servidor = do_servidor
+	if do_servidor in _molduras_do_jogador() and do_servidor != _hud.moldura():
+		_hud.usar_moldura(do_servidor)
+		_guardar_moldura(do_servidor)
+
+
 ## Monta o que a janela da conta e o botão do alto mostram, com o que já se sabe.
 func _mostrar_conta() -> void:
 	if _sinc == null or _hud == null:
 		return
+	_seguir_moldura_do_servidor()
 	var sem_sessao := _sinc.servidor.encerrada() != ""
 	var apelido := String(_sinc.jogador.get("apelido", ""))
 	var convidado := not _conta.is_empty() and String(_conta.get("email", "")) == "" and not bool(_conta.get("google", false))
