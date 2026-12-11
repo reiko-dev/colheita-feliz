@@ -53,7 +53,12 @@ const CULTURA_INICIAL := "milho"
 const PLANTAS_POR_LADO := 3
 ## Texels da máscara do chão por unidade de 0,5 m: o canto de um canteiro pode
 ## cair em qualquer unidade.
-const TEXELS_POR_UNIDADE := 1
+const TEXELS_POR_UNIDADE := 8
+## PROPOSTA (canteiros separados por grama): recuo de cada lado e raio do canto,
+## em metros. Recuo 0 = solo contínuo entre vizinhos, como antes.
+var estilo_do_canteiro := {"recuo": 0.125, "raio": 0.15}
+## Distância (m) em que o canal R vai de 0,5 a 1 a partir da borda.
+const LARGURA_DA_BORDA := 0.125
 const MARGEM_DA_MASCARA := 2
 ## Distância da cerca até a borda da área jogável, em metros.
 const FOLGA_DA_CERCA := 0.45
@@ -4153,14 +4158,37 @@ func _pintar_casa(casa: Vector2i, valor: float, enviar: bool = true) -> void:
 	var base := (retangulo.position - _canto_da_mascara * _upc) * TEXELS_POR_UNIDADE
 	var fase := fposmod(casa.y * _lado / (_tamanho / float(PLANTAS_POR_LADO)), 1.0)
 	var seco := 1.0 if _fazenda.precisa_arar(casa) else 0.0
-	for dx in retangulo.size.x * TEXELS_POR_UNIDADE:
-		for dy in retangulo.size.y * TEXELS_POR_UNIDADE:
-			var cor := _imagem_do_solo.get_pixel(base.x + dx, base.y + dy)
-			cor.r = valor
-			if valor > 0.0:
+	# Canteiro como retângulo de cantos arredondados, recuado da divisa: o
+	# canal R guarda a distância até a borda (0,5 na borda), então dois
+	# canteiros encostados ficam com uma faixa de grama entre eles.
+	var recuo: float = estilo_do_canteiro.get("recuo", 0.0)
+	var raio: float = estilo_do_canteiro.get("raio", 0.0)
+	var metros_por_texel := _lado / float(TEXELS_POR_UNIDADE)
+	var meio := Vector2(retangulo.size) * _lado * 0.5 - Vector2(recuo, recuo)
+	var margem := int(ceil(LARGURA_DA_BORDA / metros_por_texel)) + 1
+	var tamanho := retangulo.size * TEXELS_POR_UNIDADE
+	for dx in range(-margem, tamanho.x + margem):
+		for dy in range(-margem, tamanho.y + margem):
+			var px := base.x + dx
+			var py := base.y + dy
+			if px < 0 or py < 0 or px >= _imagem_do_solo.get_width() or py >= _imagem_do_solo.get_height():
+				continue
+			var local := (Vector2(dx, dy) + Vector2(0.5, 0.5)) * metros_por_texel - Vector2(tamanho) * metros_por_texel * 0.5
+			var q := local.abs() - meio + Vector2(raio, raio)
+			var distancia := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - raio
+			var cobertura := clampf(0.5 - distancia / (LARGURA_DA_BORDA * 2.0), 0.0, 1.0)
+			if recuo <= 0.0 and dx >= 0 and dy >= 0 and dx < tamanho.x and dy < tamanho.y:
+				cobertura = 1.0
+			var cor := _imagem_do_solo.get_pixel(px, py)
+			var dentro := dx >= 0 and dy >= 0 and dx < tamanho.x and dy < tamanho.y
+			if dentro:
+				cor.r = cobertura * valor
+			else:
+				cor.r = maxf(cor.r, cobertura * valor)
+			if valor > 0.0 and dentro:
 				cor.b = fase
 				cor.a = seco
-			_imagem_do_solo.set_pixel(base.x + dx, base.y + dy, cor)
+			_imagem_do_solo.set_pixel(px, py, cor)
 	if enviar:
 		_textura_do_solo.update(_imagem_do_solo)
 
@@ -4314,6 +4342,9 @@ func _montar_chao() -> void:
 	_aplicar_qualidade_ao_chao()
 	_qualidade.mudou.connect(_aplicar_qualidade_ao_chao)
 	_material_do_chao.set_shader_parameter("mascara_solo", _textura_do_solo)
+	for chave in estilo_do_canteiro:
+		if chave != "recuo" and chave != "raio":
+			_material_do_chao.set_shader_parameter(chave, estilo_do_canteiro[chave])
 	_material_do_chao.set_shader_parameter("origem_grade", Vector2(_canto_da_mascara) * _tamanho)
 	_material_do_chao.set_shader_parameter("tamanho_grade", Vector2(casas_na_mascara) * _tamanho)
 	var passo := _tamanho / float(PLANTAS_POR_LADO)

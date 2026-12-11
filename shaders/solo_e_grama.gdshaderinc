@@ -20,6 +20,23 @@ uniform float deslocamento_sulco = 0.3333;
 uniform vec3 barro_escuro : source_color = vec3(0.72, 0.47, 0.30);
 uniform vec3 barro_claro : source_color = vec3(0.81, 0.57, 0.37);
 
+group_uniforms proposta_canteiro;
+// Irregularidade do contorno (1 = como antes).
+uniform float ruido_borda = 1.0;
+// Altura aparente do canteiro (0 = plano). Só muda a normal, não a malha.
+uniform float relevo = 0.0;
+// Direção (x, z) de onde vem o sol do quintal.
+// Contorno escuro por dentro da terra (0 a 1) e largura dele em unidades de campo.
+uniform float contorno = 0.0;
+uniform float largura_contorno = 0.12;
+// Faixa clara e solta perto do contorno (1 = como antes).
+uniform float clarear_borda = 1.0;
+// Grama escura que avança sobre a terra (aba), 0 a 1.
+uniform float aba_forca = 0.55;
+// Moldura de terra batida entre a terra e a grama (largura em unidades de campo).
+uniform float batida = 0.0;
+uniform vec3 cor_batida : source_color = vec3(0.66, 0.55, 0.40);
+
 group_uniforms vizinhos;
 uniform vec3 cor_da_nevoa : source_color = vec3(0.78, 0.88, 0.80);
 uniform float dessaturar : hint_range(0.0, 1.0) = 0.45;
@@ -68,7 +85,8 @@ void fragment() {
 	vec2 uv = (p - origem_grade) / tamanho_grade;
 	vec4 mascara = texture(mascara_solo, uv);
 	float campo = mascara.r;
-	campo += (ruido(p * 3.1, 0) - 0.5) * 0.16 + (ruido(p * 9.0, 1) - 0.5) * 0.06;
+	campo += ((ruido(p * 3.1, 0) - 0.5) * 0.16 + (ruido(p * 9.0, 1) - 0.5) * 0.06) * ruido_borda;
+	float campo_liso = mascara.r;
 	float solo = smoothstep(0.47, 0.53, campo);
 	float aba = smoothstep(0.34, 0.47, campo) * (1.0 - solo);
 
@@ -99,10 +117,34 @@ void fragment() {
 	barro *= 0.96 + 0.06 * grao;
 	terra = mix(terra, barro, seco);
 	// Faixa de terra mais clara e solta perto do contorno.
-	terra = mix(terra_clara * 1.06, terra, smoothstep(0.53, 0.78, campo));
+	terra = mix(terra, mix(terra_clara * 1.06, terra, smoothstep(0.53, 0.78, campo)), clarear_borda);
+	// Contorno escuro logo por dentro da borda (sombra de um degrau).
+	float faixa_contorno = 1.0 - smoothstep(0.5, 0.5 + largura_contorno, campo);
+	terra = mix(terra, terra_funda * 0.62, faixa_contorno * contorno);
+	// Moldura de terra batida: a parte de fora da terra vira chão compactado.
+	float moldura = (1.0 - smoothstep(0.5 + batida * 0.85, 0.5 + batida, campo)) * step(0.001, batida);
+	vec3 batido = cor_batida * (0.93 + 0.1 * ruido(p * 6.0, 3));
+	terra = mix(terra, batido, moldura);
 
 	vec3 cor = mix(grama, terra, solo);
-	cor = mix(cor, grama_escura * 0.86, aba * 0.55);
+	cor = mix(cor, grama_escura * 0.86, aba * aba_forca);
+
+	// Relevo: normal a partir da inclinação do canal R, sem mexer na malha.
+	if (relevo > 0.0) {
+		vec2 passo_uv = 1.0 / vec2(textureSize(mascara_solo, 0));
+		float hx = texture(mascara_solo, uv + vec2(passo_uv.x, 0.0)).r - texture(mascara_solo, uv - vec2(passo_uv.x, 0.0)).r;
+		float hz = texture(mascara_solo, uv + vec2(0.0, passo_uv.y)).r - texture(mascara_solo, uv - vec2(0.0, passo_uv.y)).r;
+		float perto = 1.0 - smoothstep(0.5, 0.95, campo_liso);
+		perto *= smoothstep(0.2, 0.5, campo_liso) + 0.0;
+		// A luz do chão é chapada (toon), então o relevo vira cor: a encosta
+		// virada para o sol clareia e a do outro lado escurece.
+		vec2 queda = -vec2(hx, hz) * perto;
+		float encosta = dot(queda, normalize(vec2(-0.82, 0.57))) * relevo;
+		cor *= 1.0 + clamp(encosta, -0.6, 0.6) * 0.5;
+		// Sombra suave no pé do canteiro, do lado da grama.
+		float pe = smoothstep(0.25, 0.5, campo_liso) * (1.0 - solo);
+		cor *= 1.0 - pe * 0.18 * min(relevo / 3.0, 1.0);
+	}
 
 	// Terreno que não é do jogador: sem cor e com névoa, com a divisa irregular.
 	float dono = smoothstep(0.42, 0.58, mascara.g + (ruido(p * 1.7, 3) - 0.5) * 0.22);
