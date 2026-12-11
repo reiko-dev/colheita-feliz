@@ -5774,8 +5774,9 @@ func _esperar_ficar_livre() -> void:
 # --- Barrinha do celular (Vitor, 2026-12-11) ---
 
 ## O que está sendo posto no terreno agora, para a barrinha: "objeto" (decoração,
-## obra ou cerca na mão; gira), "celeiro", "canteiro" (Mover com o canteiro
-## pego) ou "arar". Vazio se nada.
+## obra ou cerca na mão; gira), "celeiro" ou "canteiro" (Mover com o canteiro
+## pego). Arar não usa a barrinha: ara no toque (Vitor, 2026-12-11).
+## Vazio se nada.
 func _colocacao_em_andamento(ponto_da_tela: Vector2) -> String:
 	if not _visita.is_empty():
 		return ""
@@ -5785,11 +5786,6 @@ func _colocacao_em_andamento(ponto_da_tela: Vector2) -> String:
 		return "celeiro"
 	if _ferramenta == Ferramenta.MOVER and _origem_do_movimento != SEM_CASA:
 		return "canteiro"
-	if _ferramenta == Ferramenta.TERRA and _tem_foco and _fazenda.canteiro_em(_unidade_em_foco) == Farm.SEM_CASA \
-			and _objeto_sob(ponto_da_tela) == SEM_CASA and _cerca_sob(ponto_da_tela) == Cercas.SEM_CERCA \
-			and not _toque_no_celeiro(ponto_da_tela) \
-			and _terreno_a_venda_em(_fazenda.casa_da_unidade(_casa_sob(ponto_da_tela))) == "":
-		return "arar"
 	return ""
 
 
@@ -5836,8 +5832,6 @@ func _ainda_colocando() -> bool:
 			return _movendo_deposito
 		"canteiro":
 			return _ferramenta == Ferramenta.MOVER and _origem_do_movimento != SEM_CASA
-		"arar":
-			return _ferramenta == Ferramenta.TERRA
 	return false
 
 

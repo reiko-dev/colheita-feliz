@@ -13,6 +13,7 @@ const CENA := "res://game/testes/teste_inicio.tscn"
 const SAVE := "user://teste_cena_barrinha.json"
 const NENHUMA := 0
 const TERRA := 1
+const MOVER := 4
 
 var _total := 0
 var _falhas := 0
@@ -121,7 +122,7 @@ func _ponto_livre() -> Vector2:
 		for x in range(3, 17):
 			var ponto := Vector2(tela.x * x / 20.0, tela.y * y / 20.0)
 			_cena.call("_atualizar_foco", ponto)
-			if String(_cena.call("_colocacao_em_andamento", ponto)) == "arar" \
+			if (_cena.get("_fazenda") as Farm).canteiro_em(_cena.get("_unidade_em_foco")) == Farm.SEM_CASA \
 					and String(_cena.call("_recusa_ao_pedir", "colocar_terra", _cena.get("_casa_em_foco"))) == "":
 				return ponto
 	return Vector2(-1, -1)
@@ -145,33 +146,42 @@ func _rodar() -> void:
 	_conferir(not hud.tem_janela_aberta(), "começa sem janela aberta")
 	fazenda.moedas = 100000
 
-	# 1. Arar com o dedo: o toque só mostra o fantasma e a barrinha sem ↻.
+	# 1. Arar com o dedo não usa a barrinha (Vitor, 2026-12-11): ara no toque.
 	_cena.call("_escolher_ferramenta", TERRA)
 	var livre := _ponto_livre()
 	_conferir(livre.x >= 0.0, "achou grama livre para arar")
-	var ordens := _ordens()
+	_cena.call("_atualizar_foco", livre)
 	var casa_do_dedo: Vector2i = _cena.get("_casa_em_foco")
 	await _tocar(livre)
-	_conferir(hud.barrinha_aberta(), "arar com o dedo abre a barrinha")
+	_conferir(not hud.barrinha_aberta(), "arar com o dedo não abre a barrinha")
+	_conferir(bool(_cena.call("_tem_ordem_na_casa", casa_do_dedo)), "arar com o dedo ara na hora")
+
+	# 2. Mover um canteiro com o dedo: barrinha só com ✓ e ✗, sem girar.
+	# Espera o fazendeiro arar o canteiro do passo 1.
+	for i in 300:
+		if not bool(_cena.call("_tem_ordem_na_casa", casa_do_dedo)):
+			break
+		await _esperar(0.1)
+	_cena.call("_escolher_ferramenta", MOVER)
+	var camera: Camera3D = _cena.get("_camera")
+	var canteiro := camera.unproject_position(_cena.call("_centro_da_casa", casa_do_dedo))
+	_conferir(canteiro.x >= 0.0, "achou um canteiro na tela")
+	await _tocar(canteiro)
+	var origem: Vector2i = _cena.get("_origem_do_movimento")
+	_conferir(origem != Vector2i(-99, -99), "o toque pega o canteiro")
+	_conferir(not hud.barrinha_aberta(), "pegar o canteiro não abre a barrinha")
+	var destino := _ponto_livre_para_canteiro(origem)
+	var ordens := _ordens()
+	await _tocar(destino)
+	_conferir(hud.barrinha_aberta(), "levar o canteiro com o dedo abre a barrinha")
 	_conferir(hud.botoes_da_barrinha() == ["confirmar", "cancelar"], "canteiro: só ✓ e ✗, sem girar (veio %s)" % [hud.botoes_da_barrinha()])
-	_conferir(_ordens() == ordens, "o toque ainda não arou")
-	_conferir((_cena.get("_fantasma") as Node3D).visible, "o fantasma aparece onde o dedo tocou")
+	_conferir(_ordens() == ordens, "o toque ainda não moveu")
 	await _esperar(0.2)
-	await _foto("01-arar-barrinha")
+	await _foto("01-canteiro-barrinha")
 	hud.pediu_confirmar_lugar.emit()
 	await process_frame
 	_conferir(not hud.barrinha_aberta(), "o ✓ fecha a barrinha")
-	_conferir(bool(_cena.call("_tem_ordem_na_casa", casa_do_dedo)), "o ✓ manda arar ali")
-	_conferir(int(_cena.get("_ferramenta")) == TERRA, "depois do ✓ o Arar continua na mão")
-
-	# 2. Com o mouse nada muda: o clique ara na hora.
-	var outro := _ponto_livre()
-	if outro.x >= 0.0:
-		_cena.call("_atualizar_foco", outro)
-		var casa_do_mouse: Vector2i = _cena.get("_casa_em_foco")
-		await _tocar(outro, false)
-		_conferir(not hud.barrinha_aberta(), "com o mouse não aparece barrinha")
-		_conferir(bool(_cena.call("_tem_ordem_na_casa", casa_do_mouse)), "com o mouse o clique ara na hora")
+	_conferir(bool(_cena.call("_tem_ordem_na_casa", origem)), "o ✓ manda mover o canteiro")
 
 	# 3. Decoração com o dedo: barrinha ✓ ↻ ✗, ✗ na ponta direita.
 	_cena.call("_escolher_ferramenta", NENHUMA)
@@ -190,7 +200,6 @@ func _rodar() -> void:
 	_conferir(hud.barrinha_aberta(), "girar não fecha a barrinha")
 	# Arrastar o fantasma com o dedo leva o fantasma (e não a câmera).
 	var chao_antes: Vector3 = _cena.get("_chao_pendente")
-	var camera: Camera3D = _cena.get("_camera")
 	var centro := camera.unproject_position(chao_antes)
 	# Puxa para o meio da tela, para o fantasma continuar dentro da área.
 	var meio := root.get_visible_rect().size * 0.5
@@ -228,6 +237,30 @@ func _rodar() -> void:
 	quit(1 if _falhas > 0 else 0)
 
 
+func _ponto_de_canteiro() -> Vector2:
+	var tela := root.get_visible_rect().size
+	for y in range(4, 16):
+		for x in range(3, 17):
+			var ponto := Vector2(tela.x * x / 20.0, tela.y * y / 20.0)
+			_cena.call("_atualizar_foco", ponto)
+			if bool(_cena.get("_tem_foco")) and (_cena.get("_fazenda") as Farm).canteiro_em(_cena.get("_unidade_em_foco")) != Farm.SEM_CASA \
+					and not bool(_cena.call("_tem_ordem_na_casa", _cena.get("_casa_em_foco"))):
+				return ponto
+	return Vector2(-1, -1)
+
+
+func _ponto_livre_para_canteiro(origem: Vector2i) -> Vector2:
+	var tela := root.get_visible_rect().size
+	for y in range(5, 15):
+		for x in range(3, 17):
+			var ponto := Vector2(tela.x * x / 20.0, tela.y * y / 20.0)
+			_cena.call("_atualizar_foco", ponto)
+			var casa: Vector2i = _cena.get("_casa_em_foco")
+			if bool(_cena.get("_tem_foco")) and casa != origem and String(_cena.call("_recusa_ao_pedir", "mover", origem, casa)) == "":
+				return ponto
+	return root.get_visible_rect().size * 0.5
+
+
 ## Um ponto onde o objeto da mão cabe (fantasma verde).
 func _ponto_livre_para_objeto() -> Vector2:
 	var tela := root.get_visible_rect().size
@@ -235,6 +268,9 @@ func _ponto_livre_para_objeto() -> Vector2:
 		for x in range(3, 17):
 			var ponto := Vector2(tela.x * x / 20.0, tela.y * y / 20.0)
 			_cena.call("_atualizar_foco", ponto)
+			var barrinha := (_cena.get("_hud") as Node).find_child("Barrinha", true, false) as Control
+			if barrinha != null and barrinha.visible and barrinha.get_global_rect().grow(20.0).has_point(ponto):
+				continue
 			if bool(_cena.get("_tem_foco")) and _cena.call("_objeto_sob", ponto) == Vector2i(-99, -99):
 				var na_mao: Dictionary = _cena.get("_na_mao")
 				var fazenda: Farm = _cena.get("_fazenda")
