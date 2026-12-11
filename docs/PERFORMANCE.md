@@ -132,6 +132,20 @@ zoom):
   mexer nessas versões (`medir_desempenho.gd -- --cultura=X --foto=...` tira
   padrão, meio caminho e perto).
 
+Correção da noite (o Vitor viu o jogo borrado e serrilhado no Mac e no
+Windows com escala de 150%):
+
+- Os limites de pixels foram pensados para celular e valiam também no
+  computador. Numa tela Retina a fazenda pesada levava a resolução dinâmica ao
+  mínimo, o nível descia sozinho até o baixo (640 mil pixels, sem suavização) e
+  isso ficava guardado para sempre: o 3D chegava a 20% da resolução.
+- Agora, no computador: limites próprios (`PIXELS_NO_COMPUTADOR`), o 3D nunca
+  abaixo de 75% da resolução cheia nem de um ponto por ponto lógico da tela
+  (`Qualidade.escala_para`), sempre com suavização, e o nível não desce
+  sozinho. A medição guardada antiga é ignorada (`medido_2`).
+- No celular os limites subiram um pouco (900 mil, 1,6 e 3,8 milhões de
+  pixels; mínimos de 70%, 75% e 80%).
+
 Atenção ao medir: o contador de triângulos do motor conta a malha de um lote
 uma vez só, não uma vez por planta. Em fazenda cheia ele engana para baixo;
 vale o tempo de quadro.
