@@ -39,6 +39,9 @@ signal mudou_modo_foto(ligado: bool)
 signal pediu_girar
 signal pediu_guardar
 signal pediu_sair_da_edicao
+## Barrinha do celular junto do fantasma (Vitor, 2026-12-11): ✓ e ✗.
+signal pediu_confirmar_lugar
+signal pediu_cancelar_lugar
 
 const COR_FEITO := Color("3f8a24")
 ## Distância, em pixels, a partir da qual o aperto na semente vira arrasto.
@@ -115,6 +118,7 @@ var loja: LojaFeirinha
 var deposito: JanelaDeposito
 var amigos: JanelaAmigos
 var conta: JanelaConta
+var molduras: JanelaMolduras
 var aviso_de_convidado: AvisoDeConvidado
 var aviso_beta: AvisoBeta
 var saida: TelaDeSaida
@@ -130,14 +134,10 @@ var tutorial: PainelDoTutorial
 var _raiz: Control
 var _rotulo_moedas: Label
 var _rotulo_gemas: Label
-var _pilula_da_conexao: Control
-var _rotulo_da_conexao: Label
-var _figura_da_conexao: TextureRect
+var _texto_da_conexao := ""
 var _estado_do_salvamento := ""
-var _pilula_da_conta: Control
-var _rotulo_da_conta: Label
-var _ponto_da_conta: Control
-var _nivel_e_xp: NivelEXp
+var _conta_visivel := false
+var _perfil: PerfilDoJogador
 var _lugares: GridContainer
 var _pilula_de_moedas: Control
 var _moedas_mostradas := -1
@@ -219,6 +219,7 @@ var _leque_da_camera: Control
 var _menu_da_camera_aberto := false
 ## Menu de ações (Mover, Excluir, Abrir) junto do ponto tocado (Vitor, 2026-12-10).
 var _menu_de_acoes: PanelContainer
+var _barrinha: HBoxContainer
 var _titulo_do_menu_de_acoes: Label
 var _opcoes_do_menu_de_acoes: HBoxContainer
 ## Gatilho do speed dial com metade do tamanho: na Web (Vitor, 2026-12-10).
@@ -252,6 +253,7 @@ func _init() -> void:
 	_montar_recursos()
 	_montar_camera()
 	_montar_menu_de_acoes()
+	_montar_barrinha()
 	_montar_ferramentas()
 	_montar_atalhos()
 
@@ -292,15 +294,16 @@ func _init() -> void:
 	opcoes = JanelaOpcoes.new()
 	opcoes.name = "Opcoes"
 	conta = JanelaConta.new()
+	molduras = JanelaMolduras.new()
 	obra = JanelaObra.new()
-	for janela: Control in [roleta, rankings, season, premium, opcoes, obra, conta]:
+	for janela: Control in [roleta, rankings, season, premium, opcoes, obra, conta, molduras]:
 		_raiz.add_child(janela)
 		janela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# Com a roleta aberta, moedas e Gemas ficam na frente dela (Vitor,
 	# 2026-12-09): o jogador vê o saldo sem o botão repetir.
 	roleta.visibility_changed.connect(_recursos_na_frente_da_roleta)
 	# Som de abrir e fechar em todas as janelas.
-	for janela: Control in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, conta]:
+	for janela: Control in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, conta, molduras]:
 		janela.visibility_changed.connect(func() -> void: Som.tocar("abrir" if janela.visible else "fechar"))
 
 	tutorial = PainelDoTutorial.new()
@@ -353,7 +356,7 @@ func atualizar_recursos(dados: Dictionary) -> void:
 		_tween_das_moedas = create_tween()
 		_tween_das_moedas.tween_method(_definir_moedas_mostradas, _moedas_mostradas, moedas, 0.5)
 	_rotulo_gemas.text = Textos.numero_curto(int(dados.get("gemas", 0)))
-	_nivel_e_xp.mostrar(int(dados.get("nivel", 1)), int(dados.get("xp", 0)), int(dados.get("xp_para_subir", 1)), is_inside_tree())
+	_perfil.mostrar_nivel(int(dados.get("nivel", 1)), int(dados.get("xp", 0)), int(dados.get("xp_para_subir", 1)), is_inside_tree())
 	var capacidade := int(dados.get("capacidade", 0))
 	var guardado := int(dados.get("deposito", 0))
 	_botao_do_deposito.definir_texto("%d/%d" % [guardado, capacidade] if capacidade > 0 else Textos.t("ferramentas.deposito"))
@@ -484,20 +487,17 @@ func _atualizar_seletor() -> void:
 ## "sem_conexao", "servidor_com_problema" ou vazio (esconde: jogo só no aparelho, ou ainda sem resposta).
 func definir_salvamento(estado: String, pendentes: int = 0) -> void:
 	_estado_do_salvamento = estado
-	_pilula_da_conexao.visible = estado != ""
+	var titulo := ""
 	match estado:
-		"salvo":
-			_figura_da_conexao.texture = Estilo.icone("nuvem_ok")
-			_rotulo_da_conexao.text = Textos.t("avisos.salvo")
-		"enviando":
-			_figura_da_conexao.texture = Estilo.icone("nuvem_enviando")
-			_rotulo_da_conexao.text = Textos.t("avisos.enviando")
 		"sem_conexao":
-			_figura_da_conexao.texture = Estilo.icone("nuvem_sem")
-			_rotulo_da_conexao.text = Textos.t("avisos.sem_conexao_com_fila", pendentes) if pendentes > 0 else Textos.t("avisos.sem_conexao")
+			titulo = Textos.t("avisos.sem_conexao")
 		"servidor_com_problema":
-			_figura_da_conexao.texture = Estilo.icone("nuvem_sem")
-			_rotulo_da_conexao.text = Textos.t("avisos.servidor_com_problema_com_fila", pendentes) if pendentes > 0 else Textos.t("avisos.servidor_com_problema")
+			titulo = Textos.t("avisos.servidor_com_problema")
+	var detalhe := ""
+	if titulo != "" and pendentes > 0:
+		detalhe = Textos.t("avisos.fila_para_salvar_um") if pendentes == 1 else Textos.t("avisos.fila_para_salvar", pendentes)
+	_texto_da_conexao = titulo
+	_perfil.mostrar_sincronia(estado, titulo, detalhe)
 
 
 func estado_do_salvamento() -> String:
@@ -507,13 +507,27 @@ func estado_do_salvamento() -> String:
 ## O botão da conta, no alto. `nome` vazio mostra "Conta"; `convidado` liga o
 ## ponto de atenção.
 func definir_conta(visivel: bool, nome: String = "", convidado: bool = false) -> void:
-	_pilula_da_conta.visible = visivel
-	_rotulo_da_conta.text = Textos.t("conta.convidado") if convidado else (nome if nome != "" else Textos.t("conta.titulo"))
-	_ponto_da_conta.visible = convidado
+	_conta_visivel = visivel
+	var texto := Textos.t("conta.convidado") if convidado else (nome if nome != "" else Textos.t("conta.titulo"))
+	_perfil.mostrar_nome(texto if visivel else Textos.t("hud.fazendeiro"), convidado and visivel)
+
+
+## Moldura do perfil no alto da tela.
+func usar_moldura(id: String) -> void:
+	_perfil.usar_moldura(id)
+
+
+func moldura() -> String:
+	return _perfil.moldura_atual()
+
+
+## O que o perfil mostra agora, para a prévia da janela de molduras.
+func dados_do_perfil() -> Dictionary:
+	return {"nome": _perfil.nome(), "nivel": int(_perfil.texto_do_nivel()), "xp": _perfil.xp(), "xp_para_subir": _perfil.xp_para_subir()}
 
 
 func texto_da_conta() -> String:
-	return _rotulo_da_conta.text if _pilula_da_conta.visible else ""
+	return _perfil.nome() if _conta_visivel else ""
 
 
 ## Mostra ou esconde o botão Amigos (o jogo só tem amigos com servidor).
@@ -617,7 +631,7 @@ func texto_da_visita() -> String:
 
 
 func texto_da_conexao() -> String:
-	return _rotulo_da_conexao.text if _estado_do_salvamento in ["sem_conexao", "servidor_com_problema"] else ""
+	return _texto_da_conexao if _estado_do_salvamento in ["sem_conexao", "servidor_com_problema"] else ""
 
 
 ## O botão some sem sair do lugar, para a barra não andar debaixo do dedo.
@@ -708,7 +722,7 @@ func responder_confirmacao(aceitou: bool) -> void:
 func tem_janela_aberta() -> bool:
 	return loja.aberta() or deposito.aberta() or amigos.aberta() or missoes.aberta() or _confirmacao.visible \
 			or roleta.aberta() or rankings.aberta() or season.aberta() or premium.aberta() or opcoes.aberta() \
-			or conta.aberta() or aviso_de_convidado.aberta() or aviso_beta.aberta() or saida.aberta() or obra.aberta()
+			or conta.aberta() or molduras.aberta() or aviso_de_convidado.aberta() or aviso_beta.aberta() or saida.aberta() or obra.aberta()
 
 
 ## Tecla Esc: fecha só a janela que está por cima de todas, como o X dela, e
@@ -743,7 +757,7 @@ func fechar_janela_de_cima() -> bool:
 			else:
 				aviso_de_convidado.continuar()
 			return true
-		if janela in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, conta, aviso_beta]:
+		if janela in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, conta, molduras, aviso_beta]:
 			janela.call("fechar")
 			return true
 	return false
@@ -762,23 +776,18 @@ func definir_cursor_falso(textura: Texture2D, posicao: Vector2 = Vector2.ZERO, p
 # --- Montagem ---
 
 func _montar_recursos() -> void:
-	# No canto de cima à esquerda: o nível com a barra de XP e, embaixo, a
-	# conta e o salvamento.
-	var topo := VBoxContainer.new()
+	# No canto de cima à esquerda: o perfil (retrato na moldura, nível,
+	# nome e XP) e, embaixo dele, o aviso de sincronia quando falha.
+	var topo := Control.new()
 	topo.name = "Topo"
 	topo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	topo.add_theme_constant_override("separation", 6)
 	_raiz.add_child(topo)
-	topo.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 14)
-	_nivel_e_xp = NivelEXp.new()
-	_nivel_e_xp.name = "Nivel"
-	_nivel_e_xp.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	topo.add_child(_nivel_e_xp)
-	var linha_da_conta := HBoxContainer.new()
-	linha_da_conta.name = "ContaESalvamento"
-	linha_da_conta.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	linha_da_conta.add_theme_constant_override("separation", 8)
-	topo.add_child(linha_da_conta)
+	topo.position = Vector2(8, 8)
+	_perfil = PerfilDoJogador.new()
+	_perfil.name = "Perfil"
+	_perfil.mostrar_nome(Textos.t("hud.fazendeiro"), false)
+	_perfil.tocado.connect(func() -> void: pediu_conta.emit())
+	topo.add_child(_perfil)
 
 	# No canto de cima à direita: moedas e gemas.
 	var linha := HBoxContainer.new()
@@ -803,56 +812,6 @@ func _montar_recursos() -> void:
 	_botao_das_gemas.pressed.connect(func() -> void: pediu_gemas.emit())
 	(_rotulo_gemas.get_parent() as Control).add_child(_botao_das_gemas)
 	(_rotulo_gemas.get_parent() as Control).mouse_filter = Control.MOUSE_FILTER_PASS
-
-	# Selo de salvamento (ao lado da conta): diz se o progresso já chegou ao
-	# servidor. Tocar abre a conta.
-	# A conta: quem está jogando. Convidado ganha um ponto de atenção.
-	var pilula_da_conta := _criar_pilula_de_toque(linha_da_conta, "BotaoDaConta", "conta", 28.0, Textos.t("hud.conta_dica"))
-	_pilula_da_conta = pilula_da_conta[0]
-	_rotulo_da_conta = pilula_da_conta[2]
-	_rotulo_da_conta.text = Textos.t("conta.titulo")
-	_pilula_da_conta.visible = false
-	var ponto := Panel.new()
-	ponto.name = "Ponto"
-	ponto.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ponto.custom_minimum_size = Vector2(12.0, 12.0)
-	ponto.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ponto.add_theme_stylebox_override("panel", Estilo.caixa(Tokens.PERIGO, 6))
-	ponto.visible = false
-	(_rotulo_da_conta.get_parent() as Control).add_child(ponto)
-	_ponto_da_conta = ponto
-
-	var selo := _criar_pilula_de_toque(linha_da_conta, "Conexao", "nuvem_ok", 26.0, Textos.t("hud.salvamento_dica"))
-	_pilula_da_conexao = selo[0]
-	_figura_da_conexao = selo[1]
-	_rotulo_da_conexao = selo[2]
-	_pilula_da_conexao.visible = false
-
-
-## Pílula do alto que se toca (abre a conta): devolve [pílula, figura, rótulo].
-func _criar_pilula_de_toque(pai: Control, nome: String, icone: String, lado: float, dica: String) -> Array:
-	var material := MaterialDeUI.ferramenta()
-	material.raio = Tokens.CAPSULA
-	var pilula := Estilo.painel(material.com_margens(10.0, 3.0, 14.0, 4.0))
-	pilula.name = nome
-	pilula.tooltip_text = dica
-	pilula.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pilula.mouse_filter = Control.MOUSE_FILTER_STOP
-	pilula.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	pilula.gui_input.connect(func(evento: InputEvent) -> void:
-		var botao := evento as InputEventMouseButton
-		if botao != null and not botao.pressed and botao.button_index == MOUSE_BUTTON_LEFT:
-			pediu_conta.emit())
-	pai.add_child(pilula)
-	var conteudo := HBoxContainer.new()
-	conteudo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	conteudo.add_theme_constant_override("separation", 6)
-	pilula.add_child(conteudo)
-	var figura := Estilo.imagem(Estilo.icone(icone), lado)
-	conteudo.add_child(figura)
-	var rotulo := Pecas.rotulo("", 14, Tokens.TEXTO_NO_CLARO, Tokens.PESO_FORTE)
-	conteudo.add_child(rotulo)
-	return [pilula, figura, rotulo]
 
 
 ## Os atalhos da Fase 3, no alto à direita: roleta, rankings e Season. Só
@@ -1022,6 +981,67 @@ func _montar_menu_de_acoes() -> void:
 	_opcoes_do_menu_de_acoes.add_theme_constant_override("separation", 6)
 	_opcoes_do_menu_de_acoes.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	coluna.add_child(_opcoes_do_menu_de_acoes)
+
+
+## Barrinha do celular (Vitor, 2026-12-11): no toque, o objeto não é colocado
+## na hora. O fantasma fica onde o dedo tocou e a barrinha aparece em cima dele:
+## ✓ coloca, ↻ gira, ✗ desiste. O ✗ fica sempre na ponta direita, e o ↻ não
+## aparece para canteiro (terra arada ou plantação).
+func _montar_barrinha() -> void:
+	_barrinha = HBoxContainer.new()
+	_barrinha.name = "Barrinha"
+	_barrinha.visible = false
+	_barrinha.add_theme_constant_override("separation", 12)
+	_barrinha.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.add_child(_barrinha)
+	for qual: String in ["confirmar", "girar", "cancelar"]:
+		var botao := BotaoDaBarrinha.new(qual)
+		_barrinha.add_child(botao)
+		match qual:
+			"confirmar":
+				botao.pressed.connect(func() -> void: pediu_confirmar_lugar.emit())
+			"girar":
+				botao.pressed.connect(func() -> void: pediu_girar.emit())
+			_:
+				botao.pressed.connect(func() -> void: pediu_cancelar_lugar.emit())
+
+
+func mostrar_barrinha(ponto: Vector2, com_girar: bool) -> void:
+	_barrinha.get_node("Barrinha_girar").visible = com_girar
+	_barrinha.reset_size()
+	_barrinha.visible = true
+	posicionar_barrinha(ponto)
+
+
+## `ponto` é o alto do fantasma na tela; a barrinha fica centrada logo acima.
+func posicionar_barrinha(ponto: Vector2) -> void:
+	if not _barrinha.visible:
+		return
+	var tamanho := _barrinha.get_combined_minimum_size()
+	_barrinha.size = tamanho
+	var tela := _raiz.size
+	var lugar := ponto - Vector2(tamanho.x * 0.5, tamanho.y + 16.0)
+	lugar.x = clampf(lugar.x, 12.0, tela.x - tamanho.x - 12.0)
+	lugar.y = clampf(lugar.y, 70.0, tela.y - tamanho.y - 12.0)
+	_barrinha.position = lugar
+
+
+func esconder_barrinha() -> void:
+	if _barrinha != null:
+		_barrinha.visible = false
+
+
+func barrinha_aberta() -> bool:
+	return _barrinha != null and _barrinha.visible
+
+
+## Botões visíveis da barrinha, da esquerda para a direita.
+func botoes_da_barrinha() -> Array[String]:
+	var lista: Array[String] = []
+	for filho in _barrinha.get_children():
+		if (filho as Control).visible:
+			lista.append(String(filho.name).trim_prefix("Barrinha_"))
+	return lista
 
 
 ## Abre o menu em cima de `ponto` (tela) com as `acoes` na ordem dada.

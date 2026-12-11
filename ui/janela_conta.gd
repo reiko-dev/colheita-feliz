@@ -23,6 +23,8 @@ signal pediu_detalhes
 ## "privacidade" ou "termos").
 signal pediu_exclusao_da_conta
 signal pediu_documento(qual: String)
+## Abrir a coleção de molduras do perfil.
+signal pediu_molduras
 
 ## Espera entre um pedido de código e o próximo, em segundos.
 const ESPERA_DO_REENVIO_S := 60.0
@@ -84,6 +86,11 @@ func _init() -> void:
 	linha_do_nome.add_child(espaco)
 	_rotulo_do_codigo = Estilo.rotulo("", 14, Estilo.CINZA, true)
 	linha_do_nome.add_child(_rotulo_do_codigo)
+	var molduras := _botao(Textos.t("molduras.abrir"), false)
+	molduras.name = "Molduras"
+	molduras.custom_minimum_size.y = 38.0
+	molduras.pressed.connect(func() -> void: pediu_molduras.emit())
+	linha_do_nome.add_child(molduras)
 	_rotulo_do_vinculo = Estilo.rotulo("", 15, Estilo.MARROM)
 	_rotulo_do_vinculo.name = "Vinculo"
 	_rotulo_do_vinculo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

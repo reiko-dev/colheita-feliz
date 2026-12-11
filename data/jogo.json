@@ -509,5 +509,22 @@
 			"expoente": 3.3
 		},
 		"desconto_do_bloco_pct": 15
+	},
+	"molduras": {
+		"catalogo": [
+			"iniciante",
+			"colheita",
+			"natal",
+			"lenda"
+		],
+		"inicial": "iniciante",
+		"primeiro_no_ranking": "lenda",
+		"eventos": [
+			{
+				"moldura": "natal",
+				"de": "2026-12-20T00:00:00-05:00",
+				"ate": "2027-01-07T00:00:00-05:00"
+			}
+		]
 	}
 }

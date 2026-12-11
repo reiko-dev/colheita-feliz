@@ -25,26 +25,34 @@ const CHAVE_DO_NIVEL := "qualidade"
 const CHAVE_DO_PAINEL := "desempenho"
 ## O nível a que o modo automático chegou neste aparelho, para a próxima
 ## abertura já começar nele.
-const CHAVE_DO_MEDIDO := "medido"
+## A versão 1 ("medido") rebaixava o computador até o nível baixo numa
+## fazenda pesada e guardava isso para sempre: o que ficou guardado é ignorado.
+const CHAVE_DO_MEDIDO := "medido_2"
+## No computador o 3D nunca fica com menos pontos que a janela tem (um ponto
+## do 3D por ponto lógico da tela) nem abaixo desta fração da resolução cheia.
+## Menos que isso, numa tela grande, aparece borrado e serrilhado.
+const ESCALA_MINIMA_NO_COMPUTADOR := 0.75
+## Limite de pixels do 3D no computador, por nível (o da tabela é o do celular).
+const PIXELS_NO_COMPUTADOR := {Nivel.BAIXA: 2100000.0, Nivel.MEDIA: 4200000.0, Nivel.ALTA: 8400000.0}
 
 ## Por nível: quantos pixels o 3D pode ter, a menor escala a que a resolução
 ## dinâmica desce, a suavização, o lado do mapa de sombra, o filtro da sombra
 ## e a partir de quantos pixels de erro o motor troca a malha pela simplificada.
 const NIVEIS := {
 	Nivel.BAIXA: {
-		"pixels": 640000.0, "escala_minima": 0.6, "msaa": Viewport.MSAA_DISABLED,
+		"pixels": 900000.0, "escala_minima": 0.7, "msaa": Viewport.MSAA_DISABLED,
 		"sombra": 1024, "filtro": RenderingServer.SHADOW_QUALITY_HARD, "lod": 2.0,
 		"sombra_das_plantas": 28.0, "vento_das_plantas": 35.0,
 		"pecas_de_longe": 110.0,
 	},
 	Nivel.MEDIA: {
-		"pixels": 1300000.0, "escala_minima": 0.6, "msaa": Viewport.MSAA_2X,
+		"pixels": 1600000.0, "escala_minima": 0.75, "msaa": Viewport.MSAA_2X,
 		"sombra": 2048, "filtro": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, "lod": 1.25,
 		"sombra_das_plantas": 45.0, "vento_das_plantas": 50.0,
 		"pecas_de_longe": 140.0,
 	},
 	Nivel.ALTA: {
-		"pixels": 3800000.0, "escala_minima": 0.6, "msaa": Viewport.MSAA_4X,
+		"pixels": 3800000.0, "escala_minima": 0.8, "msaa": Viewport.MSAA_4X,
 		"sombra": 4096, "filtro": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "lod": 1.0,
 		"sombra_das_plantas": 55.0, "vento_das_plantas": 60.0,
 		"pecas_de_longe": 170.0,
@@ -94,6 +102,10 @@ var painel_ligado := false
 var _tela: Viewport
 ## Verdadeiro quando o nível veio de uma medição guardada neste aparelho.
 var _medido := false
+## Celular ou computador, e a densidade da tela: mudam os limites de resolução.
+## Variáveis para os testes poderem simular os dois.
+var em_celular := aparelho_e_celular()
+var pontos_por_ponto_logico := pontos_por_ponto_logico_do_aparelho()
 var _caminho := ""
 ## Parte da escala que a resolução dinâmica controla (1 = o teto do nível).
 var _fator := 1.0
@@ -206,9 +218,22 @@ static func nivel_sugerido(movel: bool, placa: String, nucleos: int, memoria_gb:
 	return Nivel.ALTA
 
 
+static func aparelho_e_celular() -> bool:
+	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+
+
+## Quantos pontos da tela cabem num ponto lógico (2 numa tela Retina, 1,5 num
+## Windows com escala de 150%).
+static func pontos_por_ponto_logico_do_aparelho() -> float:
+	if OS.has_feature("web"):
+		var lido: Variant = JavaScriptBridge.eval("window.devicePixelRatio || 1", true)
+		return maxf(float(lido) if lido != null else 1.0, 1.0)
+	return maxf(DisplayServer.screen_get_scale(), 1.0)
+
+
 ## Lê o aparelho e devolve o nível de partida dele.
 static func nivel_do_aparelho() -> Nivel:
-	var movel := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+	var movel := aparelho_e_celular()
 	var nucleos := OS.get_processor_count()
 	var memoria := 0.0
 	if OS.has_feature("web"):
@@ -272,6 +297,10 @@ func _aplicar() -> void:
 		return
 	var regra: Dictionary = NIVEIS[nivel]
 	_tela.msaa_3d = regra["msaa"]
+	if not em_celular and _tela.msaa_3d == Viewport.MSAA_DISABLED:
+		# Numa tela grande o serrilhado aparece muito: o computador nunca
+		# fica sem suavização.
+		_tela.msaa_3d = Viewport.MSAA_2X
 	_tela.mesh_lod_threshold = regra["lod"]
 	RenderingServer.directional_shadow_atlas_set_size(int(regra["sombra"]), true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(regra["filtro"])
@@ -296,6 +325,16 @@ func distancia_das_pecas_de_longe() -> float:
 	return float(NIVEIS[nivel]["pecas_de_longe"])
 
 
+## A conta da escala do 3D: o teto que cabe no limite de pixels, vezes o fator
+## da resolução dinâmica, e no computador nunca abaixo do piso de nitidez.
+static func escala_para(pixels: float, limite: float, fator: float, celular: bool, densidade: float) -> float:
+	var teto := minf(1.0, sqrt(limite / maxf(pixels, 1.0)))
+	var nova := clampf(teto * fator, 0.25, 1.0)
+	if not celular:
+		nova = maxf(nova, maxf(ESCALA_MINIMA_NO_COMPUTADOR, 1.0 / maxf(densidade, 1.0)))
+	return nova
+
+
 ## A escala que deixa o 3D dentro do limite de pixels do nível, vezes o fator
 ## da resolução dinâmica.
 func _aplicar_escala() -> void:
@@ -306,8 +345,8 @@ func _aplicar_escala() -> void:
 	if _tela is Window:
 		tamanho = Vector2((_tela as Window).size)
 	var pixels := maxf(tamanho.x * tamanho.y, 1.0)
-	var teto := minf(1.0, sqrt(float(regra["pixels"]) / pixels))
-	var nova := clampf(teto * _fator, 0.25, 1.0)
+	var limite := float(regra["pixels"]) if em_celular else float(PIXELS_NO_COMPUTADOR[nivel])
+	var nova := escala_para(pixels, limite, _fator, em_celular, pontos_por_ponto_logico)
 	# Em passos de 5%, para a tela não ser refeita por uma diferença mínima.
 	nova = clampf(snappedf(nova, 0.05), 0.25, 1.0)
 	if not is_equal_approx(_tela.scaling_3d_scale, nova):
@@ -379,7 +418,9 @@ func _ajustar(qps: float) -> void:
 			# Subir de novo fica mais difícil a cada queda: evita o vai e vem.
 			_espera_para_subir = mini(_espera_para_subir * 2, 120)
 			_aplicar_escala()
-		elif escolha == AUTOMATICA and nivel > Nivel.BAIXA:
+		elif escolha == AUTOMATICA and nivel > Nivel.BAIXA and em_celular:
+			# Só o celular é rebaixado sozinho. No computador o nível fica o
+			# que o aparelho sugere (ou o que o jogador escolher nas Opções).
 			nivel = (nivel - 1) as Nivel
 			_fator = 1.0
 			_descidas = 0
