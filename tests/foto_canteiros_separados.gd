@@ -1,5 +1,5 @@
 extends SceneTree
-## PROPOSTA: canteiros encostados separados por uma faixa de grama. Tira as
+## Canteiros encostados com a linha de grama na emenda (e sem, para comparar). Tira as
 ## mesmas fotos (geral e perto) para cada estilo, com canteiros arados vazios,
 ## plantados e colhidos (precisam ser arados de novo).
 ##
@@ -8,10 +8,8 @@ extends SceneTree
 const CENA := "res://game/testes/teste_inicio.tscn"
 
 const ESTILOS := {
-	"0-atual": {"emenda": 0.0},
-	"A1-linha-fina": {"emenda": 0.06, "aba_forca": 0.45},
-	"A2-linha-media": {"emenda": 0.1, "aba_forca": 0.45},
-	"A3-linha-larga": {"emenda": 0.15, "aba_forca": 0.45},
+	"0-sem-emenda": {"emenda": 0.0},
+	"emenda-12cm": {"emenda": 0.06},
 }
 
 var _fotos := ""
@@ -39,10 +37,11 @@ func _foto(nome: String) -> void:
 
 func _abrir(save: String, estilo: Dictionary) -> void:
 	_cena = (load(CENA) as PackedScene).instantiate()
-	_cena.set_meta("argumentos_de_teste", PackedStringArray(["--save=" + save]))
-	_cena.set("estilo_do_canteiro", estilo)
+	_cena.set_meta("argumentos_de_teste", PackedStringArray(["--save=" + save] + Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--qualidade="))))
 	root.add_child(_cena)
 	await _esperar(0.5)
+	var material: ShaderMaterial = _cena.get("_material_do_chao")
+	material.set_shader_parameter("emenda", estilo["emenda"])
 
 
 func _rodar() -> void:

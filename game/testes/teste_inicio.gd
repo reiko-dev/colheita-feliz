@@ -53,12 +53,7 @@ const CULTURA_INICIAL := "milho"
 const PLANTAS_POR_LADO := 3
 ## Texels da máscara do chão por unidade de 0,5 m: o canto de um canteiro pode
 ## cair em qualquer unidade.
-const TEXELS_POR_UNIDADE := 8
-## PROPOSTA (canteiros separados por grama): quanto a terra recua (m) de cada
-## lado onde dois canteiros se encostam. 0 = solo contínuo, como antes.
-var estilo_do_canteiro := {"emenda": 0.1}
-## Distância (m) em que o canal R vai de 0,5 a 1 a partir da borda.
-const LARGURA_DA_BORDA := 0.125
+const TEXELS_POR_UNIDADE := 1
 const MARGEM_DA_MASCARA := 2
 ## Distância da cerca até a borda da área jogável, em metros.
 const FOLGA_DA_CERCA := 0.45
@@ -254,6 +249,11 @@ var _material_do_chao: ShaderMaterial
 var _placas: Dictionary = {}
 var _imagem_do_solo: Image
 var _textura_do_solo: ImageTexture
+## Qual canteiro ocupa cada texel da máscara (RG8, um número de 16 bits por
+## canteiro, 0 = nenhum). O chão desenha uma linha de grama onde dois
+## canteiros diferentes se encostam.
+var _imagem_dos_canteiros: Image
+var _textura_dos_canteiros: ImageTexture
 var _canto_da_mascara := Vector2i.ZERO
 var _material_da_grade: ShaderMaterial
 var _opacidade_da_grade := 0.0
@@ -1376,7 +1376,7 @@ func _remontar_do_estado() -> void:
 		if _fazenda.estado_da_casa(casa) == Farm.Estado.PLANTADO:
 			for planta: CropPlant in _plantas_da_casa(casa, _fazenda.cultura_da_casa(casa)):
 				planta.plantar_ja_crescida(_fazenda.plantado_em(casa), _relogio)
-	_textura_do_solo.update(_imagem_do_solo)
+	_enviar_solo()
 
 
 func _exit_tree() -> void:
@@ -4158,59 +4158,32 @@ func _pintar_casa(casa: Vector2i, valor: float, enviar: bool = true) -> void:
 	var base := (retangulo.position - _canto_da_mascara * _upc) * TEXELS_POR_UNIDADE
 	var fase := fposmod(casa.y * _lado / (_tamanho / float(PLANTAS_POR_LADO)), 1.0)
 	var seco := 1.0 if _fazenda.precisa_arar(casa) else 0.0
-	# A borda de fora fica como sempre. Só onde o canteiro encosta em outro a
-	# terra recua `emenda` metros de cada lado, deixando uma linha de grama
-	# entre os dois. O canal R guarda a distância até essa linha (0,5 nela).
-	var emenda: float = estilo_do_canteiro.get("emenda", 0.0)
-	var metros_por_texel := _lado / float(TEXELS_POR_UNIDADE)
-	var vizinhos: Array[Rect2] = []
-	if emenda > 0.0:
-		var vistos := {}
-		for ux in range(retangulo.position.x - 1, retangulo.end.x + 1):
-			for uy in range(retangulo.position.y - 1, retangulo.end.y + 1):
-				var outro := _fazenda.canteiro_em(Vector2i(ux, uy))
-				if outro == Farm.SEM_CASA or outro == casa or vistos.has(outro):
-					continue
-				vistos[outro] = true
-				var r := _fazenda.retangulo_do_canteiro(outro)
-				vizinhos.append(Rect2(Vector2(r.position - retangulo.position) * _lado, Vector2(r.size) * _lado))
-	var margem := int(ceil(LARGURA_DA_BORDA / metros_por_texel)) + 1
-	var tamanho := retangulo.size * TEXELS_POR_UNIDADE
-	var medida := Vector2(retangulo.size) * _lado
-	for dx in range(-margem, tamanho.x + margem):
-		for dy in range(-margem, tamanho.y + margem):
-			var px := base.x + dx
-			var py := base.y + dy
-			if px < 0 or py < 0 or px >= _imagem_do_solo.get_width() or py >= _imagem_do_solo.get_height():
-				continue
-			var dentro := dx >= 0 and dy >= 0 and dx < tamanho.x and dy < tamanho.y
-			var ponto := (Vector2(dx, dy) + Vector2(0.5, 0.5)) * metros_por_texel
-			if not dentro:
-				# Fora do canteiro só se pinta onde não há outro canteiro.
-				var unidade := retangulo.position + Vector2i((ponto / _lado).floor())
-				var dono := _fazenda.canteiro_em(unidade)
-				if dono != Farm.SEM_CASA and dono != casa:
-					continue
-			var q := (ponto - medida * 0.5).abs() - medida * 0.5
-			var distancia := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0)
-			var cobertura := 1.0 if dentro else clampf(0.5 - distancia / (LARGURA_DA_BORDA * 2.0), 0.0, 1.0)
-			for vizinho in vizinhos:
-				var fora := Vector2(
-					maxf(maxf(vizinho.position.x - ponto.x, ponto.x - vizinho.end.x), 0.0),
-					maxf(maxf(vizinho.position.y - ponto.y, ponto.y - vizinho.end.y), 0.0)
-				).length()
-				cobertura = minf(cobertura, clampf(0.5 + (fora - emenda) / (LARGURA_DA_BORDA * 2.0), 0.0, 1.0))
-			var cor := _imagem_do_solo.get_pixel(px, py)
-			if dentro:
-				cor.r = cobertura * valor
-			else:
-				cor.r = maxf(cor.r, cobertura * valor)
-			if valor > 0.0 and dentro:
+	var numero := _numero_do_canteiro(casa) if valor > 0.0 else Color(0.0, 0.0, 0.0)
+	for dx in retangulo.size.x * TEXELS_POR_UNIDADE:
+		for dy in retangulo.size.y * TEXELS_POR_UNIDADE:
+			var cor := _imagem_do_solo.get_pixel(base.x + dx, base.y + dy)
+			cor.r = valor
+			if valor > 0.0:
 				cor.b = fase
 				cor.a = seco
-			_imagem_do_solo.set_pixel(px, py, cor)
+			_imagem_do_solo.set_pixel(base.x + dx, base.y + dy, cor)
+			_imagem_dos_canteiros.set_pixel(base.x + dx, base.y + dy, numero)
 	if enviar:
-		_textura_do_solo.update(_imagem_do_solo)
+		_enviar_solo()
+
+
+## Número do canteiro na textura de canteiros, tirado do canto (16 bits,
+## nunca 0). Dois vizinhos só repetiriam o número com 1 chance em 65 mil, e
+## aí a linha de grama entre eles não apareceria.
+func _numero_do_canteiro(casa: Vector2i) -> Color:
+	var numero := posmod(hash(casa), 65535) + 1
+	return Color8(numero >> 8, numero & 255, 0)
+
+
+## Manda para a placa de vídeo a máscara do solo e a textura de canteiros.
+func _enviar_solo() -> void:
+	_textura_do_solo.update(_imagem_do_solo)
+	_textura_dos_canteiros.update(_imagem_dos_canteiros)
 
 
 ## O canteiro colhido passa a barro claro (precisa arar) ou volta a terra
@@ -4231,7 +4204,7 @@ func _pintar_sem_arar(casa: Vector2i, valor: float, enviar: bool = true) -> void
 			cor.a = valor
 			_imagem_do_solo.set_pixel(base.x + dx, base.y + dy, cor)
 	if enviar:
-		_textura_do_solo.update(_imagem_do_solo)
+		_enviar_solo()
 
 
 ## Pinta o terreno como do jogador no canal G da máscara (de 0 a 1).
@@ -4243,7 +4216,7 @@ func _pintar_dono(casas: Rect2i, valor: float, enviar: bool = true) -> void:
 			cor.g = valor
 			_imagem_do_solo.set_pixel(base.x + dx, base.y + dy, cor)
 	if enviar:
-		_textura_do_solo.update(_imagem_do_solo)
+		_enviar_solo()
 
 
 func _soltar_poeira(posicao: Vector3, quantidade: int = 22) -> void:
@@ -4356,15 +4329,16 @@ func _montar_chao() -> void:
 	for id in _fazenda.terrenos_do_jogador():
 		_pintar_dono_sem_textura(_fazenda.retangulo_do_terreno(id))
 	_textura_do_solo = ImageTexture.create_from_image(_imagem_do_solo)
+	_imagem_dos_canteiros = Image.create_empty(_imagem_do_solo.get_width(), _imagem_do_solo.get_height(), false, Image.FORMAT_RG8)
+	_textura_dos_canteiros = ImageTexture.create_from_image(_imagem_dos_canteiros)
 
 	_material_do_chao = ShaderMaterial.new()
 	_material_do_chao.set_shader_parameter("textura_de_ruido", TEXTURA_DE_RUIDO)
 	_aplicar_qualidade_ao_chao()
 	_qualidade.mudou.connect(_aplicar_qualidade_ao_chao)
 	_material_do_chao.set_shader_parameter("mascara_solo", _textura_do_solo)
-	for chave in estilo_do_canteiro:
-		if chave != "emenda":
-			_material_do_chao.set_shader_parameter(chave, estilo_do_canteiro[chave])
+	_material_do_chao.set_shader_parameter("canteiros", _textura_dos_canteiros)
+	_material_do_chao.set_shader_parameter("metros_por_texel", _lado / float(TEXELS_POR_UNIDADE))
 	_material_do_chao.set_shader_parameter("origem_grade", Vector2(_canto_da_mascara) * _tamanho)
 	_material_do_chao.set_shader_parameter("tamanho_grade", Vector2(casas_na_mascara) * _tamanho)
 	var passo := _tamanho / float(PLANTAS_POR_LADO)
