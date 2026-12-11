@@ -264,6 +264,18 @@ func em_lote() -> bool:
 	return _no_lote
 
 
+## Quantos segundos faltam para a planta trocar de fase ou amadurecer. Madura
+## (ou vazia), não muda mais: devolve um número grande.
+func segundos_ate_mudar() -> float:
+	if estado != Estado.CRESCENDO:
+		return 1.0e9
+	var limite := 1.0
+	for inicio: float in _inicios:
+		if inicio > _progresso:
+			limite = minf(limite, inicio)
+	return maxf((limite - _progresso) * _duracao, 0.0)
+
+
 ## Parada (sem animação em curso), a planta passa para o desenho em lote.
 ## Quando volta a animar, sai dele.
 func _acertar_lote() -> void:

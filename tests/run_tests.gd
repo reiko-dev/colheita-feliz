@@ -50,6 +50,7 @@ func _init() -> void:
 	_testar_versao_do_jogo()
 	_testar_casos_de_posicionamento()
 	_testar_qualidade()
+	_testar_malhas_de_longe()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -2423,6 +2424,31 @@ func _testar_casos_de_posicionamento() -> void:
 		var r := Operacoes.aplicar(fazenda, String(operacao[0]), _via_json(operacao[1]), 1.0)
 		var obtido := "ok" if r["ok"] else String(r.get("motivo", ""))
 		_conferir(obtido == String(caso["esperado"]), "caso \"%s\" (esperado %s, veio %s)" % [nome, caso["esperado"], obtido])
+
+
+func _testar_malhas_de_longe() -> void:
+	# Toda malha de cultura precisa ter uma versão bem leve para a câmera
+	# afastada (tools/modelos/malhas_de_longe.gd, na importação do GLB).
+	for pasta: String in ["abobora", "alface", "arroz", "batata", "cenoura", "milho", "morango", "rabanete", "tomate", "trigo"]:
+		for arquivo in DirAccess.get_files_at("res://assets/models/" + pasta):
+			if not arquivo.ends_with(".glb"):
+				continue
+			var malha := CropPlant._carregar_modelo("res://assets/models/%s/%s" % [pasta, arquivo])["malha"] as ArrayMesh
+			var menor := _menor_versao(malha) if malha != null else 0
+			_conferir(menor > 0 and menor <= 150, "%s tem versão leve de longe (menor: %d triângulos)" % [arquivo, menor])
+			_conferir(malha != null and malha.shadow_mesh != null and _menor_versao(malha.shadow_mesh) <= 150, "%s tem sombra leve de longe" % arquivo)
+	var vertices := PackedVector3Array([Vector3(0, 0, 0), Vector3(0.01, 0, 0), Vector3(1, 0, 0), Vector3(0, 1, 0)])
+	var reduzida: PackedInt32Array = (load("res://tools/modelos/malhas_de_longe.gd") as GDScript).call("agrupar", vertices, PackedInt32Array([0, 1, 3, 1, 2, 3]), 0.1)
+	_conferir(reduzida.size() == 3, "a redução por grade junta os vértices vizinhos e tira o triângulo que sumiu")
+
+
+func _menor_versao(malha: ArrayMesh) -> int:
+	var dados := RenderingServer.mesh_get_surface(malha.get_rid(), 0)
+	var versoes: Array = dados.get("lods", [])
+	if versoes.is_empty():
+		return 0
+	var passo := 4 if malha.surface_get_array_len(0) > 65536 else 2
+	return (versoes[-1]["index_data"] as PackedByteArray).size() / passo / 3
 
 
 func _testar_qualidade() -> void:

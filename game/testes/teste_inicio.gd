@@ -93,7 +93,9 @@ const INTERVALO_DAS_NOVIDADES_MS := 30000
 ## (tiles que amadurecem).
 const INTERVALO_DE_CONFERENCIA := 0.25
 ## De quanto em quanto tempo os selos de colheita são conferidos, em segundos.
-const INTERVALO_DOS_SELOS := 0.1
+const INTERVALO_DOS_SELOS := 0.2
+## De quanto em quanto tempo, no máximo, um canteiro parado é conferido, em segundos.
+const ESPERA_MAXIMA_DAS_PLANTAS := 4.0
 ## Altura, em metros, de onde saem o popup e o produto da colheita.
 const ALTURA_DA_RECOMPENSA := 1.1
 
@@ -257,7 +259,7 @@ var _raiz_dos_marcadores: Node3D
 var _raiz_das_plantas: Node3D
 # Um selo por canteiro maduro, flutuando acima dele (desenhados em lote).
 var _selos: SelosDeColheita
-## Os selos são conferidos dez vezes por segundo, e não a cada quadro.
+## Os selos são conferidos cinco vezes por segundo, e não a cada quadro.
 var _tempo_dos_selos := 0.0
 # Vector2i -> Array de CropPlant. As plantas de uma casa são criadas no
 # primeiro plantio e reaproveitadas nos seguintes da mesma cultura.
@@ -1417,10 +1419,20 @@ func _atualizar_plantas(delta: float) -> void:
 			parada = parada and (planta.em_lote() or planta.estado == CropPlant.Estado.VAZIA)
 			crescendo = crescendo or planta.estado == CropPlant.Estado.CRESCENDO
 		if parada and agora_real >= float(_acordadas_ate.get(casa, 0.0)):
-			var espera := 0.5
+			# Canteiro maduro e parado não muda mais sozinho: é conferido de
+			# longe em longe. O que cresce é conferido a tempo de não perder a
+			# troca de fase, e no máximo a cada `ESPERA_MAXIMA_DAS_PLANTAS`.
+			var espera := ESPERA_MAXIMA_DAS_PLANTAS
 			if crescendo:
 				var duracao := float(_dados_da_cultura(String(_cultura_das_plantas.get(casa, ""))).get("tempo_crescimento_s", 15.0))
-				espera = clampf(duracao / 600.0, 0.05, 0.5)
+				espera = duracao / 300.0
+				for planta: CropPlant in _plantas[casa]:
+					espera = minf(espera, planta.segundos_ate_mudar())
+				espera = clampf(espera, 0.05, ESPERA_MAXIMA_DAS_PLANTAS)
+			# Um pouco de acaso: canteiros plantados juntos não acordam todos
+			# no mesmo quadro (com centenas deles, era um tranco a cada meio segundo).
+			if espera > 0.2:
+				espera *= randf_range(0.8, 1.2)
 			_proxima_das_plantas[casa] = agora_real + espera
 
 
@@ -2407,10 +2419,36 @@ func _espaco_livre_no_deposito() -> int:
 ## Tiles maduros que ainda não têm ordem na fila.
 func _maduras_sem_ordem() -> Array[Vector2i]:
 	var lista: Array[Vector2i] = []
+	var com_ordem := _canteiros_com_ordem()
 	for casa in _fazenda.casas_maduras(_relogio):
-		if not _tem_ordem_na_casa(casa):
+		if not com_ordem.has(casa):
 			lista.append(casa)
 	return lista
+
+
+## Os canteiros em que alguma ordem (a atual ou da fila) vai mexer, como
+## conjunto. Para quem pergunta por muitos canteiros de uma vez: perguntar um
+## a um com `_tem_ordem_na_casa` percorre a fila inteira a cada pergunta, e
+## com "Colher tudo" numa fazenda grande isso travava o jogo.
+func _canteiros_com_ordem() -> Dictionary:
+	var canteiros := {}
+	if _ordem.is_empty() and _fila.is_empty():
+		return canteiros
+	var ordens: Array = _fila.duplicate()
+	ordens.append(_ordem)
+	for ordem: Dictionary in ordens:
+		if ordem.is_empty():
+			continue
+		for canto: Vector2i in [ordem["casa"], ordem.get("destino", SEM_CASA)]:
+			if canto == SEM_CASA:
+				continue
+			var lugar := _fazenda.retangulo_do_canteiro(canto)
+			for x in range(lugar.position.x, lugar.end.x):
+				for y in range(lugar.position.y, lugar.end.y):
+					var canteiro := _fazenda.canteiro_em(Vector2i(x, y))
+					if canteiro != Farm.SEM_CASA:
+						canteiros[canteiro] = true
+	return canteiros
 
 
 ## "Colher tudo": põe na fila todos os tiles maduros, na ordem que deixa o
@@ -3719,8 +3757,9 @@ func _primeira_casa(estado: Farm.Estado) -> Vector2i:
 ## Põe um selo com a foto da cultura acima de cada tile maduro e tira dos que
 ## não estão mais maduros (colhidos, excluídos, movidos) ou já têm colheita na fila.
 func _atualizar_selos() -> void:
+	var com_ordem := _canteiros_com_ordem()
 	for casa: Vector2i in _selos.casas():
-		if not _fazenda.esta_madura(casa, _relogio) or _tem_ordem_na_casa(casa):
+		if not _fazenda.esta_madura(casa, _relogio) or com_ordem.has(casa):
 			_selos.tirar(casa)
 			continue
 		# A foto da cultura pode chegar depois do selo: troca a estrela pela foto.
@@ -3730,7 +3769,7 @@ func _atualizar_selos() -> void:
 		# Na fazenda de um amigo não há o que colher: nada de selo.
 		return
 	for casa in _fazenda.casas_com_terra():
-		if _selos.tem(casa) or not _fazenda.esta_madura(casa, _relogio) or _tem_ordem_na_casa(casa):
+		if _selos.tem(casa) or com_ordem.has(casa) or not _fazenda.esta_madura(casa, _relogio):
 			continue
 		var id := _fazenda.cultura_da_casa(casa)
 		var altura := _altura_madura(_dados_da_cultura(id)) + 0.55

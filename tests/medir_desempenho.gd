@@ -10,6 +10,9 @@ extends SceneTree
 ##   --so=grande       mede só um cenário (nova, quintal ou grande)
 ##   --rapido          só os contadores, sem desligar nada
 ##   --qualidade=N     força o nível de qualidade (ver Qualidade)
+##   --cultura=trigo   todos os canteiros com a mesma cultura, madura
+##   --crescendo       todos na metade do crescimento; --so-terra, sem plantar
+##   --mapa-inteiro    no cenário grande, compra todos os terrenos do mapa
 ##
 ## O contêiner desenha por software (llvmpipe): os quadros por segundo daqui
 ## servem para comparar uma medição com a outra, não para dizer como o jogo
@@ -91,6 +94,18 @@ func _medir(nome: String) -> void:
 	print("\n== %s: %d plantas em %d lotes ==" % [nome, campo.quantas(), campo.lotes()])
 	var suporte: Object = _cena.get("_suporte_da_camera")
 	await _linha("câmera padrão")
+	var foto := _opcao("foto")
+	if foto != "":
+		# Para comparar a olho o antes e o depois de uma mudança de malha.
+		root.get_texture().get_image().save_png(foto + "_padrao.png")
+		for _i in 4:
+			suporte.call("aproximar", 0.6)
+		await create_timer(1.5).timeout
+		await _linha("câmera mais perto")
+		root.get_texture().get_image().save_png(foto + "_perto.png")
+		for _i in 4:
+			suporte.call("aproximar", 1.0 / 0.6)
+		await create_timer(1.5).timeout
 	if _argumentos.has("--rapido"):
 		return
 	var tela := root
@@ -143,10 +158,16 @@ func _plantar_tudo() -> int:
 			var canto := Vector2i(x, y)
 			if not fazenda.colocar_terra(canto, agora).get("ok", false):
 				continue
-			var cultura: String = CULTURAS[canteiros % CULTURAS.size()]
+			var cultura: String = _opcao("cultura", CULTURAS[canteiros % CULTURAS.size()])
 			fazenda.sementes[cultura] = 99
-			# Um em cada cinco ainda está crescendo.
-			var quando := agora - (20.0 if canteiros % 5 == 4 else 1000000.0)
+			# Um em cada cinco ainda está crescendo. Com --cultura, todos
+			# maduros; com --crescendo, todos na metade do caminho.
+			var quando := agora - (20.0 if canteiros % 5 == 4 and _opcao("cultura") == "" else 1000000.0)
+			if _argumentos.has("--crescendo"):
+				quando = agora - float(fazenda._culturas[cultura].get("tempo_crescimento_s", 60.0)) * 0.5
+			if _argumentos.has("--so-terra"):
+				canteiros += 1
+				continue
 			if fazenda.plantar(canto, cultura, quando).get("ok", false):
 				canteiros += 1
 	return canteiros
@@ -171,8 +192,15 @@ func _rodar() -> void:
 		fazenda = _cena.get("_fazenda")
 		fazenda.moedas = 2000000000
 		fazenda.nivel = 40
-		for id: String in ["leste", "sul", "oeste", "norte", "nordeste", "sudeste", "sudoeste", "noroeste"]:
-			fazenda.comprar_terreno(id, _cena.get("_relogio"))
+		var ids: Array = ["leste", "sul", "oeste", "norte", "nordeste", "sudeste", "sudoeste", "noroeste"]
+		if _argumentos.has("--mapa-inteiro"):
+			ids = fazenda.terrenos_a_venda()
+		# Um terreno só pode ser comprado encostado no que já é do jogador.
+		for _volta in 6:
+			for id: String in ids:
+				fazenda.comprar_terreno(id, _cena.get("_relogio"))
+			if _argumentos.has("--mapa-inteiro"):
+				ids = fazenda.terrenos_a_venda()
 		var canteiros := _plantar_tudo()
 		await _fechar()
 		await _abrir()

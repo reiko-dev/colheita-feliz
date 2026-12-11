@@ -51,6 +51,30 @@ A lógica do jogo (sem desenho) custa 0,65 ms por quadro na partida nova e 4,1 m
 - Shaders são compilados na primeira vez que aparecem (tranco). Dá para aquecê-los na tela de abertura.
 - Modelos com 3.000 triângulos: reduzir para 1.500 continua pendente (`assets/MANIFESTO.md`).
 
+### Fazenda grande cheia de plantas maduras (2026-12-11)
+
+Relato do Vitor: na fazenda do Tailan, com trigo pronto em todos os canteiros,
+o jogo ficava lento em dois notebooks e melhorava depois de colher. Duas causas:
+
+1. **O trigo quase não simplificava de longe.** A versão simplificada que o
+   motor cria sozinho parava em 1.902 dos 2.996 triângulos por pé (o milho
+   maduro desce a 197). São 16 pés por canteiro, desenhados duas vezes (cena e
+   sombra). O mesmo valia para arroz, batata, cenoura jovem, tomate jovem e
+   outras. Agora `tools/modelos/malhas_de_longe.gd` roda na importação de cada
+   GLB de cultura (`import_script/path` no .import) e acrescenta versões por
+   grade até cerca de 50 triângulos, na malha e na malha da sombra. De perto
+   nada muda. Com 2.240 pés de trigo maduro na câmera padrão, no desenho por
+   software do contêiner: de 0,2 para 1,6 quadro por segundo.
+2. **Todos os canteiros acordavam no mesmo quadro.** Canteiros plantados juntos
+   eram conferidos juntos a cada meio segundo (9.152 chamadas num quadro só no
+   mapa inteiro). Agora cada canteiro parado dorme até perto da própria troca
+   de fase (no máximo 4 s, com folga sorteada) e a fila de ordens é lida uma
+   vez por conferida. Pior quadro da lógica da cena: de 24 ms para 8 ms.
+
+Atenção ao medir: o contador de triângulos do motor conta a malha de um lote
+uma vez só, não uma vez por planta. Em fazenda cheia ele engana para baixo;
+vale o tempo de quadro.
+
 ## Medições antigas (2026-12-03)
 
 ### Ambiente da medição
