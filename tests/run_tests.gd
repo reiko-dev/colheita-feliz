@@ -2436,7 +2436,8 @@ func _testar_malhas_de_longe() -> void:
 			var malha := CropPlant._carregar_modelo("res://assets/models/%s/%s" % [pasta, arquivo])["malha"] as ArrayMesh
 			var menor := _menor_versao(malha) if malha != null else 0
 			_conferir(menor > 0 and menor <= 150, "%s tem versão leve de longe (menor: %d triângulos)" % [arquivo, menor])
-			_conferir(malha != null and malha.shadow_mesh != null and _menor_versao(malha.shadow_mesh) <= 150, "%s tem sombra leve de longe" % arquivo)
+			var da_sombra := _menor_versao(malha.shadow_mesh) if malha != null and malha.shadow_mesh != null else 0
+			_conferir(da_sombra > 0 and da_sombra <= 150, "%s tem sombra leve de longe" % arquivo)
 	var vertices := PackedVector3Array([Vector3(0, 0, 0), Vector3(0.01, 0, 0), Vector3(1, 0, 0), Vector3(0, 1, 0)])
 	var reduzida: PackedInt32Array = (load("res://tools/modelos/malhas_de_longe.gd") as GDScript).call("agrupar", vertices, PackedInt32Array([0, 1, 3, 1, 2, 3]), 0.1)
 	_conferir(reduzida.size() == 3, "a redução por grade junta os vértices vizinhos e tira o triângulo que sumiu")

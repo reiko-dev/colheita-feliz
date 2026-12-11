@@ -1366,7 +1366,7 @@ func _remontar_do_estado() -> void:
 		_pintar_casa(casa, 1.0, false)
 		if _fazenda.estado_da_casa(casa) == Farm.Estado.PLANTADO:
 			for planta: CropPlant in _plantas_da_casa(casa, _fazenda.cultura_da_casa(casa)):
-				planta.plantar(_fazenda.plantado_em(casa))
+				planta.plantar_ja_crescida(_fazenda.plantado_em(casa), _relogio)
 	_textura_do_solo.update(_imagem_do_solo)
 
 
@@ -1430,9 +1430,11 @@ func _atualizar_plantas(delta: float) -> void:
 					espera = minf(espera, planta.segundos_ate_mudar())
 				espera = clampf(espera, 0.05, ESPERA_MAXIMA_DAS_PLANTAS)
 			# Um pouco de acaso: canteiros plantados juntos não acordam todos
-			# no mesmo quadro (com centenas deles, era um tranco a cada meio segundo).
+			# no mesmo quadro (com centenas deles, era um tranco a cada meio
+			# segundo). Só para menos: o canteiro nunca dorme além da troca
+			# de fase nem do teto.
 			if espera > 0.2:
-				espera *= randf_range(0.8, 1.2)
+				espera *= randf_range(0.75, 1.0)
 			_proxima_das_plantas[casa] = agora_real + espera
 
 
@@ -4050,7 +4052,11 @@ func _mostrar_colheita(casa: Vector2i) -> void:
 
 func _colher_planta(planta: CropPlant) -> void:
 	if not planta.colher():
-		planta.limpar()
+		# O canteiro podia estar dormindo quando amadureceu: a planta acerta
+		# o relógio antes de desistir da animação.
+		planta.atualizar(_relogio, 0.0)
+		if not planta.colher():
+			planta.limpar()
 
 
 ## A terra aparece ou some aos poucos, em vez de trocar de uma vez.

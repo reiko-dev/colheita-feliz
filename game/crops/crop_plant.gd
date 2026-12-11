@@ -105,6 +105,23 @@ func plantar(plantado_em: float) -> void:
 	estado = Estado.CRESCENDO
 
 
+## Mostra de uma vez a planta de um plantio antigo (a fazenda que veio do
+## save), já na fase em que está em `agora`, sem o salto de nascer nem as
+## partículas. Uma fazenda grande abria com um tween e um emissor por pé.
+func plantar_ja_crescida(plantado_em: float, agora: float) -> void:
+	plantar(plantado_em)
+	if estado != Estado.CRESCENDO:
+		return
+	_progresso = CropGrowth.progresso(_plantado_em, agora, _duracao)
+	_fase_logica = CropGrowth.indice_da_fase(_progresso, _inicios)
+	_mostrar_fase(_fase_logica)
+	if _progresso >= 1.0:
+		estado = Estado.MADURA
+		_definir_brilho(1.0, 0.0)
+		amadureceu.emit(self)
+	_aplicar_forma()
+
+
 ## Corrige o instante do plantio sem recomeçar a planta (o servidor informou
 ## o instante certo). Não faz nada num canteiro vazio.
 func acertar_plantio(plantado_em: float) -> void:
