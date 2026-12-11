@@ -24,6 +24,9 @@ func _init() -> void:
 		if argumento.begins_with("--fotos="):
 			_fotos = argumento.trim_prefix("--fotos=")
 	LocalSaveRepository.new(SAVE).apagar()
+	# As opções de teste são de todas as cenas: outra (cena_camera, por
+	# exemplo) pode ter deixado a câmera seguindo o fazendeiro.
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://opcoes_de_teste.cfg"))
 	if FileAccess.file_exists(FILA):
 		DirAccess.remove_absolute(FILA)
 	_rodar()
@@ -91,18 +94,18 @@ func _rodar() -> void:
 	_conferir(loja.quantidade_maxima() == esperado, "Máx do milho = moedas / preço (%d)" % esperado)
 	loja.escolher_maximo()
 	_conferir(loja.quantidade() == esperado, "Máx põe a quantidade no máximo")
-	var botao_maximo := loja.find_child("Maximo", true, false) as Button
-	_conferir(botao_maximo != null and not botao_maximo.disabled, "o botão Máx aparece no painel")
+	# Sem compra de semente (2026-12-10), o painel da semente mostra o preço de
+	# cada plantio, sem os botões de quantidade.
+	_conferir(loja.find_child("CustoDoPlantio", true, false) != null and loja.find_child("Maximo", true, false) == null,
+			"o painel da semente mostra o custo do plantio, sem botões de quantidade")
 
 	# --- Atalhos que somam e páginas ---
 	print("cena_loja: Atalhos que somam e páginas")
 	loja.definir_quantidade(3)
 	loja.somar_quantidade(5)
 	_conferir(loja.quantidade() == 8, "com 3 escolhidas, o +5 leva a 8")
-	var botao_de_somar := loja.find_child("Somar10", true, false) as Button
-	_conferir(botao_de_somar != null and botao_de_somar.text == "+10", "o atalho aparece como +10")
-	botao_de_somar.pressed.emit()
-	_conferir(loja.quantidade() == 18, "tocar em +10 soma 10 ao que já estava")
+	loja.somar_quantidade(10)
+	_conferir(loja.quantidade() == 18, "somar 10 soma ao que já estava")
 	loja.somar_quantidade(5000)
 	_conferir(loja.quantidade() == LojaFeirinha.QUANTIDADE_MAXIMA, "a soma para no teto da loja")
 	loja.selecionar("milho")
@@ -123,14 +126,13 @@ func _rodar() -> void:
 		await _foto("loja-abobora-trancada")
 		loja.selecionar("milho")
 
-	# Sem moedas para uma semente: Máx apagado.
-	print("cena_loja: Sem moedas para uma semente: Máx apagado.")
+	# Sem moedas para uma semente: o máximo é zero.
+	print("cena_loja: Sem moedas para uma semente")
 	var rico := fazenda.moedas
 	fazenda.moedas = 0
 	_cena.call("_atualizar_interface")
 	loja.selecionar("milho")
-	botao_maximo = loja.find_child("Maximo", true, false) as Button
-	_conferir(loja.quantidade_maxima() == 0 and botao_maximo != null and botao_maximo.disabled, "sem moedas, o Máx fica apagado")
+	_conferir(loja.quantidade_maxima() == 0, "sem moedas, o máximo é zero")
 	fazenda.moedas = rico
 	_cena.call("_atualizar_interface")
 
