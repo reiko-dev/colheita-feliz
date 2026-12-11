@@ -85,31 +85,36 @@ float numero_do_canteiro(ivec2 t) {
 	return rg.r * 256.0 + rg.g;
 }
 
-// Distância (m) até a divisa com outro canteiro; grande se não há nenhum perto.
-float distancia_da_divisa(vec2 uv, ivec2 t) {
+// x: distância (m) até a divisa com outro canteiro; grande se não há nenhum
+// perto. y: num texel sem canteiro, distância (m) até o canteiro mais perto
+// (a união dos texels de canteiro, sem preencher os cantos de dentro); -1
+// num texel de canteiro.
+vec2 distancias_dos_canteiros(vec2 uv, ivec2 t) {
 	float meu = numero_do_canteiro(t);
-	if (meu <= 0.0) {
-		return 99.0;
-	}
 	vec2 f = fract(uv * vec2(textureSize(canteiros, 0)));
-	// Lados em x, lados em z e cantos, separados: juntar x e z com um mínimo
-	// suave arredonda os cantos da terra onde as linhas se cruzam.
+	// Lados em x, lados em z e cantos, separados, para arredondar as quinas.
 	float em_x = 99.0;
 	float em_z = 99.0;
 	float em_canto = 99.0;
+	float uniao = 99.0;
 	for (int dx = -1; dx <= 1; dx++) {
 		for (int dy = -1; dy <= 1; dy++) {
 			if (dx == 0 && dy == 0) {
 				continue;
 			}
 			float outro = numero_do_canteiro(t + ivec2(dx, dy));
-			if (outro > 0.0 && abs(outro - meu) > 0.001) {
-				// Distância até o lado (ou canto) compartilhado com esse texel.
-				vec2 d = vec2(
-					dx > 0 ? 1.0 - f.x : (dx < 0 ? f.x : 0.0),
-					dy > 0 ? 1.0 - f.y : (dy < 0 ? f.y : 0.0)
-				);
-				float distancia = length(d) * metros_por_texel;
+			if (outro <= 0.0) {
+				continue;
+			}
+			// Distância até o lado (ou canto) compartilhado com esse texel.
+			vec2 d = vec2(
+				dx > 0 ? 1.0 - f.x : (dx < 0 ? f.x : 0.0),
+				dy > 0 ? 1.0 - f.y : (dy < 0 ? f.y : 0.0)
+			);
+			float distancia = length(d) * metros_por_texel;
+			if (meu <= 0.0) {
+				uniao = min(uniao, distancia);
+			} else if (abs(outro - meu) > 0.001) {
 				if (dy == 0) {
 					em_x = min(em_x, distancia);
 				} else if (dx == 0) {
@@ -120,8 +125,11 @@ float distancia_da_divisa(vec2 uv, ivec2 t) {
 			}
 		}
 	}
+	if (meu <= 0.0) {
+		return vec2(99.0, uniao);
+	}
 	float lados = emenda + canto_redondo(em_x - emenda, em_z - emenda, raio_da_emenda);
-	return min(lados, em_canto);
+	return vec2(min(lados, em_canto), -1.0);
 }
 
 void vertex() {
@@ -134,7 +142,12 @@ void fragment() {
 	// Campo de terra: 1 dentro dos tiles, 0 fora, com o contorno em 0.5.
 	vec2 uv = (p - origem_grade) / tamanho_grade;
 	vec4 mascara = texture(mascara_solo, uv);
-	float campo = mascara.r;
+	ivec2 texel = clamp(ivec2(floor(uv * vec2(textureSize(mascara_solo, 0)))), ivec2(0), textureSize(mascara_solo, 0) - 1);
+	vec2 distancias = distancias_dos_canteiros(uv, texel);
+	// Fora dos canteiros a terra só vai até onde iria a partir do canteiro
+	// mais perto: a filtragem da máscara não preenche mais o canto de dentro
+	// entre dois canteiros encostados em parte (a terra vazava na grama).
+	float campo = distancias.y < 0.0 ? mascara.r : min(mascara.r, 0.5 - distancias.y / 0.5);
 	campo += (ruido(p * 3.1, 0) - 0.5) * 0.16 + (ruido(p * 9.0, 1) - 0.5) * 0.06;
 	float solo = smoothstep(0.47, 0.53, campo);
 	float aba = smoothstep(0.34, 0.47, campo) * (1.0 - solo);
@@ -151,7 +164,6 @@ void fragment() {
 	// canal B guarda a fase das linhas de cada canteiro (fração do passo), para
 	// as fileiras acompanharem um canteiro deslocado meia casa. Lido sem
 	// filtro: a fase não se mistura com a do vizinho.
-	ivec2 texel = clamp(ivec2(floor(uv * vec2(textureSize(mascara_solo, 0)))), ivec2(0), textureSize(mascara_solo, 0) - 1);
 	float fase = texelFetch(mascara_solo, texel, 0).b;
 	float linha = sin((p.y - deslocamento_sulco - fase * passo_sulco) / passo_sulco * TAU + PI * 0.5);
 	linha += (ruido(p * vec2(2.0, 7.0), 2) - 0.5) * 0.7;
@@ -171,7 +183,7 @@ void fragment() {
 	// Emenda entre canteiros: perto da divisa com outro canteiro a terra dá
 	// lugar à grama. Só onde os dois se tocam, então a borda de fora e um
 	// canteiro encostado em parte ficam certos.
-	float divisa = min(distancia_da_divisa(uv, texel), 1.0);
+	float divisa = min(distancias.x, 1.0);
 	// Onde a linha chega na borda de fora, a quina da terra também arredonda.
 	// A borda de fora fica a (R - 0,5) x 0,5 m: a máscara cai de 1 a 0 em meio metro.
 	float ate_a_borda = (campo - 0.5) * 0.5;

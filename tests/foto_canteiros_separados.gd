@@ -81,6 +81,55 @@ func _rodar() -> void:
 		rig.call("aproximar", 0.45)
 		await _esperar(1.5)
 		await _foto("%s-2-perto" % nome)
+		# De cima, com câmera ortográfica, para ver se terra, barro ou planta
+		# passam da linha entre os canteiros.
+		var cima := Camera3D.new()
+		cima.projection = Camera3D.PROJECTION_ORTHOGONAL
+		cima.size = 6.0
+		(_cena as Node).add_child(cima)
+		cima.global_position = Vector3(4.0, 20.0, 6.0)
+		cima.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+		cima.make_current()
+		await _esperar(0.6)
+		await _foto("%s-3-de-cima" % nome)
+		cima.size = 2.4
+		cima.global_position = Vector3(4.0, 20.0, 6.0)
+		await _esperar(0.4)
+		await _foto("%s-4-de-cima-perto" % nome)
 		_cena.queue_free()
 		await _esperar(0.3)
+	if _so == "" or _so == "culturas":
+		await _culturas_maduras()
 	quit()
+
+
+## Todas as culturas maduras, encostadas, vistas de cima: mostra se alguma
+## planta passa da linha de grama para o canteiro vizinho.
+func _culturas_maduras() -> void:
+	var save := "user://foto_canteiros_culturas.json"
+	LocalSaveRepository.new(save).apagar()
+	await _abrir(save, {"emenda": 0.06})
+	_cena.call("_pular_tutorial")
+	var fazenda: Farm = _cena.get("_fazenda")
+	var agora: float = _cena.get("_relogio")
+	var culturas := ["milho", "alface", "rabanete", "cenoura", "tomate", "batata", "morango", "trigo", "abobora", "arroz"]
+	for i in culturas.size():
+		var canto := Vector2i(i % 4 * 4, 4 + i / 4 * 4)
+		fazenda.sementes[culturas[i]] = 5
+		fazenda.colocar_terra(canto, agora)
+		fazenda.plantar(canto, culturas[i], agora - 999999.0)
+	_cena.call("_salvar")
+	_cena.queue_free()
+	await _esperar(0.3)
+	await _abrir(save, {"emenda": 0.06})
+	_cena.call("_pular_tutorial")
+	(_cena.get("_fazendeiro") as Node3D).position = Vector3(12.0, 0.0, 1.0)
+	var cima := Camera3D.new()
+	cima.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cima.size = 7.5
+	(_cena as Node).add_child(cima)
+	cima.global_position = Vector3(4.0, 20.0, 5.0)
+	cima.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	cima.make_current()
+	await _esperar(1.0)
+	await _foto("culturas-maduras-de-cima")
