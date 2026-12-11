@@ -65,6 +65,9 @@ jobs:
       - name: Teste da conta (e-mail e Google)
         run: ~/godot/godot --headless --path . -s tests/cena_conta.gd
 
+      - name: Teste das molduras do perfil
+        run: ~/godot/godot --headless --path . -s tests/cena_molduras.gd
+
       - name: Google no celular (página de retorno)
         run: ~/godot/godot --headless --path . -s tests/retorno_do_google.gd
 

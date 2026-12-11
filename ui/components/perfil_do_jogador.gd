@@ -34,13 +34,25 @@ const MOLDURAS := {
 		"cartao_margens": [115, 0, 120, 0], "cartao_altura": 74.0,
 		"texto": Color("2f4a2c"), "numero": Color("2f4a2c"), "contorno": Color("17300f"), "brilho": 0.0,
 	},
+	"colheita": {
+		"aro": 112.0, "furo_centro": Vector2(0.49, 0.528), "furo": Vector2(0.63, 0.63),
+		"brasao": Vector2(34, 42), "brasao_desce": 0.78,
+		"cartao_margens": [115, 0, 120, 0], "cartao_altura": 74.0,
+		"texto": Color("2f4a2c"), "numero": Color("2f4a2c"), "contorno": Color("17300f"), "brilho": 0.0,
+	},
+	"natal": {
+		"aro": 112.0, "furo_centro": Vector2(0.49, 0.528), "furo": Vector2(0.63, 0.63),
+		"brasao": Vector2(34, 42), "brasao_desce": 0.78,
+		"cartao_margens": [115, 0, 120, 0], "cartao_altura": 74.0,
+		"texto": Color("2f4a2c"), "numero": Color("2f4a2c"), "contorno": Color("17300f"), "brilho": 0.0,
+	},
 }
 
 ## Segundos de falha seguida antes de mostrar o aviso, para não piscar a cada
 ## oscilação da rede.
 const ESPERA_DO_AVISO := 4.0
 
-var moldura := "lenda"
+var moldura := "iniciante"
 
 var _aro: TextureRect
 var _retrato: TextureRect
@@ -57,6 +69,7 @@ var _aviso_detalhe: Label
 var _tween: Tween
 var _falha_desde := -1.0
 var _estado := ""
+var _xp_alvo := 0
 
 
 func _init() -> void:
@@ -65,7 +78,7 @@ func _init() -> void:
 
 
 func _medidas() -> Dictionary:
-	return MOLDURAS.get(moldura, MOLDURAS["lenda"])
+	return MOLDURAS.get(moldura, MOLDURAS["iniciante"])
 
 
 func _montar() -> void:
@@ -78,7 +91,7 @@ func _montar() -> void:
 	# Cartão atrás, começando no meio do retrato.
 	_cartao = NinePatchRect.new()
 	_cartao.name = "Cartao"
-	_cartao.texture = load(PASTA % [moldura, "cartao"])
+	_cartao.texture = _textura(moldura, "cartao")
 	var margens: Array = m["cartao_margens"]
 	_cartao.patch_margin_left = margens[0]
 	_cartao.patch_margin_top = margens[1]
@@ -151,7 +164,7 @@ func _montar() -> void:
 
 	_aro = TextureRect.new()
 	_aro.name = "Aro"
-	_aro.texture = load(PASTA % [moldura, "aro"])
+	_aro.texture = _textura(moldura, "aro")
 	_aro.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_aro.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_aro.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -161,7 +174,7 @@ func _montar() -> void:
 	var tamanho_do_brasao: Vector2 = m["brasao"]
 	_brasao = TextureRect.new()
 	_brasao.name = "Brasao"
-	_brasao.texture = load(PASTA % [moldura, "brasao"])
+	_brasao.texture = _textura(moldura, "brasao")
 	_brasao.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_brasao.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_brasao.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -260,7 +273,57 @@ func moldura_atual() -> String:
 	return moldura
 
 
-func _mascara_redonda() -> ShaderMaterial:
+
+## Só o retrato na moldura (aro e brasão com o número), sem o cartão: a peça
+## que a janela de molduras mostra em cada card. `lado` é o lado do aro.
+static func medalhao(id: String, lado: float, nivel: int = 1) -> Control:
+	var m: Dictionary = MOLDURAS.get(id, MOLDURAS["iniciante"])
+	var escala := lado / float(m["aro"])
+	var raiz := Control.new()
+	raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tamanho_do_brasao: Vector2 = (m["brasao"] as Vector2) * escala
+	raiz.custom_minimum_size = Vector2(lado, lado * float(m["brasao_desce"]) + tamanho_do_brasao.y * 0.65)
+	var furo: Vector2 = (m["furo"] as Vector2) * lado
+	var retrato := TextureRect.new()
+	retrato.texture = load(RETRATO)
+	retrato.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	retrato.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	retrato.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	retrato.material = _mascara_redonda()
+	raiz.add_child(retrato)
+	retrato.size = furo
+	retrato.position = (m["furo_centro"] as Vector2) * lado - furo * 0.5
+	for peca: String in ["aro", "brasao"]:
+		var imagem := TextureRect.new()
+		imagem.name = peca.capitalize()
+		imagem.texture = _textura(id, peca)
+		imagem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		imagem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		imagem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		raiz.add_child(imagem)
+		if peca == "aro":
+			imagem.size = Vector2(lado, lado)
+		else:
+			imagem.size = tamanho_do_brasao
+			imagem.position = Vector2(lado * 0.5 - tamanho_do_brasao.x * 0.5, lado * float(m["brasao_desce"]) - tamanho_do_brasao.y * 0.35)
+			var numero := Pecas.rotulo(str(nivel), maxi(10, roundi(20.0 * escala)), m["numero"], Tokens.PESO_EXTRA)
+			numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			numero.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			imagem.add_child(numero)
+			numero.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			numero.offset_bottom = -tamanho_do_brasao.y * 0.12
+	return raiz
+
+
+## Peça da moldura; sem a arte, usa a da Iniciante.
+static func _textura(id: String, peca: String) -> Texture2D:
+	var caminho := PASTA % [id, peca]
+	if not ResourceLoader.exists(caminho):
+		caminho = PASTA % ["iniciante", peca]
+	return load(caminho) as Texture2D
+
+
+static func _mascara_redonda() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	var shader := Shader.new()
 	shader.code = """
@@ -287,6 +350,7 @@ func mostrar_nivel(nivel: int, xp: int, xp_para_subir: int, animar: bool = false
 		nivel, Textos.numero_curto(xp), Textos.numero_curto(para_subir), Textos.numero_curto(maxi(0, para_subir - xp)), nivel + 1,
 	]
 	var alvo := clampi(xp, 0, para_subir)
+	_xp_alvo = alvo
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	if animar and is_inside_tree():
@@ -307,6 +371,14 @@ func nome() -> String:
 
 func texto_do_nivel() -> String:
 	return _numero.text
+
+
+func xp() -> int:
+	return roundi(_barra.value) if _tween == null or not _tween.is_valid() else _xp_alvo
+
+
+func xp_para_subir() -> int:
+	return roundi(_barra.max_value)
 
 
 func texto_do_xp() -> String:

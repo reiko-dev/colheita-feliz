@@ -235,6 +235,8 @@ const CHAVE_DAS_DICAS_DE_ACAO := "dicas_de_acao"
 const CHAVE_DO_IMA := "ima"
 ## Já viu o aviso de versão beta neste aparelho (mostra uma vez só).
 const CHAVE_DO_AVISO_BETA := "aviso_beta_visto"
+## Moldura do perfil escolhida neste aparelho.
+const CHAVE_DA_MOLDURA := "moldura"
 var _material_do_chao: ShaderMaterial
 # id do terreno à venda -> Node3D com a placa e o contorno.
 var _placas: Dictionary = {}
@@ -827,6 +829,41 @@ func _abrir_conta() -> void:
 	_mostrar_conta()
 	_hud.conta.abrir()
 	_buscar_conta()
+
+
+# --- Molduras do perfil ---
+
+## Molduras que o jogador tem. A Iniciante é de todos; as outras vêm do
+## servidor (jogador.molduras) quando ele passar a entregá-las.
+func _molduras_do_jogador() -> Array:
+	var tem: Array = ["iniciante"]
+	if _sinc != null:
+		var do_servidor: Variant = _sinc.jogador.get("molduras", [])
+		if typeof(do_servidor) == TYPE_ARRAY:
+			for id: Variant in do_servidor:
+				if not String(id) in tem:
+					tem.append(String(id))
+	for id: Variant in get_meta("molduras_de_teste", []):
+		if not String(id) in tem:
+			tem.append(String(id))
+	return tem
+
+
+func _abrir_molduras() -> void:
+	var dados := _hud.dados_do_perfil()
+	dados["tem"] = _molduras_do_jogador()
+	dados["equipada"] = _hud.moldura()
+	_hud.molduras.definir(dados)
+	_hud.conta.fechar()
+	_hud.molduras.abrir()
+
+
+func _ao_escolher_moldura(id: String) -> void:
+	_hud.usar_moldura(id)
+	var arquivo := ConfigFile.new()
+	arquivo.load(_caminho_das_opcoes)
+	arquivo.set_value(SECAO_DA_INTERFACE, CHAVE_DA_MOLDURA, id)
+	arquivo.save(_caminho_das_opcoes)
 
 
 ## Monta o que a janela da conta e o botão do alto mostram, com o que já se sabe.
@@ -3651,6 +3688,9 @@ func _carregar_opcoes_da_interface() -> void:
 		_ima = bool(arquivo.get_value(SECAO_DA_INTERFACE, CHAVE_DO_IMA, true))
 		viu_o_beta = bool(arquivo.get_value(SECAO_DA_INTERFACE, CHAVE_DO_AVISO_BETA, false))
 	_hud.definir_dicas_de_acao(ligadas)
+	var moldura := String(arquivo.get_value(SECAO_DA_INTERFACE, CHAVE_DA_MOLDURA, "iniciante"))
+	if moldura in _molduras_do_jogador():
+		_hud.usar_moldura(moldura)
 	# Os testes de cena não veem o aviso, a não ser que peçam.
 	var pode := not (_demonstracao or has_meta("servidor_de_teste") or has_meta("argumentos_de_teste"))
 	_aviso_beta_pendente = not viu_o_beta and (pode or bool(get_meta("com_aviso_beta", false)))
@@ -4436,6 +4476,8 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.conta.pediu_detalhes.connect(_ao_pedir_detalhes_do_convidado)
 	_hud.conta.pediu_exclusao_da_conta.connect(_ao_pedir_exclusao_da_conta)
 	_hud.conta.pediu_documento.connect(_ao_pedir_documento)
+	_hud.conta.pediu_molduras.connect(_abrir_molduras)
+	_hud.molduras.escolheu.connect(_ao_escolher_moldura)
 	_hud.aviso_de_convidado.pediu_entrar.connect(_abrir_conta)
 	_hud.saida.pediu_entrar.connect(_ao_pedir_entrar_da_saida)
 	_hud.saida.pediu_convidado.connect(_ao_pedir_convidado_da_saida)

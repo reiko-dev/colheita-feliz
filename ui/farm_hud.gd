@@ -115,6 +115,7 @@ var loja: LojaFeirinha
 var deposito: JanelaDeposito
 var amigos: JanelaAmigos
 var conta: JanelaConta
+var molduras: JanelaMolduras
 var aviso_de_convidado: AvisoDeConvidado
 var aviso_beta: AvisoBeta
 var saida: TelaDeSaida
@@ -288,15 +289,16 @@ func _init() -> void:
 	opcoes = JanelaOpcoes.new()
 	opcoes.name = "Opcoes"
 	conta = JanelaConta.new()
+	molduras = JanelaMolduras.new()
 	obra = JanelaObra.new()
-	for janela: Control in [roleta, rankings, season, premium, opcoes, obra, conta]:
+	for janela: Control in [roleta, rankings, season, premium, opcoes, obra, conta, molduras]:
 		_raiz.add_child(janela)
 		janela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# Com a roleta aberta, moedas e Gemas ficam na frente dela (Vitor,
 	# 2026-12-09): o jogador vê o saldo sem o botão repetir.
 	roleta.visibility_changed.connect(_recursos_na_frente_da_roleta)
 	# Som de abrir e fechar em todas as janelas.
-	for janela: Control in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, conta]:
+	for janela: Control in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, conta, molduras]:
 		janela.visibility_changed.connect(func() -> void: Som.tocar("abrir" if janela.visible else "fechar"))
 
 	tutorial = PainelDoTutorial.new()
@@ -505,6 +507,20 @@ func definir_conta(visivel: bool, nome: String = "", convidado: bool = false) ->
 	_perfil.mostrar_nome(texto if visivel else Textos.t("hud.fazendeiro"), convidado and visivel)
 
 
+## Moldura do perfil no alto da tela.
+func usar_moldura(id: String) -> void:
+	_perfil.usar_moldura(id)
+
+
+func moldura() -> String:
+	return _perfil.moldura_atual()
+
+
+## O que o perfil mostra agora, para a prévia da janela de molduras.
+func dados_do_perfil() -> Dictionary:
+	return {"nome": _perfil.nome(), "nivel": int(_perfil.texto_do_nivel()), "xp": _perfil.xp(), "xp_para_subir": _perfil.xp_para_subir()}
+
+
 func texto_da_conta() -> String:
 	return _perfil.nome() if _conta_visivel else ""
 
@@ -701,7 +717,7 @@ func responder_confirmacao(aceitou: bool) -> void:
 func tem_janela_aberta() -> bool:
 	return loja.aberta() or deposito.aberta() or amigos.aberta() or missoes.aberta() or _confirmacao.visible \
 			or roleta.aberta() or rankings.aberta() or season.aberta() or premium.aberta() or opcoes.aberta() \
-			or conta.aberta() or aviso_de_convidado.aberta() or aviso_beta.aberta() or saida.aberta() or obra.aberta()
+			or conta.aberta() or molduras.aberta() or aviso_de_convidado.aberta() or aviso_beta.aberta() or saida.aberta() or obra.aberta()
 
 
 ## Tecla Esc: fecha só a janela que está por cima de todas, como o X dela, e
@@ -736,7 +752,7 @@ func fechar_janela_de_cima() -> bool:
 			else:
 				aviso_de_convidado.continuar()
 			return true
-		if janela in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, conta, aviso_beta]:
+		if janela in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, conta, molduras, aviso_beta]:
 			janela.call("fechar")
 			return true
 	return false

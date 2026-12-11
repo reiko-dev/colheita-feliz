@@ -853,5 +853,22 @@
 		"material_comprado": "Comprou %s.",
 		"de_amigo": "Obra do seu amigo: etapa %d de %d.",
 		"mover": "Obra de %s, etapa %d de %d. Toque sem ferramenta para entregar materiais."
+	},
+	"molduras": {
+		"titulo": "Molduras",
+		"abrir": "Molduras",
+		"subtitulo": "Escolha como seu perfil aparece para você e para quem visita a sua fazenda.",
+		"nome_iniciante": "Iniciante",
+		"nome_colheita": "Colheita",
+		"nome_natal": "Natal",
+		"nome_lenda": "Lenda",
+		"como_iniciante": "Todo fazendeiro começa com ela.",
+		"como_colheita": "Conclua a missão de colher do começo do jogo.",
+		"como_natal": "Entre no jogo durante o evento de Natal.",
+		"como_lenda": "Termine em 1º lugar em qualquer ranking.",
+		"em_uso": "Em uso",
+		"usar": "Usar esta moldura",
+		"bloqueada": "Bloqueada",
+		"tem": "%d de %d"
 	}
 }
