@@ -135,6 +135,6 @@ O que ficou de fora do primeiro corte da grade fina (`docs/PLANO-GRADE-FINA.md`)
 | --- | --- | --- |
 | 10.1 | ~~Aplicar a 2.11 e publicar a Web 0.2~~ (feito: a prévia `colheita.kepzen.com` está na 0.2.171 em 2026-12-11). Produção (tag `v*`) ainda não existe; ver seção 4. | — |
 | 10.2 | ~~Aprovar a tabela de footprints da Etapa 3~~ (aprovada pelo Vitor em 2026-12-10 e publicada: PR 56, migração 2.13). | — |
-| 10.3 | Ajuste fino no PC pelas setas e modo carimbo (pôr vários canteiros seguidos). As setas hoje andam com o fazendeiro; falta decidir se, com algo na mão, elas passam a empurrar o fantasma. | Vitor decide, Claude faz |
-| 10.4 | Barra de ✓ ✗ girar no celular junto do fantasma. Hoje o toque já coloca centrado no dedo e o ímã encosta no vizinho; a confirmação é a caixa de sempre. | Claude |
+| 10.3 | ~~Setas no PC com item na mão~~: o Vitor escolheu a opção B (2026-12-11): as setas empurram o fantasma 1 tile e o Enter coloca; sem item na mão, as setas andam com o fazendeiro. Feito no PR seguinte (setas no fantasma). Falta o modo carimbo (pôr vários canteiros seguidos). | Claude |
+| 10.4 | ~~Barra de ✓ ✗ girar no celular junto do fantasma~~: o Vitor preferiu manter como é hoje (2026-12-11). | — |
 | 10.5 | ~~`tests/cena_modo_foto.gd` com 3 falhas ao arrastar a câmera~~: na main de 2026-12-11 passa (36 verificações, 0 falhas, em 3 rodadas seguidas). | — |
