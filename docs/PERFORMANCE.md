@@ -98,6 +98,22 @@ No mapa inteiro (9.152 pés, câmera a 130 m) o quadro ficou em 306 ms; antes a
 medição não terminava em dez minutos. No nível baixo a vista de 2.240 pés dá
 86 ms.
 
+Segunda rodada das sugestões (pedido do Vitor, mesmo dia):
+
+- **Blocos de 8 m** (`CampoDePlantas.LADO_DO_BLOCO`): o motor escolhe uma
+  versão da malha por bloco, pelo canto mais perto da câmera. Na câmera padrão
+  deu igual; de perto, 7% menos tempo de quadro (1.422 para 1.318 ms).
+- **Plantas de longe sem vento**: `planta_toon_longe.gdshader` (o mesmo corpo,
+  em `planta_toon.gdshaderinc`, com `SEM_VENTO`). Entra além de
+  `vento_das_plantas` (35, 50 e 60 m). No desenho por software não mudou o
+  tempo; vale pelo vértice mais barato em GPU fraca.
+- **Uma peça por canteiro bem de longe**: além de `pecas_de_longe` (110, 140 e
+  170 m) os lotes somem e cada quadrado de 2 m com plantas vira um bloco da cor
+  média da planta (`cor_de_longe`, gravada na importação), todos num MultiMesh
+  só (`shaders/canteiro_de_longe.gdshader`). A 166 m, com 2.240 pés: de 10,6
+  para 14,9 quadros por segundo.
+- O script de importação deixa como está a malha de formato que ele não conhece.
+
 Atenção ao medir: o contador de triângulos do motor conta a malha de um lote
 uma vez só, não uma vez por planta. Em fazenda cheia ele engana para baixo;
 vale o tempo de quadro.

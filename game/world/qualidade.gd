@@ -34,17 +34,20 @@ const NIVEIS := {
 	Nivel.BAIXA: {
 		"pixels": 640000.0, "escala_minima": 0.6, "msaa": Viewport.MSAA_DISABLED,
 		"sombra": 1024, "filtro": RenderingServer.SHADOW_QUALITY_HARD, "lod": 3.0,
-		"sombra_das_plantas": 28.0,
+		"sombra_das_plantas": 28.0, "vento_das_plantas": 35.0,
+		"pecas_de_longe": 110.0,
 	},
 	Nivel.MEDIA: {
 		"pixels": 1300000.0, "escala_minima": 0.6, "msaa": Viewport.MSAA_2X,
 		"sombra": 2048, "filtro": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, "lod": 1.5,
-		"sombra_das_plantas": 45.0,
+		"sombra_das_plantas": 45.0, "vento_das_plantas": 50.0,
+		"pecas_de_longe": 140.0,
 	},
 	Nivel.ALTA: {
 		"pixels": 3800000.0, "escala_minima": 0.6, "msaa": Viewport.MSAA_4X,
 		"sombra": 4096, "filtro": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "lod": 1.0,
-		"sombra_das_plantas": 55.0,
+		"sombra_das_plantas": 55.0, "vento_das_plantas": 60.0,
+		"pecas_de_longe": 170.0,
 	},
 }
 
@@ -281,6 +284,16 @@ func _aplicar() -> void:
 ## desenhar a plantação inteira de novo.
 func alcance_da_sombra_das_plantas() -> float:
 	return float(NIVEIS[nivel]["sombra_das_plantas"])
+
+
+## Até que distância da câmera as plantas balançam com o vento neste nível.
+func alcance_do_vento_das_plantas() -> float:
+	return float(NIVEIS[nivel]["vento_das_plantas"])
+
+
+## A partir de que distância da câmera cada canteiro vira uma peça só.
+func distancia_das_pecas_de_longe() -> float:
+	return float(NIVEIS[nivel]["pecas_de_longe"])
 
 
 ## A escala que deixa o 3D dentro do limite de pixels do nível, vezes o fator

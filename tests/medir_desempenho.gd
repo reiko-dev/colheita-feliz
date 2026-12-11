@@ -94,6 +94,13 @@ func _medir(nome: String) -> void:
 	print("\n== %s: %d plantas em %d lotes ==" % [nome, campo.quantas(), campo.lotes()])
 	var suporte: Object = _cena.get("_suporte_da_camera")
 	print("  distância da câmera: %.0f m, sombra das plantas %s" % [suporte.call("distancia"), "ligada" if campo.com_sombra() else "desligada"])
+	if _argumentos.has("--vento-das-plantas"):
+		_cena.set_meta("sombra_das_plantas_fixa", true)
+		campo.definir_vento(true)
+		await _linha("com o vento das plantas")
+		campo.definir_vento(false)
+		await _linha("sem o vento das plantas")
+		_cena.remove_meta("sombra_das_plantas_fixa")
 	if _argumentos.has("--sombra-das-plantas"):
 		# Compara a mesma vista com e sem a sombra das plantas.
 		_cena.set_meta("sombra_das_plantas_fixa", true)
@@ -103,6 +110,22 @@ func _medir(nome: String) -> void:
 		await _linha("sem a sombra das plantas")
 		_cena.remove_meta("sombra_das_plantas_fixa")
 	await _linha("câmera padrão")
+	if _argumentos.has("--pecas-de-longe"):
+		# A mesma vista de longe com os pés e com uma peça por canteiro.
+		for _i in 2:
+			suporte.call("aproximar", 1.6)
+		await create_timer(1.5).timeout
+		_cena.set_meta("sombra_das_plantas_fixa", true)
+		var titulo := "a %.0f m" % float(suporte.call("distancia"))
+		campo.definir_de_longe(false)
+		await _linha(titulo + ", com os pés")
+		if _opcao("foto") != "":
+			root.get_texture().get_image().save_png(_opcao("foto") + "_pes.png")
+		campo.definir_de_longe(true)
+		await _linha(titulo + ", com as peças (%d)" % campo.pecas())
+		if _opcao("foto") != "":
+			root.get_texture().get_image().save_png(_opcao("foto") + "_pecas.png")
+		return
 	if _argumentos.has("--teto-de-longe"):
 		# Quanto se ganharia, no máximo, trocando as plantas por outra coisa
 		# de longe: a mesma vista sem planta nenhuma.

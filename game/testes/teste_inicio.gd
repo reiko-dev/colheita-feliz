@@ -1716,6 +1716,16 @@ func _ajustar_sombra_a_distancia() -> void:
 			_campo.definir_sombra(false)
 		elif not _campo.com_sombra() and distancia < alcance * 0.9:
 			_campo.definir_sombra(true)
+		var do_vento := _qualidade.alcance_do_vento_das_plantas()
+		if _campo.com_vento() and distancia > do_vento * 1.1:
+			_campo.definir_vento(false)
+		elif not _campo.com_vento() and distancia < do_vento * 0.9:
+			_campo.definir_vento(true)
+		var das_pecas := _qualidade.distancia_das_pecas_de_longe()
+		if not _campo.de_longe() and distancia > das_pecas * 1.1:
+			_campo.definir_de_longe(true)
+		elif _campo.de_longe() and distancia < das_pecas * 0.9:
+			_campo.definir_de_longe(false)
 
 
 func _eixo(positiva: Key, negativa: Key) -> float:

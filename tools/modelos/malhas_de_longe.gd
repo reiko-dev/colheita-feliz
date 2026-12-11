@@ -18,6 +18,11 @@ const GRADES := [0.035, 0.06, 0.1, 0.17, 0.3, 0.5]
 ## Uma versão só vale se tiver no máximo esta fração da anterior.
 const GANHO_MINIMO := 0.75
 ## O erro que a versão declara ao motor, como fração do lado do cubinho.
+## Os canais e marcas de formato que a refação preserva (0xFF << 35 é a
+## versão do formato, que o motor grava em toda superfície).
+const FORMATO_CONHECIDO := Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TANGENT \
+		| Mesh.ARRAY_FORMAT_COLOR | Mesh.ARRAY_FORMAT_TEX_UV | Mesh.ARRAY_FORMAT_TEX_UV2 | Mesh.ARRAY_FORMAT_INDEX \
+		| Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES | (0xFF << 35)
 const ERRO_POR_CUBINHO := 0.2
 
 
@@ -31,13 +36,56 @@ func _tratar(no: Node) -> void:
 		var instancia := no as MeshInstance3D
 		var malha := instancia.mesh as ArrayMesh
 		if malha != null and instancia.skin == null and malha.get_blend_shape_count() == 0:
+			# A cor média da planta, para a peça que a representa de bem longe.
+			var cor: Variant = cor_media(malha)
+			if cor != null:
+				instancia.set_meta("cor_de_longe", cor)
 			instancia.mesh = refazer(malha)
 	for filho in no.get_children():
 		_tratar(filho)
 
 
+## Média da cor da textura nos pontos em que os vértices a usam (já com a
+## saturação e o ganho de planta_toon), ou null se a malha não tem textura.
+static func cor_media(malha: ArrayMesh) -> Variant:
+	var soma := Vector3.ZERO
+	var quantos := 0
+	for s in malha.get_surface_count():
+		var material := malha.surface_get_material(s) as BaseMaterial3D
+		if material == null or material.albedo_texture == null:
+			continue
+		var imagem := material.albedo_texture.get_image()
+		if imagem == null:
+			continue
+		if imagem.is_compressed():
+			imagem.decompress()
+		var uvs: Variant = malha.surface_get_arrays(s)[Mesh.ARRAY_TEX_UV]
+		if uvs == null:
+			continue
+		var tamanho := imagem.get_size()
+		for uv: Vector2 in uvs:
+			var ponto := imagem.get_pixel(clampi(int(fposmod(uv.x, 1.0) * tamanho.x), 0, tamanho.x - 1), clampi(int(fposmod(uv.y, 1.0) * tamanho.y), 0, tamanho.y - 1))
+			soma += Vector3(ponto.r, ponto.g, ponto.b)
+			quantos += 1
+	if quantos == 0:
+		return null
+	var media := soma / float(quantos)
+	var cor := Color(media.x, media.y, media.z)
+	var cinza := cor.get_luminance()
+	return Color(
+		clampf(lerpf(cinza, cor.r, 1.3) * 1.05, 0.0, 1.0),
+		clampf(lerpf(cinza, cor.g, 1.3) * 1.05, 0.0, 1.0),
+		clampf(lerpf(cinza, cor.b, 1.3) * 1.05, 0.0, 1.0))
+
+
 ## Devolve uma malha igual, com as versões de longe acrescentadas.
 static func refazer(malha: ArrayMesh) -> ArrayMesh:
+	# Formato que este script não conhece (canais personalizados, oito pesos
+	# por vértice, malha sem índices...): a malha fica como o motor a fez,
+	# em vez de ser refeita perdendo alguma coisa.
+	for s in malha.get_surface_count():
+		if malha.surface_get_format(s) & ~FORMATO_CONHECIDO != 0:
+			return malha
 	var nova := ArrayMesh.new()
 	var sombra := ArrayMesh.new()
 	var maior := malha.get_aabb().get_longest_axis_size()

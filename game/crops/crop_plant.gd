@@ -399,7 +399,7 @@ static func _carregar_modelo(caminho: String) -> Dictionary:
 	if _cache_modelos.has(caminho):
 		return _cache_modelos[caminho]
 
-	var dados := {"malha": null, "textura": null, "transformacao": Transform3D.IDENTITY, "largura": 1.0}
+	var dados := {"malha": null, "textura": null, "transformacao": Transform3D.IDENTITY, "largura": 1.0, "cor": Color(0.45, 0.6, 0.3)}
 	_cache_modelos[caminho] = dados
 
 	var cena := load(caminho) as PackedScene
@@ -415,6 +415,8 @@ static func _carregar_modelo(caminho: String) -> Dictionary:
 		return dados
 
 	var malha := no_malha.mesh
+	# Gravada na importação (tools/modelos/malhas_de_longe.gd).
+	dados["cor"] = no_malha.get_meta("cor_de_longe", dados["cor"])
 	var para_raiz := _transformacao_ate(no_malha, raiz)
 
 	var pontos := PackedVector3Array()

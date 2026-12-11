@@ -8,16 +8,32 @@ extends Node3D
 ## A planta que está animando (nascendo, trocando de fase, sendo colhida) sai
 ## do lote e volta a ser um nó sozinho até a animação acabar (ver CropPlant).
 
-const LADO_DO_BLOCO := 16.0
+const LADO_DO_BLOCO := 8.0
 ## De quantas em quantas vagas o lote cresce.
 const PASSO := 36
+const SHADER_SEM_VENTO: Shader = preload("res://shaders/planta_toon_longe.gdshader")
+const SHADER_DA_PECA: Shader = preload("res://shaders/canteiro_de_longe.gdshader")
+## Lado do quadrado de chão que vira uma peça só de bem longe (o lado de um
+## canteiro) e de quanto em quanto tempo as peças são refeitas se algo mudou.
+const LADO_DA_PECA := 2.0
+const INTERVALO_DAS_PECAS := 0.5
+## Quanto da altura da planta a peça tem, e a folga em volta dos pés.
+const ALTURA_DA_PECA := 0.8
+const FOLGA_DA_PECA := 0.22
 
 ## Chave do lote -> {"no", "lote", "plantas", "formas", "dados"}.
 var _lotes: Dictionary = {}
 ## Id da planta -> [chave do lote, vaga].
 var _lugares: Dictionary = {}
+## Bem de longe, os lotes somem e cada canteiro vira uma peça só.
+var _de_longe := false
+var _pecas: MultiMeshInstance3D
+var _pecas_mudaram := false
+var _espera_das_pecas := 0.0
 ## As plantas em lote fazem sombra? Desligada com a câmera longe.
 var _com_sombra := true
+## As plantas em lote balançam com o vento? Desligado com a câmera longe.
+var _com_vento := true
 
 
 ## Põe a planta no lote do modelo dela. `forma` é a transformação da malha no
@@ -44,6 +60,7 @@ func por(planta: Object, caminho: String, modelo: Dictionary, fruto_verde: float
 	lote.set_instance_custom_data(vaga, grupo["dados"][vaga])
 	lote.visible_instance_count = plantas.size()
 	_lugares[planta.get_instance_id()] = [chave, vaga]
+	_pecas_mudaram = true
 
 
 ## Atualiza a forma de uma planta que já está no lote (ela cresceu um pouco).
@@ -81,9 +98,102 @@ func tirar(planta: Object) -> void:
 	formas.remove_at(ultima)
 	dados.remove_at(ultima)
 	lote.visible_instance_count = plantas.size()
+	_pecas_mudaram = true
 	if plantas.is_empty():
 		(grupo["no"] as Node).queue_free()
 		_lotes.erase(lugar[0])
+
+
+## Bem de longe (`ligado`), os pés de cada canteiro dão lugar a uma peça só,
+## da cor média da planta: uma chamada de desenho e 12 triângulos por
+## canteiro no lugar de 16 pés. As plantas que estão animando continuam.
+func definir_de_longe(ligado: bool) -> void:
+	if ligado == _de_longe:
+		return
+	_de_longe = ligado
+	for grupo: Dictionary in _lotes.values():
+		(grupo["no"] as Node3D).visible = not ligado
+	if ligado:
+		_refazer_pecas()
+	if _pecas != null:
+		_pecas.visible = ligado
+	set_process(ligado)
+
+
+func de_longe() -> bool:
+	return _de_longe
+
+
+## Quantas peças de longe existem agora.
+func pecas() -> int:
+	return _pecas.multimesh.visible_instance_count if _pecas != null and _de_longe else 0
+
+
+func _ready() -> void:
+	set_process(false)
+
+
+func _process(delta: float) -> void:
+	_espera_das_pecas -= delta
+	if _pecas_mudaram and _espera_das_pecas <= 0.0:
+		_refazer_pecas()
+
+
+func _refazer_pecas() -> void:
+	_pecas_mudaram = false
+	_espera_das_pecas = INTERVALO_DAS_PECAS
+	if _pecas == null:
+		var caixa := BoxMesh.new()
+		caixa.size = Vector3.ONE
+		var lote := MultiMesh.new()
+		lote.transform_format = MultiMesh.TRANSFORM_3D
+		lote.use_colors = true
+		lote.mesh = caixa
+		var material := ShaderMaterial.new()
+		material.shader = SHADER_DA_PECA
+		_pecas = MultiMeshInstance3D.new()
+		_pecas.name = "PecasDeLonge"
+		_pecas.multimesh = lote
+		_pecas.material_override = material
+		_pecas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# As peças se espalham pela fazenda toda e mudam: caixa folgada fixa.
+		_pecas.custom_aabb = AABB(Vector3(-4096.0, -1.0, -4096.0), Vector3(8192.0, 8.0, 8192.0))
+		add_child(_pecas)
+	# Quadrado de chão + modelo -> [x mín, x máx, z mín, z máx, soma das alturas, pés, cor].
+	var quadrados := {}
+	for chave: String in _lotes:
+		var grupo: Dictionary = _lotes[chave]
+		var formas: Array = grupo["formas"]
+		var dados: Array = grupo["dados"]
+		var cor: Color = grupo["cor"]
+		var modelo := chave.get_slice(":", 2)
+		for i in formas.size():
+			var base: Color = dados[i]
+			var altura := (formas[i] as Transform3D).basis.y.length()
+			var onde := "%d:%d:%s" % [floori(base.r / LADO_DA_PECA), floori(base.g / LADO_DA_PECA), modelo]
+			var quadrado: Variant = quadrados.get(onde)
+			if quadrado == null:
+				quadrados[onde] = [base.r, base.r, base.g, base.g, altura, 1, cor]
+			else:
+				quadrado[0] = minf(quadrado[0], base.r)
+				quadrado[1] = maxf(quadrado[1], base.r)
+				quadrado[2] = minf(quadrado[2], base.g)
+				quadrado[3] = maxf(quadrado[3], base.g)
+				quadrado[4] += altura
+				quadrado[5] += 1
+	var pecas := _pecas.multimesh
+	if quadrados.size() > pecas.instance_count:
+		pecas.instance_count = quadrados.size() + PASSO
+	var numero := 0
+	for quadrado: Array in quadrados.values():
+		var altura: float = quadrado[4] / float(quadrado[5]) * ALTURA_DA_PECA
+		var largura: float = quadrado[1] - quadrado[0] + FOLGA_DA_PECA * 2.0
+		var fundura: float = quadrado[3] - quadrado[2] + FOLGA_DA_PECA * 2.0
+		var centro := Vector3((quadrado[0] + quadrado[1]) * 0.5, altura * 0.5, (quadrado[2] + quadrado[3]) * 0.5)
+		pecas.set_instance_transform(numero, Transform3D(Basis.from_scale(Vector3(largura, altura, fundura)), centro))
+		pecas.set_instance_color(numero, quadrado[6])
+		numero += 1
+	pecas.visible_instance_count = numero
 
 
 ## Liga ou desliga a sombra de todas as plantas em lote.
@@ -93,6 +203,23 @@ func definir_sombra(ligada: bool) -> void:
 	_com_sombra = ligada
 	for grupo: Dictionary in _lotes.values():
 		(grupo["no"] as MultiMeshInstance3D).cast_shadow = _modo_da_sombra()
+
+
+## Liga ou desliga o vento de todas as plantas em lote (troca o shader).
+func definir_vento(ligado: bool) -> void:
+	if ligado == _com_vento:
+		return
+	_com_vento = ligado
+	for grupo: Dictionary in _lotes.values():
+		((grupo["no"] as MultiMeshInstance3D).material_override as ShaderMaterial).shader = _shader()
+
+
+func com_vento() -> bool:
+	return _com_vento
+
+
+func _shader() -> Shader:
+	return CropPlant.SHADER_PLANTA if _com_vento else SHADER_SEM_VENTO
 
 
 func com_sombra() -> bool:
@@ -121,7 +248,7 @@ func _criar_lote(chave: String, modelo: Dictionary, fruto_verde: float) -> Dicti
 	lote.instance_count = PASSO
 	lote.visible_instance_count = 0
 	var material := ShaderMaterial.new()
-	material.shader = CropPlant.SHADER_PLANTA
+	material.shader = _shader()
 	material.set_shader_parameter("textura_albedo", modelo["textura"])
 	material.set_shader_parameter("fruto_verde", fruto_verde)
 	material.set_shader_parameter("em_lote", true)
@@ -135,5 +262,6 @@ func _criar_lote(chave: String, modelo: Dictionary, fruto_verde: float) -> Dicti
 	var partes := chave.split(":")
 	var canto := Vector3(float(partes[0]) * LADO_DO_BLOCO, 0.0, float(partes[1]) * LADO_DO_BLOCO)
 	no.custom_aabb = AABB(canto - Vector3(2.0, 1.0, 2.0), Vector3(LADO_DO_BLOCO + 4.0, 6.0, LADO_DO_BLOCO + 4.0))
+	no.visible = not _de_longe
 	add_child(no)
-	return {"no": no, "lote": lote, "plantas": [], "formas": [], "dados": []}
+	return {"no": no, "lote": lote, "plantas": [], "formas": [], "dados": [], "cor": modelo.get("cor", Color(0.45, 0.6, 0.3))}
