@@ -97,6 +97,10 @@
 			"nome": "Colocando terra",
 			"duracao_s": 1.5
 		},
+		"arar": {
+			"nome": "Arando",
+			"duracao_s": 1.0
+		},
 		"plantar": {
 			"nome": "Plantando",
 			"duracao_s": 1.0

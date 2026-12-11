@@ -22,6 +22,7 @@ func _init() -> void:
 	_testar_mover_e_excluir()
 	_testar_varias_culturas()
 	_testar_terra_livre()
+	_testar_arar_de_novo()
 	_testar_xp_e_niveis()
 	_testar_deposito()
 	_testar_sem_duplicacao()
@@ -455,6 +456,39 @@ func _testar_terra_livre() -> void:
 	_conferir(roca.mover_tile(Vector2i(4, 0), Vector2i(12, 12))["ok"], "move um tile")
 	_conferir(roca.remover_tile(Vector2i(12, 12))["ok"], "exclui um tile")
 	_conferir(roca.tiles_colocados == 2, "mover e excluir não contam como tile novo")
+
+
+func _testar_arar_de_novo() -> void:
+	# Canteiro novo já vem arado; a colheita deixa sem arar (Vitor, 2026-12-11).
+	var roca := _nova()
+	var c := Vector2i(0, 0)
+	roca.colocar_terra(c, 0.0)
+	_conferir(not roca.precisa_arar(c), "canteiro novo já vem arado")
+	_conferir(roca.pode_arar(c)["motivo"] == Farm.RECUSA_JA_ARADO, "arar terra arada recusa")
+	roca.plantar(c, "milho", 0.0)
+	_conferir(roca.pode_arar(c)["motivo"] == Farm.RECUSA_JA_PLANTADO, "arar plantação recusa")
+	roca.colher(c, 10.0)
+	_conferir(roca.precisa_arar(c), "depois da colheita precisa arar")
+	_conferir(roca.pode_arar(Vector2i(40, 40))["motivo"] == Farm.RECUSA_SEM_TERRA, "arar sem terra recusa")
+	var moedas := roca.moedas
+	_conferir(roca.arar(c, 11.0, "arar-1")["ok"] and not roca.precisa_arar(c), "arar volta a terra arada")
+	_conferir(roca.moedas == moedas, "arar não custa moedas")
+	_conferir(roca.arar(c, 11.0, "arar-1").get("repetida", false), "a mesma aragem não se aplica duas vezes")
+	# Plantar em terra sem arar também ara (cliente antigo nunca é barrado).
+	roca.plantar(c, "milho", 20.0)
+	roca.colher(c, 40.0)
+	_conferir(roca.pode_plantar(c, "milho")["ok"], "plantar em terra sem arar é aceito")
+	roca.plantar(c, "milho", 41.0)
+	_conferir(not roca.precisa_arar(c), "plantar tira o sem arar")
+	roca.colher(c, 60.0)
+	# O estado vai e volta pelo save, e acompanha o canteiro que muda de lugar.
+	var copia := _nova()
+	copia.carregar(roca.para_dicionario())
+	_conferir(copia.precisa_arar(c), "o save guarda o canteiro sem arar")
+	_conferir(copia.mover_tile(c, Vector2i(8, 8))["ok"] and copia.precisa_arar(Vector2i(8, 8)), "o canteiro movido continua sem arar")
+	var aplicado := _nova()
+	aplicado.carregar(roca.para_dicionario())
+	_conferir(Operacoes.aplicar(aplicado, Operacoes.ARAR, Operacoes.casa(c), 61.0, "arar-2")["ok"] and not aplicado.precisa_arar(c), "a operação arar refaz a aragem")
 
 
 func _testar_xp_e_niveis() -> void:

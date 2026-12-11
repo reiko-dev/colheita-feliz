@@ -63,6 +63,7 @@ const RECUSA_MATERIAL_DESCONHECIDO := "material_desconhecido"
 const RECUSA_FORA_DO_PASSO := "fora_do_passo"
 const RECUSA_CERCA_DE_OUTRO_MODELO := "cerca_de_outro_modelo"
 const RECUSA_NAO_E_CERCA := "nao_e_cerca"
+const RECUSA_JA_ARADO := "ja_arado"
 
 const TIPO_TILE := "tile"
 const TIPO_COMPRA := "compra_semente"
@@ -152,6 +153,7 @@ var _cercas: Dictionary = {}
 var _arestas_das_cercas: Dictionary = {}
 # Canteiros, pelo canto em unidades:
 # Vector2i -> {"estado": Estado, "cultura": String, "plantado_em": float}
+# e, depois de uma colheita, "sem_arar": true até o canteiro ser arado de novo.
 var _casas: Dictionary = {}
 # Unidade -> canto do canteiro que a ocupa.
 var _unidades_dos_canteiros: Dictionary = {}
@@ -591,6 +593,12 @@ func definir_plantado_em(casa: Vector2i, quando: float) -> void:
 		_casas[casa]["plantado_em"] = quando
 
 
+## Canteiro colhido que ainda não foi arado de novo (Vitor, 2026-12-11).
+## Canteiro novo já vem arado.
+func precisa_arar(casa: Vector2i) -> bool:
+	return estado_da_casa(casa) == Estado.TERRA and bool(_casas[casa].get("sem_arar", false))
+
+
 ## Casas que já têm tile de terra, vazias ou plantadas.
 func casas_com_terra() -> Array[Vector2i]:
 	var lista: Array[Vector2i] = []
@@ -827,6 +835,38 @@ func colocar_terra(casa: Vector2i, agora: float = 0.0, id_op: String = "") -> Di
 	return resultado
 
 
+# --- Arar de novo ---
+
+## Depois da colheita o canteiro fica sem arar. Arar não custa nada: é a
+## enxada passando de novo. Plantar num canteiro sem arar também ara (a cena
+## mostra o fazendeiro arando antes de plantar), então quem vem de um jogo
+## antigo nunca é barrado.
+func pode_arar(casa: Vector2i) -> Dictionary:
+	match estado_da_casa(casa):
+		Estado.LIVRE:
+			return _recusa(RECUSA_SEM_TERRA)
+		Estado.PLANTADO:
+			return _recusa(RECUSA_JA_PLANTADO)
+	if not precisa_arar(casa):
+		return _recusa(RECUSA_JA_ARADO)
+	return _aceita()
+
+
+func arar(casa: Vector2i, agora: float = 0.0, id_op: String = "") -> Dictionary:
+	if _ja_aplicada(id_op):
+		return _repetida()
+	var resultado := pode_arar(casa)
+	if not resultado["ok"]:
+		return resultado
+	_casas[casa].erase("sem_arar")
+	if id_op != "":
+		_operacoes.append(id_op)
+		_operacoes_vistas[id_op] = true
+		while _operacoes.size() > LIMITE_DE_OPERACOES:
+			_operacoes_vistas.erase(_operacoes.pop_front())
+	return resultado
+
+
 # --- Mover e excluir tile ---
 
 ## O canteiro inteiro muda de lugar, com o que estiver plantado nele. Não
@@ -993,7 +1033,7 @@ func colher(casa: Vector2i, agora: float, id_op: String = "") -> Dictionary:
 	var cultura := String(resultado["cultura"])
 	var quantidade := int(resultado["quantidade"])
 	colheita[cultura] = quantidade_colhida(cultura) + quantidade
-	_casas[casa] = {"estado": Estado.TERRA, "cultura": "", "plantado_em": 0.0}
+	_casas[casa] = {"estado": Estado.TERRA, "cultura": "", "plantado_em": 0.0, "sem_arar": true}
 	resultado["niveis_ganhos"] = _ganhar_xp(int(resultado["xp"]))
 	_somar_estatistica("colheitas", 1)
 	var achado := _achado_da_colheita()
@@ -2014,6 +2054,8 @@ func para_dicionario() -> Dictionary:
 			"cultura": String(dados["cultura"]) if dados["estado"] == Estado.PLANTADO else "",
 			"plantado_em": float(dados["plantado_em"]),
 		})
+		if dados.get("sem_arar", false):
+			casas[-1]["sem_arar"] = true
 	return {
 		"moedas": moedas,
 		"gemas": gemas,
@@ -2089,6 +2131,8 @@ func carregar(dados: Dictionary) -> void:
 			_casas[casa] = {"estado": Estado.PLANTADO, "cultura": cultura, "plantado_em": float(item.get("plantado_em", 0.0))}
 		else:
 			_casas[casa] = {"estado": Estado.TERRA, "cultura": "", "plantado_em": 0.0}
+			if bool(item.get("sem_arar", false)):
+				_casas[casa]["sem_arar"] = true
 		_marcar_canteiro(casa)
 	tiles_colocados = maxi(tiles_colocados, _casas.size())
 	_acomodar_deposito()

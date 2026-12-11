@@ -196,3 +196,14 @@ Banca, poço e galinheiro deixaram de ser comprados prontos. A receita de cada u
 - Materiais ficam em `fazendas.materiais` e não ocupam o depósito. Todos são vendidos na Feirinha desde o nível 1 (`comprar_material`), então nenhuma obra depende de amigo ou de sorte. Complementos: a cada N colheitas o jogador acha 1 material (rodízio determinístico pelo total de colheitas, sem sorteio), e o presente para amigo pode levar materiais junto, sem custo para quem envia.
 - Preço: o total de cada obra comprando tudo na Feirinha ficou um pouco abaixo do preço antigo do prédio pronto (banca 2.870 contra 3.000; poço 5.750 contra 6.000; galinheiro 14.630 contra 15.000). Achados e presentes barateiam a partir daí.
 - O visual de cada etapa é desenhado por código (`game/world/canteiro_de_obra.gd`), sem modelo 3D novo.
+
+
+## Terra que precisa ser arada de novo
+
+Pedido do Vitor (2026-12-11), visual "A2 barro quente" escolhido entre propostas renderizadas no jogo.
+
+- Canteiro novo já vem arado (a primeira preparação continua grátis). Depois da colheita ele fica sem arar: `sem_arar` na casa (Farm e `public.casas`).
+- Arar não custa moedas nem dá XP. Com o Arar na mão, o toque num canteiro colhido ara ele de novo (operação `arar`); em qualquer outro lugar, o Arar continua abrindo canteiro novo.
+- Plantar em terra sem arar também ara: o fazendeiro passa a enxada e planta na mesma ida, e a ação dura as duas. Assim ninguém fica travado com a semente na mão, e um jogo antigo, que não conhece a aragem, nunca é barrado pelo servidor.
+- Visual: canal A da máscara do solo. O chão (`shaders/solo_e_grama.gdshaderinc`) troca a terra com sulcos por barro claro e liso (`barro_escuro`, `barro_claro`). A filtragem da máscara faz a passagem para o vizinho arado. Custo medido: mesmas chamadas e triângulos; a máscara passa de RGB para RGBA.
+

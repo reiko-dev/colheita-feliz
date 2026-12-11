@@ -16,6 +16,9 @@ uniform vec3 terra_clara : source_color = vec3(0.55, 0.36, 0.23);
 // Distância entre as linhas de plantio e deslocamento da primeira, em metros.
 uniform float passo_sulco = 0.6667;
 uniform float deslocamento_sulco = 0.3333;
+// Canteiro colhido que precisa ser arado de novo: barro claro e liso.
+uniform vec3 barro_escuro : source_color = vec3(0.72, 0.47, 0.30);
+uniform vec3 barro_claro : source_color = vec3(0.81, 0.57, 0.37);
 
 group_uniforms vizinhos;
 uniform vec3 cor_da_nevoa : source_color = vec3(0.78, 0.88, 0.80);
@@ -86,7 +89,15 @@ void fragment() {
 	float linha = sin((p.y - deslocamento_sulco - fase * passo_sulco) / passo_sulco * TAU + PI * 0.5);
 	linha += (ruido(p * vec2(2.0, 7.0), 2) - 0.5) * 0.7;
 	vec3 terra = mix(terra_funda, terra_clara, smoothstep(-0.2, 0.25, linha));
-	terra *= 0.94 + 0.12 * ruido(p * 14.0, 0);
+	float grao = ruido(p * 14.0, 0);
+	terra *= 0.94 + 0.12 * grao;
+	// Canal A: o canteiro foi colhido e precisa ser arado de novo. Fica barro
+	// claro e liso, sem sulco. A filtragem linear da máscara faz a passagem
+	// para o vizinho arado, com a divisa irregular.
+	float seco = smoothstep(0.35, 0.65, mascara.a + (ruido(p * 2.6, 3) - 0.5) * 0.25);
+	vec3 barro = mix(barro_escuro, barro_claro, ruido(p * 1.3 + 7.1, 2));
+	barro *= 0.96 + 0.06 * grao;
+	terra = mix(terra, barro, seco);
 	// Faixa de terra mais clara e solta perto do contorno.
 	terra = mix(terra_clara * 1.06, terra, smoothstep(0.53, 0.78, campo));
 

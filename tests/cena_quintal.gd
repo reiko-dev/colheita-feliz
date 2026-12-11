@@ -227,6 +227,23 @@ func _rodar() -> void:
 	_conferir(fazenda.estado_da_casa(Vector2i(16, 12)) == Farm.Estado.PLANTADO, "a planta que ainda cresce não foi colhida")
 	_conferir(fazenda.xp > 0 or fazenda.nivel > 1, "colher deu XP")
 
+	# 8b. Terra colhida precisa ser arada de novo (Vitor, 2026-12-11): fica
+	# barro claro (canal A da máscara) até o Arar passar nela.
+	_conferir(casas.all(func(c: Vector2i) -> bool: return fazenda.precisa_arar(c)), "os 4 canteiros colhidos ficam sem arar")
+	_conferir(_alfa_do_solo(casas[0]) > 0.99, "o canteiro colhido fica com a cor de terra sem arar")
+	_cena.call("_escolher_ferramenta", 1)
+	var no_colhido := (_cena.get("_camera") as Camera3D).unproject_position(Vector3(5.0, 0.0, 5.0))
+	_cena.call("_atualizar_foco", no_colhido)
+	_conferir(_cena.get("_casa_em_foco") == casas[0], "com o Arar, o alvo é o canteiro colhido sob o ponteiro")
+	_cena.call("_ao_tocar", no_colhido)
+	_conferir(_cena.call("_pendentes", "arar") == 1, "o toque com o Arar no canteiro colhido põe a aragem na fila")
+	await _livre()
+	_conferir(not fazenda.precisa_arar(casas[0]) and fazenda.precisa_arar(casas[1]), "o Arar ara só o canteiro tocado")
+	_conferir(_alfa_do_solo(casas[0]) < 0.01, "o canteiro arado volta à cor de terra arada")
+	_conferir(fazenda.casas_com_terra().size() == 5, "arar não abre canteiro novo")
+	_conferir(not _cena.call("_pedir", "arar", casas[0]), "recusa arar o que já está arado")
+	_cena.call("_escolher_ferramenta", 0)
+
 	# 9. Depósito cheio: avisa e a planta continua lá.
 	fazenda.colheita["milho"] = fazenda.capacidade_do_deposito() - 3
 	_cena.set("_adianto", 40.0)
@@ -575,3 +592,12 @@ func _testar_andar_so_anda(fazenda: Farm, casas: Array[Vector2i]) -> void:
 	fazenda.remover_tile(vazia)
 	_cena.call("_pintar_casa", vazia, 0.0)
 	fazenda.sementes["milho"] = 0
+
+
+## Canal A da máscara do solo (1 = precisa arar) no meio do canteiro.
+func _alfa_do_solo(canto: Vector2i) -> float:
+	var imagem: Image = _cena.get("_imagem_do_solo")
+	var canto_da_mascara: Vector2i = _cena.get("_canto_da_mascara")
+	var upc: int = _cena.get("_upc")
+	var texel: Vector2i = (canto + Vector2i(2, 2) - canto_da_mascara * upc) * int(_cena.get("TEXELS_POR_UNIDADE"))
+	return imagem.get_pixelv(texel).a

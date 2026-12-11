@@ -13,6 +13,7 @@ const COR_ANEL := Color("3f8a24")
 ## Ícone de cada ação (chave de data/jogo.json), em assets/ui/icones.
 const ICONES := {
 	"colocar_terra": "pa",
+	"arar": "pa",
 	"plantar": "plantar",
 	"colher": "milho",
 	"mover": "mover",
