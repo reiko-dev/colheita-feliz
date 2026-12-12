@@ -117,7 +117,8 @@ func fotografar(cultura: Dictionary, progressos: Array, lado_px: int = 256) -> A
 ## nulo se o item não tem modelo.
 func fotografar_objeto(dados: Dictionary, lado_px: int = 256) -> Texture2D:
 	var caminho := String(dados.get("modelo", ""))
-	if caminho == "" or not ResourceLoader.exists(caminho):
+	var por_codigo := String(dados.get("modelo_por_codigo", "")) == "galinheiro"
+	if not por_codigo and (caminho == "" or not ResourceLoader.exists(caminho)):
 		return null
 	var palco := SubViewport.new()
 	palco.own_world_3d = true
@@ -144,8 +145,18 @@ func fotografar_objeto(dados: Dictionary, lado_px: int = 256) -> Texture2D:
 	camera.far = 50.0
 	palco.add_child(camera)
 
-	var tamanho: Vector3 = ModeloGlb.carregar(caminho)["tamanho"]
-	palco.add_child(ModeloGlb.instanciar(caminho, 1.0))
+	var tamanho := Vector3.ONE
+	if por_codigo:
+		# Mesma escala dos modelos: altura 1.
+		var altura := GalinheiroDeCodigo.altura(GalinheiroDeCodigo.PRONTO)
+		var galinheiro := GalinheiroDeCodigo.montar(GalinheiroDeCodigo.PRONTO)
+		galinheiro.scale = Vector3.ONE / altura
+		palco.add_child(galinheiro)
+		# Um pouco de folga: o cercado e o ninho vão até a beira das casas.
+		tamanho = Vector3(GalinheiroDeCodigo.LADO_DO_DESENHO.x, altura, GalinheiroDeCodigo.LADO_DO_DESENHO.y) / altura * 1.12
+	else:
+		tamanho = ModeloGlb.carregar(caminho)["tamanho"]
+		palco.add_child(ModeloGlb.instanciar(caminho, 1.0))
 	var alvo := Vector3(0.0, 0.5, 0.0)
 	camera.size = maxf(1.0, maxf(tamanho.x, tamanho.z) * 0.9) * 1.3
 	camera.look_at_from_position(alvo + DIRECAO_DA_CAMERA.normalized() * 10.0, alvo, Vector3.UP)

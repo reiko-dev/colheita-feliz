@@ -165,6 +165,20 @@ func mostrar_modelo(caminho: String, altura: float = 1.0) -> void:
 	_giro.rotation.y = deg_to_rad(-20.0)
 
 
+## Mostra o galinheiro montado por código (GalinheiroDeCodigo), pronto,
+## girando como os modelos.
+func mostrar_galinheiro() -> void:
+	if _chave == "codigo:galinheiro":
+		return
+	_trocar_conteudo("codigo:galinheiro")
+	var lado := GalinheiroDeCodigo.LADO_DO_DESENHO
+	_conteudo = GalinheiroDeCodigo.montar(GalinheiroDeCodigo.PRONTO, lado)
+	_giro.add_child(_conteudo)
+	_material_do_chao.albedo_color = COR_DA_GRAMA
+	_enquadrar(GalinheiroDeCodigo.altura(GalinheiroDeCodigo.PRONTO, lado), maxf(lado.x, lado.y))
+	_giro.rotation.y = deg_to_rad(-20.0)
+
+
 ## Esvazia o palco.
 func limpar() -> void:
 	_trocar_conteudo("")
