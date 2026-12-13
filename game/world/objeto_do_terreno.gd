@@ -37,7 +37,14 @@ func _init(tipo_: String = "", dados: Dictionary = {}, lado: Vector2 = Vector2(2
 	_corpo.name = "Corpo"
 	add_child(_corpo)
 	var caminho := String(dados.get("modelo", ""))
-	if caminho != "" and ResourceLoader.exists(caminho):
+	if String(dados.get("modelo_por_codigo", "")) == "galinheiro":
+		# Montado por código, já no tamanho das casas (GalinheiroDeCodigo).
+		_altura_do_modelo = GalinheiroDeCodigo.altura(GalinheiroDeCodigo.PRONTO, lado)
+		_altura = _altura_do_modelo
+		_modelo = GalinheiroDeCodigo.montar(GalinheiroDeCodigo.PRONTO, lado)
+		_modelo.name = "Modelo"
+		_corpo.add_child(_modelo)
+	elif caminho != "" and ResourceLoader.exists(caminho):
 		var modelo := ModeloGlb.carregar(caminho)
 		var tamanho: Vector3 = modelo["tamanho"]
 		var altura := maxf(0.1, float(dados.get("altura", 1.0)))

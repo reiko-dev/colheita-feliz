@@ -39,7 +39,7 @@ MARCA = "-- hash-da-config: "
 # Campos das culturas que são só de apresentação (modelos e alturas de cada
 # fase). O servidor não usa, e sem eles trocar um modelo não pede publicação.
 SO_DO_CLIENTE = ("fases",)
-SO_DO_CLIENTE_NOS_OBJETOS = ("modelo", "altura", "placeholder", "icone")
+SO_DO_CLIENTE_NOS_OBJETOS = ("modelo", "modelo_por_codigo", "altura", "placeholder", "icone")
 
 
 def carregar() -> dict:

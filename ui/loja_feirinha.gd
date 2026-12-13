@@ -731,8 +731,12 @@ func _montar_detalhe_generico() -> void:
 	var tem_lista := not (item.get("lista", []) as Array).is_empty()
 	var palco := _palco(104.0 if tem_lista else 120.0, not tem_lista)
 	var modelo := String(item.get("modelo", ""))
-	if modelo != "" and ResourceLoader.exists(modelo):
-		_vitrine.mostrar_modelo(modelo, float(item.get("altura", 1.0)))
+	var por_codigo := String(item.get("modelo_por_codigo", "")) == "galinheiro"
+	if por_codigo or (modelo != "" and ResourceLoader.exists(modelo)):
+		if por_codigo:
+			_vitrine.mostrar_galinheiro()
+		else:
+			_vitrine.mostrar_modelo(modelo, float(item.get("altura", 1.0)))
 		palco.add_child(_vitrine)
 		_vitrine.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	else:
