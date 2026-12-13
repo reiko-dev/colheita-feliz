@@ -179,17 +179,19 @@ func _linha(item: Dictionary) -> Control:
 
 	var comprar_quantas := int(item.get("comprar", 0))
 	if not completo and comprar_quantas > 0:
+		var em_gemas := bool(item.get("gemas", false))
 		var comprar_botao := Estilo.botao_de_texto(
-			Textos.t("obra.comprar", [comprar_quantas, comprar_quantas * int(item.get("preco", 0))]), Estilo.SOL, Estilo.SOL_ESCURO, Estilo.MARROM_ESCURO)
+			Textos.t("obra.completar" if em_gemas else "obra.comprar", [comprar_quantas, comprar_quantas * int(item.get("preco", 0))]), Estilo.SOL, Estilo.SOL_ESCURO, Estilo.MARROM_ESCURO)
 		comprar_botao.name = "Comprar"
 		comprar_botao.add_theme_font_size_override("font_size", 15)
 		comprar_botao.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		comprar_botao.icon = Estilo.icone("moeda")
+		var gema := Tokens.icone_3d("currency_gem") if em_gemas else null
+		comprar_botao.icon = gema if gema != null else Estilo.icone("moeda")
 		comprar_botao.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		comprar_botao.add_theme_constant_override("icon_max_width", 22)
 		comprar_botao.disabled = not bool(item.get("pode_comprar", false))
 		if comprar_botao.disabled:
-			comprar_botao.tooltip_text = Textos.t("obra.sem_moedas_para_comprar")
+			comprar_botao.tooltip_text = Textos.t("obra.sem_gemas_para_completar" if em_gemas else "obra.sem_moedas_para_comprar")
 		comprar_botao.pressed.connect(func() -> void: pediu_comprar.emit(id, comprar_quantas))
 		linha.add_child(comprar_botao)
 	return caixa

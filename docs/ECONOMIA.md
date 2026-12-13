@@ -147,9 +147,9 @@ Blocos, comprados na ordem de `data/jogo.json` (o preço real depende de quantas
 
 | id | Item | Tipo | Unidades (0,5 m) | Preço (inicial, se tem obra) | Total com materiais | Nível | Limite | Efeito |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| banca | Banca de venda | Construção | 2 x 4 | 1.000 | 2.870 | 4 | 1 | bonus_de_venda_pct 10 |
-| poco | Poço | Construção | 3 x 3 | 2.000 | 5.750 | 5 | 1 | adianto_do_plantio_pct 10 |
-| galinheiro | Galinheiro | Construção | 4 x 5 | 5.000 | 14.630 | 6 | 2 | 40 moedas e 4 XP a cada 10 min, até 8 (240 moedas/h) |
+| banca | Banca de venda | Construção | 2 x 4 | 1.000 | 1.000 | 4 | 1 | bonus_de_venda_pct 10 |
+| poco | Poço | Construção | 3 x 3 | 2.000 | 2.000 | 5 | 1 | adianto_do_plantio_pct 10 |
+| galinheiro | Galinheiro | Construção | 4 x 5 | 5.000 | 5.000 | 6 | 2 | 40 moedas e 4 XP a cada 10 min, até 8 (240 moedas/h) |
 | canteiro | Canteiro de flores | Decoração | 2 x 2 | 150 | 150 | 1 | 30 |  |
 | pedra | Pedras | Decoração | 2 x 2 | 120 | 120 | 1 | 20 |  |
 | arbusto | Arbusto | Decoração | 2 x 2 | 250 | 250 | 2 | 30 |  |
@@ -177,30 +177,30 @@ Blocos, comprados na ordem de `data/jogo.json` (o preço real depende de quantas
 
 Banca, poço e galinheiro são construídos em etapas: o preço da tabela acima é o custo inicial, e cada etapa pede materiais. Os materiais não ocupam o depósito.
 
-| Obra | Etapa | Materiais | Valor na Feirinha |
+| Obra | Etapa | Materiais | Completar com Gemas |
 | --- | --- | --- | --- |
-| Banca de venda | 1. Armação de madeira | 8 tábuas, 6 pregos | 550 |
-| Banca de venda | 2. Balcão | 6 tábuas, 4 pregos | 400 |
-| Banca de venda | 3. Toldo | 3 lonas, 4 cordas | 920 |
-| Poço | 1. Escavação | 8 tábuas, 6 cordas | 880 |
-| Poço | 2. Revestimento de pedra | 24 pedras brutas | 1.440 |
-| Poço | 3. Cobertura e balde | 6 tábuas, 6 telhas, 2 cordas, 1 balde | 1.430 |
-| Galinheiro | 1. Estrutura de madeira | 40 tábuas, 30 pregos | 2.750 |
-| Galinheiro | 2. Tela | 20 telas de arame, 20 pregos | 3.500 |
-| Galinheiro | 3. Cobertura | 24 telhas, 10 tábuas | 3.380 |
+| Banca de venda | 1. Armação de madeira | 8 tábuas, 6 pregos | 14 Gemas |
+| Banca de venda | 2. Balcão | 6 tábuas, 4 pregos | 10 Gemas |
+| Banca de venda | 3. Toldo | 3 lonas, 4 cordas | 13 Gemas |
+| Poço | 1. Escavação | 8 tábuas, 6 cordas | 14 Gemas |
+| Poço | 2. Revestimento de pedra | 24 pedras brutas | 24 Gemas |
+| Poço | 3. Cobertura e balde | 6 tábuas, 6 telhas, 2 cordas, 1 balde | 23 Gemas |
+| Galinheiro | 1. Estrutura de madeira | 40 tábuas, 30 pregos | 70 Gemas |
+| Galinheiro | 2. Tela | 20 telas de arame, 20 pregos | 60 Gemas |
+| Galinheiro | 3. Cobertura | 24 telhas, 10 tábuas | 58 Gemas |
 
-| Material | Preço na Feirinha | Nível | Aparece ao colher |
+| Material | Preço (Gemas) | Nível | Vezes no rodízio do achado |
 | --- | --- | --- | --- |
-| Tábua | 50 | 1 | sim |
-| Prego | 25 | 1 | sim |
-| Pedra bruta | 60 | 1 | sim |
-| Corda | 80 | 1 | não |
-| Lona | 200 | 1 | não |
-| Tela de arame | 150 | 1 | não |
-| Telha | 120 | 1 | não |
-| Balde | 250 | 1 | não |
+| Tábua | 1 Gemas | 1 | 5 de 21 |
+| Prego | 1 Gemas | 1 | 5 de 21 |
+| Pedra bruta | 1 Gemas | 1 | 2 de 21 |
+| Corda | 1 Gemas | 1 | 2 de 21 |
+| Lona | 3 Gemas | 1 | 1 de 21 |
+| Tela de arame | 2 Gemas | 1 | 2 de 21 |
+| Telha | 2 Gemas | 1 | 3 de 21 |
+| Balde | 3 Gemas | 1 | 1 de 21 |
 
-Achado: a cada 8 colheitas o jogador ganha 1 material, em rodízio entre os marcados acima. Presente de amigo pode levar materiais junto (quantidade em `data/social.json`).
+Material não é vendido por moedas (Vitor, 2026-12-13). Achado: a cada 10 colheitas o jogador ganha 1 material, seguindo o rodízio acima (mais tábua e prego, que as obras pedem mais). Presente de amigo pode levar materiais junto (quantidade em `data/social.json`). Quem tem pressa completa com Gemas.
 
 | id | Ferramenta | Preço | Nível | Efeito |
 | --- | --- | --- | --- | --- |

@@ -171,6 +171,7 @@ class Jogador:
         self.objetos: dict[str, int] = {}
         self.com_terra = 0
         self.plantado: list[tuple[str, int]] = []
+        self.materiais_usados = 0
         self.estat = {"colheitas": 0.0, "moedas_ganhas": 0.0, "objetos_comprados": 0.0, "ajudas_dadas": 0.0,
                       "missoes_resgatadas": 0.0, "producao_coletada": 0.0, "unidades_vendidas": 0.0,
                       "missoes_diarias_resgatadas": 0.0}
@@ -335,10 +336,17 @@ class Jogador:
             for id_, d in construcoes["objetos"].items():
                 if d.get("tipo") != "construcao":
                     continue
-                # Prédio com obra: o custo é o inicial mais os materiais de
-                # todas as etapas, comprados na Feirinha.
+                # Prédio com obra: o custo é o inicial, e os materiais vêm do
+                # achado da colheita (não são vendidos por moedas). Conta o
+                # total achado, sem separar por material: o rodízio segue o
+                # que as obras pedem.
                 custo = eco.custo_total_do_objeto(d, construcoes)
-                if self.objetos.get(id_, 0) < int(d.get("limite", 1)) and int(d.get("nivel_minimo", 1)) <= self.nivel and sobra >= custo:
+                pede = sum(int(q) for etapa in d.get("obra", {}).get("etapas", []) for q in etapa.get("materiais", {}).values())
+                a_cada = max(1, int(construcoes.get("achados", {}).get("a_cada_colheitas", 0) or 0))
+                achados = int(self.estat["colheitas"] // a_cada) if construcoes.get("achados", {}).get("a_cada_colheitas") else 0
+                tem_material = achados - self.materiais_usados >= pede
+                if self.objetos.get(id_, 0) < int(d.get("limite", 1)) and int(d.get("nivel_minimo", 1)) <= self.nivel and sobra >= custo and tem_material:
+                    self.materiais_usados += pede
                     self.moedas -= custo
                     self.objetos[id_] = self.objetos.get(id_, 0) + 1
                     self.estat["objetos_comprados"] += 1

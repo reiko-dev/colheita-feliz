@@ -40,7 +40,7 @@ def custo_total_do_objeto(d: dict, construcoes: dict) -> int:
     materiais = construcoes.get("materiais", {})
     for etapa in d.get("obra", {}).get("etapas", []):
         for id_, quantos in etapa.get("materiais", {}).items():
-            total += int(quantos) * int(materiais[id_]["moedas"])
+            total += int(quantos) * int(materiais[id_].get("moedas", 0))
     return total
 
 
@@ -415,16 +415,17 @@ def montar() -> str:
     for id_, d in construcoes["objetos"].items():
         for indice, etapa in enumerate(d.get("obra", {}).get("etapas", [])):
             receita = ", ".join(f"{q} {materiais[m]['nome_plural'].lower() if q != 1 else materiais[m]['nome'].lower()}" for m, q in etapa["materiais"].items())
-            valor = sum(int(q) * int(materiais[m]["moedas"]) for m, q in etapa["materiais"].items())
-            linhas.append([str(d["nome"]), f"{indice + 1}. {etapa['nome']}", receita, numero(valor)])
-    partes.append(tabela(["Obra", "Etapa", "Materiais", "Valor na Feirinha"], linhas))
+            valor = sum(int(q) * int(materiais[m].get("gemas", 0)) for m, q in etapa["materiais"].items())
+            linhas.append([str(d["nome"]), f"{indice + 1}. {etapa['nome']}", receita, f"{numero(valor)} Gemas"])
+    partes.append(tabela(["Obra", "Etapa", "Materiais", "Completar com Gemas"], linhas))
     partes.append("")
     achados = construcoes.get("achados", {})
-    linhas = [[str(m["nome"]), numero(int(m["moedas"])), str(int(m.get("nivel_minimo", 1))),
-               "sim" if id_ in achados.get("materiais", []) else "não"] for id_, m in materiais.items()]
-    partes.append(tabela(["Material", "Preço na Feirinha", "Nível", "Aparece ao colher"], linhas))
+    lista = achados.get("materiais", [])
+    linhas = [[str(m["nome"]), f"{int(m.get('gemas', 0))} Gemas", str(int(m.get("nivel_minimo", 1))),
+               f"{lista.count(id_)} de {len(lista)}"] for id_, m in materiais.items()]
+    partes.append(tabela(["Material", "Preço (Gemas)", "Nível", "Vezes no rodízio do achado"], linhas))
     partes.append("")
-    partes.append(f"Achado: a cada {achados.get('a_cada_colheitas', 0)} colheitas o jogador ganha 1 material, em rodízio entre os marcados acima. Presente de amigo pode levar materiais junto (quantidade em `data/social.json`).\n")
+    partes.append(f"Material não é vendido por moedas (Vitor, 2026-12-13). Achado: a cada {achados.get('a_cada_colheitas', 0)} colheitas o jogador ganha 1 material, seguindo o rodízio acima (mais tábua e prego, que as obras pedem mais). Presente de amigo pode levar materiais junto (quantidade em `data/social.json`). Quem tem pressa completa com Gemas.\n")
     linhas = []
     for id_, d in construcoes["ferramentas"].items():
         efeito = d.get("efeito", {})

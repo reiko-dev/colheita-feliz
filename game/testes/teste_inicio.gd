@@ -5215,16 +5215,23 @@ func _atualizar_obra() -> void:
 	for item: Dictionary in situacao["itens"]:
 		var id := String(item["id"])
 		var material := _fazenda.dados_do_material(id)
-		var preco := int(material.get("moedas", 0))
+		# Material sai por Gemas (Vitor, 2026-12-13); "moedas" só em config antiga.
+		var em_gemas := int(material.get("gemas", 0)) > 0
+		var preco := int(material.get("gemas", 0)) if em_gemas else int(material.get("moedas", 0))
 		var comprar := maxi(0, int(item["falta"]) - int(item["tem"]))
 		if comprar > 0:
 			fecha = false
-		var como := Textos.t("obra.como_feirinha", _moedas_por_extenso(preco))
-		if achados.has(id):
-			como += Textos.t("obra.como_achado")
+		var como := ""
+		if em_gemas:
+			como = Textos.t("obra.como_achado_e_amigos") if achados.has(id) else Textos.t("obra.como_amigos")
+			como += Textos.t("obra.como_gemas", preco)
+		else:
+			como = Textos.t("obra.como_feirinha", _moedas_por_extenso(preco))
+			if achados.has(id):
+				como += Textos.t("obra.como_achado")
 		var linha := item.duplicate()
 		linha.merge({
-			"nome": _nome_do_material(id, 2), "cor": String(material.get("cor", "c98f4e")), "preco": preco,
+			"nome": _nome_do_material(id, 2), "cor": String(material.get("cor", "c98f4e")), "preco": preco, "gemas": em_gemas,
 			"comprar": comprar, "pode_comprar": comprar > 0 and _fazenda.pode_comprar_material(id, comprar)["ok"],
 			"como_obter": como,
 		})
@@ -5701,15 +5708,16 @@ func _atualizar_loja() -> void:
 	var materiais: Array = []
 	for id: String in _fazenda.ids_dos_materiais():
 		var dados := _fazenda.dados_do_material(id)
-		var preco := int(dados.get("moedas", 0))
+		var em_gemas := int(dados.get("gemas", 0)) > 0
+		var preco := int(dados.get("gemas", 0)) if em_gemas else int(dados.get("moedas", 0))
 		var tem := _fazenda.quantos_materiais(id)
 		var item := {
-			"id": id, "nome": String(dados.get("nome", id)), "preco": preco,
+			"id": id, "nome": String(dados.get("nome", id)), "preco": preco, "gemas": em_gemas,
 			"categoria": Textos.t("loja.categoria_material"),
 			"descricao": Textos.t("loja.material_descricao", ", ".join(usos[id])) if usos.has(id) else Textos.t("loja.material_sem_uso"),
 			"nivel_minimo": int(dados.get("nivel_minimo", 1)), "foto": _foto_do_material(id),
 			"numeros": [[Textos.t("loja.voce_tem"), str(tem)]],
-			"botao": _botao_da_compra(_fazenda.pode_comprar_material(id, 1), preco),
+			"botao": _botao_da_compra(_fazenda.pode_comprar_material(id, 1), preco, "loja.comprar_por", em_gemas),
 		}
 		if tem > 0:
 			item["selo"] = Textos.t("loja.selo_tem", tem)

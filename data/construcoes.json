@@ -401,17 +401,17 @@
 		}
 	},
 	"materiais": {
-		"tabua": { "nome": "Tábua", "nome_plural": "Tábuas", "moedas": 50, "nivel_minimo": 1, "cor": "c98f4e" },
-		"prego": { "nome": "Prego", "nome_plural": "Pregos", "moedas": 25, "nivel_minimo": 1, "cor": "9aa3ad" },
-		"pedra_bruta": { "nome": "Pedra bruta", "nome_plural": "Pedras brutas", "moedas": 60, "nivel_minimo": 1, "cor": "8d8a84" },
-		"corda": { "nome": "Corda", "nome_plural": "Cordas", "moedas": 80, "nivel_minimo": 1, "cor": "d8b46a" },
-		"lona": { "nome": "Lona", "nome_plural": "Lonas", "moedas": 200, "nivel_minimo": 1, "cor": "d9563c" },
-		"tela": { "nome": "Tela de arame", "nome_plural": "Telas de arame", "moedas": 150, "nivel_minimo": 1, "cor": "b8c2c9" },
-		"telha": { "nome": "Telha", "nome_plural": "Telhas", "moedas": 120, "nivel_minimo": 1, "cor": "b5532f" },
-		"balde": { "nome": "Balde", "nome_plural": "Baldes", "moedas": 250, "nivel_minimo": 1, "cor": "7d8fa3" }
+		"tabua": { "nome": "Tábua", "nome_plural": "Tábuas", "gemas": 1, "nivel_minimo": 1, "cor": "c98f4e" },
+		"prego": { "nome": "Prego", "nome_plural": "Pregos", "gemas": 1, "nivel_minimo": 1, "cor": "9aa3ad" },
+		"pedra_bruta": { "nome": "Pedra bruta", "nome_plural": "Pedras brutas", "gemas": 1, "nivel_minimo": 1, "cor": "8d8a84" },
+		"corda": { "nome": "Corda", "nome_plural": "Cordas", "gemas": 1, "nivel_minimo": 1, "cor": "d8b46a" },
+		"lona": { "nome": "Lona", "nome_plural": "Lonas", "gemas": 3, "nivel_minimo": 1, "cor": "d9563c" },
+		"tela": { "nome": "Tela de arame", "nome_plural": "Telas de arame", "gemas": 2, "nivel_minimo": 1, "cor": "b8c2c9" },
+		"telha": { "nome": "Telha", "nome_plural": "Telhas", "gemas": 2, "nivel_minimo": 1, "cor": "b5532f" },
+		"balde": { "nome": "Balde", "nome_plural": "Baldes", "gemas": 3, "nivel_minimo": 1, "cor": "7d8fa3" }
 	},
 	"achados": {
-		"a_cada_colheitas": 8,
-		"materiais": ["tabua", "prego", "pedra_bruta"]
+		"a_cada_colheitas": 10,
+		"materiais": ["tabua", "prego", "tabua", "telha", "prego", "pedra_bruta", "tabua", "tela", "prego", "corda", "tabua", "telha", "prego", "pedra_bruta", "tela", "tabua", "lona", "prego", "telha", "corda", "balde"]
 	}
 }

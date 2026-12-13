@@ -2414,6 +2414,7 @@ func _testar_obras() -> void:
 func _testar_dados_das_obras() -> void:
 	var fazenda := Farm.new(Regras.jogo(), Regras.culturas())
 	var teto := {"banca": 3000, "poco": 6000, "galinheiro": 15000}
+	var achaveis: Array = Regras.ler(Regras.CAMINHO_CONSTRUCOES).get("achados", {}).get("materiais", [])
 	for tipo: String in teto:
 		var etapas := fazenda.etapas_da_obra(tipo)
 		_conferir(etapas.size() >= 2, "%s tem obra em etapas" % tipo)
@@ -2422,10 +2423,19 @@ func _testar_dados_das_obras() -> void:
 			_conferir(String(etapa.get("nome", "")) != "" and not (etapa.get("materiais", {}) as Dictionary).is_empty(), "%s: etapa com nome e materiais" % tipo)
 			for id: String in etapa.get("materiais", {}):
 				var material := fazenda.dados_do_material(id)
-				_conferir(int(material.get("moedas", 0)) > 0 and int(material.get("nivel_minimo", 1)) <= nivel,
-					"%s: %s está à venda até o nível da obra" % [tipo, id])
+				# Material não sai por moedas (Vitor, 2026-12-13): aparece ao
+				# colher e, com pressa, sai por Gemas. Dá para fazer sozinho.
+				_conferir(int(material.get("moedas", 0)) == 0 and int(material.get("gemas", 0)) > 0 and int(material.get("nivel_minimo", 1)) <= nivel,
+					"%s: %s sai por Gemas, não por moedas, até o nível da obra" % [tipo, id])
+				_conferir(achaveis.has(id), "%s: %s aparece ao colher" % [tipo, id])
 		_conferir(fazenda.custo_total_da_obra(tipo) <= int(teto[tipo]), "%s não fica mais caro que antes das obras" % tipo)
-		_conferir(int(fazenda.dados_do_objeto(tipo).get("moedas", 0)) * 2 < fazenda.custo_total_da_obra(tipo), "%s: o custo inicial é menos da metade do total" % tipo)
+	# Comprar material com Gemas, com a config de verdade (lona = 3 Gemas).
+	fazenda.gemas = 1
+	var sem := fazenda.pode_comprar_material("lona", 1)
+	_conferir(sem["motivo"] == Farm.RECUSA_SEM_GEMAS and int(sem["falta"]) == 2, "material sem Gemas não sai")
+	fazenda.gemas = 5
+	var moedas_antes := fazenda.moedas
+	_conferir(fazenda.comprar_material("lona", 1)["ok"] and fazenda.gemas == 2 and fazenda.moedas == moedas_antes and fazenda.quantos_materiais("lona") == 1, "material comprado com Gemas, sem tocar nas moedas")
 	var achados: Dictionary = Regras.jogo()["construcoes"]["achados"]
 	for id: String in achados["materiais"]:
 		_conferir(not fazenda.dados_do_material(id).is_empty(), "achado %s é um material que existe" % id)

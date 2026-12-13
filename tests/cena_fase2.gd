@@ -184,6 +184,8 @@ func _rodar() -> void:
 	var inicial := _servidor.fazenda.para_dicionario()
 	inicial["nivel"] = 6
 	inicial["moedas"] = MOEDAS_DA_CONTA
+	# Material de obra sai por Gemas (Vitor, 2026-12-13).
+	inicial["gemas"] = 5000
 	_servidor.fazenda.carregar(inicial)
 	_servidor.revisao = 1
 	_servidor.save_local_migrado = true

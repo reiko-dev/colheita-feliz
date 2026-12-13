@@ -1826,7 +1826,12 @@ func pode_comprar_material(id: String, quantidade: int) -> Dictionary:
 	var total := maxi(0, int(dados.get("moedas", 0))) * quantidade
 	if moedas < total:
 		return _recusa(RECUSA_SEM_MOEDAS, {"falta": total - moedas})
-	return _aceita({"material": id, "quantidade": quantidade, "moedas": total})
+	# Material não sai por moedas (Vitor, 2026-12-13): vem da colheita e dos
+	# amigos, e quem tem pressa completa com Gemas.
+	var total_em_gemas := maxi(0, int(dados.get("gemas", 0))) * quantidade
+	if gemas < total_em_gemas:
+		return _recusa(RECUSA_SEM_GEMAS, {"falta": total_em_gemas - gemas})
+	return _aceita({"material": id, "quantidade": quantidade, "moedas": total, "gemas": total_em_gemas})
 
 
 ## Compra material de obra na Feirinha.
@@ -1837,6 +1842,7 @@ func comprar_material(id: String, quantidade: int, agora: float = 0.0, id_op: St
 	if not resultado["ok"]:
 		return resultado
 	moedas -= int(resultado["moedas"])
+	gemas -= int(resultado["gemas"])
 	materiais[id] = quantos_materiais(id) + quantidade
 	_registrar(id_op, TIPO_MATERIAL, agora, {"material": id, "quantidade": quantidade, "moedas": -int(resultado["moedas"])})
 	return resultado
