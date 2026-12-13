@@ -789,7 +789,8 @@ func _guardar_novidades(novidades: Dictionary) -> void:
 func _atualizar_selo_dos_amigos() -> void:
 	var presentes: Array = _novidades.get("presentes", [])
 	var ajudas: Array = _novidades.get("ajudas", [])
-	_hud.definir_novidades(presentes.size() + ajudas.size() + int(_novidades.get("pedidos_de_amizade", 0)))
+	var pedidos_de_material: Array = _novidades.get("pedidos_de_material", [])
+	_hud.definir_novidades(presentes.size() + ajudas.size() + pedidos_de_material.size() + int(_novidades.get("pedidos_de_amizade", 0)))
 
 
 ## Monta o que a janela de amigos mostra, com o que já se sabe.
@@ -800,6 +801,11 @@ func _mostrar_amigos() -> void:
 		linha["nome_da_cultura"] = _nome_minusculo(String(presente.get("cultura", "")))
 		linha["texto_do_material"] = _materiais_por_extenso({String(presente.get("material", "")): int(presente.get("material_quantidade", 0))})
 		presentes.append(linha)
+	var pedidos_de_material: Array = []
+	for pedido: Dictionary in _novidades.get("pedidos_de_material", []):
+		var linha := pedido.duplicate()
+		linha["nome_do_material"] = _nome_do_material(String(pedido.get("material", "")), 1).to_lower()
+		pedidos_de_material.append(linha)
 	var ajudas: Array = []
 	for ajuda: Dictionary in _ajudas_da_sessao + (_novidades.get("ajudas", []) as Array):
 		var linha := ajuda.duplicate()
@@ -821,6 +827,7 @@ func _mostrar_amigos() -> void:
 		"jogador": _sinc.jogador if _sinc != null else {},
 		"amigos": _dados_dos_amigos.get("amigos", []),
 		"pedidos_recebidos": _dados_dos_amigos.get("pedidos_recebidos", []),
+		"pedidos_de_material": pedidos_de_material,
 		"pedidos_enviados": _dados_dos_amigos.get("pedidos_enviados", []),
 		"presentes": presentes,
 		"ajudas": ajudas,
@@ -1312,11 +1319,49 @@ func _ao_pedir_receber(presente: String) -> void:
 		var quanto_material := int(resultado.get("material_quantidade", 0))
 		if quanto_material > 0 and not minha.dados_do_material(material).is_empty():
 			minha.materiais[material] = minha.quantos_materiais(material) + quanto_material
-			_hud.amigos.mostrar_mensagem(Textos.t("amigos.presente_recebido_com_material", [quantidade, _nome_minusculo(cultura), _materiais_por_extenso({material: quanto_material})]))
+			if quantidade <= 0:
+				# Só material: atendeu um pedido de material.
+				_hud.amigos.mostrar_mensagem(Textos.t("amigos.material_recebido", _materiais_por_extenso({material: quanto_material})))
+			else:
+				_hud.amigos.mostrar_mensagem(Textos.t("amigos.presente_recebido_com_material", [quantidade, _nome_minusculo(cultura), _materiais_por_extenso({material: quanto_material})]))
 		else:
 			_hud.amigos.mostrar_mensagem(Textos.t("amigos.presente_recebido", [quantidade, _nome_minusculo(cultura)]))
 		_atualizar_interface()
 		_salvar()
+	else:
+		_hud.amigos.mostrar_mensagem(_texto_social(resultado), true)
+	await _buscar_amigos()
+
+
+## Pede aos amigos um material da obra. Cada amigo pode mandar um, de graça.
+func _ao_pedir_material_aos_amigos(material: String) -> void:
+	if not _visita.is_empty() or _sinc == null:
+		return
+	var resultado := await _chamar_servidor("pedir_material", {"p_material": material})
+	var ja_pedido := String(resultado.get("motivo", "")) == "pedido_ja_feito"
+	if resultado.get("ok", false) or ja_pedido:
+		var meus: Array = _novidades.get("meus_pedidos_de_hoje", [])
+		if not meus.has(material):
+			meus.append(material)
+		_novidades["meus_pedidos_de_hoje"] = meus
+		if resultado.get("ok", false):
+			Som.tocar("dica")
+			_hud.mostrar_aviso(Textos.t("obra.pedido_enviado", _nome_do_material(material, 2).to_lower()))
+		else:
+			_hud.mostrar_aviso(Textos.t("social.pedido_ja_feito"))
+	else:
+		_hud.mostrar_aviso(_texto_social(resultado))
+	if _hud.obra.aberta():
+		_atualizar_obra()
+
+
+## Manda ao amigo o material que ele pediu (de graça, uma vez por pedido).
+func _ao_mandar_material(pedido: String) -> void:
+	var resultado := await _chamar_servidor("mandar_material", {"p_pedido": pedido})
+	if resultado.get("ok", false):
+		_hud.amigos.mostrar_mensagem(Textos.t("amigos.material_mandado", [
+			_materiais_por_extenso({String(resultado.get("material", "")): int(resultado.get("material_quantidade", 0))}),
+			_nome_do_jogador(resultado.get("para"))]))
 	else:
 		_hud.amigos.mostrar_mensagem(_texto_social(resultado), true)
 	await _buscar_amigos()
@@ -4708,6 +4753,7 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.loja.pediu_colocar.connect(_ao_pedir_colocar)
 	_hud.obra.pediu_entregar.connect(_ao_pedir_entregar)
 	_hud.obra.pediu_comprar.connect(_ao_pedir_comprar_material)
+	_hud.obra.pediu_aos_amigos.connect(_ao_pedir_material_aos_amigos)
 	_hud.obra.fechou.connect(func() -> void: _obra_aberta = SEM_CASA)
 	_hud.amigos.escolheu_material.connect(_ao_escolher_material_do_presente)
 	_hud.pediu_missoes.connect(_abrir_missoes)
@@ -4744,6 +4790,7 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.amigos.pediu_remocao.connect(_ao_pedir_remocao)
 	_hud.amigos.pediu_presente.connect(_ao_pedir_presente)
 	_hud.amigos.pediu_receber.connect(_ao_pedir_receber)
+	_hud.amigos.pediu_mandar_material.connect(_ao_mandar_material)
 	_hud.amigos.pediu_visita.connect(_ao_pedir_visita)
 	_hud.pediu_conta.connect(_abrir_conta)
 	_hud.escolheu_acao.connect(_ao_escolher_acao)
@@ -5234,6 +5281,9 @@ func _atualizar_obra() -> void:
 			"nome": _nome_do_material(id, 2), "cor": String(material.get("cor", "c98f4e")), "preco": preco, "gemas": em_gemas,
 			"comprar": comprar, "pode_comprar": comprar > 0 and _fazenda.pode_comprar_material(id, comprar)["ok"],
 			"como_obter": como,
+			# Pedir aos amigos (um por material por dia) só com conexão.
+			"pode_pedir": _visita.is_empty() and _sinc != null and _sinc.entrou and _sinc.conectado,
+			"ja_pediu": (_novidades.get("meus_pedidos_de_hoje", []) as Array).has(id),
 		})
 		itens.append(linha)
 	var nomes: Array = []

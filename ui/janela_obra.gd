@@ -10,12 +10,14 @@ extends JanelaBase
 signal pediu_entregar
 ## O jogador quer comprar `quantidade` do material na Feirinha.
 signal pediu_comprar(material: String, quantidade: int)
+## O jogador quer pedir o material aos amigos (um pedido por material por dia).
+signal pediu_aos_amigos(material: String)
 
 ## {"nome", "etapa" (0 é a primeira), "etapas", "nome_da_etapa",
 ##  "proximas": [nomes das etapas seguintes], "beneficio",
 ##  "itens": [{"id", "nome", "cor", "precisa", "entregue", "falta", "tem",
 ##             "preco", "comprar" (quantas faltam comprar), "pode_comprar",
-##             "como_obter"}],
+##             "como_obter", "pode_pedir", "ja_pediu"}],
 ##  "pode_entregar", "texto_do_botao"}
 var _dados: Dictionary = {}
 
@@ -54,6 +56,19 @@ func definir(dados: Dictionary) -> void:
 
 
 # --- O que os testes leem ---
+
+## Mesmo efeito de tocar em "Pedir aos amigos" no material.
+func pedir_aos_amigos(material: String) -> void:
+	for item: Dictionary in _dados.get("itens", []):
+		if String(item.get("id", "")) == material and bool(item.get("pode_pedir", false)) and not bool(item.get("ja_pediu", false)):
+			pediu_aos_amigos.emit(material)
+
+
+func pode_pedir(material: String) -> bool:
+	for item: Dictionary in _dados.get("itens", []):
+		if String(item.get("id", "")) == material:
+			return bool(item.get("pode_pedir", false)) and not bool(item.get("ja_pediu", false))
+	return false
 
 func texto_da_etapa() -> String:
 	return _subtitulo.text
@@ -178,6 +193,16 @@ func _linha(item: Dictionary) -> Control:
 		coluna.add_child(como)
 
 	var comprar_quantas := int(item.get("comprar", 0))
+	if not completo and comprar_quantas > 0 and (bool(item.get("pode_pedir", false)) or bool(item.get("ja_pediu", false))):
+		var pedir := Estilo.botao_de_texto(
+			Textos.t("obra.pedido_feito" if bool(item.get("ja_pediu", false)) else "obra.pedir_aos_amigos"), Estilo.CREME, Estilo.CREME_ESCURO, Estilo.MARROM_ESCURO)
+		pedir.name = "Pedir"
+		pedir.add_theme_font_size_override("font_size", 15)
+		pedir.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pedir.disabled = bool(item.get("ja_pediu", false))
+		pedir.tooltip_text = Textos.t("obra.pedido_feito_dica" if pedir.disabled else "obra.pedir_dica")
+		pedir.pressed.connect(func() -> void: pediu_aos_amigos.emit(id))
+		linha.add_child(pedir)
 	if not completo and comprar_quantas > 0:
 		var em_gemas := bool(item.get("gemas", false))
 		var comprar_botao := Estilo.botao_de_texto(

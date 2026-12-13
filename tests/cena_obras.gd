@@ -290,6 +290,7 @@ func _rodar() -> void:
 	_conferir(obra.aberta() and obra.texto_da_etapa() == Textos.t("obra.etapa", [1, 3, "Escavação"]), "tocar na obra abre a janela com o nome da etapa")
 	_conferir(not obra.pode_entregar(), "sem material nenhum, não há o que entregar")
 	_conferir(obra.texto_de_como_obter("tabua").contains("Gemas") and obra.texto_de_como_obter("tabua").contains("colher"), "a janela diz como conseguir cada material")
+	_conferir(obra.pode_pedir("tabua") and obra.find_child("Pedir", true, false) != null, "a janela tem o botão de pedir o material aos amigos")
 	await _foto("06-janela-da-obra")
 	var antes := fazenda.gemas
 	var moedas_antes := fazenda.moedas
