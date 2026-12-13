@@ -93,8 +93,8 @@
 				]
 			},
 			"producao": { "nome": "ovo", "nome_plural": "ovos", "intervalo_s": 600, "maximo": 8, "moedas": 40, "xp": 4 },
-			"modelo": "res://assets/models/objetos/galinheiro.glb",
-			"altura": 2.4
+			"modelo_por_codigo": "galinheiro",
+			"altura": 2.05
 		},
 		"canteiro": {
 			"nome": "Canteiro de flores",

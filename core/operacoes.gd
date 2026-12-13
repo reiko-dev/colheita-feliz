@@ -8,6 +8,7 @@ extends RefCounted
 ## do estado que veio do servidor, o que ainda está na fila.
 
 const COLOCAR_TERRA := "colocar_terra"
+const ARAR := "arar"
 const MOVER_TILE := "mover_tile"
 const REMOVER_TILE := "remover_tile"
 const MOVER_DEPOSITO := "mover_deposito"
@@ -49,6 +50,8 @@ static func aplicar(fazenda: Farm, tipo: String, dados: Dictionary, agora: float
 	match tipo:
 		COLOCAR_TERRA:
 			return fazenda.colocar_terra(c, agora, id_op)
+		ARAR:
+			return fazenda.arar(c, agora, id_op)
 		MOVER_TILE:
 			return fazenda.mover_tile(c, para)
 		REMOVER_TILE:

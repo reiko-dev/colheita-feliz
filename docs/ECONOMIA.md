@@ -167,10 +167,10 @@ Blocos, comprados na ordem de `data/jogo.json` (o preço real depende de quantas
 | cerca_madeira | Cerca de madeira | Decoração | 1 x 1 | 375 | 375 | 1 | 400 |  |
 | cerca_concreto | Cerca de concreto | Decoração | 1 x 1 | 375 | 375 | 1 | 400 |  |
 | cerca_pequena | Cerca pequena | Decoração | 1 x 1 | 250 | 250 | 1 | 400 |  |
-| cavalo_alazao | Cavalo alazão | Animal | 2 x 3 | 1.500 | 1.500 | 9 | 6 | 200 moedas e 8 XP a cada 4 h, até 1 (50 moedas/h) |
-| cavalo_tordilho | Cavalo tordilho | Animal | 2 x 3 | 2.500 | 2.500 | 11 | 6 | 360 moedas e 12 XP a cada 6 h, até 1 (60 moedas/h) |
-| cavalo_pampa | Cavalo pampa | Animal | 2 x 3 | 3.500 | 3.500 | 13 | 6 | 560 moedas e 16 XP a cada 8 h, até 1 (70 moedas/h) |
-| cavalo_garanhao | Garanhão negro | Animal | 2 x 3 | 8.000 | 8.000 | 15 | 1 | 640 moedas e 20 XP a cada 8 h, até 1 (80 moedas/h) |
+| cavalo_alazao | Cavalo alazão | Animal | 2 x 3 | 5.200 | 5.200 | 9 | 6 | 150 moedas e 8 XP a cada 72 h, até 1 (2 moedas/h) |
+| cavalo_tordilho | Cavalo tordilho | Animal | 2 x 3 | 15 Gemas | 15 Gemas | 11 | 6 | 150 moedas e 12 XP a cada 72 h, até 1 (2 moedas/h) |
+| cavalo_pampa | Cavalo pampa | Animal | 2 x 3 | 9 Gemas | 9 Gemas | 13 | 6 | 150 moedas e 16 XP a cada 72 h, até 1 (2 moedas/h) |
+| cavalo_garanhao | Garanhão negro | Animal | 2 x 3 | 25 Gemas | 25 Gemas | 15 | 1 | 1500 moedas e 20 XP a cada 48 h, até 1 (31 moedas/h) |
 | potro | Potrinho | Animal | 2 x 3 | 0 | 0 | 15 | 6 |  |
 
 ## Obras por etapas

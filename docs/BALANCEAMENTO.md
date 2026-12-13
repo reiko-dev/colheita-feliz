@@ -178,7 +178,7 @@ Soma de todas as casas: 157.013.959 Moedinhas (o bloco inteiro sai 15% mais bara
 | Ferramentas (as 4) | 9.100 | primeiro e segundo dia |
 | Construções (banca, poço e 2 galinheiros) | 37.880 | primeira semana |
 | Decorações, comprando o limite de todas | 1.089.900 | quando o jogador quiser |
-| Animais, comprando o limite de todos | 53.000 | depois do nível 9; o simulador não compra animais |
+| Animais pagos em moedas, comprando o limite | 31.200 | depois do nível 9; os outros custam 169 Gemas no total, e o simulador não compra animais |
 
 A banca dá 10% a mais em toda venda para sempre, por isso deixou de custar o mesmo que uma decoração. O ovo do galinheiro passou a valer 40 Moedinhas: no começo um galinheiro cheio é um bom dinheiro, e depois vira detalhe, porque o valor do ovo não cresce com o nível.
 
@@ -203,7 +203,7 @@ Por isso o peso das missões foi posto nos pontos da Season (ver abaixo), que s�
 
 ## Gemas
 
-Uma Gema custa de R$ 0,04 a R$ 0,06, conforme o pacote. As Gemas compram duas coisas: o passe premium (150 Gemas) e giros da roleta de Gemas. Nenhuma das duas dá ponto de Season.
+Uma Gema custa de R$ 0,04 a R$ 0,06, conforme o pacote. As Gemas compram o passe premium (150 Gemas), giros da roleta de Gemas e os cavalos tordilho, pampa e garanhão (como na Mini Fazenda, só o cavalo marrom saía por moedas). Nada disso dá ponto de Season.
 
 Média por mês no primeiro ano de cada perfil (negativo é gasto):
 

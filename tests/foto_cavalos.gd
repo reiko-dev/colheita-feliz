@@ -27,6 +27,7 @@ func _init() -> void:
 	_rig.recuo_do_alvo = 0.0
 	_f.moedas = 1000000
 	_f.nivel = 20
+	_f.gemas = 100
 	var lugares := {
 		"cavalo_alazao": Vector2i(2, 2), "cavalo_tordilho": Vector2i(6, 2),
 		"cavalo_pampa": Vector2i(10, 2), "cavalo_garanhao": Vector2i(14, 2),
