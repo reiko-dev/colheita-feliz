@@ -52,6 +52,10 @@ Cada asset do jogo entra aqui com origem, parâmetros e pendências. Sem linha n
 | `assets/models/objetos/lamparina.glb` | Poste de madeira com lanterna | Tripo, texto para 3D (HD v3.1), tarefa `01a23e84-6aab`; reduzido de 6 a 11 mil para 5.000 triângulos no Blender (refeito em 2026-12-08 por `tools/modelos/reduzir_sem_rasgar.py`: a primeira redução rasgava a malha) | 5.000 | final |  |
 | `assets/models/objetos/banco.glb` | Banco de jardim de madeira | Tripo, texto para 3D (HD v3.1), tarefa `01a23e84-6d2b`; reduzido de 6 a 11 mil para 5.000 triângulos no Blender (refeito em 2026-12-08 por `tools/modelos/reduzir_sem_rasgar.py`: a primeira redução rasgava a malha) | 5.000 | final |  |
 | `assets/models/objetos/espantalho.glb` | Espantalho com chapéu de palha | Tripo, texto para 3D (HD v3.1), tarefa `01a23e84-7016`; reduzido de 6 a 11 mil para 5.000 triângulos no Blender (refeito em 2026-12-08 por `tools/modelos/reduzir_sem_rasgar.py`: a primeira redução rasgava a malha) | 5.000 | final |  |
+| `assets/models/animais/cavalo_alazao.glb` | Cavalo alazão (2026-12-12). Esqueleto quadrúpede (24 ossos) e três animações: `parado`, `pastando`, `andando` | Tripo Studio, imagem para 3D Smart Mesh P1 (tarefa `01a26b07-b551`, modelo `01a26b08-4778`) a partir da arte de conceito C "Elegante cozy" aprovada pelo Vitor; rig quadrúpede (tarefa `01a26b08-e0cd`); `andando` por retarget do preset `preset:quadruped:walk` (tarefa `01a26b0b-4cc7`); `parado` e `pastando` feitas no Blender | 2.936 | final | `face_limit=3000`, textura 2048, sem PBR. Olha para +z. As quatro raças têm a mesma malha, as mesmas UVs, o mesmo rig e as mesmas animações; só muda a textura. O potro é este mesmo modelo escalado |
+| `assets/models/animais/cavalo_tordilho.glb` | Cavalo tordilho: cinza claro com manchas cinza-escuro, crina prateada | Mesmo modelo do alazão; textura do Tripo por texto (tarefa `01a26b0d-0d09`) repintada por script (as manchas são procedurais) | 2.936 | final | |
+| `assets/models/animais/cavalo_pampa.glb` | Cavalo pampa: manchas brancas e marrons | Mesmo modelo do alazão; textura do Tripo por texto (tarefa `01a26b0d-07ac`) | 2.936 | final | |
+| `assets/models/animais/cavalo_garanhao.glb` | Garanhão negro com cascos dourados | Mesmo modelo do alazão; textura do Tripo por texto (tarefa `01a26b0d-0a7c`) repintada por script (saiu azul-ardósia com dourado na crina) | 2.936 | final | |
 
 Status: "final" é o modelo que vale para o jogo. "placeholder" é o que vai ser trocado.
 
@@ -64,6 +68,15 @@ Os modelos em quads do Tripo Studio chegam em FBX. A conversão para GLB é feit
 Ao importar, o Godot extrai a textura de cada GLB para um JPG ao lado dele (`*_Color_*.jpg`). Esses arquivos e os `.import` ficam no repositório.
 
 Como os modelos chegam: malha única, um material, textura JPEG embutida, altura normalizada em 1,0 e origem no centro. O jogo não depende disso: `CropPlant` mede cada modelo ao carregar, leva a base do caule para a origem e aplica a altura definida em `data/culturas.json`.
+
+## Cavalos
+
+Créditos do Tripo (valores da tabela de referência): imagem para 3D P1 com textura 45, rig 20, retarget do andar 10, quatro texturas por texto 40 (uma do tordilho descartada). Total de cerca de 115.
+
+- Animações (24 fps): `parado` 3,0 s (respiração, cabeça e rabo), `pastando` 4,5 s (abaixa em 0,8 s, mordisca, levanta; começa e termina em pé), `andando` 2,5 s (no lugar, sem deslocar a raiz). O importador deixa as três sem loop: quem toca liga o loop.
+- O rig do Tripo tinha pescoço e cabeça num osso só (`bone_8`). No Blender o pivô do pescoço desceu e recuou 7 cm, e a cabeça ganhou o osso `cabeca`, com os pesos repartidos por um plano na nuca. Assim o focinho chega a 6 cm do chão ao pastar.
+- As patas da frente são filhas do osso do peito (`tripo::Head_0`). Não gire `Head_0` nem `tripo::Spine_1` por código.
+- O `.blend` de montagem, os GLBs originais do Tripo e os scripts ficam fora do repositório (`~/tripo-out/colheita-feliz/cavalos/fonte/`).
 
 ## Máscara de vento
 
