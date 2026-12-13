@@ -31,6 +31,11 @@ static var _materiais: Dictionary = {}
 ## `altura_final` é a altura do prédio pronto.
 func _init(tipo: String = "", etapa: int = 0, lado: Vector2 = Vector2(2.0, 2.0), altura_final: float = 1.5) -> void:
 	name = "Canteiro"
+	if tipo == "galinheiro":
+		# As etapas do galinheiro são as do próprio desenho dele, com chão e tábuas.
+		add_child(GalinheiroDeCodigo.montar(etapa, lado))
+		altura = GalinheiroDeCodigo.altura(etapa, lado)
+		return
 	var area := lado * 0.86
 	_chao(area)
 	match tipo:
@@ -38,8 +43,6 @@ func _init(tipo: String = "", etapa: int = 0, lado: Vector2 = Vector2(2.0, 2.0),
 			_banca(etapa, area, altura_final)
 		"poco":
 			_poco(etapa, area, altura_final)
-		"galinheiro":
-			_galinheiro(etapa, area, altura_final)
 		_:
 			_generico(etapa, area, altura_final)
 	_pilha_de_tabuas(area)
@@ -96,30 +99,6 @@ func _poco(etapa: int, area: Vector2, final: float) -> void:
 		_caixa(Vector3(raio * 0.68, parede, raio * 0.42), Vector3(cos(angulo) * raio, parede * 0.5, sin(angulo) * raio), cor, -angulo + PI * 0.5)
 	_cilindro(raio * 0.86, 0.05, Vector3(0.0, parede * 0.72, 0.0), COR_BURACO)
 	altura = parede + 0.2
-
-
-## Galinheiro: demarcado; estrutura de madeira; estrutura com tela.
-func _galinheiro(etapa: int, area: Vector2, final: float) -> void:
-	if etapa <= 0:
-		_demarcacao(area)
-		return
-	var alto := final * 0.62
-	var meio := area * 0.5 - Vector2(0.2, 0.2)
-	for x: float in [-meio.x, 0.0, meio.x]:
-		for z: float in [-meio.y, meio.y]:
-			_caixa(Vector3(0.13, alto, 0.13), Vector3(x, alto * 0.5, z), COR_MADEIRA)
-	for z: float in [-meio.y, meio.y]:
-		_caixa(Vector3(meio.x * 2.0 + 0.13, 0.1, 0.1), Vector3(0.0, alto, z), COR_MADEIRA_ESCURA)
-		_caixa(Vector3(meio.x * 2.0 + 0.13, 0.08, 0.08), Vector3(0.0, 0.12, z), COR_MADEIRA_ESCURA)
-	for x: float in [-meio.x, 0.0, meio.x]:
-		_caixa(Vector3(0.1, 0.1, meio.y * 2.0 + 0.13), Vector3(x, alto, 0.0), COR_MADEIRA_ESCURA)
-	altura = alto
-	if etapa >= 2:
-		# Tela nos quatro lados.
-		for z: float in [-meio.y, meio.y]:
-			_tela(Vector3(meio.x * 2.0, alto - 0.2, 0.03), Vector3(0.0, alto * 0.5, z))
-		for x: float in [-meio.x, meio.x]:
-			_tela(Vector3(0.03, alto - 0.2, meio.y * 2.0), Vector3(x, alto * 0.5, 0.0))
 
 
 ## Prédio sem sequência própria: demarcado e, depois, uma armação que sobe.
