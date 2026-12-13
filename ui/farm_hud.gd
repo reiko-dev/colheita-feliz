@@ -19,6 +19,8 @@ signal pediu_loja
 signal pediu_deposito
 signal pediu_colher_tudo
 signal pediu_cancelar
+## Toque no Arar do snackbar de terra sem arar.
+signal pediu_arar_pelo_aviso
 signal pediu_camera(acao: String)
 signal respondeu_confirmacao(aceitou: bool)
 signal pediu_amigos
@@ -194,6 +196,10 @@ var _tween_da_dica: Tween
 ## escolhida; volta ao pegar Plantar de novo ou tocar no indicador da semente.
 var _seletor_recolhido := false
 var _aviso: PanelContainer
+## Snackbar "Essa terra precisa ser arada antes." com Arar e X (Vitor, 2026-12-13,
+## modelo A: cartão creme igual ao indicador da semente na mão).
+var _aviso_de_arar: PanelContainer
+var _tween_do_aviso_de_arar: Tween
 ## Semente que o jogador está arrastando ("" se nenhuma) e a figura que segue o dedo.
 var _semente_no_ar := ""
 var _aperto_na_semente := Vector2.ZERO
@@ -392,6 +398,8 @@ func definir_ferramenta(nome: String, dica: String = "") -> void:
 		var botao: BotaoDeIcone = _botoes_de_ferramenta[chave]
 		botao.ativo = chave == nome
 	_ferramenta_atual = nome
+	if nome != "plantar" and _aviso_de_arar != null:
+		esconder_aviso_de_arar()
 	_rotulo_da_dica.text = dica
 	var assinatura := _sem_numeros(nome + "|" + dica) if dica != "" else ""
 	if assinatura != _assinatura_da_dica:
@@ -1276,6 +1284,7 @@ func _montar_ferramentas() -> void:
 	_rotulo_da_dica = _dica.get_child(0)
 	_rotulo_da_dica.add_theme_font_size_override("font_size", 17)
 
+	_montar_aviso_de_arar(coluna)
 	_montar_semente_na_mao(coluna)
 
 	_seletor = HBoxContainer.new()
@@ -1349,6 +1358,71 @@ func _montar_ferramentas() -> void:
 	_lugares.add_child(_botao_dos_amigos)
 	_selo_dos_amigos = _criar_selo(_botao_dos_amigos, Vector2(64.0, -8.0))
 	_rotulo_do_selo_dos_amigos = _selo_dos_amigos.get_node("Valor")
+
+
+const TEMPO_DO_AVISO_DE_ARAR := 5.0
+
+
+func _montar_aviso_de_arar(coluna: VBoxContainer) -> void:
+	var material := MaterialDeUI.card_escolhido(Tokens.CAPSULA)
+	material.halo_tamanho = 0.0
+	material._com_sombra(3.0, 7.0, 0.24)
+	_aviso_de_arar = Estilo.painel(material.com_margens(8.0, 6.0, 8.0, 6.0))
+	_aviso_de_arar.name = "AvisoDeArar"
+	_aviso_de_arar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_aviso_de_arar.mouse_filter = Control.MOUSE_FILTER_STOP
+	_aviso_de_arar.visible = false
+	coluna.add_child(_aviso_de_arar)
+	var linha := HBoxContainer.new()
+	linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	linha.add_theme_constant_override("separation", 12)
+	_aviso_de_arar.add_child(linha)
+	var disco := Estilo.painel(MaterialDeUI.rebaixo(24.0, Color("e8c9a0")))
+	disco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	disco.custom_minimum_size = Vector2(48.0, 48.0)
+	linha.add_child(disco)
+	disco.add_child(Estilo.imagem(Estilo.icone("pa"), 36.0))
+	var texto := Pecas.rotulo(Textos.t("recusas.precisa_arar"), 18)
+	texto.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	linha.add_child(texto)
+	var arar := Pecas.botao_de_acao(Textos.t("ferramentas.arar"))
+	arar.name = "Arar"
+	arar.custom_minimum_size.y = 44.0
+	arar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	arar.pressed.connect(func() -> void:
+		esconder_aviso_de_arar()
+		pediu_arar_pelo_aviso.emit())
+	linha.add_child(arar)
+	var fechar := BotaoDeIcone.new("fechar", "", 44.0, 24.0)
+	fechar.name = "Fechar"
+	fechar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	fechar.pressed.connect(esconder_aviso_de_arar)
+	linha.add_child(fechar)
+
+
+## Mostra o snackbar de terra sem arar no lugar da dica da ferramenta. Some
+## sozinho depois de TEMPO_DO_AVISO_DE_ARAR, no Arar ou no X.
+func mostrar_aviso_de_arar() -> void:
+	_esconder_dica_de_acao()
+	if _tween_do_aviso_de_arar != null and _tween_do_aviso_de_arar.is_valid():
+		_tween_do_aviso_de_arar.kill()
+	_aviso_de_arar.visible = true
+	_aviso_de_arar.modulate.a = 0.0
+	_tween_do_aviso_de_arar = create_tween()
+	_tween_do_aviso_de_arar.tween_property(_aviso_de_arar, "modulate:a", 1.0, 0.18)
+	_tween_do_aviso_de_arar.tween_interval(TEMPO_DO_AVISO_DE_ARAR)
+	_tween_do_aviso_de_arar.tween_property(_aviso_de_arar, "modulate:a", 0.0, 0.35)
+	_tween_do_aviso_de_arar.tween_callback(func() -> void: _aviso_de_arar.visible = false)
+
+
+func esconder_aviso_de_arar() -> void:
+	if _tween_do_aviso_de_arar != null and _tween_do_aviso_de_arar.is_valid():
+		_tween_do_aviso_de_arar.kill()
+	_aviso_de_arar.visible = false
+
+
+func aviso_de_arar_visivel() -> bool:
+	return _aviso_de_arar != null and _aviso_de_arar.visible
 
 
 ## Indicador da semente na mão: foto da planta, nome, o custo de cada plantio

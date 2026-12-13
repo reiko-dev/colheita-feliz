@@ -37,6 +37,7 @@ const TAMANHO_DA_FERRAMENTA := 0.85
 ## Ação de cada tipo de ordem da cena -> animação.
 const ANIMACOES := {
 	"colocar_terra": "enxada",
+	"arar": "enxada",
 	"plantar": "plantar",
 	"colher": "foice",
 	"mover": "carregar",

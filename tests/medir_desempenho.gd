@@ -12,6 +12,7 @@ extends SceneTree
 ##   --qualidade=N     força o nível de qualidade (ver Qualidade)
 ##   --cultura=trigo   todos os canteiros com a mesma cultura, madura
 ##   --crescendo       todos na metade do crescimento; --so-terra, sem plantar
+##   --sem-arar        com --so-terra, todos os canteiros colhidos (barro claro)
 ##   --mapa-inteiro    no cenário grande, compra todos os terrenos do mapa
 ##
 ## O contêiner desenha por software (llvmpipe): os quadros por segundo daqui
@@ -216,6 +217,8 @@ func _plantar_tudo() -> int:
 			if _argumentos.has("--crescendo"):
 				quando = agora - float(fazenda._culturas[cultura].get("tempo_crescimento_s", 60.0)) * 0.5
 			if _argumentos.has("--so-terra"):
+				if _argumentos.has("--sem-arar"):
+					fazenda._casas[canto]["sem_arar"] = true
 				canteiros += 1
 				continue
 			if fazenda.plantar(canto, cultura, quando).get("ok", false):
