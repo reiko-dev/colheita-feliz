@@ -203,6 +203,8 @@ var _camera: Camera3D
 var _suporte_da_camera: CameraRig
 var _fazendeiro: Farmer
 var _hud: FarmHud
+## Canteiro do último snackbar de terra sem arar: o Arar dele ara esse canteiro.
+var _casa_do_aviso_de_arar := SEM_CASA
 var _indicador: ActionIndicator
 var _camada_do_indicador: CanvasLayer
 var _cerca: Cerca
@@ -2174,7 +2176,12 @@ func _pedir(tipo: String, casa: Vector2i, destino: Vector2i = SEM_CASA) -> bool:
 	var recusa := _recusa_ao_pedir(tipo, casa, destino)
 	if recusa != "":
 		Som.tocar("erro")
-		_hud.mostrar_aviso(recusa)
+		# Plantar em terra sem arar: snackbar com Arar e X (Vitor, 2026-12-13).
+		if tipo == ACAO_PLANTAR and _visita.is_empty() and not _tem_ordem_na_casa(casa) and _fazenda.precisa_arar(casa):
+			_casa_do_aviso_de_arar = casa
+			_hud.mostrar_aviso_de_arar()
+		else:
+			_hud.mostrar_aviso(recusa)
 		return false
 	# O id nasce com o toque: mesmo que a ordem seja concluída duas vezes por
 	# engano, as regras aplicam uma só.
@@ -4677,6 +4684,10 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.pediu_ferramenta.connect(_ao_pedir_ferramenta)
 	_hud.pediu_semente.connect(_escolher_semente)
 	_hud.pediu_largar_semente.connect(_escolher_ferramenta.bind(Ferramenta.NENHUMA))
+	_hud.pediu_arar_pelo_aviso.connect(func() -> void:
+		if _casa_do_aviso_de_arar != SEM_CASA:
+			_pedir(ACAO_ARAR, _casa_do_aviso_de_arar)
+		_casa_do_aviso_de_arar = SEM_CASA)
 	_hud.arrastou_semente.connect(_ao_arrastar_semente)
 	_hud.soltou_semente.connect(_ao_soltar_semente)
 	_hud.pediu_loja.connect(_abrir_loja)
@@ -5600,6 +5611,7 @@ func _atualizar_loja() -> void:
 			"descricao": String(dados.get("descricao", Textos.t("loja.descricao_decoracao"))),
 			"nivel_minimo": int(dados.get("nivel_minimo", 1)), "foto": _fotos_dos_objetos.get(tipo),
 			"modelo": String(dados.get("modelo", "")), "altura": float(dados.get("altura", 1.0)),
+			"modelo_por_codigo": String(dados.get("modelo_por_codigo", "")),
 			"numeros": [
 				[Textos.t("loja.ocupa"), Textos.t("loja.casas_lado", [tamanho.x, tamanho.y])],
 				[Textos.t("loja.voce_tem"), Textos.t("loja.de_limite", [tem, int(dados.get("limite", 0))])],

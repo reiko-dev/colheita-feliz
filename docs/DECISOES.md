@@ -196,6 +196,7 @@ Banca, poço e galinheiro deixaram de ser comprados prontos. A receita de cada u
 - Materiais ficam em `fazendas.materiais` e não ocupam o depósito. Todos são vendidos na Feirinha desde o nível 1 (`comprar_material`), então nenhuma obra depende de amigo ou de sorte. Complementos: a cada N colheitas o jogador acha 1 material (rodízio determinístico pelo total de colheitas, sem sorteio), e o presente para amigo pode levar materiais junto, sem custo para quem envia.
 - Preço: o total de cada obra comprando tudo na Feirinha ficou um pouco abaixo do preço antigo do prédio pronto (banca 2.870 contra 3.000; poço 5.750 contra 6.000; galinheiro 14.630 contra 15.000). Achados e presentes barateiam a partir daí.
 - O visual de cada etapa é desenhado por código (`game/world/canteiro_de_obra.gd`), sem modelo 3D novo.
+- Galinheiro (Vitor, 2026-12-12): o modelo do Tripo saiu (telhado derretido, furos, galinha grudada, não continuava a obra). Etapas e pronto vêm do mesmo desenho por código, a proposta A: casinha creme com telhado vermelho nos fundos, cercado de tela na frente, ninho na lateral e três galinhas (`game/world/galinheiro_de_codigo.gd`, `modelo_por_codigo` em `data/construcoes.json`). As peças viram uma malha só, com a cor em cada vértice, para pesar uma chamada de desenho.
 
 
 ## Terra que precisa ser arada de novo
@@ -205,5 +206,5 @@ Pedido do Vitor (2026-12-11), visual "A2 barro quente" escolhido entre propostas
 - Canteiro novo já vem arado (a primeira preparação continua grátis). Depois da colheita ele fica sem arar: `sem_arar` na casa (Farm e `public.casas`).
 - Arar não custa moedas nem dá XP. Com o Arar na mão, o toque num canteiro colhido ara ele de novo (operação `arar`); em qualquer outro lugar, o Arar continua abrindo canteiro novo.
 - Plantar só em terra arada (Vitor, 2026-12-11, corrigindo a primeira versão em que plantar também arava): o canteiro sem arar recusa o plantio com `precisa_arar`, no jogo (fantasma vermelho e aviso "Use o Arar") e no servidor (`20261211220000_plantar_so_em_terra_arada`). Um jogo antigo que tentar plantar ali recebe a recusa e a fila tira a operação.
+- Aviso (Vitor, 2026-12-13, modelo A): plantar em terra sem arar abre um snackbar creme no lugar da dica da ferramenta, com "Essa terra precisa ser arada antes.", o botão Arar (ara aquele canteiro sem largar a semente) e um X que só fecha. Some sozinho em 5 s ou ao trocar de ferramenta (`FarmHud.mostrar_aviso_de_arar`).
 - Visual: canal A da máscara do solo. O chão (`shaders/solo_e_grama.gdshaderinc`) troca a terra com sulcos por barro claro e liso (`barro_escuro`, `barro_claro`). A filtragem da máscara faz a passagem para o vizinho arado. Custo medido: mesmas chamadas e triângulos; a máscara passa de RGB para RGBA.
-

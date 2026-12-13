@@ -54,7 +54,9 @@ def versao_do_projeto():
 # branch (124 commits) que depois entrou no main como um commit só, e o main
 # ficou em 114. O deslocamento mantém o build do main acima do que já foi
 # publicado. Nunca diminua este número.
-DESLOCAMENTO_DO_BUILD = 10
+# Em 11/12/2026 a prévia 0.2.208 saiu do branch do PR 61; em 13/12 o main
+# estava em 194, então o deslocamento subiu de 10 para 30.
+DESLOCAMENTO_DO_BUILD = 30
 
 
 def numero_do_build():

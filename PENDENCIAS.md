@@ -50,6 +50,7 @@ Passo a passo completo em `docs/SIMULADO.md`, seção "Antes de lançar".
 | 2.14 | `20261211080000_cercas` e `20261211080001_config_do_jogo` | Cercas modulares (PR 58). Aplicada em 2026-12-11. As cópias `privado.backup_cercas_20261211_*` continuam no banco. |
 | 2.15 | `20261211190000_terra_sem_arar` e `20261211190001_config_do_jogo` | Terra que precisa ser arada de novo (pedido do Vitor, 2026-12-11): `casas.sem_arar`, colher deixa sem arar, operação `arar`, plantar também ara. Não mexe em dados de ninguém (todos os canteiros começam arados) e não pede versão mínima: o jogo antigo continua funcionando (só não mostra o barro claro). Aplicar antes de publicar o jogo novo, senão o `arar` do jogo novo é recusado e fica na fila. Desfazer: `supabase/desfazer/terra_sem_arar_desfazer.sql`. |
 | 2.16 | `20261211220000_plantar_so_em_terra_arada` | Plantar só em terra arada (Vitor, 2026-12-11): `op_plantar` recusa `precisa_arar` no canteiro sem arar. Não mexe em dados. Desfazer: `supabase/desfazer/plantar_so_em_terra_arada_desfazer.sql`. |
+| 2.17 | `20261211234837_config_do_jogo` | Configuração junta das molduras (main) com a terra sem arar: `20261211230001_config_do_jogo` das molduras não tem `acoes.arar`. Aplicar esta DEPOIS da das molduras, senão o Arar some da configuração do banco real. |
 
 Próximas migrações: pelo workflow **Publicar banco** (seção 4), na ordem dos nomes, com backup antes.
 
