@@ -8,6 +8,8 @@ extends Node3D
 
 ## Quanto das casas ocupadas o modelo pode cobrir.
 const OCUPACAO := 0.9
+## Animações dos animais que ficam em laço.
+const ANIMACOES_DO_ANIMAL := ["parado", "pastando", "andando"]
 
 var tipo := ""
 var rot := 0
@@ -25,6 +27,8 @@ var _canteiro: CanteiroDeObra
 var _placa: Label3D
 ## Etapa da obra que o nó mostra (-1 = prédio pronto).
 var _etapa := -1
+## Animal: o tocador das animações do GLB (parado, pastando, andando).
+var _tocador: AnimationPlayer
 
 
 ## `dados` é o item de data/construcoes.json e `lado` o tamanho, em metros,
@@ -54,13 +58,54 @@ func _init(tipo_: String = "", dados: Dictionary = {}, lado: Vector2 = Vector2(2
 		var cabe := minf(lado.x * ocupacao / maxf(base.x, 0.001), lado.y * ocupacao / maxf(base.y, 0.001))
 		_altura_do_modelo = cabe if enche else minf(altura, cabe)
 		_altura = _altura_do_modelo
-		_modelo = ModeloGlb.instanciar(caminho, _altura)
+		if bool(dados.get("animado", false)):
+			_modelo = ModeloGlb.instanciar_animado(caminho, _altura)
+			_iniciar_animacao()
+		else:
+			_modelo = ModeloGlb.instanciar(caminho, _altura)
 		_modelo.name = "Modelo"
 		_modelo.rotation.y = -giro_do_modelo * PI * 0.5
 		_corpo.add_child(_modelo)
 	else:
 		_altura_do_modelo = maxf(0.1, float(dados.get("altura", 1.0)))
 	definir_giro(rot_)
+
+
+## Animal (cavalo): fica parado e de vez em quando pasta. Cada um começa num
+## ponto diferente do ciclo, para os cavalos não se mexerem juntos.
+func _iniciar_animacao() -> void:
+	_tocador = ModeloGlb.achar_tocador(_modelo)
+	if _tocador == null:
+		return
+	for nome in ANIMACOES_DO_ANIMAL:
+		if _tocador.has_animation(nome):
+			_tocador.get_animation(nome).loop_mode = Animation.LOOP_LINEAR
+	if not _tocador.has_animation("parado"):
+		return
+	_tocador.play("parado")
+	_tocador.seek(randf() * _tocador.current_animation_length, true)
+	_tocador.speed_scale = randf_range(0.9, 1.1)
+	var relogio := Timer.new()
+	relogio.name = "TrocaDeAnimacao"
+	relogio.wait_time = randf_range(6.0, 12.0)
+	relogio.autostart = true
+	relogio.timeout.connect(func() -> void: _trocar_animacao(relogio))
+	add_child(relogio)
+
+
+func _trocar_animacao(relogio: Timer) -> void:
+	if _tocador == null:
+		return
+	var proxima := "pastando" if _tocador.current_animation == "parado" and randf() < 0.5 else "parado"
+	if not _tocador.has_animation(proxima):
+		return
+	_tocador.play(proxima, 0.4)
+	relogio.wait_time = randf_range(4.5, 9.0) if proxima == "pastando" else randf_range(6.0, 12.0)
+
+
+## Animação que o animal está tocando ("" se não é animal).
+func animacao_atual() -> String:
+	return _tocador.current_animation if _tocador != null else ""
 
 
 ## Mostra o prédio em obra na etapa dada (0 é a primeira, de `total`), com o
@@ -128,7 +173,8 @@ func pular() -> void:
 
 ## Deixa o item meio transparente: é a prévia de onde ele vai ficar.
 func virar_previa() -> void:
-	for filho in _corpo.get_children():
+	# O animal tem a malha mais funda (dentro do esqueleto).
+	for filho in _corpo.find_children("*", "MeshInstance3D", true, false):
 		var malha := filho as MeshInstance3D
 		if malha != null:
 			malha.transparency = 0.45

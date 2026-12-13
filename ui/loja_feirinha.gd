@@ -51,6 +51,7 @@ const ICONES_DAS_ABAS := {
 	"Construções": "cat_buildings",
 	"Materiais": "cat_materials",
 	"Decoração": "cat_decor",
+	"Animais": "cat_animals",
 	"Expansões": "cat_expansions",
 	"Ferramentas": "cat_tools",
 }

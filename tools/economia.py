@@ -399,7 +399,7 @@ def montar() -> str:
             p = d["producao"]
             efeito = f"{p['moedas']} moedas e {p['xp']} XP a cada {tempo(p['intervalo_s'])}, até {p['maximo']} ({numero(p['moedas'] * 3600 / p['intervalo_s'])} moedas/h)"
         tamanho = d.get("tamanho", [1, 1])
-        linhas.append([id_, str(d["nome"]), "Construção" if d.get("tipo") == "construcao" else "Decoração",
+        linhas.append([id_, str(d["nome"]), {"construcao": "Construção", "animal": "Animal"}.get(d.get("tipo"), "Decoração"),
                        f"{tamanho[0]} x {tamanho[1]}", numero(int(d.get("moedas", 0))), numero(custo_total_do_objeto(d, construcoes)), str(int(d.get("nivel_minimo", 1))),
                        str(int(d["limite"])) if int(d.get("limite", 0)) > 0 else "sem limite", efeito])
     partes.append(tabela(["id", "Item", "Tipo", "Unidades (0,5 m)", "Preço (inicial, se tem obra)", "Total com materiais", "Nível", "Limite", "Efeito"], linhas))

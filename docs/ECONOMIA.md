@@ -34,13 +34,13 @@ XP para passar do nível n ao seguinte: `25 x n^3.0`, arredondado. Nível máxim
 | 5 → 6 | 3.125 | 5.625 | 1 h | Galinheiro, Botas de couro, Pequeno sítio |
 | 6 → 7 | 5.400 | 11.025 | 1 h 45 min | Morango |
 | 7 → 8 | 8.575 | 19.600 | 2 h 40 min |  |
-| 8 → 9 | 12.800 | 32.400 | 3 h 53 min | Trigo |
+| 8 → 9 | 12.800 | 32.400 | 3 h 53 min | Trigo, Cavalo alazão |
 | 9 → 10 | 18.225 | 50.625 | 5 h 34 min |  |
-| 10 → 11 | 25.000 | 75.625 | 7 h 48 min |  |
+| 10 → 11 | 25.000 | 75.625 | 7 h 48 min | Cavalo tordilho |
 | 11 → 12 | 33.275 | 108.900 | 10 h 46 min | Abóbora, Propriedade rural |
-| 12 → 13 | 43.200 | 152.100 |  |  |
+| 12 → 13 | 43.200 | 152.100 |  | Cavalo pampa |
 | 13 → 14 | 54.925 | 207.025 |  |  |
-| 14 → 15 | 68.600 | 275.625 |  | Arroz |
+| 14 → 15 | 68.600 | 275.625 |  | Arroz, Garanhão negro, Potrinho |
 | 15 → 16 | 84.375 | 360.000 |  |  |
 | 16 → 17 | 102.400 | 462.400 |  |  |
 | 17 → 18 | 122.825 | 585.225 |  |  |
@@ -167,6 +167,11 @@ Blocos, comprados na ordem de `data/jogo.json` (o preço real depende de quantas
 | cerca_madeira | Cerca de madeira | Decoração | 1 x 1 | 375 | 375 | 1 | 400 |  |
 | cerca_concreto | Cerca de concreto | Decoração | 1 x 1 | 375 | 375 | 1 | 400 |  |
 | cerca_pequena | Cerca pequena | Decoração | 1 x 1 | 250 | 250 | 1 | 400 |  |
+| cavalo_alazao | Cavalo alazão | Animal | 2 x 3 | 1.500 | 1.500 | 9 | 6 | 200 moedas e 8 XP a cada 4 h, até 1 (50 moedas/h) |
+| cavalo_tordilho | Cavalo tordilho | Animal | 2 x 3 | 2.500 | 2.500 | 11 | 6 | 360 moedas e 12 XP a cada 6 h, até 1 (60 moedas/h) |
+| cavalo_pampa | Cavalo pampa | Animal | 2 x 3 | 3.500 | 3.500 | 13 | 6 | 560 moedas e 16 XP a cada 8 h, até 1 (70 moedas/h) |
+| cavalo_garanhao | Garanhão negro | Animal | 2 x 3 | 8.000 | 8.000 | 15 | 1 | 640 moedas e 20 XP a cada 8 h, até 1 (80 moedas/h) |
+| potro | Potrinho | Animal | 2 x 3 | 0 | 0 | 15 | 6 |  |
 
 ## Obras por etapas
 

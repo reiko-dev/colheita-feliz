@@ -63,6 +63,8 @@ const RECUSA_MATERIAL_DESCONHECIDO := "material_desconhecido"
 const RECUSA_FORA_DO_PASSO := "fora_do_passo"
 const RECUSA_CERCA_DE_OUTRO_MODELO := "cerca_de_outro_modelo"
 const RECUSA_NAO_E_CERCA := "nao_e_cerca"
+## O item não é vendido: só nasce (o potrinho do garanhão).
+const RECUSA_SO_NASCE := "so_nasce"
 
 const TIPO_TILE := "tile"
 const TIPO_COMPRA := "compra_semente"
@@ -670,6 +672,18 @@ static func com_pct(valor: int, pct: int) -> int:
 
 
 ## Segundos entre uma unidade e outra de uma construção, já com o bônus.
+## Como o animal cresce (o potrinho): {"em_s", "xp", "vira": [tipos]}.
+## Vazio quando o item não cresce.
+func crescimento_do_objeto(tipo: String) -> Dictionary:
+	var crescimento: Variant = dados_do_objeto(tipo).get("cresce", {})
+	if typeof(crescimento) != TYPE_DICTIONARY:
+		return {}
+	var vira: Variant = (crescimento as Dictionary).get("vira", [])
+	if typeof(vira) != TYPE_ARRAY or (vira as Array).is_empty():
+		return {}
+	return crescimento
+
+
 func intervalo_da_producao(producao: Dictionary) -> float:
 	return maxf(1.0, float(producao.get("intervalo_s", 1.0)) * (100 - mini(90, bonus_pct("producao_velocidade_pct"))) / 100.0)
 
@@ -1162,6 +1176,8 @@ func pode_comprar_objeto(tipo: String) -> Dictionary:
 	# Prédio com obra não é comprado pronto: começa por `iniciar_obra`.
 	if tem_obra(tipo):
 		return _recusa(RECUSA_PRECISA_DE_OBRA)
+	if bool(dados.get("so_nasce", false)):
+		return _recusa(RECUSA_SO_NASCE)
 	return _pode_pagar_objeto(tipo)
 
 
@@ -1467,6 +1483,9 @@ func _carregar_cercas(dados: Dictionary) -> void:
 func producao_pronta(canto: Vector2i, agora: float) -> int:
 	if not _objetos.has(canto) or em_obra(canto):
 		return 0
+	var crescimento := crescimento_do_objeto(String(_objetos[canto]["tipo"]))
+	if not crescimento.is_empty():
+		return 1 if agora - float(_objetos[canto]["desde"]) >= float(crescimento.get("em_s", 0)) else 0
 	var producao: Variant = dados_do_objeto(String(_objetos[canto]["tipo"])).get("producao", {})
 	if typeof(producao) != TYPE_DICTIONARY or (producao as Dictionary).is_empty():
 		return 0
@@ -1481,6 +1500,16 @@ func pode_coletar_producao(canto: Vector2i, agora: float) -> Dictionary:
 	if em_obra(canto):
 		return _recusa(RECUSA_EM_OBRA)
 	var tipo := String(_objetos[canto]["tipo"])
+	var crescimento := crescimento_do_objeto(tipo)
+	if not crescimento.is_empty():
+		# Animal que cresce (potrinho): pronto, vira um dos tipos de "vira",
+		# um de cada vez, na ordem (a mesma conta do servidor).
+		var falta := float(_objetos[canto]["desde"]) + float(crescimento.get("em_s", 0)) - agora
+		if falta > 0.0:
+			return _recusa(RECUSA_NADA_A_COLETAR, {"falta": falta})
+		var vira: Array = crescimento.get("vira", [])
+		var novo := String(vira[int(estatisticas.get("potros_crescidos", 0)) % vira.size()])
+		return _aceita({"objeto": tipo, "quantidade": 0, "moedas": 0, "xp": maxi(0, int(crescimento.get("xp", 0))), "cresceu": novo})
 	var producao: Variant = dados_do_objeto(tipo).get("producao", {})
 	if typeof(producao) != TYPE_DICTIONARY or (producao as Dictionary).is_empty():
 		return _recusa(RECUSA_NADA_A_COLETAR)
@@ -1502,8 +1531,32 @@ func coletar_producao(canto: Vector2i, agora: float, id_op: String = "") -> Dict
 	var resultado := pode_coletar_producao(canto, agora)
 	if not resultado["ok"]:
 		return resultado
+	if resultado.has("cresceu"):
+		_objetos[canto]["tipo"] = String(resultado["cresceu"])
+		_objetos[canto]["desde"] = agora
+		resultado["niveis_ganhos"] = _ganhar_xp(int(resultado["xp"]))
+		_somar_estatistica("potros_crescidos", 1)
+		_registrar(id_op, TIPO_PRODUCAO, agora, {
+			"objeto": String(resultado["objeto"]), "quantidade": 0, "moedas": 0,
+			"xp": int(resultado["xp"]), "cresceu": String(resultado["cresceu"]),
+		})
+		return resultado
 	var producao: Dictionary = dados_do_objeto(String(resultado["objeto"])).get("producao", {})
 	var quantidade := int(resultado["quantidade"])
+	# Filhote (garanhão): a cada `a_cada` recolhidas nasce um, que vai para
+	# os guardados. Conta pelas estatísticas, igual no servidor.
+	var filhote: Variant = producao.get("filhote", {})
+	if typeof(filhote) == TYPE_DICTIONARY and not (filhote as Dictionary).is_empty():
+		var chave := "filhotes_de_" + String(resultado["objeto"])
+		var antes := int(estatisticas.get(chave, 0))
+		_somar_estatistica(chave, quantidade)
+		var a_cada := maxi(1, int((filhote as Dictionary).get("a_cada", 10)))
+		var nascidos := floori((antes + quantidade) / float(a_cada)) - floori(antes / float(a_cada))
+		if nascidos > 0:
+			var tipo_do_filhote := String((filhote as Dictionary).get("tipo", ""))
+			guardados[tipo_do_filhote] = quantos_guardados(tipo_do_filhote) + nascidos
+			resultado["filhote"] = tipo_do_filhote
+			resultado["filhotes"] = nascidos
 	# Cheia, a contagem recomeça agora. Senão, o tempo que sobrou continua valendo.
 	if quantidade >= maxi(1, int(producao.get("maximo", 1))):
 		_objetos[canto]["desde"] = agora

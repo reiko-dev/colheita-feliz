@@ -35,6 +35,7 @@ func _init() -> void:
 	_testar_textos()
 	_testar_casas_avulsas()
 	_testar_objetos()
+	_testar_cavalos()
 	_testar_cercas()
 	_testar_ferramentas()
 	_testar_missoes()
@@ -1540,6 +1541,9 @@ func _construcoes_de_teste() -> Dictionary:
 			"poco": {"tipo": "construcao", "tamanho": [4, 4], "moedas": 30, "nivel_minimo": 1, "limite": 1, "efeito": {"adianto_do_plantio_pct": 50}},
 			"galinheiro": {"tipo": "construcao", "tamanho": [8, 8], "moedas": 40, "nivel_minimo": 1, "limite": 2, "producao": {"intervalo_s": 100, "maximo": 3, "moedas": 6, "xp": 2}},
 			"pedra": {"tipo": "decoracao", "tamanho": [4, 4], "moedas": 5},
+			"cavalo": {"tipo": "animal", "tamanho": [2, 3], "moedas": 10, "nivel_minimo": 1, "limite": 6, "producao": {"intervalo_s": 100, "maximo": 1, "moedas": 7, "xp": 1}},
+			"garanhao": {"tipo": "animal", "tamanho": [2, 3], "moedas": 10, "nivel_minimo": 1, "limite": 1, "producao": {"intervalo_s": 100, "maximo": 1, "moedas": 9, "xp": 1, "filhote": {"tipo": "potro", "a_cada": 3}}},
+			"potro": {"tipo": "animal", "tamanho": [2, 3], "moedas": 0, "nivel_minimo": 1, "limite": 6, "so_nasce": true, "cresce": {"em_s": 500, "xp": 4, "vira": ["cavalo", "garanhao"]}},
 		},
 		"ferramentas": {
 			"enxada": {"moedas": 20, "nivel_minimo": 1, "efeito": {"acao": "preparar", "duracao_pct": 50}},
@@ -1727,6 +1731,33 @@ func _testar_cercas() -> void:
 	for estilo: String in ModeloDeCerca.ESTILOS:
 		var forma := ModeloDeCerca.forma_de(estilo)
 		_conferir(ModeloDeCerca.malha(forma, "poste").get_surface_count() == 1 and not ModeloDeCerca.pecas_do_vao(forma, 0.5).is_empty(), "a cerca %s tem poste e vão" % estilo)
+
+
+func _testar_cavalos() -> void:
+	var fazenda := _nova_da_fase_2({"moedas_iniciais": 500, "deposito": {"capacidade": 0, "tamanho": [8, 8], "canto_inicial": [16, 16]}})
+	_conferir(fazenda.pode_comprar_objeto("potro")["motivo"] == Farm.RECUSA_SO_NASCE, "o potrinho não é vendido")
+	_conferir(fazenda.comprar_objeto("cavalo", 1.0)["ok"] and fazenda.colocar_objeto("cavalo", Vector2i(0, 0), 0, 0.0)["ok"], "compra e põe o cavalo")
+	_conferir(fazenda.tamanho_do_objeto("cavalo") == Vector2i(2, 3), "o cavalo ocupa 2 x 3")
+	_conferir(fazenda.producao_pronta(Vector2i(0, 0), 99.0) == 0 and fazenda.producao_pronta(Vector2i(0, 0), 9999.0) == 1, "escova uma vez por ciclo, sem acumular")
+	var antes := fazenda.moedas
+	_conferir(fazenda.coletar_producao(Vector2i(0, 0), 150.0)["ok"] and fazenda.moedas == antes + 7, "escovar rende as moedas")
+	_conferir(fazenda.comprar_objeto("garanhao", 1.0)["ok"] and fazenda.pode_comprar_objeto("garanhao")["motivo"] == Farm.RECUSA_LIMITE_ATINGIDO, "só um garanhão")
+	fazenda.colocar_objeto("garanhao", Vector2i(4, 0), 0, 0.0)
+	var nasceu := 0
+	for i in 3:
+		var r := fazenda.coletar_producao(Vector2i(4, 0), 100.0 * (i + 1))
+		nasceu += int(r.get("filhotes", 0))
+		_conferir(r["ok"], "escova o garanhão (%d)" % (i + 1))
+	_conferir(nasceu == 1 and fazenda.quantos_guardados("potro") == 1, "na terceira escovada nasce um potrinho, nos guardados")
+	_conferir(fazenda.colocar_objeto("potro", Vector2i(8, 0), 0, 1000.0)["ok"], "o potrinho vai para o terreno")
+	var cedo := fazenda.coletar_producao(Vector2i(8, 0), 1200.0)
+	_conferir(cedo["motivo"] == Farm.RECUSA_NADA_A_COLETAR and _perto(float(cedo["falta"]), 300.0), "antes de crescer diz quanto falta")
+	_conferir(fazenda.producao_pronta(Vector2i(8, 0), 1500.0) == 1, "crescido, fica pronto para tocar")
+	var xp := fazenda.xp
+	var cresceu := fazenda.coletar_producao(Vector2i(8, 0), 1500.0, "c1")
+	_conferir(cresceu["ok"] and String(cresceu["cresceu"]) == "cavalo" and String(fazenda.objeto_em(Vector2i(8, 0))["tipo"]) == "cavalo", "o primeiro potrinho vira o primeiro da lista")
+	_conferir(fazenda.xp == xp + 4, "crescer dá o XP")
+	_conferir(fazenda.producao_pronta(Vector2i(8, 0), 1599.0) == 0, "o cavalo novo começa o ciclo do zero")
 
 
 func _testar_objetos() -> void:

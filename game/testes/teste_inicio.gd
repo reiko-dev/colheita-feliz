@@ -79,6 +79,7 @@ const ACAO_AJUDAR := "ajudar"
 const ABA_CONSTRUCOES := "Construções"
 const ABA_MATERIAIS := "Materiais"
 const ABA_DECORACAO := "Decoração"
+const ABA_ANIMAIS := "Animais"
 const ABA_EXPANSOES := "Expansões"
 const ABA_FERRAMENTAS := "Ferramentas"
 ## Id do item "uma casa de terreno" na aba Expansões.
@@ -5264,7 +5265,17 @@ func _coletar_producao(canto: Vector2i) -> void:
 	var producao: Dictionary = _fazenda.dados_do_objeto(String(resultado["objeto"])).get("producao", {})
 	var quantidade := int(resultado["quantidade"])
 	var nome := String(producao.get("nome", "")) if quantidade == 1 else String(producao.get("nome_plural", ""))
-	_hud.mostrar_aviso(Textos.t("avisos.producao_recolhida", [quantidade, nome, _moedas_por_extenso(int(resultado["moedas"])), int(resultado["xp"])]))
+	if resultado.has("cresceu"):
+		# O potrinho cresceu: o nó vira o cavalo novo.
+		_hud.mostrar_aviso(Textos.t("avisos.potro_cresceu", [_nome_do_objeto(String(resultado["cresceu"])).to_lower(), int(resultado["xp"])]))
+		_sincronizar_objetos()
+		_depois_de_ganhar(resultado)
+		return
+	var aviso := Textos.t("avisos.producao_recolhida", [quantidade, nome, _moedas_por_extenso(int(resultado["moedas"])), int(resultado["xp"])])
+	if resultado.has("filhote"):
+		aviso += " " + Textos.t("avisos.potro_nasceu")
+		_atualizar_loja()
+	_hud.mostrar_aviso(aviso)
 	if _objetos_no_mundo.has(canto):
 		var no: ObjetoDoTerreno = _objetos_no_mundo[canto]
 		no.pular()
@@ -5504,8 +5515,10 @@ func _atualizar_loja() -> void:
 		return
 	var construcoes: Array = []
 	var decoracoes: Array = []
+	var animais: Array = []
 	for tipo: String in _fazenda.tipos_de_objeto():
 		var dados := _fazenda.dados_do_objeto(tipo)
+		var animal := String(dados.get("tipo", "")) == "animal"
 		# Cercas ficam em Decoração (Vitor, 2026-12-11).
 		var cerca := String(dados.get("tipo", "")) == "cerca"
 		var decoracao := String(dados.get("tipo", "")) == "decoracao" or cerca
@@ -5516,7 +5529,7 @@ func _atualizar_loja() -> void:
 		var com_obra := _fazenda.tem_obra(tipo)
 		var item := {
 			"id": tipo, "nome": String(dados.get("nome", tipo)), "preco": preco,
-			"categoria": Textos.t("loja.categoria_decoracao") if decoracao else Textos.t("loja.categoria_construcao"),
+			"categoria": Textos.t("loja.categoria_animal") if animal else (Textos.t("loja.categoria_decoracao") if decoracao else Textos.t("loja.categoria_construcao")),
 			"descricao": String(dados.get("descricao", Textos.t("loja.descricao_decoracao"))),
 			"nivel_minimo": int(dados.get("nivel_minimo", 1)), "foto": _fotos_dos_objetos.get(tipo),
 			"modelo": String(dados.get("modelo", "")), "altura": float(dados.get("altura", 1.0)),
@@ -5534,6 +5547,22 @@ func _atualizar_loja() -> void:
 				[Textos.t("loja.xp"), "+%d" % int(dados.get("xp", 0))],
 				[Textos.t("loja.voce_tem"), Textos.t("loja.de_limite", [tem, int(dados.get("limite", 0))])],
 			]
+		if animal:
+			# Animal: de quanto em quanto tempo escova e o que rende. O
+			# potrinho não é vendido: nasce do garanhão.
+			var producao: Dictionary = dados.get("producao", {})
+			if not producao.is_empty():
+				item["numeros"] = [
+					[Textos.t("loja.escovar_a_cada"), Textos.t("loja.horas", roundi(float(producao.get("intervalo_s", 0)) / 3600.0))],
+					[Textos.t("loja.rende"), Textos.t("loja.rende_valor", [int(producao.get("moedas", 0)), int(producao.get("xp", 0))])],
+					[Textos.t("loja.voce_tem"), Textos.t("loja.de_limite", [tem, int(dados.get("limite", 0))])],
+				]
+			if bool(dados.get("so_nasce", false)):
+				item["numeros"] = [
+					[Textos.t("loja.potro_titulo"), Textos.t("loja.potro_info")],
+					[Textos.t("loja.voce_tem"), Textos.t("loja.de_limite", [tem, int(dados.get("limite", 0))])],
+				]
+				item["botao"] = {"texto": Textos.t("loja.potro_info"), "ativo": false}
 		if tem > 0:
 			item["selo"] = Textos.t("loja.selo_tem", tem)
 		if com_obra:
@@ -5556,8 +5585,12 @@ func _atualizar_loja() -> void:
 					item["selo"] = Textos.t("loja.selo_em_obra")
 		if guardados > 0:
 			item["segundo_botao"] = {"texto": Textos.t("loja.por_no_terreno", guardados)}
-		(decoracoes if decoracao else construcoes).append(item)
+		if animal:
+			animais.append(item)
+		else:
+			(decoracoes if decoracao else construcoes).append(item)
 	_hud.loja.definir_itens(ABA_CONSTRUCOES, construcoes)
+	_hud.loja.definir_itens(ABA_ANIMAIS, animais)
 	_hud.loja.definir_itens(ABA_DECORACAO, decoracoes)
 
 	# Materiais de obra: um por toque aqui; a janela da obra compra o que falta.
@@ -5651,7 +5684,7 @@ func _ao_pedir_item(aba: String, id: String) -> void:
 	match aba:
 		ABA_MATERIAIS:
 			_ao_pedir_comprar_material(id, 1)
-		ABA_CONSTRUCOES, ABA_DECORACAO:
+		ABA_CONSTRUCOES, ABA_DECORACAO, ABA_ANIMAIS:
 			if _fazenda.tem_obra(id):
 				# Prédio com obra: nada é cobrado aqui. O jogador escolhe o
 				# lugar e confirma; sair da escolha não custa nada.
