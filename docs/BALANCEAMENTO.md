@@ -178,6 +178,7 @@ Soma de todas as casas: 157.013.959 Moedinhas (o bloco inteiro sai 15% mais bara
 | Ferramentas (as 4) | 9.100 | primeiro e segundo dia |
 | Construções (banca, poço e 2 galinheiros) | 37.880 | primeira semana |
 | Decorações, comprando o limite de todas | 1.089.900 | quando o jogador quiser |
+| Animais, comprando o limite de todos | 53.000 | depois do nível 9; o simulador não compra animais |
 
 A banca dá 10% a mais em toda venda para sempre, por isso deixou de custar o mesmo que uma decoração. O ovo do galinheiro passou a valer 40 Moedinhas: no começo um galinheiro cheio é um bom dinheiro, e depois vira detalhe, porque o valor do ovo não cresce com o nível.
 

@@ -240,13 +240,15 @@ def montar(cfg: bal.Config) -> str:
     celeiro = sum(int(d["moedas"]) for d in jogo["economia"]["deposito"]["niveis"])
     ferramentas = sum(int(d["moedas"]) for d in construcoes["ferramentas"].values())
     obras = sum(eco.custo_total_do_objeto(d, construcoes) * int(d.get("limite", 1)) for d in construcoes["objetos"].values() if d.get("tipo") == "construcao")
-    enfeites = sum(int(d["moedas"]) * int(d.get("limite", 1)) for d in construcoes["objetos"].values() if d.get("tipo") != "construcao")
+    enfeites = sum(int(d["moedas"]) * int(d.get("limite", 1)) for d in construcoes["objetos"].values() if d.get("tipo") not in ("construcao", "animal"))
+    animais = sum(int(d["moedas"]) * int(d.get("limite", 1)) for d in construcoes["objetos"].values() if d.get("tipo") == "animal")
     P(T(["Destino", "Total", "Quando pesa"], [
         ["Território", n(total_terra), "do primeiro dia ao fim"],
         ["Celeiro, do nível 2 ao 10", n(celeiro), "cada nível custa perto de um dia de lucro da fase em que faz falta"],
         ["Ferramentas (as 4)", n(ferramentas), "primeiro e segundo dia"],
         ["Construções (banca, poço e 2 galinheiros)", n(obras), "primeira semana"],
         ["Decorações, comprando o limite de todas", n(enfeites), "quando o jogador quiser"],
+        ["Animais, comprando o limite de todos", n(animais), "depois do nível 9; o simulador não compra animais"],
     ]))
     P("\nA banca dá 10% a mais em toda venda para sempre, por isso deixou de custar o mesmo que uma decoração. "
       "O ovo do galinheiro passou a valer 40 Moedinhas: no começo um galinheiro cheio é um bom dinheiro, e depois vira detalhe, porque o valor do ovo não cresce com o nível.\n")
