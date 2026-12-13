@@ -255,6 +255,27 @@ func _rodar() -> void:
 	(hud_arar.find_child("AvisoDeArar", true, false).find_child("Fechar", true, false) as Button).pressed.emit()
 	_conferir(not hud_arar.aviso_de_arar_visivel() and _cena.call("_pendentes", "arar") == 0, "o X só fecha o snackbar")
 	_conferir(fazenda.pode_plantar(casas[0], "milho")["ok"], "a terra que acabou de ser arada aceita plantio")
+	# Sem ferramenta, passar o mouse no canteiro colhido mostra o ancinho e o
+	# clique ara (Vitor, 2026-12-13).
+	_cena.call("_escolher_ferramenta", 0)
+	var camera_8b := _cena.get("_camera") as Camera3D
+	var no_canteiro := camera_8b.unproject_position(_cena.call("_centro_da_casa", casas[2]))
+	_cena.call("_atualizar_foco", no_canteiro)
+	_conferir(String((_cena.get("_colheita_automatica") as Dictionary).get("tipo", "")) == "arar", "sem ferramenta, o canteiro colhido sob o mouse vira alvo de arar")
+	_conferir(not (_cena.call("_cursor_atual") as Dictionary).is_empty(), "e o cursor vira o ancinho")
+	_cena.call("_ao_tocar", no_canteiro)
+	_conferir(_cena.call("_pendentes", "arar") == 1, "sem ferramenta, o clique no canteiro colhido ara")
+	await _livre()
+	_conferir(not fazenda.precisa_arar(casas[2]), "o canteiro foi arado pelo clique sem ferramenta")
+	# Ferramenta Arar (ancinho), separada do Preparar (pá).
+	_cena.call("_escolher_ferramenta", 6)
+	var no_ultimo := camera_8b.unproject_position(_cena.call("_centro_da_casa", casas[3]))
+	_cena.call("_atualizar_foco", no_ultimo)
+	_cena.call("_ao_tocar", no_ultimo)
+	_conferir(_cena.call("_pendentes", "arar") == 1, "a ferramenta Arar ara o canteiro colhido")
+	await _livre()
+	_conferir(not fazenda.precisa_arar(casas[3]), "o canteiro foi arado pela ferramenta Arar")
+	_cena.call("_escolher_ferramenta", 0)
 	for c in casas.slice(1):
 		fazenda.arar(c, 0.0)
 	_cena.call("_escolher_ferramenta", 0)

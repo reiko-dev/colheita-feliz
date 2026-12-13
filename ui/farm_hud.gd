@@ -63,7 +63,8 @@ const TEMPO_DA_DICA_DA_FOTO := 2.5
 ## Plantar deixaram de ser botões. Sem ferramenta o toque anda; plantar começa
 ## tocando na terra arada ou com a semente comprada na Feirinha.
 const FERRAMENTAS: Array[Array] = [
-	["terra", "pa", "ferramentas.arar"],
+	["terra", "pa", "ferramentas.preparar"],
+	["arar", "ancinho", "ferramentas.arar"],
 	["colher", "foice", "ferramentas.colher"],
 	["mover", "mover", "ferramentas.mover"],
 	["excluir", "excluir", "ferramentas.excluir"],
@@ -81,9 +82,9 @@ const CAMERA: Array[Array] = [
 ]
 ## Speed dial em cards (Vitor, 2026-12-09, cards-1; reorganizado em
 ## 2026-12-10): o "+" no canto abre uma grade de 3 colunas e 4 fileiras de
-## cards iguais aos do canto de baixo à esquerda. Na ordem de leitura: Arar,
-## Colher, Mover, Excluir, Tela cheia, Foto, Opções, Seguir, Afastar e
-## Aproximar; a última fileira tem Aproximar, um vão e o X. Só o X fecha.
+## cards iguais aos do canto de baixo à esquerda. Na ordem de leitura (Vitor,
+## 2026-12-13): Preparar, Arar, Colher, Mover, Excluir, Tela cheia, Foto,
+## Opções, Seguir, Afastar, Aproximar e o X. Só o X fecha.
 const LADO_DO_CARD_DA_CAMERA := 84.0
 const VAO_DOS_CARDS_DA_CAMERA := 8.0
 const COLUNAS_DO_SPEED_DIAL := 3
@@ -100,18 +101,19 @@ const TEMPO_DA_TROCA_DO_GATILHO := 0.24
 ## "ferramenta:x" é uma ferramenta, "opcoes" o card das Opções e o resto uma
 ## ação da câmera (CAMERA).
 const LUGARES_DO_SPEED_DIAL: Array[Array] = [
-	["zoom_mais", Vector2i(0, 3)],
-	["zoom_menos", Vector2i(2, 2)],
-	["modo", Vector2i(1, 2)],
-	["opcoes", Vector2i(0, 2)],
-	["foto", Vector2i(2, 1)],
-	["tela_cheia", Vector2i(1, 1)],
-	["ferramenta:excluir", Vector2i(0, 1)],
-	["ferramenta:mover", Vector2i(2, 0)],
-	["ferramenta:colher", Vector2i(1, 0)],
+	["zoom_mais", Vector2i(1, 3)],
+	["zoom_menos", Vector2i(0, 3)],
+	["modo", Vector2i(2, 2)],
+	["opcoes", Vector2i(1, 2)],
+	["foto", Vector2i(0, 2)],
+	["tela_cheia", Vector2i(2, 1)],
+	["ferramenta:excluir", Vector2i(1, 1)],
+	["ferramenta:mover", Vector2i(0, 1)],
+	["ferramenta:colher", Vector2i(2, 0)],
+	["ferramenta:arar", Vector2i(1, 0)],
 	["ferramenta:terra", Vector2i(0, 0)],
 ]
-const ESCALONAMENTO_DO_MENU_DA_CAMERA := 0.02
+const ESCALONAMENTO_DO_MENU_DA_CAMERA := 0.018
 const TEMPO_DO_BOTAO_DA_CAMERA := 0.2
 const ESCALONAMENTO_DO_FECHAR_DA_CAMERA := 0.014
 const TEMPO_DO_FECHAR_DA_CAMERA := 0.14
@@ -1381,7 +1383,7 @@ func _montar_aviso_de_arar(coluna: VBoxContainer) -> void:
 	disco.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	disco.custom_minimum_size = Vector2(48.0, 48.0)
 	linha.add_child(disco)
-	disco.add_child(Estilo.imagem(Estilo.icone("pa"), 36.0))
+	disco.add_child(Estilo.imagem(Estilo.icone("ancinho"), 36.0))
 	var texto := Pecas.rotulo(Textos.t("recusas.precisa_arar"), 18)
 	texto.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	linha.add_child(texto)

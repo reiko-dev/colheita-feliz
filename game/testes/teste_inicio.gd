@@ -120,7 +120,9 @@ const BORDA_FORCA_MINIMA := 0.35
 const SEM_CASA := Vector2i(-99, -99)
 
 enum Fase { PARADO, ANDANDO, TRABALHANDO }
-enum Ferramenta { NENHUMA, TERRA, PLANTAR, COLHER, MOVER, EXCLUIR }
+## TERRA é o Preparar (pá): abre canteiro na grama. ARAR (ancinho) ara o
+## canteiro colhido (Vitor, 2026-12-13).
+enum Ferramenta { NENHUMA, TERRA, PLANTAR, COLHER, MOVER, EXCLUIR, ARAR }
 
 ## Nome de cada ferramenta na interface (o mesmo dos sinais do HUD).
 const NOMES_DAS_FERRAMENTAS := {
@@ -130,6 +132,7 @@ const NOMES_DAS_FERRAMENTAS := {
 	Ferramenta.COLHER: "colher",
 	Ferramenta.MOVER: "mover",
 	Ferramenta.EXCLUIR: "excluir",
+	Ferramenta.ARAR: "arar",
 }
 
 var _config: Dictionary = {}
@@ -1945,6 +1948,8 @@ func _ao_tocar(ponto_da_tela: Vector2) -> void:
 	if not automatica.is_empty():
 		if String(automatica["tipo"]) == "canteiro":
 			_pedir(ACAO_COLHER, automatica["canto"])
+		elif String(automatica["tipo"]) == "arar":
+			_pedir(ACAO_ARAR, automatica["canto"])
 		else:
 			_coletar_producao(automatica["canto"])
 		_colheita_automatica = _alvo_da_colheita_automatica(ponto_da_tela)
@@ -1970,6 +1975,9 @@ func _ao_tocar(ponto_da_tela: Vector2) -> void:
 					_nome_da_cultura(_fazenda.cultura_da_casa(canteiro)), ["mover", "excluir"])
 			return
 	match _ferramenta:
+		Ferramenta.ARAR:
+			if _tem_foco and _visita.is_empty():
+				_pedir(ACAO_ARAR, _casa_em_foco)
 		Ferramenta.TERRA:
 			if _tem_foco and _visita.is_empty() and _fazenda.precisa_arar(_casa_em_foco):
 				_pedir(ACAO_ARAR, _casa_em_foco)
@@ -2828,6 +2836,8 @@ func _dica_da_ferramenta() -> String:
 			return Textos.t("dicas.plantar", [_nome_minusculo(_cultura_escolhida), _moedas_por_extenso(_fazenda.preco_da_semente(_cultura_escolhida))])
 		Ferramenta.COLHER:
 			return Textos.t("dicas.colher")
+		Ferramenta.ARAR:
+			return Textos.t("dicas.arar")
 		Ferramenta.MOVER:
 			if _movendo_deposito:
 				return Textos.t("dicas.mover_deposito")
@@ -2848,6 +2858,7 @@ func _preparar_cursores() -> void:
 	if _cursores["plantar"].is_empty():
 		_cursores["plantar"] = _cursor_da_textura(Estilo.icone("plantar"), Vector2(0.5, 0.84))
 	_cursores["colher"] = _cursor_da_textura(Estilo.icone("foice"), Vector2(0.75, 0.2))
+	_cursores["arar"] = _cursor_da_textura(Estilo.icone("ancinho"), Vector2(0.78, 0.18))
 	_cursores["mover"] = _cursor_da_textura(Estilo.icone("mover"), Vector2(0.5, 0.5))
 	_cursores["excluir"] = _cursor_da_textura(Estilo.icone("excluir"), Vector2(0.5, 0.5))
 
@@ -2867,6 +2878,8 @@ func _cursor_da_textura(textura: Texture2D, ponta: Vector2) -> Dictionary:
 
 
 func _cursor_atual() -> Dictionary:
+	if String(_colheita_automatica.get("tipo", "")) == "arar":
+		return _cursores.get("arar", {})
 	if not _colheita_automatica.is_empty():
 		return _cursores.get("colher", {})
 	return _cursores.get(NOMES_DAS_FERRAMENTAS[_ferramenta], {})
@@ -3325,8 +3338,8 @@ func _atualizar_foco(ponto_da_tela: Vector2) -> void:
 	_casa_em_foco = _alvo_da_ferramenta()
 	var antes := _colheita_automatica
 	_colheita_automatica = _alvo_da_colheita_automatica(ponto_da_tela)
-	if String(_colheita_automatica.get("tipo", "")) == "canteiro":
-		# A plantação pronta vira o alvo, mesmo com Arar na mão.
+	if String(_colheita_automatica.get("tipo", "")) in ["canteiro", "arar"]:
+		# A plantação pronta (ou o canteiro a arar) vira o alvo.
 		_casa_em_foco = _colheita_automatica["canto"]
 	if antes.is_empty() != _colheita_automatica.is_empty():
 		_aplicar_cursor()
@@ -3351,6 +3364,11 @@ func _alvo_da_colheita_automatica(ponto_da_tela: Vector2) -> Dictionary:
 	if canteiro != Farm.SEM_CASA and _fazenda.estado_da_casa(canteiro) == Farm.Estado.PLANTADO \
 			and _fazenda.esta_madura(canteiro, _relogio) and not _tem_ordem_na_casa(canteiro):
 		return {"tipo": "canteiro", "canto": canteiro}
+	# Sem ferramenta, o canteiro colhido mostra o ancinho e o clique ara
+	# (Vitor, 2026-12-13).
+	if _ferramenta == Ferramenta.NENHUMA and canteiro != Farm.SEM_CASA and _fazenda.precisa_arar(canteiro) \
+			and not _tem_ordem_na_casa(canteiro):
+		return {"tipo": "arar", "canto": canteiro}
 	return {}
 
 
@@ -3359,8 +3377,8 @@ func _alvo_da_colheita_automatica(ponto_da_tela: Vector2) -> Dictionary:
 ## no ponteiro.
 func _alvo_da_ferramenta() -> Vector2i:
 	var pondo := _ferramenta == Ferramenta.TERRA or (_ferramenta == Ferramenta.MOVER and _origem_do_movimento != SEM_CASA)
-	# Com o Arar sobre um canteiro colhido, o alvo é ele: arar de novo.
-	if _ferramenta == Ferramenta.TERRA and _visita.is_empty():
+	# Com o Preparar ou o Arar sobre um canteiro colhido, o alvo é ele.
+	if (_ferramenta == Ferramenta.TERRA or _ferramenta == Ferramenta.ARAR) and _visita.is_empty():
 		var colhido := _fazenda.canteiro_em(_unidade_em_foco)
 		if colhido != Farm.SEM_CASA and _fazenda.precisa_arar(colhido):
 			return colhido
@@ -3971,8 +3989,18 @@ func _atualizar_fantasma() -> void:
 	if mostrar:
 		var tem_tile := _fazenda.estado_da_casa(_casa_em_foco) != Farm.Estado.LIVRE
 		# Com a colheita automática, o destaque é o da ferramenta Colher.
-		var automatica := String(_colheita_automatica.get("tipo", "")) == "canteiro"
-		match Ferramenta.COLHER if automatica else _ferramenta:
+		var tipo_automatico := String(_colheita_automatica.get("tipo", ""))
+		var ferramenta_do_destaque := _ferramenta
+		if tipo_automatico == "canteiro":
+			ferramenta_do_destaque = Ferramenta.COLHER
+		elif tipo_automatico == "arar":
+			ferramenta_do_destaque = Ferramenta.ARAR
+		match ferramenta_do_destaque:
+			Ferramenta.ARAR:
+				# Arar: verde no canteiro colhido, vermelho no resto do canteiro.
+				cor = COR_VALIDO if _recusa_ao_pedir(ACAO_ARAR, _casa_em_foco) == "" else COR_INVALIDO
+				preenchimento = 0.30
+				mostrar = tem_tile
 			Ferramenta.TERRA:
 				# Tile fantasma: verde onde cabe, vermelho onde não cabe. Sobre um
 				# canteiro colhido, verde: o toque ara de novo.
