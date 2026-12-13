@@ -6,7 +6,7 @@ extends Button
 
 ## Ícones que já têm versão 3D (assets/ui/icones3d). Os outros seguem vetoriais.
 const ICONES_3D := {
-	"ponteiro": "tool_walk", "pa": "tool_soil", "plantar": "tool_plant", "foice": "tool_harvest",
+	"ponteiro": "tool_walk", "pa": "tool_soil", "ancinho": "tool_rake", "plantar": "tool_plant", "foice": "tool_harvest",
 	"mover": "tool_move", "excluir": "tool_delete", "deposito": "hud_barn", "loja": "hud_market",
 	"missoes": "hud_missions", "amigos": "hud_friends", "moeda": "currency_gold", "gema": "currency_gem",
 	# Cards do menu da câmera (Codex, 2026-12-09).
