@@ -5525,10 +5525,12 @@ func _atualizar_loja() -> void:
 		var tem := _fazenda.quantos_tem(tipo)
 		var guardados := _fazenda.quantos_guardados(tipo)
 		var tamanho := _fazenda.tamanho_do_objeto(tipo)
-		var preco := int(dados.get("moedas", 0))
+		# Item pago em Gemas (os cavalos, menos o alazão): o preço é em Gemas.
+		var em_gemas := int(dados.get("gemas", 0)) > 0
+		var preco := int(dados.get("gemas", 0)) if em_gemas else int(dados.get("moedas", 0))
 		var com_obra := _fazenda.tem_obra(tipo)
 		var item := {
-			"id": tipo, "nome": String(dados.get("nome", tipo)), "preco": preco,
+			"id": tipo, "nome": String(dados.get("nome", tipo)), "preco": preco, "gemas": em_gemas,
 			"categoria": Textos.t("loja.categoria_animal") if animal else (Textos.t("loja.categoria_decoracao") if decoracao else Textos.t("loja.categoria_construcao")),
 			"descricao": String(dados.get("descricao", Textos.t("loja.descricao_decoracao"))),
 			"nivel_minimo": int(dados.get("nivel_minimo", 1)), "foto": _fotos_dos_objetos.get(tipo),
@@ -5537,7 +5539,7 @@ func _atualizar_loja() -> void:
 				[Textos.t("loja.ocupa"), Textos.t("loja.casas_lado", [tamanho.x, tamanho.y])],
 				[Textos.t("loja.voce_tem"), Textos.t("loja.de_limite", [tem, int(dados.get("limite", 0))])],
 			],
-			"botao": _botao_da_compra(_fazenda.pode_comprar_objeto(tipo), preco),
+			"botao": _botao_da_compra(_fazenda.pode_comprar_objeto(tipo), preco, "loja.comprar_por", em_gemas),
 		}
 		if cerca:
 			# Cerca: o que importa é o comprimento da peça e o XP da compra.
@@ -5553,7 +5555,7 @@ func _atualizar_loja() -> void:
 			var producao: Dictionary = dados.get("producao", {})
 			if not producao.is_empty():
 				item["numeros"] = [
-					[Textos.t("loja.escovar_a_cada"), Textos.t("loja.horas", roundi(float(producao.get("intervalo_s", 0)) / 3600.0))],
+					[Textos.t("loja.escovar_a_cada"), _texto_de_horas_ou_dias(float(producao.get("intervalo_s", 0)))],
 					[Textos.t("loja.rende"), Textos.t("loja.rende_valor", [int(producao.get("moedas", 0)), int(producao.get("xp", 0))])],
 					[Textos.t("loja.voce_tem"), Textos.t("loja.de_limite", [tem, int(dados.get("limite", 0))])],
 				]
@@ -5563,6 +5565,8 @@ func _atualizar_loja() -> void:
 					[Textos.t("loja.voce_tem"), Textos.t("loja.de_limite", [tem, int(dados.get("limite", 0))])],
 				]
 				item["botao"] = {"texto": Textos.t("loja.potro_info"), "ativo": false}
+				item["preco"] = -1
+				item["rodape"] = Textos.t("loja.potro_rodape")
 		if tem > 0:
 			item["selo"] = Textos.t("loja.selo_tem", tem)
 		if com_obra:
@@ -5667,10 +5671,21 @@ func _atualizar_loja() -> void:
 
 
 ## O botão de comprar de um item, a partir da consulta às regras.
-func _botao_da_compra(consulta: Dictionary, preco: int, texto: String = "loja.comprar_por") -> Dictionary:
+## "4 h" até um dia; dali em diante "3 dias".
+func _texto_de_horas_ou_dias(segundos: float) -> String:
+	var horas := roundi(segundos / 3600.0)
+	if horas >= 24 and horas % 24 == 0:
+		var dias := horas / 24
+		return Textos.t("loja.um_dia") if dias == 1 else Textos.t("loja.dias", dias)
+	return Textos.t("loja.horas", horas)
+
+
+func _botao_da_compra(consulta: Dictionary, preco: int, texto: String = "loja.comprar_por", em_gemas: bool = false) -> Dictionary:
 	if consulta["ok"]:
-		return {"texto": Textos.t(texto, preco), "ativo": true, "moeda": true}
+		return {"texto": Textos.t(texto, preco), "ativo": true, "moeda": true, "gemas": em_gemas}
 	match String(consulta.get("motivo", "")):
+		Farm.RECUSA_SEM_GEMAS:
+			return {"texto": Textos.t("loja.faltam_gemas", int(consulta.get("falta", 0))), "ativo": false}
 		Farm.RECUSA_SEM_MOEDAS:
 			return {"texto": Textos.t("loja.faltam", _moedas_por_extenso(int(consulta.get("falta", 0)))), "ativo": false}
 		Farm.RECUSA_LIMITE_ATINGIDO:

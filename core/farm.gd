@@ -65,6 +65,7 @@ const RECUSA_CERCA_DE_OUTRO_MODELO := "cerca_de_outro_modelo"
 const RECUSA_NAO_E_CERCA := "nao_e_cerca"
 ## O item não é vendido: só nasce (o potrinho do garanhão).
 const RECUSA_SO_NASCE := "so_nasce"
+const RECUSA_SEM_GEMAS := "sem_gemas"
 
 const TIPO_TILE := "tile"
 const TIPO_COMPRA := "compra_semente"
@@ -1193,7 +1194,11 @@ func _pode_pagar_objeto(tipo: String) -> Dictionary:
 	var preco := maxi(0, int(dados.get("moedas", 0)))
 	if moedas < preco:
 		return _recusa(RECUSA_SEM_MOEDAS, {"falta": preco - moedas})
-	return _aceita({"objeto": tipo, "moedas": preco})
+	# Item pago em Gemas (os cavalos, menos o alazão).
+	var preco_em_gemas := maxi(0, int(dados.get("gemas", 0)))
+	if gemas < preco_em_gemas:
+		return _recusa(RECUSA_SEM_GEMAS, {"falta": preco_em_gemas - gemas})
+	return _aceita({"objeto": tipo, "moedas": preco, "gemas": preco_em_gemas})
 
 
 ## Compra o item. Ele vai para os guardados, e o jogador escolhe onde pôr.
@@ -1204,6 +1209,7 @@ func comprar_objeto(tipo: String, agora: float = 0.0, id_op: String = "") -> Dic
 	if not resultado["ok"]:
 		return resultado
 	moedas -= int(resultado["moedas"])
+	gemas -= int(resultado.get("gemas", 0))
 	guardados[tipo] = quantos_guardados(tipo) + 1
 	_somar_estatistica("objetos_comprados", 1)
 	# Item com "xp" (as cercas) dá experiência na compra. Guardar e pôr de

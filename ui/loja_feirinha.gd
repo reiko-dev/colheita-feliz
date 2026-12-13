@@ -545,8 +545,11 @@ func _seta(para_a_direita: bool, ativa: bool) -> Button:
 
 
 ## O card de um item, já ligado à escolha. O escolhido ganha a folhinha no canto.
-func _card(id: String, figura: Texture2D, nome: String, valor: String, com_moeda: bool, motivo: String, escolhido: bool) -> CardDeItem:
-	var card := CardDeItem.new(figura, nome, valor, _moeda() if com_moeda else null, motivo, Vector2(113.0, 184.0))
+func _card(id: String, figura: Texture2D, nome: String, valor: String, com_moeda: bool, motivo: String, escolhido: bool, em_gemas: bool = false) -> CardDeItem:
+	var icone: Texture2D = null
+	if com_moeda:
+		icone = _gema() if em_gemas else _moeda()
+	var card := CardDeItem.new(figura, nome, valor, icone, motivo, Vector2(113.0, 184.0))
 	card.name = "Card_" + id
 	card.focus_mode = Control.FOCUS_NONE
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -559,6 +562,12 @@ func _card(id: String, figura: Texture2D, nome: String, valor: String, com_moeda
 		marca.position = Vector2(-9.0, -11.0)
 		marca.size = Vector2(34.0, 34.0)
 	return card
+
+
+## Ícone da Gema, para item pago em Gemas (os cavalos, menos o alazão).
+func _gema() -> Texture2D:
+	var gema := Tokens.icone_3d("currency_gem")
+	return gema if gema != null else _moeda()
 
 
 func _moeda() -> Texture2D:
@@ -585,7 +594,7 @@ func _criar_card_generico(item: Dictionary) -> Control:
 	var motivo := Textos.t("loja.nivel_minimo", int(item.get("nivel_minimo", 1))) if _falta_nivel(item) else ""
 	var tem_preco := int(item.get("preco", -1)) >= 0
 	var valor := str(int(item.get("preco", 0))) if tem_preco else String(item.get("rodape", ""))
-	var card := _card(id, _foto_generica(item), String(item.get("nome", id)), valor, tem_preco, motivo, id == String(_selecionados.get(_aba, "")))
+	var card := _card(id, _foto_generica(item), String(item.get("nome", id)), valor, tem_preco, motivo, id == String(_selecionados.get(_aba, "")), bool(item.get("gemas", false)))
 	# "Você tem 2", "Você já tem": uma etiqueta no alto do card.
 	var selo := String(item.get("selo", ""))
 	if selo != "":
@@ -699,7 +708,7 @@ func _numero(pai: Control, titulo: String, valor: String, figura: Texture2D = nu
 
 
 ## Botão principal do detalhe. Com `moeda`, o texto vem seguido da moedinha.
-func _botao_de_comprar(texto: String, moeda: bool, ativo: bool) -> Button:
+func _botao_de_comprar(texto: String, moeda: bool, ativo: bool, em_gemas: bool = false) -> Button:
 	var comprar := Pecas.botao_de_acao("" if moeda else texto)
 	comprar.name = "Comprar"
 	comprar.focus_mode = Control.FOCUS_NONE
@@ -716,7 +725,7 @@ func _botao_de_comprar(texto: String, moeda: bool, ativo: bool) -> Button:
 		comprar.add_child(dizeres)
 		dizeres.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		dizeres.add_child(Pecas.rotulo_no_escuro(texto, 24 if texto.length() <= 18 else 19))
-		var figura := Pecas.imagem(_moeda(), 32.0)
+		var figura := Pecas.imagem(_gema() if em_gemas else _moeda(), 32.0)
 		figura.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		dizeres.add_child(figura)
 	comprar.pressed.connect(confirmar_compra)
@@ -787,7 +796,7 @@ func _montar_detalhe_generico() -> void:
 		_detalhe.add_child(_botao_de_comprar(Textos.t("loja.libera_no_nivel", int(item.get("nivel_minimo", 1))), false, false))
 	else:
 		var ativo := bool(botao.get("ativo", false))
-		_detalhe.add_child(_botao_de_comprar(String(botao.get("texto", "")), ativo and bool(botao.get("moeda", false)), ativo))
+		_detalhe.add_child(_botao_de_comprar(String(botao.get("texto", "")), ativo and bool(botao.get("moeda", false)), ativo, bool(botao.get("gemas", false))))
 
 
 ## Mesmo efeito de tocar no segundo botão do item escolhido.

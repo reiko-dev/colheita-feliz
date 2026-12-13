@@ -5,7 +5,7 @@
 select teste.config('construcoes', '{objetos,cavalo_t}', '{"nome": "Cavalo", "tipo": "animal", "tamanho": [2, 3],
 	"moedas": 10, "nivel_minimo": 1, "limite": 6, "producao": {"intervalo_s": 100, "maximo": 1, "moedas": 7, "xp": 1}}');
 select teste.config('construcoes', '{objetos,garanhao_t}', '{"nome": "Garanhão", "tipo": "animal", "tamanho": [2, 3],
-	"moedas": 10, "nivel_minimo": 1, "limite": 1,
+	"moedas": 0, "gemas": 5, "nivel_minimo": 1, "limite": 1,
 	"producao": {"intervalo_s": 100, "maximo": 1, "moedas": 9, "xp": 1, "filhote": {"tipo": "potro_t", "a_cada": 3}}}');
 select teste.config('construcoes', '{objetos,potro_t}', '{"nome": "Potrinho", "tipo": "animal", "tamanho": [2, 3],
 	"moedas": 0, "nivel_minimo": 1, "limite": 6, "so_nasce": true,
@@ -40,8 +40,16 @@ begin
 	perform teste.igual(r ->> 'quantidade', '1', 'não acumula: uma escovada por vez');
 	perform teste.igual(((teste.fazenda('cav_lia')).moedas - v_moedas)::text, '7', 'escovar rende as moedas');
 
-	-- Garanhão: só um, e a cada 3 escovadas nasce um potrinho.
-	perform teste.op('comprar_objeto', '{"objeto": "garanhao_t"}');
+	-- Garanhão: pago em Gemas, só um, e a cada 3 escovadas nasce um potrinho.
+	update public.fazendas set gemas = 3 where jogador_id = teste.id('cav_lia');
+	r := teste.op('comprar_objeto', '{"objeto": "garanhao_t"}');
+	perform teste.igual(r ->> 'motivo', 'sem_gemas', 'sem Gemas não compra o garanhão');
+	perform teste.igual(r ->> 'falta', '2', 'diz quantas Gemas faltam');
+	update public.fazendas set gemas = 7 where jogador_id = teste.id('cav_lia');
+	v_moedas := (teste.fazenda('cav_lia')).moedas;
+	perform teste.igual(teste.op('comprar_objeto', '{"objeto": "garanhao_t"}') ->> 'ok', 'true', 'compra o garanhão com Gemas');
+	perform teste.igual((teste.fazenda('cav_lia')).gemas::text, '2', 'desconta as Gemas');
+	perform teste.igual(((teste.fazenda('cav_lia')).moedas - v_moedas)::text, '0', 'não mexe nas moedas');
 	perform teste.igual(teste.op('comprar_objeto', '{"objeto": "garanhao_t"}') ->> 'motivo', 'limite_atingido', 'só um garanhão');
 	perform teste.igual(teste.op('colocar_objeto', '{"objeto": "garanhao_t", "x": 4, "y": 0}') ->> 'ok', 'true', 'põe o garanhão');
 	for i in 1..3 loop

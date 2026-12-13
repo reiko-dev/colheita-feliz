@@ -1542,7 +1542,7 @@ func _construcoes_de_teste() -> Dictionary:
 			"galinheiro": {"tipo": "construcao", "tamanho": [8, 8], "moedas": 40, "nivel_minimo": 1, "limite": 2, "producao": {"intervalo_s": 100, "maximo": 3, "moedas": 6, "xp": 2}},
 			"pedra": {"tipo": "decoracao", "tamanho": [4, 4], "moedas": 5},
 			"cavalo": {"tipo": "animal", "tamanho": [2, 3], "moedas": 10, "nivel_minimo": 1, "limite": 6, "producao": {"intervalo_s": 100, "maximo": 1, "moedas": 7, "xp": 1}},
-			"garanhao": {"tipo": "animal", "tamanho": [2, 3], "moedas": 10, "nivel_minimo": 1, "limite": 1, "producao": {"intervalo_s": 100, "maximo": 1, "moedas": 9, "xp": 1, "filhote": {"tipo": "potro", "a_cada": 3}}},
+			"garanhao": {"tipo": "animal", "tamanho": [2, 3], "moedas": 0, "gemas": 5, "nivel_minimo": 1, "limite": 1, "producao": {"intervalo_s": 100, "maximo": 1, "moedas": 9, "xp": 1, "filhote": {"tipo": "potro", "a_cada": 3}}},
 			"potro": {"tipo": "animal", "tamanho": [2, 3], "moedas": 0, "nivel_minimo": 1, "limite": 6, "so_nasce": true, "cresce": {"em_s": 500, "xp": 4, "vira": ["cavalo", "garanhao"]}},
 		},
 		"ferramentas": {
@@ -1741,7 +1741,13 @@ func _testar_cavalos() -> void:
 	_conferir(fazenda.producao_pronta(Vector2i(0, 0), 99.0) == 0 and fazenda.producao_pronta(Vector2i(0, 0), 9999.0) == 1, "escova uma vez por ciclo, sem acumular")
 	var antes := fazenda.moedas
 	_conferir(fazenda.coletar_producao(Vector2i(0, 0), 150.0)["ok"] and fazenda.moedas == antes + 7, "escovar rende as moedas")
-	_conferir(fazenda.comprar_objeto("garanhao", 1.0)["ok"] and fazenda.pode_comprar_objeto("garanhao")["motivo"] == Farm.RECUSA_LIMITE_ATINGIDO, "só um garanhão")
+	fazenda.gemas = 3
+	var sem := fazenda.pode_comprar_objeto("garanhao")
+	_conferir(sem["motivo"] == Farm.RECUSA_SEM_GEMAS and int(sem["falta"]) == 2, "garanhão pago em Gemas: sem Gemas não compra")
+	fazenda.gemas = 7
+	var moedas_antes := fazenda.moedas
+	_conferir(fazenda.comprar_objeto("garanhao", 1.0)["ok"] and fazenda.gemas == 2 and fazenda.moedas == moedas_antes, "compra o garanhão com Gemas, sem tocar nas moedas")
+	_conferir(fazenda.pode_comprar_objeto("garanhao")["motivo"] == Farm.RECUSA_LIMITE_ATINGIDO, "só um garanhão")
 	fazenda.colocar_objeto("garanhao", Vector2i(4, 0), 0, 0.0)
 	var nasceu := 0
 	for i in 3:

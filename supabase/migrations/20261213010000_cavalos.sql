@@ -21,6 +21,7 @@ declare
 	v_minimo int;
 	v_limite int;
 	v_preco bigint;
+	v_gemas int;
 	v_xp int;
 	v_subiu int := 0;
 begin
@@ -46,8 +47,14 @@ begin
 	if f.moedas < v_preco then
 		return privado.recusa('sem_moedas', jsonb_build_object('falta', v_preco - f.moedas));
 	end if;
+	-- Item pago em Gemas (os cavalos, menos o alazão).
+	v_gemas := greatest(0, privado.numero(v_dados, '{gemas}', 0)::int);
+	if f.gemas < v_gemas then
+		return privado.recusa('sem_gemas', jsonb_build_object('falta', v_gemas - f.gemas));
+	end if;
 	update public.fazendas set
 		moedas = moedas - v_preco,
+		gemas = gemas - v_gemas,
 		guardados = privado.somar(guardados, v_tipo, 1),
 		estatisticas = privado.somar(estatisticas, 'objetos_comprados', 1)
 	where jogador_id = f.jogador_id;
@@ -58,8 +65,9 @@ begin
 		v_subiu := privado.ganhar_xp(f.jogador_id, v_xp);
 	end if;
 	return privado.aceita(jsonb_build_object(
-		'objeto', v_tipo, 'moedas', v_preco, 'xp', v_xp, 'niveis_ganhos', v_subiu,
+		'objeto', v_tipo, 'moedas', v_preco, 'gemas', v_gemas, 'xp', v_xp, 'niveis_ganhos', v_subiu,
 		'transacao', jsonb_build_object('tipo', 'compra_objeto', 'objeto', v_tipo, 'moedas', -v_preco)
+			|| case when v_gemas > 0 then jsonb_build_object('gemas', -v_gemas) else '{}'::jsonb end
 	));
 end;
 $$;
