@@ -631,6 +631,13 @@ func preco_de_venda(cultura: String) -> int:
 	return int(dados.get("preco_venda", 0))
 
 
+## Moedas que vender a colheita de um tile rende (colheita base x preço de
+## venda, sem bônus), o "Ganha" do painel da semente na Feirinha.
+func ganho_da_colheita(cultura: String) -> int:
+	var dados: Dictionary = _culturas.get(cultura, {})
+	return int(dados.get("colheita_por_tile", 0)) * preco_de_venda(cultura)
+
+
 ## XP que colher um tile da cultura rende.
 func xp_da_colheita(cultura: String) -> int:
 	var dados: Dictionary = _culturas.get(cultura, {})
