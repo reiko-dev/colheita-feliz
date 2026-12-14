@@ -36,6 +36,7 @@ func _init() -> void:
 	_testar_textos()
 	_testar_casas_avulsas()
 	_testar_objetos()
+	_testar_cavalos()
 	_testar_cercas()
 	_testar_ferramentas()
 	_testar_missoes()
@@ -1579,6 +1580,9 @@ func _construcoes_de_teste() -> Dictionary:
 			"poco": {"tipo": "construcao", "tamanho": [4, 4], "moedas": 30, "nivel_minimo": 1, "limite": 1, "efeito": {"adianto_do_plantio_pct": 50}},
 			"galinheiro": {"tipo": "construcao", "tamanho": [8, 8], "moedas": 40, "nivel_minimo": 1, "limite": 2, "producao": {"intervalo_s": 100, "maximo": 3, "moedas": 6, "xp": 2}},
 			"pedra": {"tipo": "decoracao", "tamanho": [4, 4], "moedas": 5},
+			"cavalo": {"tipo": "animal", "tamanho": [2, 3], "moedas": 10, "nivel_minimo": 1, "limite": 6, "producao": {"intervalo_s": 100, "maximo": 1, "moedas": 7, "xp": 1}},
+			"garanhao": {"tipo": "animal", "tamanho": [2, 3], "moedas": 0, "gemas": 5, "nivel_minimo": 1, "limite": 1, "producao": {"intervalo_s": 100, "maximo": 1, "moedas": 9, "xp": 1, "filhote": {"tipo": "potro", "a_cada": 3}}},
+			"potro": {"tipo": "animal", "tamanho": [2, 3], "moedas": 0, "nivel_minimo": 1, "limite": 6, "so_nasce": true, "cresce": {"em_s": 500, "xp": 4, "vira": ["cavalo", "garanhao"]}},
 		},
 		"ferramentas": {
 			"enxada": {"moedas": 20, "nivel_minimo": 1, "efeito": {"acao": "preparar", "duracao_pct": 50}},
@@ -1766,6 +1770,39 @@ func _testar_cercas() -> void:
 	for estilo: String in ModeloDeCerca.ESTILOS:
 		var forma := ModeloDeCerca.forma_de(estilo)
 		_conferir(ModeloDeCerca.malha(forma, "poste").get_surface_count() == 1 and not ModeloDeCerca.pecas_do_vao(forma, 0.5).is_empty(), "a cerca %s tem poste e vão" % estilo)
+
+
+func _testar_cavalos() -> void:
+	var fazenda := _nova_da_fase_2({"moedas_iniciais": 500, "deposito": {"capacidade": 0, "tamanho": [8, 8], "canto_inicial": [16, 16]}})
+	_conferir(fazenda.pode_comprar_objeto("potro")["motivo"] == Farm.RECUSA_SO_NASCE, "o potrinho não é vendido")
+	_conferir(fazenda.comprar_objeto("cavalo", 1.0)["ok"] and fazenda.colocar_objeto("cavalo", Vector2i(0, 0), 0, 0.0)["ok"], "compra e põe o cavalo")
+	_conferir(fazenda.tamanho_do_objeto("cavalo") == Vector2i(2, 3), "o cavalo ocupa 2 x 3")
+	_conferir(fazenda.producao_pronta(Vector2i(0, 0), 99.0) == 0 and fazenda.producao_pronta(Vector2i(0, 0), 9999.0) == 1, "escova uma vez por ciclo, sem acumular")
+	var antes := fazenda.moedas
+	_conferir(fazenda.coletar_producao(Vector2i(0, 0), 150.0)["ok"] and fazenda.moedas == antes + 7, "escovar rende as moedas")
+	fazenda.gemas = 3
+	var sem := fazenda.pode_comprar_objeto("garanhao")
+	_conferir(sem["motivo"] == Farm.RECUSA_SEM_GEMAS and int(sem["falta"]) == 2, "garanhão pago em Gemas: sem Gemas não compra")
+	fazenda.gemas = 7
+	var moedas_antes := fazenda.moedas
+	_conferir(fazenda.comprar_objeto("garanhao", 1.0)["ok"] and fazenda.gemas == 2 and fazenda.moedas == moedas_antes, "compra o garanhão com Gemas, sem tocar nas moedas")
+	_conferir(fazenda.pode_comprar_objeto("garanhao")["motivo"] == Farm.RECUSA_LIMITE_ATINGIDO, "só um garanhão")
+	fazenda.colocar_objeto("garanhao", Vector2i(4, 0), 0, 0.0)
+	var nasceu := 0
+	for i in 3:
+		var r := fazenda.coletar_producao(Vector2i(4, 0), 100.0 * (i + 1))
+		nasceu += int(r.get("filhotes", 0))
+		_conferir(r["ok"], "escova o garanhão (%d)" % (i + 1))
+	_conferir(nasceu == 1 and fazenda.quantos_guardados("potro") == 1, "na terceira escovada nasce um potrinho, nos guardados")
+	_conferir(fazenda.colocar_objeto("potro", Vector2i(8, 0), 0, 1000.0)["ok"], "o potrinho vai para o terreno")
+	var cedo := fazenda.coletar_producao(Vector2i(8, 0), 1200.0)
+	_conferir(cedo["motivo"] == Farm.RECUSA_NADA_A_COLETAR and _perto(float(cedo["falta"]), 300.0), "antes de crescer diz quanto falta")
+	_conferir(fazenda.producao_pronta(Vector2i(8, 0), 1500.0) == 1, "crescido, fica pronto para tocar")
+	var xp := fazenda.xp
+	var cresceu := fazenda.coletar_producao(Vector2i(8, 0), 1500.0, "c1")
+	_conferir(cresceu["ok"] and String(cresceu["cresceu"]) == "cavalo" and String(fazenda.objeto_em(Vector2i(8, 0))["tipo"]) == "cavalo", "o primeiro potrinho vira o primeiro da lista")
+	_conferir(fazenda.xp == xp + 4, "crescer dá o XP")
+	_conferir(fazenda.producao_pronta(Vector2i(8, 0), 1599.0) == 0, "o cavalo novo começa o ciclo do zero")
 
 
 func _testar_objetos() -> void:
@@ -2377,6 +2414,7 @@ func _testar_obras() -> void:
 func _testar_dados_das_obras() -> void:
 	var fazenda := Farm.new(Regras.jogo(), Regras.culturas())
 	var teto := {"banca": 3000, "poco": 6000, "galinheiro": 15000}
+	var achaveis: Array = Regras.ler(Regras.CAMINHO_CONSTRUCOES).get("achados", {}).get("materiais", [])
 	for tipo: String in teto:
 		var etapas := fazenda.etapas_da_obra(tipo)
 		_conferir(etapas.size() >= 2, "%s tem obra em etapas" % tipo)
@@ -2385,10 +2423,19 @@ func _testar_dados_das_obras() -> void:
 			_conferir(String(etapa.get("nome", "")) != "" and not (etapa.get("materiais", {}) as Dictionary).is_empty(), "%s: etapa com nome e materiais" % tipo)
 			for id: String in etapa.get("materiais", {}):
 				var material := fazenda.dados_do_material(id)
-				_conferir(int(material.get("moedas", 0)) > 0 and int(material.get("nivel_minimo", 1)) <= nivel,
-					"%s: %s está à venda até o nível da obra" % [tipo, id])
+				# Material não sai por moedas (Vitor, 2026-12-13): aparece ao
+				# colher e, com pressa, sai por Gemas. Dá para fazer sozinho.
+				_conferir(int(material.get("moedas", 0)) == 0 and int(material.get("gemas", 0)) > 0 and int(material.get("nivel_minimo", 1)) <= nivel,
+					"%s: %s sai por Gemas, não por moedas, até o nível da obra" % [tipo, id])
+				_conferir(achaveis.has(id), "%s: %s aparece ao colher" % [tipo, id])
 		_conferir(fazenda.custo_total_da_obra(tipo) <= int(teto[tipo]), "%s não fica mais caro que antes das obras" % tipo)
-		_conferir(int(fazenda.dados_do_objeto(tipo).get("moedas", 0)) * 2 < fazenda.custo_total_da_obra(tipo), "%s: o custo inicial é menos da metade do total" % tipo)
+	# Comprar material com Gemas, com a config de verdade (lona = 3 Gemas).
+	fazenda.gemas = 1
+	var sem := fazenda.pode_comprar_material("lona", 1)
+	_conferir(sem["motivo"] == Farm.RECUSA_SEM_GEMAS and int(sem["falta"]) == 2, "material sem Gemas não sai")
+	fazenda.gemas = 5
+	var moedas_antes := fazenda.moedas
+	_conferir(fazenda.comprar_material("lona", 1)["ok"] and fazenda.gemas == 2 and fazenda.moedas == moedas_antes and fazenda.quantos_materiais("lona") == 1, "material comprado com Gemas, sem tocar nas moedas")
 	var achados: Dictionary = Regras.jogo()["construcoes"]["achados"]
 	for id: String in achados["materiais"]:
 		_conferir(not fazenda.dados_do_material(id).is_empty(), "achado %s é um material que existe" % id)

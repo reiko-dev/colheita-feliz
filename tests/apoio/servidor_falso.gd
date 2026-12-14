@@ -198,6 +198,10 @@ func _atender(funcao: String, parametros: Dictionary) -> Variant:
 			return mundo.novidades(id)
 		"marcar_ajudas_vistas":
 			return mundo.marcar_ajudas_vistas(id)
+		"pedir_material":
+			return mundo.pedir_material(id, String(parametros.get("p_material", "")))
+		"mandar_material":
+			return mundo.mandar_material(id, String(parametros.get("p_pedido", "")))
 	return {"ok": false, "motivo": "funcao_desconhecida"}
 
 

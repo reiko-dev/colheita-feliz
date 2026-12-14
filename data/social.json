@@ -21,6 +21,10 @@
 		"caixa_limite": 20,
 		"materiais_por_presente": 2
 	},
+	"pedidos": {
+		"material_por_resposta": 1,
+		"respostas_por_pedido": 10
+	},
 	"migracao": {
 		"ativa": true,
 		"moedas_maximas": 5000,

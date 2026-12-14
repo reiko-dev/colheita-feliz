@@ -17,7 +17,7 @@ static var _cache: Dictionary = {}
 static func carregar(caminho: String) -> Dictionary:
 	if _cache.has(caminho):
 		return _cache[caminho]
-	var dados := {"malha": null, "textura": null, "transformacao": Transform3D.IDENTITY, "tamanho": Vector3.ONE}
+	var dados := {"malha": null, "textura": null, "transformacao": Transform3D.IDENTITY, "ajuste": Transform3D.IDENTITY, "tamanho": Vector3.ONE}
 	_cache[caminho] = dados
 
 	var cena := load(caminho) as PackedScene
@@ -59,6 +59,8 @@ static func carregar(caminho: String) -> Dictionary:
 	dados["malha"] = no_malha.mesh
 	dados["textura"] = textura
 	dados["transformacao"] = ajuste * para_raiz
+	# Para a cena inteira (modelo com esqueleto): a mesma correção, na raiz.
+	dados["ajuste"] = ajuste
 	dados["tamanho"] = caixa.size * escala
 	raiz.free()
 	return dados
@@ -81,6 +83,35 @@ static func instanciar(caminho: String, altura: float) -> MeshInstance3D:
 	no.transform = Transform3D(Basis.from_scale(Vector3.ONE * altura), Vector3.ZERO) * (dados["transformacao"] as Transform3D)
 	no.material_override = material(dados["textura"])
 	return no
+
+
+## Cena inteira do GLB, com esqueleto e animações (os cavalos), com
+## `altura` metros, base no chão e centro na origem. A malha usa o material
+## toon. O AnimationPlayer, se houver, fica dentro da cena.
+static func instanciar_animado(caminho: String, altura: float) -> Node3D:
+	var dados := carregar(caminho)
+	var cena := load(caminho) as PackedScene
+	var raiz := Node3D.new()
+	if cena == null:
+		return raiz
+	var modelo := cena.instantiate() as Node3D
+	modelo.transform = Transform3D(Basis.from_scale(Vector3.ONE * altura), Vector3.ZERO) * (dados["ajuste"] as Transform3D)
+	raiz.add_child(modelo)
+	var malha := _achar_malha(modelo)
+	if malha != null:
+		malha.material_override = material(dados["textura"])
+	return raiz
+
+
+## O AnimationPlayer dentro do nó (ou nulo).
+static func achar_tocador(no: Node) -> AnimationPlayer:
+	if no is AnimationPlayer:
+		return no as AnimationPlayer
+	for filho in no.get_children():
+		var achado := achar_tocador(filho)
+		if achado != null:
+			return achado
+	return null
 
 
 static func _achar_malha(no: Node) -> MeshInstance3D:

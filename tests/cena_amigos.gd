@@ -103,6 +103,7 @@ func _rodar() -> void:
 
 	await _testar_conta_e_amizade()
 	await _testar_presentes()
+	await _testar_pedir_material()
 	await _testar_visita_e_rega()
 	await _testar_ajuda_recebida()
 	await _testar_remocao_e_sem_rede()
@@ -180,6 +181,48 @@ func _testar_presentes() -> void:
 	await _cena.call("_ao_pedir_presente", "beto")
 	_conferir((_mundo.novidades("beto")["presentes"] as Array).size() == 1, "o segundo presente do dia é recusado")
 	_conferir(janela.mensagem() != "", "com recado para a Ana")
+	janela.fechar()
+
+
+func _testar_pedir_material() -> void:
+	var janela := _hud().amigos
+	var antes := _fazenda().quantos_materiais("tabua")
+
+	# A Ana pede tábua aos amigos (pela obra), uma vez por dia.
+	await _cena.call("_ao_pedir_material_aos_amigos", "tabua")
+	_conferir(_mundo.pedidos_de_material.size() == 1, "o pedido de tábua chega ao servidor")
+	_conferir(((_cena.get("_novidades") as Dictionary).get("meus_pedidos_de_hoje", []) as Array).has("tabua"), "o jogo lembra que a tábua já foi pedida hoje")
+	await _cena.call("_ao_pedir_material_aos_amigos", "tabua")
+	_conferir(_mundo.pedidos_de_material.size() == 1, "pedir a mesma tábua de novo no dia é recusado")
+
+	# O Beto vê o pedido e manda; mandar de novo não vale.
+	var do_beto: Array = _mundo.novidades("beto")["pedidos_de_material"]
+	_conferir(do_beto.size() == 1 and String(do_beto[0]["material"]) == "tabua", "o Beto vê o pedido da Ana")
+	_conferir(_mundo.mandar_material("beto", String(do_beto[0]["id"]))["ok"], "o Beto manda a tábua")
+	_conferir(not _mundo.mandar_material("beto", String(do_beto[0]["id"]))["ok"], "o Beto não manda duas vezes para o mesmo pedido")
+	_conferir((_mundo.novidades("beto")["pedidos_de_material"] as Array).is_empty(), "o pedido some da lista do Beto")
+
+	# A Ana recebe a tábua.
+	await _cena.call("_buscar_amigos")
+	var caixa: Array = (_cena.get("_novidades") as Dictionary).get("presentes", [])
+	_conferir(caixa.size() == 1 and String(caixa[0].get("material", "")) == "tabua", "a tábua aparece na caixa da Ana")
+	await _cena.call("_ao_pedir_receber", String(caixa[0]["id"]))
+	_conferir(_fazenda().quantos_materiais("tabua") == antes + 1, "a tábua entra na fazenda do aparelho")
+	_conferir(_ana.fazenda.quantos_materiais("tabua") == antes + 1, "e na fazenda do servidor")
+
+	# O Caio pede prego; a Ana vê na janela de amigos e manda.
+	_conferir(_mundo.pedir_material("caio", "prego")["ok"], "o Caio pede prego")
+	await _cena.call("_buscar_amigos")
+	var pedidos: Array = (_cena.get("_novidades") as Dictionary).get("pedidos_de_material", [])
+	_conferir(pedidos.size() == 1, "a janela da Ana mostra o pedido do Caio")
+	_conferir(_hud().novidades_mostradas() >= 1, "o pedido conta no selo de novidades")
+	await _cena.call("_ao_mandar_material", String(pedidos[0]["id"]))
+	var para_o_caio: Array = _mundo.novidades("caio")["presentes"]
+	var achou := false
+	for presente: Dictionary in para_o_caio:
+		achou = achou or String(presente.get("material", "")) == "prego"
+	_conferir(achou, "o prego da Ana chega à caixa do Caio")
+	_conferir(((_cena.get("_novidades") as Dictionary).get("pedidos_de_material", []) as Array).is_empty(), "o pedido some da janela da Ana")
 	janela.fechar()
 
 

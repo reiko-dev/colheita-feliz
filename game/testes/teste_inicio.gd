@@ -81,6 +81,7 @@ const ACAO_AJUDAR := "ajudar"
 const ABA_CONSTRUCOES := "Construções"
 const ABA_MATERIAIS := "Materiais"
 const ABA_DECORACAO := "Decoração"
+const ABA_ANIMAIS := "Animais"
 const ABA_EXPANSOES := "Expansões"
 const ABA_FERRAMENTAS := "Ferramentas"
 ## Id do item "uma casa de terreno" na aba Expansões.
@@ -788,7 +789,8 @@ func _guardar_novidades(novidades: Dictionary) -> void:
 func _atualizar_selo_dos_amigos() -> void:
 	var presentes: Array = _novidades.get("presentes", [])
 	var ajudas: Array = _novidades.get("ajudas", [])
-	_hud.definir_novidades(presentes.size() + ajudas.size() + int(_novidades.get("pedidos_de_amizade", 0)))
+	var pedidos_de_material: Array = _novidades.get("pedidos_de_material", [])
+	_hud.definir_novidades(presentes.size() + ajudas.size() + pedidos_de_material.size() + int(_novidades.get("pedidos_de_amizade", 0)))
 
 
 ## Monta o que a janela de amigos mostra, com o que já se sabe.
@@ -799,6 +801,11 @@ func _mostrar_amigos() -> void:
 		linha["nome_da_cultura"] = _nome_minusculo(String(presente.get("cultura", "")))
 		linha["texto_do_material"] = _materiais_por_extenso({String(presente.get("material", "")): int(presente.get("material_quantidade", 0))})
 		presentes.append(linha)
+	var pedidos_de_material: Array = []
+	for pedido: Dictionary in _novidades.get("pedidos_de_material", []):
+		var linha := pedido.duplicate()
+		linha["nome_do_material"] = _nome_do_material(String(pedido.get("material", "")), 1).to_lower()
+		pedidos_de_material.append(linha)
 	var ajudas: Array = []
 	for ajuda: Dictionary in _ajudas_da_sessao + (_novidades.get("ajudas", []) as Array):
 		var linha := ajuda.duplicate()
@@ -820,6 +827,7 @@ func _mostrar_amigos() -> void:
 		"jogador": _sinc.jogador if _sinc != null else {},
 		"amigos": _dados_dos_amigos.get("amigos", []),
 		"pedidos_recebidos": _dados_dos_amigos.get("pedidos_recebidos", []),
+		"pedidos_de_material": pedidos_de_material,
 		"pedidos_enviados": _dados_dos_amigos.get("pedidos_enviados", []),
 		"presentes": presentes,
 		"ajudas": ajudas,
@@ -1311,11 +1319,49 @@ func _ao_pedir_receber(presente: String) -> void:
 		var quanto_material := int(resultado.get("material_quantidade", 0))
 		if quanto_material > 0 and not minha.dados_do_material(material).is_empty():
 			minha.materiais[material] = minha.quantos_materiais(material) + quanto_material
-			_hud.amigos.mostrar_mensagem(Textos.t("amigos.presente_recebido_com_material", [quantidade, _nome_minusculo(cultura), _materiais_por_extenso({material: quanto_material})]))
+			if quantidade <= 0:
+				# Só material: atendeu um pedido de material.
+				_hud.amigos.mostrar_mensagem(Textos.t("amigos.material_recebido", _materiais_por_extenso({material: quanto_material})))
+			else:
+				_hud.amigos.mostrar_mensagem(Textos.t("amigos.presente_recebido_com_material", [quantidade, _nome_minusculo(cultura), _materiais_por_extenso({material: quanto_material})]))
 		else:
 			_hud.amigos.mostrar_mensagem(Textos.t("amigos.presente_recebido", [quantidade, _nome_minusculo(cultura)]))
 		_atualizar_interface()
 		_salvar()
+	else:
+		_hud.amigos.mostrar_mensagem(_texto_social(resultado), true)
+	await _buscar_amigos()
+
+
+## Pede aos amigos um material da obra. Cada amigo pode mandar um, de graça.
+func _ao_pedir_material_aos_amigos(material: String) -> void:
+	if not _visita.is_empty() or _sinc == null:
+		return
+	var resultado := await _chamar_servidor("pedir_material", {"p_material": material})
+	var ja_pedido := String(resultado.get("motivo", "")) == "pedido_ja_feito"
+	if resultado.get("ok", false) or ja_pedido:
+		var meus: Array = _novidades.get("meus_pedidos_de_hoje", [])
+		if not meus.has(material):
+			meus.append(material)
+		_novidades["meus_pedidos_de_hoje"] = meus
+		if resultado.get("ok", false):
+			Som.tocar("dica")
+			_hud.mostrar_aviso(Textos.t("obra.pedido_enviado", _nome_do_material(material, 2).to_lower()))
+		else:
+			_hud.mostrar_aviso(Textos.t("social.pedido_ja_feito"))
+	else:
+		_hud.mostrar_aviso(_texto_social(resultado))
+	if _hud.obra.aberta():
+		_atualizar_obra()
+
+
+## Manda ao amigo o material que ele pediu (de graça, uma vez por pedido).
+func _ao_mandar_material(pedido: String) -> void:
+	var resultado := await _chamar_servidor("mandar_material", {"p_pedido": pedido})
+	if resultado.get("ok", false):
+		_hud.amigos.mostrar_mensagem(Textos.t("amigos.material_mandado", [
+			_materiais_por_extenso({String(resultado.get("material", "")): int(resultado.get("material_quantidade", 0))}),
+			_nome_do_jogador(resultado.get("para"))]))
 	else:
 		_hud.amigos.mostrar_mensagem(_texto_social(resultado), true)
 	await _buscar_amigos()
@@ -4707,6 +4753,7 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.loja.pediu_colocar.connect(_ao_pedir_colocar)
 	_hud.obra.pediu_entregar.connect(_ao_pedir_entregar)
 	_hud.obra.pediu_comprar.connect(_ao_pedir_comprar_material)
+	_hud.obra.pediu_aos_amigos.connect(_ao_pedir_material_aos_amigos)
 	_hud.obra.fechou.connect(func() -> void: _obra_aberta = SEM_CASA)
 	_hud.amigos.escolheu_material.connect(_ao_escolher_material_do_presente)
 	_hud.pediu_missoes.connect(_abrir_missoes)
@@ -4743,6 +4790,7 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.amigos.pediu_remocao.connect(_ao_pedir_remocao)
 	_hud.amigos.pediu_presente.connect(_ao_pedir_presente)
 	_hud.amigos.pediu_receber.connect(_ao_pedir_receber)
+	_hud.amigos.pediu_mandar_material.connect(_ao_mandar_material)
 	_hud.amigos.pediu_visita.connect(_ao_pedir_visita)
 	_hud.pediu_conta.connect(_abrir_conta)
 	_hud.escolheu_acao.connect(_ao_escolher_acao)
@@ -5214,18 +5262,28 @@ func _atualizar_obra() -> void:
 	for item: Dictionary in situacao["itens"]:
 		var id := String(item["id"])
 		var material := _fazenda.dados_do_material(id)
-		var preco := int(material.get("moedas", 0))
+		# Material sai por Gemas (Vitor, 2026-12-13); "moedas" só em config antiga.
+		var em_gemas := int(material.get("gemas", 0)) > 0
+		var preco := int(material.get("gemas", 0)) if em_gemas else int(material.get("moedas", 0))
 		var comprar := maxi(0, int(item["falta"]) - int(item["tem"]))
 		if comprar > 0:
 			fecha = false
-		var como := Textos.t("obra.como_feirinha", _moedas_por_extenso(preco))
-		if achados.has(id):
-			como += Textos.t("obra.como_achado")
+		var como := ""
+		if em_gemas:
+			como = Textos.t("obra.como_achado_e_amigos") if achados.has(id) else Textos.t("obra.como_amigos")
+			como += Textos.t("obra.como_gemas", preco)
+		else:
+			como = Textos.t("obra.como_feirinha", _moedas_por_extenso(preco))
+			if achados.has(id):
+				como += Textos.t("obra.como_achado")
 		var linha := item.duplicate()
 		linha.merge({
-			"nome": _nome_do_material(id, 2), "cor": String(material.get("cor", "c98f4e")), "preco": preco,
+			"nome": _nome_do_material(id, 2), "cor": String(material.get("cor", "c98f4e")), "preco": preco, "gemas": em_gemas,
 			"comprar": comprar, "pode_comprar": comprar > 0 and _fazenda.pode_comprar_material(id, comprar)["ok"],
 			"como_obter": como,
+			# Pedir aos amigos (um por material por dia) só com conexão.
+			"pode_pedir": _visita.is_empty() and _sinc != null and _sinc.entrou and _sinc.conectado,
+			"ja_pediu": (_novidades.get("meus_pedidos_de_hoje", []) as Array).has(id),
 		})
 		itens.append(linha)
 	var nomes: Array = []
@@ -5355,7 +5413,17 @@ func _coletar_producao(canto: Vector2i) -> void:
 	var producao: Dictionary = _fazenda.dados_do_objeto(String(resultado["objeto"])).get("producao", {})
 	var quantidade := int(resultado["quantidade"])
 	var nome := String(producao.get("nome", "")) if quantidade == 1 else String(producao.get("nome_plural", ""))
-	_hud.mostrar_aviso(Textos.t("avisos.producao_recolhida", [quantidade, nome, _moedas_por_extenso(int(resultado["moedas"])), int(resultado["xp"])]))
+	if resultado.has("cresceu"):
+		# O potrinho cresceu: o nó vira o cavalo novo.
+		_hud.mostrar_aviso(Textos.t("avisos.potro_cresceu", [_nome_do_objeto(String(resultado["cresceu"])).to_lower(), int(resultado["xp"])]))
+		_sincronizar_objetos()
+		_depois_de_ganhar(resultado)
+		return
+	var aviso := Textos.t("avisos.producao_recolhida", [quantidade, nome, _moedas_por_extenso(int(resultado["moedas"])), int(resultado["xp"])])
+	if resultado.has("filhote"):
+		aviso += " " + Textos.t("avisos.potro_nasceu")
+		_atualizar_loja()
+	_hud.mostrar_aviso(aviso)
 	if _objetos_no_mundo.has(canto):
 		var no: ObjetoDoTerreno = _objetos_no_mundo[canto]
 		no.pular()
@@ -5595,19 +5663,23 @@ func _atualizar_loja() -> void:
 		return
 	var construcoes: Array = []
 	var decoracoes: Array = []
+	var animais: Array = []
 	for tipo: String in _fazenda.tipos_de_objeto():
 		var dados := _fazenda.dados_do_objeto(tipo)
+		var animal := String(dados.get("tipo", "")) == "animal"
 		# Cercas ficam em Decoração (Vitor, 2026-12-11).
 		var cerca := String(dados.get("tipo", "")) == "cerca"
 		var decoracao := String(dados.get("tipo", "")) == "decoracao" or cerca
 		var tem := _fazenda.quantos_tem(tipo)
 		var guardados := _fazenda.quantos_guardados(tipo)
 		var tamanho := _fazenda.tamanho_do_objeto(tipo)
-		var preco := int(dados.get("moedas", 0))
+		# Item pago em Gemas (os cavalos, menos o alazão): o preço é em Gemas.
+		var em_gemas := int(dados.get("gemas", 0)) > 0
+		var preco := int(dados.get("gemas", 0)) if em_gemas else int(dados.get("moedas", 0))
 		var com_obra := _fazenda.tem_obra(tipo)
 		var item := {
-			"id": tipo, "nome": String(dados.get("nome", tipo)), "preco": preco,
-			"categoria": Textos.t("loja.categoria_decoracao") if decoracao else Textos.t("loja.categoria_construcao"),
+			"id": tipo, "nome": String(dados.get("nome", tipo)), "preco": preco, "gemas": em_gemas,
+			"categoria": Textos.t("loja.categoria_animal") if animal else (Textos.t("loja.categoria_decoracao") if decoracao else Textos.t("loja.categoria_construcao")),
 			"descricao": String(dados.get("descricao", Textos.t("loja.descricao_decoracao"))),
 			"nivel_minimo": int(dados.get("nivel_minimo", 1)), "foto": _fotos_dos_objetos.get(tipo),
 			"modelo": String(dados.get("modelo", "")), "altura": float(dados.get("altura", 1.0)),
@@ -5616,7 +5688,7 @@ func _atualizar_loja() -> void:
 				[Textos.t("loja.ocupa"), Textos.t("loja.casas_lado", [tamanho.x, tamanho.y])],
 				[Textos.t("loja.voce_tem"), Textos.t("loja.de_limite", [tem, int(dados.get("limite", 0))])],
 			],
-			"botao": _botao_da_compra(_fazenda.pode_comprar_objeto(tipo), preco),
+			"botao": _botao_da_compra(_fazenda.pode_comprar_objeto(tipo), preco, "loja.comprar_por", em_gemas),
 		}
 		if cerca:
 			# Cerca: o que importa é o comprimento da peça e o XP da compra.
@@ -5626,6 +5698,24 @@ func _atualizar_loja() -> void:
 				[Textos.t("loja.xp"), "+%d" % int(dados.get("xp", 0))],
 				[Textos.t("loja.voce_tem"), Textos.t("loja.de_limite", [tem, int(dados.get("limite", 0))])],
 			]
+		if animal:
+			# Animal: de quanto em quanto tempo escova e o que rende. O
+			# potrinho não é vendido: nasce do garanhão.
+			var producao: Dictionary = dados.get("producao", {})
+			if not producao.is_empty():
+				item["numeros"] = [
+					[Textos.t("loja.escovar_a_cada"), _texto_de_horas_ou_dias(float(producao.get("intervalo_s", 0)))],
+					[Textos.t("loja.rende"), Textos.t("loja.rende_valor", [int(producao.get("moedas", 0)), int(producao.get("xp", 0))])],
+					[Textos.t("loja.voce_tem"), Textos.t("loja.de_limite", [tem, int(dados.get("limite", 0))])],
+				]
+			if bool(dados.get("so_nasce", false)):
+				item["numeros"] = [
+					[Textos.t("loja.potro_titulo"), Textos.t("loja.potro_info")],
+					[Textos.t("loja.voce_tem"), Textos.t("loja.de_limite", [tem, int(dados.get("limite", 0))])],
+				]
+				item["botao"] = {"texto": Textos.t("loja.potro_info"), "ativo": false}
+				item["preco"] = -1
+				item["rodape"] = Textos.t("loja.potro_rodape")
 		if tem > 0:
 			item["selo"] = Textos.t("loja.selo_tem", tem)
 		if com_obra:
@@ -5648,8 +5738,12 @@ func _atualizar_loja() -> void:
 					item["selo"] = Textos.t("loja.selo_em_obra")
 		if guardados > 0:
 			item["segundo_botao"] = {"texto": Textos.t("loja.por_no_terreno", guardados)}
-		(decoracoes if decoracao else construcoes).append(item)
+		if animal:
+			animais.append(item)
+		else:
+			(decoracoes if decoracao else construcoes).append(item)
 	_hud.loja.definir_itens(ABA_CONSTRUCOES, construcoes)
+	_hud.loja.definir_itens(ABA_ANIMAIS, animais)
 	_hud.loja.definir_itens(ABA_DECORACAO, decoracoes)
 
 	# Materiais de obra: um por toque aqui; a janela da obra compra o que falta.
@@ -5664,15 +5758,16 @@ func _atualizar_loja() -> void:
 	var materiais: Array = []
 	for id: String in _fazenda.ids_dos_materiais():
 		var dados := _fazenda.dados_do_material(id)
-		var preco := int(dados.get("moedas", 0))
+		var em_gemas := int(dados.get("gemas", 0)) > 0
+		var preco := int(dados.get("gemas", 0)) if em_gemas else int(dados.get("moedas", 0))
 		var tem := _fazenda.quantos_materiais(id)
 		var item := {
-			"id": id, "nome": String(dados.get("nome", id)), "preco": preco,
+			"id": id, "nome": String(dados.get("nome", id)), "preco": preco, "gemas": em_gemas,
 			"categoria": Textos.t("loja.categoria_material"),
 			"descricao": Textos.t("loja.material_descricao", ", ".join(usos[id])) if usos.has(id) else Textos.t("loja.material_sem_uso"),
 			"nivel_minimo": int(dados.get("nivel_minimo", 1)), "foto": _foto_do_material(id),
 			"numeros": [[Textos.t("loja.voce_tem"), str(tem)]],
-			"botao": _botao_da_compra(_fazenda.pode_comprar_material(id, 1), preco),
+			"botao": _botao_da_compra(_fazenda.pode_comprar_material(id, 1), preco, "loja.comprar_por", em_gemas),
 		}
 		if tem > 0:
 			item["selo"] = Textos.t("loja.selo_tem", tem)
@@ -5726,10 +5821,21 @@ func _atualizar_loja() -> void:
 
 
 ## O botão de comprar de um item, a partir da consulta às regras.
-func _botao_da_compra(consulta: Dictionary, preco: int, texto: String = "loja.comprar_por") -> Dictionary:
+## "4 h" até um dia; dali em diante "3 dias".
+func _texto_de_horas_ou_dias(segundos: float) -> String:
+	var horas := roundi(segundos / 3600.0)
+	if horas >= 24 and horas % 24 == 0:
+		var dias := horas / 24
+		return Textos.t("loja.um_dia") if dias == 1 else Textos.t("loja.dias", dias)
+	return Textos.t("loja.horas", horas)
+
+
+func _botao_da_compra(consulta: Dictionary, preco: int, texto: String = "loja.comprar_por", em_gemas: bool = false) -> Dictionary:
 	if consulta["ok"]:
-		return {"texto": Textos.t(texto, preco), "ativo": true, "moeda": true}
+		return {"texto": Textos.t(texto, preco), "ativo": true, "moeda": true, "gemas": em_gemas}
 	match String(consulta.get("motivo", "")):
+		Farm.RECUSA_SEM_GEMAS:
+			return {"texto": Textos.t("loja.faltam_gemas", int(consulta.get("falta", 0))), "ativo": false}
 		Farm.RECUSA_SEM_MOEDAS:
 			return {"texto": Textos.t("loja.faltam", _moedas_por_extenso(int(consulta.get("falta", 0)))), "ativo": false}
 		Farm.RECUSA_LIMITE_ATINGIDO:
@@ -5743,7 +5849,7 @@ func _ao_pedir_item(aba: String, id: String) -> void:
 	match aba:
 		ABA_MATERIAIS:
 			_ao_pedir_comprar_material(id, 1)
-		ABA_CONSTRUCOES, ABA_DECORACAO:
+		ABA_CONSTRUCOES, ABA_DECORACAO, ABA_ANIMAIS:
 			if _fazenda.tem_obra(id):
 				# Prédio com obra: nada é cobrado aqui. O jogador escolhe o
 				# lugar e confirma; sair da escolha não custa nada.

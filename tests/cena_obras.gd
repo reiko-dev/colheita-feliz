@@ -164,8 +164,9 @@ func _no(canto: Vector2i) -> ObjetoDoTerreno:
 	return (_cena.get("_objetos_no_mundo") as Dictionary).get(canto)
 
 
+## Preço do material em Gemas (material não sai por moedas).
 func _preco(material: String) -> int:
-	return int(_fazenda().dados_do_material(material).get("moedas", 0))
+	return int(_fazenda().dados_do_material(material).get("gemas", 0))
 
 
 ## Quanto custa comprar tudo o que a receita da etapa pede.
@@ -208,6 +209,8 @@ func _rodar() -> void:
 	var inicial := _servidor.fazenda.para_dicionario()
 	inicial["nivel"] = 6
 	inicial["moedas"] = MOEDAS_DA_CONTA
+	# Material de obra sai por Gemas (Vitor, 2026-12-13).
+	inicial["gemas"] = 5000
 	# Do jeito que o save antigo guarda: sem o campo "obra".
 	inicial["objetos"] = [{"tipo": "banca", "x": BANCA.x, "y": BANCA.y, "rot": 0, "desde": 1000.0}]
 	inicial["sementes"] = {"batata": 20}
@@ -286,11 +289,13 @@ func _rodar() -> void:
 	var obra := hud.obra
 	_conferir(obra.aberta() and obra.texto_da_etapa() == Textos.t("obra.etapa", [1, 3, "Escavação"]), "tocar na obra abre a janela com o nome da etapa")
 	_conferir(not obra.pode_entregar(), "sem material nenhum, não há o que entregar")
-	_conferir(obra.texto_de_como_obter("tabua").contains("Feirinha") and obra.texto_de_como_obter("tabua").contains("colher"), "a janela diz como conseguir cada material")
+	_conferir(obra.texto_de_como_obter("tabua").contains("Gemas") and obra.texto_de_como_obter("tabua").contains("colher"), "a janela diz como conseguir cada material")
+	_conferir(obra.pode_pedir("tabua") and obra.find_child("Pedir", true, false) != null, "a janela tem o botão de pedir o material aos amigos")
 	await _foto("06-janela-da-obra")
-	var antes := fazenda.moedas
+	var antes := fazenda.gemas
+	var moedas_antes := fazenda.moedas
 	_cena.call("_ao_pedir_comprar_material", "tabua", 3)
-	_conferir(fazenda.quantos_materiais("tabua") == 3 and fazenda.moedas == antes - 3 * _preco("tabua"), "comprar material cobra só o material")
+	_conferir(fazenda.quantos_materiais("tabua") == 3 and fazenda.gemas == antes - 3 * _preco("tabua") and fazenda.moedas == moedas_antes, "comprar material cobra só o material, em Gemas")
 	_conferir(fazenda.situacao_da_obra(POCO)["itens"][0]["entregue"] == 0, "comprar não entrega: o material fica com o jogador")
 	_conferir(obra.pode_entregar(), "com parte do material, dá para entregar")
 	obra.entregar()
@@ -312,11 +317,11 @@ func _rodar() -> void:
 
 	# 7. Fora do ar: completa a etapa 1; a ação fica na fila e é aplicada uma vez.
 	_servidor.fora_do_ar = true
-	antes = fazenda.moedas
+	antes = fazenda.gemas
 	var ja_pago := 3 * _preco("tabua")
 	_fazer_etapa(POCO)
 	_conferir(fazenda.etapa_da_obra(POCO) == 1, "com tudo entregue, a obra avança uma etapa")
-	_conferir(fazenda.moedas == antes - (_custo_da_etapa("poco", 0) - ja_pago), "o que faltava da etapa foi comprado pelo preço dos materiais")
+	_conferir(fazenda.gemas == antes - (_custo_da_etapa("poco", 0) - ja_pago), "o que faltava da etapa foi completado com Gemas pelo preço dos materiais")
 	_conferir(_no(POCO).etapa_mostrada() == 1 and _no(POCO).texto_da_placa() == Textos.t("obra.placa", [2, 3]), "o canteiro muda para a etapa 2")
 	_conferir(obra.aberta() and obra.texto_da_etapa() == Textos.t("obra.etapa", [2, 3, "Revestimento de pedra"]), "a janela passa para a etapa seguinte")
 	obra.entregar()
@@ -367,10 +372,7 @@ func _rodar() -> void:
 	_conferir(fazenda.plantar(Vector2i(4, 0), "batata", agora, id_depois)["ok"], "planta batata com o poço pronto")
 	_cena.call("_enviar", Operacoes.PLANTAR, {"x": 4, "y": 0, "cultura": "batata"}, id_depois)
 	_conferir(fazenda.plantado_em(Vector2i(4, 0)) < agora - 100.0, "o plantio novo, depois do poço pronto, já nasce adiantado")
-	var total_do_poco := custo_inicial
-	for etapa in fazenda.etapas_da_obra("poco").size():
-		total_do_poco += _custo_da_etapa("poco", etapa)
-	_conferir(total_do_poco == fazenda.custo_total_da_obra("poco"), "o custo total da obra é o inicial mais os materiais")
+	_conferir(fazenda.custo_total_da_obra("poco") == custo_inicial, "material não sai por moedas: em moedas a obra custa só o inicial")
 	await _foto("11-poco-pronto")
 	_conferir(await _tudo_enviado() and _iguais(), "a obra terminada chega ao servidor")
 	_tocar_na_casa(POCO)
@@ -415,6 +417,8 @@ func _rodar() -> void:
 	inicial = _servidor.fazenda.para_dicionario()
 	inicial["nivel"] = 4
 	inicial["moedas"] = MOEDAS_DA_CONTA
+	# Material de obra sai por Gemas (Vitor, 2026-12-13).
+	inicial["gemas"] = 5000
 	inicial["colheita"] = {"tomate": 20}
 	_servidor.fazenda.carregar(inicial)
 	await _abrir()
