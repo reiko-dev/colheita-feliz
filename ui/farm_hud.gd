@@ -133,6 +133,7 @@ var season: JanelaSeason
 var premium: LojaPremium
 var opcoes: JanelaOpcoes
 var obra: JanelaObra
+var estabulo: JanelaEstabulo
 var tutorial: PainelDoTutorial
 
 var _raiz: Control
@@ -304,16 +305,17 @@ func _init() -> void:
 	conta = JanelaConta.new()
 	molduras = JanelaMolduras.new()
 	obra = JanelaObra.new()
+	estabulo = JanelaEstabulo.new()
 	caixa_de_presentes = JanelaCaixaDePresentes.new()
 	caixa_de_presentes.name = "CaixaDePresentes"
-	for janela: Control in [roleta, rankings, season, premium, opcoes, obra, conta, molduras, caixa_de_presentes]:
+	for janela: Control in [roleta, rankings, season, premium, opcoes, obra, estabulo, conta, molduras, caixa_de_presentes]:
 		_raiz.add_child(janela)
 		janela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# Com a roleta aberta, moedas e Gemas ficam na frente dela (Vitor,
 	# 2026-12-09): o jogador vê o saldo sem o botão repetir.
 	roleta.visibility_changed.connect(_recursos_na_frente_da_roleta)
 	# Som de abrir e fechar em todas as janelas.
-	for janela: Control in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, conta, molduras, caixa_de_presentes]:
+	for janela: Control in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, estabulo, conta, molduras, caixa_de_presentes]:
 		janela.visibility_changed.connect(func() -> void: Som.tocar("abrir" if janela.visible else "fechar"))
 
 	tutorial = PainelDoTutorial.new()
@@ -735,7 +737,7 @@ func tem_janela_aberta() -> bool:
 	return loja.aberta() or deposito.aberta() or amigos.aberta() or missoes.aberta() or _confirmacao.visible \
 			or roleta.aberta() or rankings.aberta() or season.aberta() or premium.aberta() or opcoes.aberta() \
 			or conta.aberta() or molduras.aberta() or aviso_de_convidado.aberta() or aviso_beta.aberta() or saida.aberta() or obra.aberta() \
-			or caixa_de_presentes.aberta()
+			or caixa_de_presentes.aberta() or estabulo.aberta()
 
 
 ## Tecla Esc: fecha só a janela que está por cima de todas, como o X dela, e
@@ -770,7 +772,7 @@ func fechar_janela_de_cima() -> bool:
 			else:
 				aviso_de_convidado.continuar()
 			return true
-		if janela in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, conta, molduras, aviso_beta, caixa_de_presentes]:
+		if janela in [loja, deposito, amigos, missoes, roleta, rankings, season, premium, opcoes, obra, estabulo, conta, molduras, aviso_beta, caixa_de_presentes]:
 			janela.call("fechar")
 			return true
 	return false
@@ -973,6 +975,7 @@ const ACOES_DO_MENU := {
 	"abrir": ["cam_opcoes", "acoes.abrir"],
 	"mover": ["mover", "acoes.mover"],
 	"excluir": ["excluir", "acoes.excluir"],
+	"estabulo": ["estabulo", "acoes.guardar_no_estabulo"],
 }
 const LADO_DO_CARD_DO_MENU_DE_ACOES := 72.0
 

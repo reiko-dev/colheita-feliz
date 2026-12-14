@@ -226,6 +226,8 @@ var _na_mao: Dictionary = {}
 var _obra_a_iniciar: Dictionary = {}
 ## Canto da obra que a janela de obra está mostrando.
 var _obra_aberta := SEM_CASA
+## Canto do estábulo com a janela aberta, ou SEM_CASA.
+var _estabulo_aberto := SEM_CASA
 ## Material de obra que vai junto com o presente para um amigo.
 var _material_do_presente := ""
 var _fotos_dos_materiais: Dictionary = {}
@@ -2147,6 +2149,8 @@ func _ao_tocar(ponto_da_tela: Vector2) -> void:
 	if not automatica.is_empty():
 		if String(automatica["tipo"]) == "canteiro":
 			_pedir(ACAO_COLHER, automatica["canto"])
+		elif String(automatica["tipo"]) == "abrigo":
+			_escovar_abrigo(automatica["canto"])
 		else:
 			_coletar_producao(automatica["canto"])
 		_colheita_automatica = _alvo_da_colheita_automatica(ponto_da_tela)
@@ -2964,6 +2968,10 @@ func _texto_da_recusa(resultado: Dictionary, tipo: String = "") -> String:
 		Farm.RECUSA_EM_OBRA, Farm.RECUSA_PRECISA_DE_OBRA, Farm.RECUSA_OBRA_CONCLUIDA, Farm.RECUSA_ETAPA_ERRADA, \
 				Farm.RECUSA_SEM_MATERIAL, Farm.RECUSA_MATERIAL_DESCONHECIDO, Farm.RECUSA_QUANTIDADE_INVALIDA:
 			return Textos.t("recusas." + String(resultado["motivo"]))
+		Farm.RECUSA_ABRIGO_CHEIO:
+			return Textos.t("recusas.abrigo_cheio", int(resultado.get("vagas", 0)))
+		Farm.RECUSA_NAO_E_ABRIGO, Farm.RECUSA_NAO_E_ANIMAL, Farm.RECUSA_ABRIGO_NAO_GUARDA, Farm.RECUSA_NIVEL_MAXIMO:
+			return Textos.t("recusas." + String(resultado["motivo"]))
 		Farm.RECUSA_MISSAO_INCOMPLETA:
 			return Textos.t("recusas.missao_incompleta")
 		Farm.RECUSA_JA_RESGATADA, Farm.RECUSA_CONQUISTA_COMPLETA:
@@ -3435,6 +3443,8 @@ func _historico_com_texto() -> Array:
 			Farm.TIPO_FERRAMENTA:
 				var ferramenta := _fazenda.dados_da_ferramenta(String(transacao.get("ferramenta", "")))
 				item["texto"] = Textos.t("historico.ferramenta", String(ferramenta.get("nome", "")).to_lower())
+			Farm.TIPO_MELHORIA_DO_ABRIGO:
+				item["texto"] = Textos.t("historico.melhoria_do_abrigo", [_nome_do_objeto(String(transacao.get("objeto", ""))).to_lower(), int(transacao.get("nivel", 0))])
 			Farm.TIPO_PRODUCAO:
 				item["texto"] = Textos.t("historico.producao", [quantidade, _nome_do_objeto(String(transacao.get("objeto", ""))).to_lower()])
 			Farm.TIPO_MISSAO:
@@ -3546,6 +3556,9 @@ func _alvo_da_colheita_automatica(ponto_da_tela: Vector2) -> Dictionary:
 	if canto_do_objeto != SEM_CASA:
 		if not _fazenda.em_obra(canto_do_objeto) and _fazenda.producao_pronta(canto_do_objeto, _relogio) > 0:
 			return {"tipo": "objeto", "canto": canto_do_objeto}
+		# Estábulo com cavalo pronto: o toque escova todos (2026-12-14).
+		if _fazenda.animais_prontos(canto_do_objeto, _relogio) > 0:
+			return {"tipo": "abrigo", "canto": canto_do_objeto}
 		return {}
 	if not _fazenda.unidade_na_area(_unidade_em_foco):
 		return {}
@@ -4911,6 +4924,10 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.obra.pediu_comprar.connect(_ao_pedir_comprar_material)
 	_hud.obra.pediu_aos_amigos.connect(_ao_pedir_material_aos_amigos)
 	_hud.obra.fechou.connect(func() -> void: _obra_aberta = SEM_CASA)
+	_hud.estabulo.pediu_escovar.connect(func() -> void: _escovar_abrigo(_estabulo_aberto))
+	_hud.estabulo.pediu_soltar.connect(_ao_pedir_soltar_do_estabulo)
+	_hud.estabulo.pediu_melhorar.connect(_ao_pedir_melhorar_estabulo)
+	_hud.estabulo.fechou.connect(func() -> void: _estabulo_aberto = SEM_CASA)
 	_hud.amigos.escolheu_material.connect(_ao_escolher_material_do_presente)
 	_hud.pediu_missoes.connect(_abrir_missoes)
 	_hud.missoes.pediu_missao.connect(_ao_pedir_missao)
@@ -5028,17 +5045,22 @@ func _sincronizar_objetos() -> void:
 		var etapa := _fazenda.etapa_da_obra(canto)
 		var etapas := _fazenda.etapas_da_obra(tipo).size()
 		var atual: ObjetoDoTerreno = _objetos_no_mundo.get(canto)
-		if atual != null and atual.tipo == tipo and atual.rot == rot:
+		var nivel_do_abrigo := _fazenda.nivel_do_abrigo(canto)
+		if atual != null and atual.tipo == tipo and atual.rot == rot and int(atual.get_meta("nivel_do_abrigo", 0)) == nivel_do_abrigo:
 			# A obra andou: o canteiro muda na hora, com um pulinho.
 			if atual.etapa_mostrada() != etapa:
 				atual.definir_obra(etapa, etapas)
 				atual.pular()
 				_soltar_poeira(atual.position)
 			continue
+		var subiu_de_nivel := atual != null and atual.tipo == tipo and int(atual.get_meta("nivel_do_abrigo", 0)) > 0
 		if atual != null:
 			atual.queue_free()
 		var novo := _criar_objeto(tipo, canto, rot)
 		novo.definir_obra(etapa, etapas)
+		if subiu_de_nivel:
+			novo.pular()
+			_soltar_poeira(novo.position)
 		_objetos_no_mundo[canto] = novo
 	for canto: Vector2i in _objetos_no_mundo.keys():
 		if not vistos.has(canto):
@@ -5072,7 +5094,16 @@ func _sincronizar_cercas() -> void:
 
 func _criar_objeto(tipo: String, canto: Vector2i, rot: int) -> ObjetoDoTerreno:
 	var lado := Vector2(_fazenda.tamanho_do_objeto(tipo)) * _lado
-	var no := ObjetoDoTerreno.new(tipo, _fazenda.dados_do_objeto(tipo), lado, rot)
+	var dados := _fazenda.dados_do_objeto(tipo)
+	# Abrigo (estábulo): cada nível tem o seu modelo.
+	var nivel_do_abrigo := _fazenda.nivel_do_abrigo(canto)
+	if nivel_do_abrigo > 0:
+		var modelo_do_nivel := String((_fazenda.niveis_do_abrigo(tipo)[nivel_do_abrigo - 1] as Dictionary).get("modelo", ""))
+		if modelo_do_nivel != "":
+			dados = dados.duplicate()
+			dados["modelo"] = modelo_do_nivel
+	var no := ObjetoDoTerreno.new(tipo, dados, lado, rot)
+	no.set_meta("nivel_do_abrigo", nivel_do_abrigo)
 	no.name = "%s_%d_%d" % [tipo.capitalize(), canto.x, canto.y]
 	_raiz_dos_objetos.add_child(no)
 	var lugar := _unidades_em_metros(Rect2i(canto, _fazenda.tamanho_do_objeto(tipo, rot)))
@@ -5086,6 +5117,8 @@ func _atualizar_producao() -> void:
 		var no: ObjetoDoTerreno = _objetos_no_mundo[canto]
 		if _fazenda.dados_do_objeto(no.tipo).has("producao"):
 			no.definir_producao(_fazenda.producao_pronta(canto, _relogio) if _visita.is_empty() else 0, Estilo.icone("moeda"))
+		elif _fazenda.e_abrigo(no.tipo):
+			no.definir_producao(_fazenda.animais_prontos(canto, _relogio) if _visita.is_empty() else 0, Estilo.icone("moeda"))
 
 
 ## Canto do item que o toque acerta, ou SEM_CASA. Vale o raio da câmera contra
@@ -5287,6 +5320,9 @@ func _ao_tocar_no_objeto(canto: Vector2i) -> void:
 		Ferramenta.MOVER:
 			_por_na_mao(tipo, int(objeto["rot"]), canto)
 		Ferramenta.EXCLUIR:
+			if _fazenda.e_abrigo(tipo) and not _fazenda.em_obra(canto):
+				_hud.mostrar_aviso(Textos.t("recusas.abrigo_nao_guarda"))
+				return
 			_objeto_a_guardar = canto
 			_ao_confirmar = _ao_responder_guardar
 			_hud.pedir_confirmacao(
@@ -5297,8 +5333,15 @@ func _ao_tocar_no_objeto(canto: Vector2i) -> void:
 			# A produção pronta já foi recolhida no toque (colheita
 			# automática). Aqui o toque abre o menu de ações: Abrir (a obra),
 			# Mover e Excluir (Vitor, 2026-12-10).
-			var acoes: Array = ["abrir"] if _fazenda.em_obra(canto) else []
-			acoes.append_array(["mover", "excluir"])
+			var acoes: Array = ["abrir"] if _fazenda.em_obra(canto) or _fazenda.e_abrigo(tipo) else []
+			# Cavalo com estábulo pronto no terreno: dá para guardar lá.
+			var abrigo := _fazenda.abrigo_pronto()
+			if abrigo != Farm.SEM_CASA and _fazenda.animal_do_abrigo(String(_fazenda.objeto_em(abrigo)["tipo"]), tipo):
+				acoes.append("estabulo")
+			acoes.append("mover")
+			# O estábulo pronto não vai para os guardados.
+			if not (_fazenda.e_abrigo(tipo) and not _fazenda.em_obra(canto)):
+				acoes.append("excluir")
 			_abrir_menu_de_acoes(_ponteiro_do_ultimo_toque, {"tipo": "objeto", "canto": canto}, _nome_do_objeto(tipo), acoes)
 
 
@@ -5334,7 +5377,12 @@ func _ao_escolher_acao(acao: String) -> void:
 			var nome_do_tipo := String(objeto["tipo"])
 			match acao:
 				"abrir":
-					_abrir_obra(canto)
+					if _fazenda.em_obra(canto):
+						_abrir_obra(canto)
+					else:
+						_abrir_estabulo(canto)
+				"estabulo":
+					_guardar_no_estabulo(canto)
 				"mover":
 					_por_na_mao(nome_do_tipo, int(objeto["rot"]), canto)
 				"excluir":
@@ -5584,6 +5632,8 @@ func _coletar_producao(canto: Vector2i) -> void:
 	if resultado.has("filhote"):
 		aviso += " " + Textos.t("avisos.potro_nasceu")
 		_atualizar_loja()
+	if resultado.has("material"):
+		aviso += " " + Textos.t("avisos.achou_material", _materiais_por_extenso({String(resultado["material"]): int(resultado.get("materiais_achados", 1))}))
 	_hud.mostrar_aviso(aviso)
 	if _objetos_no_mundo.has(canto):
 		var no: ObjetoDoTerreno = _objetos_no_mundo[canto]
@@ -5591,6 +5641,159 @@ func _coletar_producao(canto: Vector2i) -> void:
 		_hud.voar(Estilo.icone("moeda"), _camera.unproject_position(no.global_position + Vector3.UP * no.altura()), "moedas", quantidade)
 	_atualizar_producao()
 	_depois_de_ganhar(resultado)
+
+
+# --- Estábulo (2026-12-14) ---
+
+## Guarda o cavalo do terreno no estábulo pronto.
+func _guardar_no_estabulo(animal: Vector2i) -> void:
+	var abrigo := _fazenda.abrigo_pronto()
+	if abrigo == Farm.SEM_CASA or not _visita.is_empty():
+		return
+	var de: Vector3 = (_objetos_no_mundo[animal] as Node3D).position if _objetos_no_mundo.has(animal) else Vector3.ZERO
+	var resultado := _fazenda.guardar_no_abrigo(animal, abrigo)
+	if not resultado["ok"]:
+		_hud.mostrar_aviso(_texto_da_recusa(resultado))
+		return
+	_enviar(Operacoes.GUARDAR_NO_ABRIGO, {"x": animal.x, "y": animal.y, "abrigo_x": abrigo.x, "abrigo_y": abrigo.y})
+	Som.tocar("colocar")
+	_soltar_poeira(de)
+	_sincronizar_objetos()
+	if _objetos_no_mundo.has(abrigo):
+		(_objetos_no_mundo[abrigo] as ObjetoDoTerreno).pular()
+	_hud.mostrar_aviso(Textos.t("avisos.guardou_no_estabulo", _nome_do_objeto(String(resultado["objeto"]))))
+	_atualizar_estabulo()
+	_atualizar_interface()
+	_salvar()
+
+
+func _abrir_estabulo(canto: Vector2i) -> void:
+	if not _visita.is_empty() or _fazenda.nivel_do_abrigo(canto) <= 0:
+		return
+	_escolher_ferramenta(Ferramenta.NENHUMA)
+	_hud.loja.fechar()
+	_hud.deposito.fechar()
+	_estabulo_aberto = canto
+	_atualizar_estabulo()
+	_hud.estabulo.abrir()
+
+
+## Manda para a janela do estábulo como ele está agora. Se ele saiu dali,
+## a janela fecha.
+func _atualizar_estabulo() -> void:
+	if _estabulo_aberto == SEM_CASA:
+		return
+	var canto := _estabulo_aberto
+	if _fazenda.nivel_do_abrigo(canto) <= 0 or _fazenda.em_obra(canto) or not _visita.is_empty():
+		_estabulo_aberto = SEM_CASA
+		_hud.estabulo.fechar()
+		return
+	var tipo := String(_fazenda.objeto_em(canto)["tipo"])
+	var animais: Array = []
+	for animal: Dictionary in _fazenda.estado_dos_animais(canto, _relogio):
+		var situacao := ""
+		if bool(animal["cresce"]):
+			situacao = Textos.t("estabulo.cresce_pronto") if bool(animal["pronto"]) else Textos.t("estabulo.cresce", _tempo_curto(float(animal["falta"])))
+		elif bool(animal["pronto"]):
+			situacao = Textos.t("estabulo.pronto", _moedas_por_extenso(int(animal["moedas"])))
+		else:
+			situacao = Textos.t("estabulo.falta", _tempo_curto(float(animal["falta"])))
+		animais.append({"nome": _nome_do_objeto(String(animal["tipo"])), "pronto": bool(animal["pronto"]), "situacao": situacao})
+	var prontos := _fazenda.animais_prontos(canto, _relogio)
+	var melhoria := {}
+	var niveis := _fazenda.niveis_do_abrigo(tipo)
+	var nivel := _fazenda.nivel_do_abrigo(canto)
+	if nivel < niveis.size():
+		var custo := _fazenda.pode_melhorar_abrigo(canto)
+		var proximo: Dictionary = niveis[nivel]
+		var receita: Dictionary = proximo.get("materiais", {})
+		var itens: Array = []
+		for id: String in _fazenda.ids_dos_materiais():
+			if receita.has(id):
+				itens.append({"nome": _nome_do_material(id, 2), "cor": String(_fazenda.dados_do_material(id).get("cor", "c98f4e")),
+					"precisa": int(receita[id]), "tem": _fazenda.quantos_materiais(id)})
+		var motivo := ""
+		match String(custo.get("motivo", "")):
+			Farm.RECUSA_SEM_MOEDAS:
+				motivo = Textos.t("estabulo.falta_moedas", _moedas_por_extenso(int(custo.get("falta", 0))))
+			Farm.RECUSA_SEM_MATERIAL:
+				var falta := int(custo.get("falta", 0))
+				motivo = Textos.t("estabulo.falta_material", [falta, _nome_do_material(String(custo.get("material", "")), falta).to_lower()])
+		melhoria = {"nivel": nivel + 1, "vagas": int(proximo.get("vagas", 0)), "moedas": int(proximo.get("moedas", 0)),
+			"itens": itens, "pode": bool(custo["ok"]), "motivo": motivo}
+	_hud.estabulo.definir({
+		"nome": _nome_do_objeto(tipo), "nivel": nivel, "niveis": niveis.size(), "vagas": _fazenda.vagas_do_abrigo(canto),
+		"animais": animais, "pode_escovar": prontos > 0,
+		"texto_do_escovar": Textos.t("estabulo.escovar_n", prontos) if prontos > 0 else Textos.t("estabulo.nada_pronto"),
+		"melhoria": melhoria,
+	})
+
+
+## Escova todos os cavalos prontos do estábulo: moedas e XP na hora.
+func _escovar_abrigo(canto: Vector2i) -> void:
+	if canto == SEM_CASA or not _visita.is_empty():
+		return
+	var id_op := _novo_id()
+	var resultado := _fazenda.escovar_abrigo(canto, _relogio, id_op)
+	if not resultado["ok"]:
+		_hud.mostrar_aviso(_texto_da_recusa(resultado))
+		return
+	_enviar(Operacoes.ESCOVAR_ABRIGO, Operacoes.casa(canto), id_op)
+	Som.tocar("colher")
+	var quantos := int(resultado["animais"])
+	var aviso := Textos.t("avisos.escovou_estabulo_um", [_moedas_por_extenso(int(resultado["moedas"])), int(resultado["xp"])]) if quantos == 1 \
+			else Textos.t("avisos.escovou_estabulo", [quantos, _moedas_por_extenso(int(resultado["moedas"])), int(resultado["xp"])])
+	for novo: String in resultado.get("cresceram", []):
+		aviso += " " + Textos.t("avisos.potro_cresceu_no_estabulo", _nome_do_objeto(novo).to_lower())
+	if resultado.has("filhote"):
+		aviso += " " + (Textos.t("avisos.potro_nasceu") if int(resultado.get("filhotes_nos_guardados", 0)) > 0 else Textos.t("avisos.potro_nasceu_no_estabulo"))
+		_atualizar_loja()
+	if resultado.has("material"):
+		aviso += " " + Textos.t("avisos.achou_material", _materiais_por_extenso({String(resultado["material"]): int(resultado.get("materiais_achados", 1))}))
+	_hud.mostrar_aviso(aviso)
+	if _objetos_no_mundo.has(canto):
+		var no: ObjetoDoTerreno = _objetos_no_mundo[canto]
+		no.pular()
+		if int(resultado["moedas"]) > 0:
+			_hud.voar(Estilo.icone("moeda"), _camera.unproject_position(no.global_position + Vector3.UP * no.altura()), "moedas", maxi(1, quantos))
+	_atualizar_producao()
+	_atualizar_estabulo()
+	_depois_de_ganhar(resultado)
+
+
+func _ao_pedir_soltar_do_estabulo(indice: int) -> void:
+	var canto := _estabulo_aberto
+	if canto == SEM_CASA or not _visita.is_empty():
+		return
+	var resultado := _fazenda.soltar_do_abrigo(canto, indice)
+	if not resultado["ok"]:
+		_hud.mostrar_aviso(_texto_da_recusa(resultado))
+		return
+	_enviar(Operacoes.SOLTAR_DO_ABRIGO, {"x": canto.x, "y": canto.y, "indice": indice})
+	Som.tocar("colocar")
+	_hud.mostrar_aviso(Textos.t("avisos.soltou_do_estabulo", _nome_do_objeto(String(resultado["objeto"]))))
+	_atualizar_producao()
+	_atualizar_estabulo()
+	_atualizar_interface()
+	_salvar()
+
+
+func _ao_pedir_melhorar_estabulo() -> void:
+	var canto := _estabulo_aberto
+	if canto == SEM_CASA or not _visita.is_empty():
+		return
+	var id_op := _novo_id()
+	var resultado := _fazenda.melhorar_abrigo(canto, _relogio, id_op)
+	if not resultado["ok"]:
+		_hud.mostrar_aviso(_texto_da_recusa(resultado))
+		return
+	_enviar(Operacoes.MELHORAR_ABRIGO, Operacoes.casa(canto), id_op)
+	Som.tocar("expansao")
+	_hud.mostrar_aviso(Textos.t("avisos.estabulo_melhorado", [int(resultado["nivel"]), int(resultado["vagas"])]))
+	_sincronizar_objetos()
+	_atualizar_estabulo()
+	_atualizar_interface()
+	_salvar()
 
 
 ## Fecha uma ação que deu moedas ou XP: nível, interface e save.
