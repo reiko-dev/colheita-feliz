@@ -5008,6 +5008,7 @@ func _itens_da_loja(dados_da_loja: Dictionary, culturas: Dictionary) -> Array:
 			item["tempo_s"] = float(cultura.get("tempo_crescimento_s", 0.0))
 			item["colheita"] = int(cultura.get("colheita_por_tile", 0))
 			item["xp"] = _fazenda.xp_da_colheita(id)
+			item["ganho"] = _fazenda.ganho_da_colheita(id)
 			item["nivel_minimo"] = _fazenda.nivel_minimo(id)
 			var nomes: Array = []
 			var fases: Array = cultura.get("fases", [])

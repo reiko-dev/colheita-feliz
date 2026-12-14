@@ -94,10 +94,16 @@ func _rodar() -> void:
 	_conferir(loja.quantidade_maxima() == esperado, "Máx do milho = moedas / preço (%d)" % esperado)
 	loja.escolher_maximo()
 	_conferir(loja.quantidade() == esperado, "Máx põe a quantidade no máximo")
-	# Sem compra de semente (2026-12-10), o painel da semente mostra o preço de
-	# cada plantio, sem os botões de quantidade.
-	_conferir(loja.find_child("CustoDoPlantio", true, false) != null and loja.find_child("Maximo", true, false) == null,
-			"o painel da semente mostra o custo do plantio, sem botões de quantidade")
+	# Painel da semente (2026-12-14): 4 cartões em grade 2x2, com o ganho da
+	# colheita no lugar do custo do plantio, sem os botões de quantidade.
+	var grade_de_numeros := loja.find_child("NumerosDaSemente", true, false) as GridContainer
+	_conferir(grade_de_numeros != null and grade_de_numeros.columns == 2 and grade_de_numeros.get_child_count() == 4,
+			"o painel da semente mostra 4 cartões em grade 2x2")
+	_conferir(loja.find_child("CustoDoPlantio", true, false) == null and loja.find_child("Maximo", true, false) == null,
+			"o painel da semente não mostra o custo do plantio nem botões de quantidade")
+	var ganho := int(Regras.culturas()["milho"]["colheita_por_tile"]) * int(Regras.culturas()["milho"]["preco_venda"])
+	_conferir(_tem_rotulo(grade_de_numeros, Textos.t("loja.por_tile", ganho)) and _tem_rotulo(grade_de_numeros, Textos.t("loja.ganha")),
+			"o cartão Ganha mostra o que a colheita de um tile do milho rende (%d)" % ganho)
 
 	# --- Atalhos que somam e páginas ---
 	print("cena_loja: Atalhos que somam e páginas")
@@ -172,3 +178,13 @@ func _rodar() -> void:
 	LocalSaveRepository.new(SAVE).apagar()
 	print("cena_loja: %d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
+
+
+## Verdadeiro se algum Label dentro de `no` tem exatamente `texto`.
+func _tem_rotulo(no: Node, texto: String) -> bool:
+	if no == null:
+		return false
+	for filho: Node in no.find_children("*", "Label", true, false):
+		if (filho as Label).text == texto:
+			return true
+	return false
