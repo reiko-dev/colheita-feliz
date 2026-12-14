@@ -175,6 +175,10 @@ var _dados_dos_amigos: Dictionary = {}
 var _novidades: Dictionary = {}
 ## Ajudas recebidas já mostradas nesta sessão (o servidor só manda uma vez).
 var _ajudas_da_sessao: Array = []
+## Presentes recebidos nesta sessão: ficam na aba Presentes com Retribuir.
+var _presentes_recebidos_da_sessao: Array = []
+## A caixa "Chegaram presentes!" aparece uma vez por sessão.
+var _caixa_de_presentes_mostrada := false
 var _buscando_amigos := false
 var _ultima_busca_de_novidades := -INTERVALO_DAS_NOVIDADES_MS
 var _amigo_a_remover := ""
@@ -784,6 +788,35 @@ func _guardar_novidades(novidades: Dictionary) -> void:
 	if novidades.has("presentes"):
 		_novidades = novidades
 	_atualizar_selo_dos_amigos()
+	if _hud.caixa_de_presentes.aberta():
+		_hud.caixa_de_presentes.atualizar(_dados_da_caixa())
+	_talvez_mostrar_caixa_de_presentes()
+
+
+## "Chegaram presentes!": uma vez por sessão, quando há presentes esperando e
+## nada mais cobre o jogo.
+func _talvez_mostrar_caixa_de_presentes() -> void:
+	if _caixa_de_presentes_mostrada or _sinc == null or not _visita.is_empty():
+		return
+	if (_novidades.get("presentes", []) as Array).is_empty() or _hud.tem_janela_aberta():
+		return
+	_caixa_de_presentes_mostrada = true
+	# Para saber quem ainda pode ser retribuído hoje, a lista de amigos.
+	if _dados_dos_amigos.is_empty():
+		var amigos := await _chamar_servidor("amigos")
+		if amigos.has("amigos"):
+			_dados_dos_amigos = amigos
+	if _hud.tem_janela_aberta():
+		return
+	_hud.caixa_de_presentes.mostrar(_dados_da_caixa())
+
+
+func _dados_da_caixa() -> Dictionary:
+	return {
+		"presentes": _novidades.get("presentes", []),
+		"amigos": _dados_dos_amigos.get("amigos", []),
+		"agora": float(_novidades.get("agora", Time.get_unix_time_from_system())),
+	}
 
 
 func _atualizar_selo_dos_amigos() -> void:
@@ -821,7 +854,19 @@ func _mostrar_amigos() -> void:
 				materiais_do_presente.append({"id": id, "nome": String(minha.dados_do_material(id).get("nome_plural", id))})
 		if _material_do_presente == "" and not materiais_do_presente.is_empty():
 			_material_do_presente = String(materiais_do_presente[0]["id"])
+	var meus_pedidos: Array = []
+	for material: Variant in _novidades.get("meus_pedidos_de_hoje", []):
+		meus_pedidos.append({"material": String(material), "nome": _nome_do_material(String(material), 2)})
+	var recebidos: Array = []
+	for presente: Dictionary in _presentes_recebidos_da_sessao:
+		var linha := presente.duplicate()
+		linha["nome_da_cultura"] = _nome_minusculo(String(presente.get("cultura", "")))
+		linha["texto_do_material"] = _materiais_por_extenso({String(presente.get("material", "")): int(presente.get("material_quantidade", 0))})
+		recebidos.append(linha)
 	_hud.amigos.atualizar({
+		"agora": float(_novidades.get("agora", Time.get_unix_time_from_system())),
+		"presentes_recebidos": recebidos,
+		"meus_pedidos_de_hoje": meus_pedidos,
 		"conectado": _sinc != null and _sinc.entrou and _sinc.conectado,
 		"carregando": _buscando_amigos and _dados_dos_amigos.is_empty(),
 		"jogador": _sinc.jogador if _sinc != null else {},
@@ -832,6 +877,7 @@ func _mostrar_amigos() -> void:
 		"presentes": presentes,
 		"ajudas": ajudas,
 		"presente": {
+			"cultura": _cultura_do_presente(),
 			"nome_da_cultura": _nome_minusculo(_cultura_do_presente()),
 			"quantidade": int(presentes_do_social.get("sementes_por_presente", 2)),
 			"material": _material_do_presente,
@@ -1230,6 +1276,8 @@ func _ao_trocar_de_conta() -> void:
 	_dados_dos_amigos = {}
 	_novidades = {}
 	_ajudas_da_sessao = []
+	_presentes_recebidos_da_sessao = []
+	_caixa_de_presentes_mostrada = false
 	_atualizar_selo_dos_amigos()
 	_sinc.recomecar()
 	_hud.saida.fechar()
@@ -1306,31 +1354,139 @@ func _ao_pedir_presente(jogador: String) -> void:
 
 
 func _ao_pedir_receber(presente: String) -> void:
+	await _receber_presente(presente, true)
+	await _buscar_amigos()
+
+
+## Recebe um presente da caixa: as sementes e o material entram na hora no
+## aparelho, como entraram no servidor. Devolve se deu certo.
+func _receber_presente(presente: String, com_recado: bool) -> bool:
+	var dados_do_presente: Dictionary = {}
+	for item: Dictionary in _novidades.get("presentes", []):
+		if String(item.get("id", "")) == presente:
+			dados_do_presente = item
 	var resultado := await _operacao_social("receber_presente", {"presente": presente})
-	if resultado.get("ok", false):
-		# As sementes entram na hora no aparelho, como entraram no servidor.
-		var cultura := String(resultado.get("cultura", ""))
-		var quantidade := int(resultado.get("quantidade", 0))
-		var minha := _fazenda_do_jogador()
-		if _culturas.has(cultura):
-			minha.sementes[cultura] = minha.quantidade_de_sementes(cultura) + quantidade
-		# E o material de obra que veio junto.
-		var material := String(resultado.get("material", ""))
-		var quanto_material := int(resultado.get("material_quantidade", 0))
-		if quanto_material > 0 and not minha.dados_do_material(material).is_empty():
-			minha.materiais[material] = minha.quantos_materiais(material) + quanto_material
-			if quantidade <= 0:
-				# Só material: atendeu um pedido de material.
-				_hud.amigos.mostrar_mensagem(Textos.t("amigos.material_recebido", _materiais_por_extenso({material: quanto_material})))
-			else:
-				_hud.amigos.mostrar_mensagem(Textos.t("amigos.presente_recebido_com_material", [quantidade, _nome_minusculo(cultura), _materiais_por_extenso({material: quanto_material})]))
+	if not resultado.get("ok", false):
+		if com_recado:
+			_hud.amigos.mostrar_mensagem(_texto_social(resultado), true)
+		return false
+	var cultura := String(resultado.get("cultura", ""))
+	var quantidade := int(resultado.get("quantidade", 0))
+	var minha := _fazenda_do_jogador()
+	if _culturas.has(cultura):
+		minha.sementes[cultura] = minha.quantidade_de_sementes(cultura) + quantidade
+	# E o material de obra que veio junto.
+	var material := String(resultado.get("material", ""))
+	var quanto_material := int(resultado.get("material_quantidade", 0))
+	var tem_material := quanto_material > 0 and not minha.dados_do_material(material).is_empty()
+	if tem_material:
+		minha.materiais[material] = minha.quantos_materiais(material) + quanto_material
+	if com_recado:
+		if tem_material and quantidade <= 0:
+			# Só material: atendeu um pedido de material.
+			_hud.amigos.mostrar_mensagem(Textos.t("amigos.material_recebido", _materiais_por_extenso({material: quanto_material})))
+		elif tem_material:
+			_hud.amigos.mostrar_mensagem(Textos.t("amigos.presente_recebido_com_material", [quantidade, _nome_minusculo(cultura), _materiais_por_extenso({material: quanto_material})]))
 		else:
 			_hud.amigos.mostrar_mensagem(Textos.t("amigos.presente_recebido", [quantidade, _nome_minusculo(cultura)]))
-		_atualizar_interface()
-		_salvar()
-	else:
-		_hud.amigos.mostrar_mensagem(_texto_social(resultado), true)
+	# Fica na aba Presentes, com Retribuir, até o fim da sessão.
+	var recebido := dados_do_presente.duplicate()
+	recebido["cultura"] = cultura
+	recebido["quantidade"] = quantidade
+	recebido["material"] = material
+	recebido["material_quantidade"] = quanto_material
+	_presentes_recebidos_da_sessao.push_front(recebido)
+	var restantes: Array = []
+	for item: Dictionary in _novidades.get("presentes", []):
+		if String(item.get("id", "")) != presente:
+			restantes.append(item)
+	_novidades["presentes"] = restantes
+	_atualizar_interface()
+	_salvar()
+	return true
+
+
+## "Receber todos": recebe a caixa inteira de uma vez.
+func _ao_receber_todos() -> void:
+	var quantos := 0
+	for item: Dictionary in (_novidades.get("presentes", []) as Array).duplicate():
+		if await _receber_presente(String(item.get("id", "")), false):
+			quantos += 1
+	if quantos > 0:
+		_hud.amigos.mostrar_mensagem(Textos.t("amigos.presentes_recebidos", quantos))
 	await _buscar_amigos()
+
+
+## Manda um presente (as sementes e o material escolhido) para um amigo. Não
+## busca a lista de novo: quem chama faz isso no fim.
+func _enviar_presente_para(jogador: String, material: String = "") -> Dictionary:
+	var dados := {"amigo": jogador, "cultura": _cultura_do_presente()}
+	var escolhido := material if material != "" and not _fazenda_do_jogador().dados_do_material(material).is_empty() else _material_do_presente
+	if escolhido != "":
+		dados["material"] = escolhido
+	return await _operacao_social("enviar_presente", dados)
+
+
+## "Enviar para N": o mesmo presente para vários amigos.
+func _ao_pedir_presente_para_varios(jogadores: Array) -> void:
+	var quantos := 0
+	var recusa: Dictionary = {}
+	for jogador: Variant in jogadores:
+		var resultado := await _enviar_presente_para(String(jogador))
+		if resultado.get("ok", false):
+			quantos += 1
+		else:
+			recusa = resultado
+	if quantos > 0:
+		Som.tocar("dica")
+		_hud.amigos.mostrar_mensagem(Textos.t("amigos.enviado_para_varios", quantos) if quantos > 1 else Textos.t("amigos.presente_enviado", [int((_social.get("presentes", {}) as Dictionary).get("sementes_por_presente", 2)), _nome_minusculo(_cultura_do_presente())]))
+	elif not recusa.is_empty():
+		_hud.amigos.mostrar_mensagem(_texto_social(recusa), true)
+	await _buscar_amigos()
+
+
+## Retribuir: devolve ao amigo um presente com o mesmo material que ele mandou.
+func _ao_retribuir(jogador: String, material: String) -> void:
+	var resultado := await _enviar_presente_para(jogador, material)
+	var nome := _nome_do_jogador(_cartao_do_amigo(jogador))
+	if resultado.get("ok", false):
+		Som.tocar("dica")
+		if _hud.amigos.aberta():
+			_hud.amigos.mostrar_mensagem(Textos.t("amigos.retribuido", nome))
+		else:
+			_hud.mostrar_aviso(Textos.t("amigos.retribuido", nome))
+	elif _hud.amigos.aberta():
+		_hud.amigos.mostrar_mensagem(_texto_social(resultado), true)
+	else:
+		_hud.mostrar_aviso(_texto_social(resultado))
+	await _buscar_amigos()
+	if _hud.caixa_de_presentes.aberta():
+		_hud.caixa_de_presentes.atualizar(_dados_da_caixa())
+
+
+## "Receber tudo e retribuir N", da caixa que aparece ao entrar.
+func _ao_receber_tudo_da_caixa(retribuir: Array) -> void:
+	var recebidos := 0
+	for item: Dictionary in (_novidades.get("presentes", []) as Array).duplicate():
+		if await _receber_presente(String(item.get("id", "")), false):
+			recebidos += 1
+	for pedido: Dictionary in retribuir:
+		await _enviar_presente_para(String(pedido.get("jogador", "")), String(pedido.get("material", "")))
+	if recebidos > 0:
+		Som.tocar("dica")
+		_hud.mostrar_aviso(Textos.t("amigos.presentes_recebidos", recebidos))
+	await _buscar_amigos()
+
+
+func _cartao_do_amigo(jogador: String) -> Dictionary:
+	for amigo: Dictionary in _dados_dos_amigos.get("amigos", []):
+		if String(amigo.get("id", "")) == jogador:
+			return amigo
+	for presente: Dictionary in _presentes_recebidos_da_sessao + (_novidades.get("presentes", []) as Array):
+		var de: Variant = presente.get("de", {})
+		if typeof(de) == TYPE_DICTIONARY and String((de as Dictionary).get("id", "")) == jogador:
+			return de
+	return {}
 
 
 ## Pede aos amigos um material da obra. Cada amigo pode mandar um, de graça.
@@ -4790,6 +4946,11 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.amigos.pediu_remocao.connect(_ao_pedir_remocao)
 	_hud.amigos.pediu_presente.connect(_ao_pedir_presente)
 	_hud.amigos.pediu_receber.connect(_ao_pedir_receber)
+	_hud.amigos.pediu_receber_todos.connect(_ao_receber_todos)
+	_hud.amigos.pediu_presente_para_varios.connect(_ao_pedir_presente_para_varios)
+	_hud.amigos.pediu_retribuir.connect(_ao_retribuir)
+	_hud.caixa_de_presentes.pediu_receber_tudo.connect(_ao_receber_tudo_da_caixa)
+	_hud.caixa_de_presentes.pediu_retribuir.connect(_ao_retribuir)
 	_hud.amigos.pediu_mandar_material.connect(_ao_mandar_material)
 	_hud.amigos.pediu_visita.connect(_ao_pedir_visita)
 	_hud.pediu_conta.connect(_abrir_conta)
