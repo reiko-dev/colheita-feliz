@@ -48,12 +48,15 @@ class Atlas:
 	de reserva.
 	"""
 
-	def __init__(self, cores: dict, faixas: dict, pele=None, pele2=None, folha_lisa=(100, 168, 52), sulco=0.0, pele_sat=1.0, pele_luz=1.0, folha_img=None, pele2_img=None):
+	def __init__(self, cores: dict, faixas: dict, pele=None, pele2=None, folha_lisa=(100, 168, 52), sulco=0.0, pele_sat=1.0, pele_luz=1.0, folha_img=None, pele2_img=None, fundo_cores=None):
 		assert len(cores) <= 16 and len(faixas) <= 4
 		self.cores = dict(cores)
 		self.nomes_cores = list(cores)
 		self.faixas = dict(faixas)
 		self.nomes_faixas = list(faixas)
+		# Cor do fundo da grade de cores (casas sem cor): sem ela o fundo é
+		# preto e, de longe (mipmap), vaza na faixa de degradê vizinha.
+		self.fundo_cores = fundo_cores
 		self.pele = pele  # (arquivo, cor lisa)
 		self.pele2 = pele2
 		self.folha_lisa = folha_lisa
@@ -119,6 +122,8 @@ class Atlas:
 					bloco *= fator[None, :, None]
 					atlas.paste(Image.fromarray(np.clip(bloco, 0, 255).astype(np.uint8)), (x0, y0))
 		desenho = ImageDraw.Draw(atlas)
+		if self.fundo_cores:
+			desenho.rectangle([int(0.125 * LADO_ATLAS), meio, meio - 1, LADO_ATLAS - 1], fill=self.fundo_cores)
 		for i, nome in enumerate(self.nomes_faixas):
 			pontos = self.faixas[nome]
 			r = reg_faixa(i)

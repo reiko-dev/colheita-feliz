@@ -284,8 +284,8 @@
 				"nome": "Jovem",
 				"modelo": "res://assets/models/trigo/trigo_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.488,
-				"altura_final": 0.697,
+				"altura_inicial": 0.469,
+				"altura_final": 0.67,
 				"fruto_verde": 1.0
 			},
 			{
