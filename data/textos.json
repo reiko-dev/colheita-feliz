@@ -21,7 +21,7 @@
 		"abrir": "Abrir",
 		"mover": "Mover",
 		"excluir": "Excluir",
-<<<<<<< HEAD
+		"guardar_no_estabulo": "Estábulo",
 		"detalhes": {
 			"fase": "Fase: %s",
 			"fica_pronta": "Fica pronta em",
@@ -30,9 +30,6 @@
 			"colher_amanha": "Colher amanhã às %s",
 			"colher_dia": "Colher em %s às %s"
 		}
-=======
-		"guardar_no_estabulo": "Estábulo"
->>>>>>> origin/main
 	},
 	"ferramentas": {
 		"andar": "Andar",
