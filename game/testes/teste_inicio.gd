@@ -2168,8 +2168,10 @@ func _ao_tocar(ponto_da_tela: Vector2) -> void:
 	if _ferramenta != Ferramenta.MOVER and _ferramenta != Ferramenta.EXCLUIR and _tem_foco:
 		var canteiro := _fazenda.canteiro_em(_unidade_em_foco)
 		if canteiro != Farm.SEM_CASA and _fazenda.estado_da_casa(canteiro) == Farm.Estado.PLANTADO:
+			# Info abre embaixo dos cards quanto falta para colher (Vitor, 2026-12-14).
 			_abrir_menu_de_acoes(ponto_da_tela, {"tipo": "canteiro", "canto": canteiro},
-					_nome_da_cultura(_fazenda.cultura_da_casa(canteiro)), ["mover", "excluir"])
+					_nome_da_cultura(_fazenda.cultura_da_casa(canteiro)), ["info", "mover", "excluir"],
+					func() -> Dictionary: return _fazenda.crescimento_da_casa(canteiro, _agora()))
 			return
 	match _ferramenta:
 		Ferramenta.TERRA:
@@ -5302,9 +5304,9 @@ func _ao_tocar_no_objeto(canto: Vector2i) -> void:
 			_abrir_menu_de_acoes(_ponteiro_do_ultimo_toque, {"tipo": "objeto", "canto": canto}, _nome_do_objeto(tipo), acoes)
 
 
-func _abrir_menu_de_acoes(ponto_da_tela: Vector2, alvo: Dictionary, titulo: String, acoes: Array) -> void:
+func _abrir_menu_de_acoes(ponto_da_tela: Vector2, alvo: Dictionary, titulo: String, acoes: Array, detalhes: Callable = Callable()) -> void:
 	_alvo_do_menu = alvo
-	_hud.abrir_menu_de_acoes(ponto_da_tela, titulo, acoes)
+	_hud.abrir_menu_de_acoes(ponto_da_tela, titulo, acoes, detalhes)
 
 
 ## Uma opção do menu de ações: faz no alvo o mesmo que a ferramenta faria.

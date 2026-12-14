@@ -13,6 +13,8 @@ const ICONES_3D := {
 	"cam_aproximar": "cam_zoom_in", "cam_afastar": "cam_zoom_out", "cam_seguir": "cam_follow",
 	"cam_tela_cheia": "cam_fullscreen", "cam_foto": "cam_photo", "cam_opcoes": "cam_options",
 	"cam_abrir": "cam_open", "cam_fechar": "cam_close",
+	# Card Info do menu da plantação (Codex, 2026-12-14).
+	"info": "info",
 }
 
 var ativo := false:

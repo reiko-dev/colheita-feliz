@@ -230,6 +230,21 @@ var _menu_de_acoes: PanelContainer
 var _barrinha: HBoxContainer
 var _titulo_do_menu_de_acoes: Label
 var _opcoes_do_menu_de_acoes: HBoxContainer
+## Painel "Info" do menu de uma plantação que cresce (proposta B2, Vitor,
+## 2026-12-14): o próprio menu cresce para baixo com fase, tempo que falta,
+## hora da colheita e barra. `_detalhes_do_menu` devolve o estado na hora.
+var _secao_de_detalhes: VBoxContainer
+var _detalhes_do_menu := Callable()
+var _botao_info: BotaoDeIcone
+var _seta_do_info: SetaDoInfo
+var _icone_dos_detalhes: TextureRect
+var _fase_dos_detalhes: Label
+var _rotulo_fica_pronta: Label
+var _tempo_dos_detalhes: Label
+var _hora_dos_detalhes: Label
+var _barra_dos_detalhes: ProgressBar
+var _porcentagem_dos_detalhes: Label
+var _proxima_atualizacao_dos_detalhes := 0.0
 ## Gatilho do speed dial com metade do tamanho: na Web (Vitor, 2026-12-10).
 ## Os testes podem ligar antes do HUD entrar na árvore.
 var gatilho_pequeno := OS.has_feature("web") or OS.get_cmdline_user_args().has("--gatilho-web")
@@ -970,6 +985,7 @@ func _montar_camera() -> void:
 ## para cada ação. Aparece em cima do ponto tocado; tocar fora, Esc ou mexer
 ## a câmera fecha.
 const ACOES_DO_MENU := {
+	"info": ["info", "acoes.info"],
 	"abrir": ["cam_opcoes", "acoes.abrir"],
 	"mover": ["mover", "acoes.mover"],
 	"excluir": ["excluir", "acoes.excluir"],
@@ -994,6 +1010,58 @@ func _montar_menu_de_acoes() -> void:
 	_opcoes_do_menu_de_acoes.add_theme_constant_override("separation", 6)
 	_opcoes_do_menu_de_acoes.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	coluna.add_child(_opcoes_do_menu_de_acoes)
+	_montar_secao_de_detalhes(coluna)
+
+
+## A gaveta que o Info abre embaixo dos cards: fio dourado, ícone da cultura,
+## fase, "Fica pronta em", o tempo em verde (o maior texto), a hora da
+## colheita e a barra com a porcentagem.
+func _montar_secao_de_detalhes(coluna: VBoxContainer) -> void:
+	_secao_de_detalhes = VBoxContainer.new()
+	_secao_de_detalhes.name = "DetalhesDaPlantacao"
+	_secao_de_detalhes.visible = false
+	_secao_de_detalhes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_secao_de_detalhes.add_theme_constant_override("separation", 8)
+	coluna.add_child(_secao_de_detalhes)
+	var fio := ColorRect.new()
+	fio.color = Tokens.OURO
+	fio.custom_minimum_size = Vector2(0.0, 2.0)
+	fio.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_secao_de_detalhes.add_child(fio)
+	var linha := HBoxContainer.new()
+	linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	linha.add_theme_constant_override("separation", 10)
+	_secao_de_detalhes.add_child(linha)
+	_icone_dos_detalhes = Pecas.imagem(null, 62.0)
+	_icone_dos_detalhes.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	linha.add_child(_icone_dos_detalhes)
+	var textos := VBoxContainer.new()
+	textos.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	textos.add_theme_constant_override("separation", 0)
+	textos.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	linha.add_child(textos)
+	_fase_dos_detalhes = Pecas.rotulo("", 15)
+	textos.add_child(_fase_dos_detalhes)
+	_rotulo_fica_pronta = Pecas.rotulo(Textos.t("acoes.detalhes.fica_pronta"), 14, Tokens.TEXTO_FRACO_NO_CLARO, Tokens.PESO_SEMI)
+	textos.add_child(_rotulo_fica_pronta)
+	_tempo_dos_detalhes = Pecas.rotulo("", 22, Tokens.SUCESSO, Tokens.PESO_EXTRA)
+	textos.add_child(_tempo_dos_detalhes)
+	_hora_dos_detalhes = Pecas.rotulo("", 14, Tokens.TEXTO_FRACO_NO_CLARO, Tokens.PESO_SEMI)
+	textos.add_child(_hora_dos_detalhes)
+	_barra_dos_detalhes = ProgressBar.new()
+	_barra_dos_detalhes.show_percentage = false
+	_barra_dos_detalhes.min_value = 0.0
+	_barra_dos_detalhes.max_value = 100.0
+	_barra_dos_detalhes.custom_minimum_size = Vector2(0.0, 22.0)
+	_barra_dos_detalhes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_barra_dos_detalhes.add_theme_stylebox_override("background", Estilo.caixa(Tokens.CREME_SOMBRA.lerp(Tokens.CARD, 0.55), 11))
+	_barra_dos_detalhes.add_theme_stylebox_override("fill", Estilo.caixa(Tokens.ACAO_TOPO, 11))
+	_secao_de_detalhes.add_child(_barra_dos_detalhes)
+	_porcentagem_dos_detalhes = Pecas.rotulo("", 14)
+	_porcentagem_dos_detalhes.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_porcentagem_dos_detalhes.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_barra_dos_detalhes.add_child(_porcentagem_dos_detalhes)
+	_porcentagem_dos_detalhes.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 ## Barrinha do celular (Vitor, 2026-12-11): no toque, o objeto não é colocado
@@ -1058,17 +1126,32 @@ func botoes_da_barrinha() -> Array[String]:
 
 
 ## Abre o menu em cima de `ponto` (tela) com as `acoes` na ordem dada.
-func abrir_menu_de_acoes(ponto: Vector2, titulo: String, acoes: Array) -> void:
+## `detalhes`, se válido, devolve o crescimento da plantação na hora
+## (Farm.crescimento_da_casa): com ele a ação "info" abre e recolhe a gaveta de
+## detalhes em vez de fechar o menu.
+func abrir_menu_de_acoes(ponto: Vector2, titulo: String, acoes: Array, detalhes: Callable = Callable()) -> void:
 	for filho in _opcoes_do_menu_de_acoes.get_children():
 		_opcoes_do_menu_de_acoes.remove_child(filho)
 		filho.queue_free()
+	_botao_info = null
+	_seta_do_info = null
+	_detalhes_do_menu = detalhes
+	_secao_de_detalhes.visible = false
 	for acao: String in acoes:
+		if acao == "info" and not detalhes.is_valid():
+			continue
 		var dados: Array = ACOES_DO_MENU[acao]
 		var botao := BotaoDeIcone.new(String(dados[0]), Textos.t(String(dados[1])), LADO_DO_CARD_DO_MENU_DE_ACOES, 36.0)
 		botao.name = "Acao_" + acao
-		botao.pressed.connect(func() -> void:
-			fechar_menu_de_acoes()
-			escolheu_acao.emit(acao))
+		if acao == "info":
+			_botao_info = botao
+			_seta_do_info = SetaDoInfo.new()
+			botao.add_child(_seta_do_info)
+			botao.pressed.connect(alternar_detalhes_do_menu)
+		else:
+			botao.pressed.connect(func() -> void:
+				fechar_menu_de_acoes()
+				escolheu_acao.emit(acao))
 		_opcoes_do_menu_de_acoes.add_child(botao)
 	_titulo_do_menu_de_acoes.text = titulo
 	_titulo_do_menu_de_acoes.visible = titulo != ""
@@ -1094,6 +1177,75 @@ func abrir_menu_de_acoes(ponto: Vector2, titulo: String, acoes: Array) -> void:
 
 func fechar_menu_de_acoes() -> void:
 	_menu_de_acoes.visible = false
+	_detalhes_do_menu = Callable()
+
+
+## Info abre a gaveta embaixo dos cards; tocar de novo recolhe. O topo do menu
+## fica parado e a gaveta cresce para baixo; se não couber, o menu sobe só o
+## que faltar.
+func alternar_detalhes_do_menu() -> void:
+	if not _detalhes_do_menu.is_valid():
+		return
+	var abrir := not _secao_de_detalhes.visible
+	_secao_de_detalhes.visible = abrir
+	if _botao_info != null:
+		_botao_info.ativo = abrir
+	if _seta_do_info != null:
+		_seta_do_info.para_cima = abrir
+	if abrir:
+		_atualizar_detalhes_do_menu()
+	var largura_antes := _menu_de_acoes.size.x
+	_menu_de_acoes.reset_size()
+	var tamanho := _menu_de_acoes.get_combined_minimum_size()
+	_menu_de_acoes.size = tamanho
+	var tela := _raiz.size
+	var lugar := _menu_de_acoes.position
+	lugar.x -= (tamanho.x - largura_antes) * 0.5
+	lugar.x = clampf(lugar.x, 12.0, tela.x - tamanho.x - 12.0)
+	lugar.y = clampf(lugar.y, 12.0, tela.y - tamanho.y - 12.0)
+	_menu_de_acoes.position = lugar
+	_menu_de_acoes.pivot_offset = Vector2(tamanho.x * 0.5, 0.0)
+	if abrir:
+		_secao_de_detalhes.modulate.a = 0.0
+		var tween := create_tween()
+		tween.tween_property(_secao_de_detalhes, "modulate:a", 1.0, 0.14)
+
+
+func detalhes_do_menu_abertos() -> bool:
+	return menu_de_acoes_aberto() and _secao_de_detalhes.visible
+
+
+## Texto que a gaveta mostra agora (testes): [fase, tempo, hora, porcentagem].
+func textos_dos_detalhes() -> Array[String]:
+	return [_fase_dos_detalhes.text, _tempo_dos_detalhes.text, _hora_dos_detalhes.text, _porcentagem_dos_detalhes.text]
+
+
+func _atualizar_detalhes_do_menu() -> void:
+	if not _detalhes_do_menu.is_valid():
+		return
+	var estado: Dictionary = _detalhes_do_menu.call()
+	if estado.is_empty():
+		# A plantação saiu (colhida, excluída): o menu não tem mais o que mostrar.
+		fechar_menu_de_acoes()
+		return
+	var cultura := String(estado.get("cultura", ""))
+	var icone := Tokens.icone_de_cultura(cultura)
+	_icone_dos_detalhes.texture = icone
+	_icone_dos_detalhes.visible = icone != null
+	_fase_dos_detalhes.text = Textos.t("acoes.detalhes.fase", String(estado.get("fase", "")))
+	var falta := float(estado.get("falta", 0.0))
+	var pronta := falta <= 0.0
+	_rotulo_fica_pronta.visible = not pronta
+	_hora_dos_detalhes.visible = not pronta
+	if pronta:
+		_tempo_dos_detalhes.text = Textos.t("acoes.detalhes.pronta")
+	else:
+		_tempo_dos_detalhes.text = Textos.tempo_restante(falta)
+		var agora := Time.get_unix_time_from_system()
+		_hora_dos_detalhes.text = Textos.quando_fica_pronta(agora + falta, agora)
+	var progresso := clampf(float(estado.get("progresso", 0.0)), 0.0, 1.0)
+	_barra_dos_detalhes.value = progresso * 100.0
+	_porcentagem_dos_detalhes.text = "%d%%" % floori(progresso * 100.0)
 
 
 func menu_de_acoes_aberto() -> bool:
@@ -1776,6 +1928,10 @@ func _botao(nome: String) -> Control:
 
 func _process(delta: float) -> void:
 	_tempo += delta
+	# O tempo da gaveta Info corre ao vivo (os segundos mudam a cada segundo).
+	if _tempo >= _proxima_atualizacao_dos_detalhes and detalhes_do_menu_abertos():
+		_proxima_atualizacao_dos_detalhes = _tempo + 0.25
+		_atualizar_detalhes_do_menu()
 	# Uma janela que abre sozinha no modo foto (aviso de convidado, sessão
 	# vencida, subida de nível) não pode ficar escondida: a interface volta.
 	if _modo_foto and tem_janela_aberta():

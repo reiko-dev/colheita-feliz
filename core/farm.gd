@@ -590,6 +590,30 @@ func plantado_em(casa: Vector2i) -> float:
 	return _casas[casa]["plantado_em"]
 
 
+## Como vai a plantação da casa, para o painel de detalhes do menu: cultura,
+## nome da fase (de data/culturas.json), progresso de 0 a 1 e segundos que
+## faltam. Casa sem plantação devolve vazio.
+func crescimento_da_casa(casa: Vector2i, agora: float) -> Dictionary:
+	if estado_da_casa(casa) != Estado.PLANTADO:
+		return {}
+	var cultura := cultura_da_casa(casa)
+	var duracao := _duracao(cultura)
+	var progresso := CropGrowth.progresso(plantado_em(casa), agora, duracao)
+	var fases: Array = (_culturas.get(cultura, {}) as Dictionary).get("fases", [])
+	var nome_da_fase := ""
+	if not fases.is_empty():
+		var inicios: Array = []
+		for fase: Dictionary in fases:
+			inicios.append(float(fase.get("inicio", 0.0)))
+		nome_da_fase = String((fases[CropGrowth.indice_da_fase(progresso, inicios)] as Dictionary).get("nome", ""))
+	return {
+		"cultura": cultura,
+		"fase": nome_da_fase,
+		"progresso": progresso,
+		"falta": CropGrowth.tempo_restante(plantado_em(casa), agora, duracao),
+	}
+
+
 ## Acerta o instante do plantio de uma casa plantada. Serve para o jogo
 ## adotar o instante que o servidor gravou, sem mexer em mais nada.
 func definir_plantado_em(casa: Vector2i, quando: float) -> void:

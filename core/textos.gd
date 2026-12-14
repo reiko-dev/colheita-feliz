@@ -61,6 +61,59 @@ static func numero_abreviado(valor: int) -> String:
 	return sinal + str(absoluto)
 
 
+## Quanto falta, em no máximo três unidades (Vitor, 2026-12-14): até 59 s só
+## segundos ("45 s"); até 59 min, minutos e segundos ("12 min 40 s"); até
+## 23 h, horas e minutos ("2 h 30 min"); daí em diante dias, horas e minutos
+## ("1 dia 4 h 12 min"). Corta o que sobra para baixo, como no exemplo dele
+## (2 h 30 min 6 s fica "2 h 30 min"), e a parte zerada some ("2 h", "3 dias
+## 5 min"). Nunca mostra "0 s" enquanto ainda falta alguma coisa.
+static func tempo_restante(segundos: float) -> String:
+	var total := floori(maxf(segundos, 0.0))
+	if total < 60:
+		return t("formas.segundos", maxi(1, total) if segundos > 0.0 else 0)
+	@warning_ignore("integer_division")
+	var dias := total / 86400
+	@warning_ignore("integer_division")
+	var horas := (total % 86400) / 3600
+	@warning_ignore("integer_division")
+	var minutos := (total % 3600) / 60
+	var segs := total % 60
+	var partes: Array[String] = []
+	if dias > 0:
+		partes.append(t("formas.dia_um") if dias == 1 else t("formas.dias", dias))
+		if horas > 0:
+			partes.append(t("formas.horas", horas))
+		if minutos > 0:
+			partes.append(t("formas.minutos_curto", minutos))
+	elif horas > 0:
+		partes.append(t("formas.horas", horas))
+		if minutos > 0:
+			partes.append(t("formas.minutos_curto", minutos))
+	else:
+		partes.append(t("formas.minutos_curto", minutos))
+		if segs > 0:
+			partes.append(t("formas.segundos", segs))
+	return " ".join(partes)
+
+
+## "Colher hoje às 18:40", "Colher amanhã às 08:40" ou "Colher em 16/12 às
+## 08:40" para o instante
+## `momento` (Unix, segundos), no fuso do aparelho. `agora` também em Unix.
+static func quando_fica_pronta(momento: float, agora: float) -> String:
+	var fuso := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+	var alvo := Time.get_datetime_dict_from_unix_time(int(momento) + fuso)
+	var hora := "%02d:%02d" % [int(alvo["hour"]), int(alvo["minute"])]
+	@warning_ignore("integer_division")
+	var dia_alvo := (int(momento) + fuso) / 86400
+	@warning_ignore("integer_division")
+	var dia_hoje := (int(agora) + fuso) / 86400
+	if dia_alvo == dia_hoje:
+		return t("acoes.detalhes.colher_hoje", hora)
+	if dia_alvo == dia_hoje + 1:
+		return t("acoes.detalhes.colher_amanha", hora)
+	return t("acoes.detalhes.colher_dia", ["%02d/%02d" % [int(alvo["day"]), int(alvo["month"])], hora])
+
+
 static func _com_pontos(valor: int) -> String:
 	var digitos := str(absi(valor))
 	var partes: PackedStringArray = []

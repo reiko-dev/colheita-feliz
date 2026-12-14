@@ -49,6 +49,7 @@ func _init() -> void:
 	_testar_dados_das_obras()
 	_testar_ajuste_do_teclado()
 	_testar_numero_abreviado()
+	_testar_tempo_restante()
 	_testar_versao_do_jogo()
 	_testar_casos_de_posicionamento()
 	_testar_qualidade()
@@ -2464,6 +2465,25 @@ func _testar_numero_abreviado() -> void:
 	_conferir(barra.tooltip_text.contains("1.500 de 2.000 XP") and barra.tooltip_text.contains("Faltam 500 XP"), "a dica da barra de XP traz os números exatos e quanto falta")
 	barra.free()
 
+
+
+## Formato do tempo que falta (Vitor, 2026-12-14): corta para baixo, no
+## máximo três unidades, parte zerada some.
+func _testar_tempo_restante() -> void:
+	var casos := {
+		0.4: "1 s", 45.0: "45 s", 59.9: "59 s", 60.0: "1 min", 61.0: "1 min 1 s", 760.0: "12 min 40 s",
+		3599.0: "59 min 59 s", 3600.0: "1 h", 9006.0: "2 h 30 min", 86399.0: "23 h 59 min",
+		86400.0: "1 dia", 101520.0: "1 dia 4 h 12 min", 172800.0 + 300.0: "2 dias 5 min", 90061.0: "1 dia 1 h 1 min",
+	}
+	for segundos: float in casos:
+		var deu := Textos.tempo_restante(segundos)
+		_conferir(deu == casos[segundos], "tempo_restante(%s) dá %s (deu %s)" % [segundos, casos[segundos], deu])
+	var fuso := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+	# Meio-dia local de um dia qualquer: +2 h é hoje, +20 h amanhã, +3 dias outra data.
+	var meio_dia := float(1765670400 + 43200 - fuso)
+	_conferir(Textos.quando_fica_pronta(meio_dia + 7200.0, meio_dia).begins_with("Colher hoje às 14:00"), "pronta em 2 h ao meio-dia: hoje às 14:00 (deu %s)" % Textos.quando_fica_pronta(meio_dia + 7200.0, meio_dia))
+	_conferir(Textos.quando_fica_pronta(meio_dia + 72000.0, meio_dia).begins_with("Colher amanhã às 08:00"), "pronta em 20 h ao meio-dia: amanhã às 08:00")
+	_conferir(Textos.quando_fica_pronta(meio_dia + 3.0 * 86400.0, meio_dia).begins_with("Colher em "), "pronta em 3 dias mostra a data")
 
 func _testar_versao_do_jogo() -> void:
 	var caminho := "user://teste_build.json"
