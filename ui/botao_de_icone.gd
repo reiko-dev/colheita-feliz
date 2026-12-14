@@ -6,13 +6,15 @@ extends Button
 
 ## Ícones que já têm versão 3D (assets/ui/icones3d). Os outros seguem vetoriais.
 const ICONES_3D := {
-	"ponteiro": "tool_walk", "pa": "tool_soil", "plantar": "tool_plant", "foice": "tool_harvest",
+	"ponteiro": "tool_walk", "pa": "tool_soil", "ancinho": "tool_rake", "plantar": "tool_plant", "foice": "tool_harvest",
 	"mover": "tool_move", "excluir": "tool_delete", "deposito": "hud_barn", "loja": "hud_market",
 	"missoes": "hud_missions", "amigos": "hud_friends", "moeda": "currency_gold", "gema": "currency_gem",
 	# Cards do menu da câmera (Codex, 2026-12-09).
 	"cam_aproximar": "cam_zoom_in", "cam_afastar": "cam_zoom_out", "cam_seguir": "cam_follow",
 	"cam_tela_cheia": "cam_fullscreen", "cam_foto": "cam_photo", "cam_opcoes": "cam_options",
 	"cam_abrir": "cam_open", "cam_fechar": "cam_close",
+	# Card Info do menu da plantação (Codex, 2026-12-14).
+	"info": "info",
 	# Guardar no estábulo (2026-12-14): o ícone da aba Animais.
 	"estabulo": "cat_animals",
 }

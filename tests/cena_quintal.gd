@@ -172,8 +172,17 @@ func _rodar() -> void:
 	_cena.call("_escolher_ferramenta", 0)
 	_cena.call("_atualizar_foco", na_que_cresce)
 	_cena.call("_ao_tocar", na_que_cresce)
-	_conferir(hud.menu_de_acoes_aberto() and hud.acoes_do_menu() == ["mover", "excluir"], "tocar na plantação que cresce abre o menu com Mover e Excluir")
+	_conferir(hud.menu_de_acoes_aberto() and hud.acoes_do_menu() == ["info", "mover", "excluir"], "tocar na plantação que cresce abre o menu com Info, Mover e Excluir")
 	await _foto("04a-menu-de-acoes-da-plantacao")
+	# Info (Vitor, 2026-12-14): abre a gaveta com fase e tempo, sem fechar o
+	# menu; tocar de novo recolhe.
+	(hud.find_child("Acao_info", true, false) as BaseButton).pressed.emit()
+	var textos: Array[String] = hud.textos_dos_detalhes()
+	_conferir(hud.menu_de_acoes_aberto() and hud.detalhes_do_menu_abertos(), "Info abre os detalhes sem fechar o menu")
+	_conferir(textos[0].begins_with("Fase: ") and textos[1].ends_with(" s") and textos[3].ends_with("%"), "os detalhes mostram fase, tempo em segundos e porcentagem (deu %s)" % [textos])
+	await _foto("04a2-detalhes-da-plantacao")
+	(hud.find_child("Acao_info", true, false) as BaseButton).pressed.emit()
+	_conferir(hud.menu_de_acoes_aberto() and not hud.detalhes_do_menu_abertos(), "tocar em Info de novo recolhe os detalhes")
 	(hud.find_child("Acao_mover", true, false) as BaseButton).pressed.emit()
 	_conferir(_cena.get("_ferramenta") == 4 and _cena.get("_origem_do_movimento") == casas[0] and not hud.menu_de_acoes_aberto(), "Mover no menu pega a plantação para mudar de lugar")
 	_cena.call("_escolher_ferramenta", 0)
@@ -255,6 +264,27 @@ func _rodar() -> void:
 	(hud_arar.find_child("AvisoDeArar", true, false).find_child("Fechar", true, false) as Button).pressed.emit()
 	_conferir(not hud_arar.aviso_de_arar_visivel() and _cena.call("_pendentes", "arar") == 0, "o X só fecha o snackbar")
 	_conferir(fazenda.pode_plantar(casas[0], "milho")["ok"], "a terra que acabou de ser arada aceita plantio")
+	# Sem ferramenta, passar o mouse no canteiro colhido mostra o ancinho e o
+	# clique ara (Vitor, 2026-12-13).
+	_cena.call("_escolher_ferramenta", 0)
+	var camera_8b := _cena.get("_camera") as Camera3D
+	var no_canteiro := camera_8b.unproject_position(_cena.call("_centro_da_casa", casas[2]))
+	_cena.call("_atualizar_foco", no_canteiro)
+	_conferir(String((_cena.get("_colheita_automatica") as Dictionary).get("tipo", "")) == "arar", "sem ferramenta, o canteiro colhido sob o mouse vira alvo de arar")
+	_conferir(not (_cena.call("_cursor_atual") as Dictionary).is_empty(), "e o cursor vira o ancinho")
+	_cena.call("_ao_tocar", no_canteiro)
+	_conferir(_cena.call("_pendentes", "arar") == 1, "sem ferramenta, o clique no canteiro colhido ara")
+	await _livre()
+	_conferir(not fazenda.precisa_arar(casas[2]), "o canteiro foi arado pelo clique sem ferramenta")
+	# Ferramenta Arar (ancinho), separada do Preparar (pá).
+	_cena.call("_escolher_ferramenta", 6)
+	var no_ultimo := camera_8b.unproject_position(_cena.call("_centro_da_casa", casas[3]))
+	_cena.call("_atualizar_foco", no_ultimo)
+	_cena.call("_ao_tocar", no_ultimo)
+	_conferir(_cena.call("_pendentes", "arar") == 1, "a ferramenta Arar ara o canteiro colhido")
+	await _livre()
+	_conferir(not fazenda.precisa_arar(casas[3]), "o canteiro foi arado pela ferramenta Arar")
+	_cena.call("_escolher_ferramenta", 0)
 	for c in casas.slice(1):
 		fazenda.arar(c, 0.0)
 	_cena.call("_escolher_ferramenta", 0)

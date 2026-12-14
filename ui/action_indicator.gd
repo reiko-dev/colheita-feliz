@@ -13,7 +13,7 @@ const COR_ANEL := Color("3f8a24")
 ## Ícone de cada ação (chave de data/jogo.json), em assets/ui/icones.
 const ICONES := {
 	"colocar_terra": "pa",
-	"arar": "pa",
+	"arar": "ancinho",
 	"plantar": "plantar",
 	"colher": "milho",
 	"mover": "mover",
@@ -99,6 +99,9 @@ func _draw() -> void:
 		var inicio := -PI * 0.5
 		draw_arc(Vector2.ZERO, RAIO, inicio, inicio + TAU * _progresso, 64, COR_ANEL, ESPESSURA, true)
 	if ICONES.has(_tipo):
-		var figura := Estilo.icone(String(ICONES[_tipo]))
+		# Pá e ancinho usam os ícones 3D, iguais aos do speed dial e do cursor.
+		var figura: Texture2D = Tokens.icone_3d(String(BotaoDeIcone.ICONES_3D.get(String(ICONES[_tipo]), ""))) if _tipo in ["colocar_terra", "arar"] else null
+		if figura == null:
+			figura = Estilo.icone(String(ICONES[_tipo]))
 		if figura != null:
 			draw_texture_rect(figura, Rect2(-LADO_DO_ICONE * 0.5, -LADO_DO_ICONE * 0.5, LADO_DO_ICONE, LADO_DO_ICONE), false)

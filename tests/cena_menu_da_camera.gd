@@ -105,22 +105,22 @@ func _rodar() -> void:
 	await _esperar(0.2)
 	var duracao := Time.get_ticks_msec() - inicio
 	await _foto("05-aberto")
-	_conferir(_visiveis(leque) == total, "aberto, os 10 cards aparecem")
+	_conferir(_visiveis(leque) == total, "aberto, os 11 cards aparecem")
 	_conferir(FarmHud.ESCALONAMENTO_DO_MENU_DA_CAMERA * (total - 1) + FarmHud.TEMPO_DO_BOTAO_DA_CAMERA < 0.4, "a abertura inteira leva menos de 400 ms")
 	_conferir(duracao < 1500, "a animação terminou a tempo (%d ms)" % duracao)
 	_conferir(gatilho.figura() == Tokens.icone_3d("cam_close"), "aberto, o gatilho vira X")
 
-	# Grade 3 x 4 (Vitor, 2026-12-10), na ordem de leitura: Arar, Colher,
-	# Mover / Excluir, Tela cheia, Foto / Opções, Seguir, Afastar /
-	# Aproximar, vão, X.
+	# Grade 3 x 4 (Vitor, 2026-12-13), na ordem de leitura: Preparar, Arar,
+	# Colher / Mover, Excluir, Tela cheia / Foto, Opções, Seguir / Afastar,
+	# Aproximar, X.
 	var passo := FarmHud.LADO_DO_CARD_DA_CAMERA + FarmHud.VAO_DOS_CARDS_DA_CAMERA
 	var por_nome := {}
 	for botao: Control in leque.get_children():
 		var rotulo := botao.find_children("*", "Label", true, false)
 		if not rotulo.is_empty():
 			por_nome[(rotulo[0] as Label).text] = botao.get_global_rect().get_center()
-	var esperado := [["Arar", "Colher", "Mover"], ["Excluir", "Tela cheia", "Foto"], ["Opções", "Seguir", "Afastar"], ["Aproximar"]]
-	var canto_da_grade: Vector2 = por_nome.get("Arar", Vector2.ZERO)
+	var esperado := [["Preparar", "Arar", "Colher"], ["Mover", "Excluir", "Tela cheia"], ["Foto", "Opções", "Seguir"], ["Afastar", "Aproximar"]]
+	var canto_da_grade: Vector2 = por_nome.get("Preparar", Vector2.ZERO)
 	var na_grade := true
 	for fileira in esperado.size():
 		for coluna in (esperado[fileira] as Array).size():
@@ -134,7 +134,7 @@ func _rodar() -> void:
 	var fim_da_grade := canto_da_grade + Vector2(2, 3) * passo + Vector2.ONE * FarmHud.LADO_DO_CARD_DA_CAMERA * 0.5
 	_conferir(gatilho.get_global_rect().end.distance_to(fim_da_grade) < 2.0, "o X fica na última casa, à direita da fileira do Aproximar")
 	_conferir(not por_nome.has("Andar") and not por_nome.has("Plantar") and not por_nome.has("Terra"), "Andar e Plantar saíram; Terra virou Arar")
-	_conferir(centro.y > (por_nome["Afastar"] as Vector2).y, "o X fica embaixo do Afastar")
+	_conferir(centro.x > (por_nome["Aproximar"] as Vector2).x and absf(centro.y - (por_nome["Aproximar"] as Vector2).y) < 2.0, "o X fica à direita do Aproximar")
 	var rotulos := (leque.get_child(2) as Control).find_children("*", "Label", true, false)
 	var barra_velha := hud.find_child("Barra", true, false) as Control
 	_conferir(barra_velha == null or barra_velha.find_children("Ferramenta_*", "", true, false).is_empty(), "a barra de baixo não tem mais ferramentas")
