@@ -852,135 +852,135 @@ ATLAS_TRIGO = Atlas(
 	cores={"verde": (96, 152, 8)}, fundo_cores=(96, 152, 8),
 	# Ordem das faixas: cada grão ao lado do colmo da mesma cor (no mipmap
 	# a faixa vizinha vaza e pintava manchas verdes no grão dourado).
-	faixas={"grao_ouro": [(0.0, (116, 58, 2)), (0.2, (182, 116, 6)), (0.45, (218, 160, 18)), (0.64, (238, 194, 64)), (1.0, (226, 170, 40))],
-			"colmo_ouro": [(0.0, (188, 120, 8)), (0.5, (210, 154, 18)), (1.0, (226, 176, 40))],
+	faixas={"grao_ouro": [(0.0, (112, 48, 2)), (0.2, (176, 96, 4)), (0.45, (210, 132, 8)), (0.64, (232, 168, 36)), (1.0, (218, 146, 20))],
+			"colmo_ouro": [(0.0, (184, 104, 4)), (0.5, (206, 136, 10)), (1.0, (222, 158, 24))],
 			"colmo_verde": [(0.0, (62, 112, 4)), (0.5, (82, 134, 6)), (1.0, (104, 154, 14))],
-			"grao_verde": [(0.0, (36, 80, 2)), (0.2, (70, 124, 4)), (0.45, (96, 152, 8)), (0.64, (138, 186, 44)), (1.0, (112, 164, 22))]},
+			"grao_verde": [(0.0, (52, 92, 2)), (0.2, (96, 140, 6)), (0.45, (130, 170, 14)), (0.64, (172, 202, 62)), (1.0, (148, 184, 34))]},
 	folha_lisa=(113, 164, 5),
 	folha_img=lambda lado: textura_folha_capim(
 		lado, claro=(150, 196, 40), meio=(96, 150, 6), borda=(60, 108, 2), ponta=(80, 130, 4),
 		bainha=(84, 136, 4), nervura=(176, 214, 80), nervuras=5, semente=5),
 	pele2_img=lambda lado: textura_folha_capim(
-		lado, claro=(222, 164, 40), meio=(194, 120, 8), borda=(150, 78, 2), ponta=(180, 108, 6),
-		bainha=(172, 100, 4), nervura=(236, 190, 84), nervuras=5, semente=6))
+		lado, claro=(220, 150, 30), meio=(192, 110, 6), borda=(150, 74, 2), ponta=(180, 100, 4),
+		bainha=(172, 94, 4), nervura=(234, 178, 66), nervuras=5, semente=6))
 
 
-def _espigueta(m, base, d, comp, faixa, fase, gordura=1.0):
-	"""Grão gordo do trigo, em gota alongada (gordura < 1: grão ainda magro, do jovem)."""
-	perfil = [(t, r * gordura) for t, r in ((0.0, 0.0), (0.07, 0.24), (0.3, 0.34), (0.56, 0.27), (0.8, 0.1), (1.0, 0.0))]
-	revolucao(m, base, d, comp, perfil, 8, faixa, (0.55, fase, 0.0, 1.0), uv_vertical=(0.02, 0.98))
+def _espigueta(m, base, d, comp, faixa, fase, gordura=1.0, lados=8):
+	"""Grão gordo do trigo, em gota (gordura < 1: grão ainda magro, do jovem)."""
+	perfil = [(t, r * gordura) for t, r in ((0.0, 0.0), (0.12, 0.3), (0.4, 0.37), (0.72, 0.22), (1.0, 0.0))]
+	revolucao(m, base, d, comp, perfil, lados, faixa, (0.55, fase, 0.0, 1.0), uv_vertical=(0.02, 0.98))
 
 
 def _arista(m, base, d, comp, faixa, fase):
-	"""Bigodinho fino que sai da ponta dos grãos de cima."""
-	pts = [base + d * comp * i / 3 for i in range(4)]
-	tubo(m, pts, [0.0042, 0.003, 0.0016, 0.0004], 3, lambda s: uv_degrade(faixa, 0.6 + 0.3 * s), (0.7, 1.0), fase)
+	"""Bigode fino e reto que sai da ponta do grão."""
+	pts = [base, base + d * comp * 0.5, base + d * comp]
+	tubo(m, pts, [0.0034, 0.0019, 0.0003], 3, lambda s: uv_degrade(faixa, 0.62 + 0.3 * s), (0.7, 1.0), fase)
 
 
-def _espiga_trigo(m, base, eixo, comp, niveis, faixa, fase, lado_ref, gordura=1.0):
-	"""Espiga como no conceito: duas fileiras de grãos grandes abrindo para os
-	lados (plano principal virado para a foto da loja), alguns grãos na frente
-	e atrás para dar volume, e um grão na ponta; nozinho onde encontra o colmo."""
+def _espiga_trigo(m, base, eixo, comp, niveis, faixa, fase, lado_ref, gordura=1.0, faixa_raquis=None):
+	"""Espiga do conceito v5 (espiga_perto.png): grãos grandes em espinha de
+	peixe, alternando esquerda e direita ao longo do ráquis, cada um com
+	um bigode reto apontando para cima, e o grão da ponta em pé com o bigode
+	mais longo. Cada nível sai um pouco para a frente ou para trás (zigue-
+	zague), o que dá volume visto de lado sem uma terceira fileira."""
 	eixo = norm(eixo)
 	lado = norm(lado_ref - eixo * np.dot(lado_ref, eixo))
 	frente = np.cross(eixo, lado)
-	ls = comp * 0.46
+	ls = comp * 0.36
+	passo = 0.68 / niveis
+	if faixa_raquis is not None:
+		tubo(m, [base - eixo * comp * 0.02, base + eixo * comp * 0.7], [0.0075, 0.005], 5,
+			 lambda s: uv_degrade(faixa_raquis, 0.9), (0.75, 0.8), fase)
 	for k in range(niveis):
 		u = k / max(1, niveis - 1)
-		t = 0.0 + 0.6 * u
-		esc = 1.0 - 0.18 * u
+		# Envelope: grãos de baixo e de cima menores, os do meio maiores.
+		esc = 0.84 + 0.2 * math.sin(math.pi * (0.2 + 0.6 * u)) - 0.14 * u
+		z = 0.38 if k % 2 == 0 else -0.38
 		for sinal in (1, -1):
-			tilt = math.radians(22 - 5 * u)
-			off = 0.5 / niveis * 0.5 if sinal < 0 else 0.0
-			p = base + eixo * comp * (t + off) + lado * sinal * comp * 0.03
-			d = norm(eixo * math.cos(tilt) + lado * sinal * math.sin(tilt))
+			t = 0.03 + passo * k + (passo * 0.5 if sinal < 0 else 0.0)
+			tilt = math.radians(24 - 7 * u)
+			fora = norm(lado * sinal * math.cos(z) + frente * sinal * math.sin(z))
+			p = base + eixo * comp * t + fora * comp * 0.014
+			d = norm(eixo * math.cos(tilt) + fora * math.sin(tilt))
 			_espigueta(m, p, d, ls * esc, faixa, fase, gordura)
-		if k < niveis - 1:
-			sinal = 1 if k % 2 == 0 else -1
-			tilt = math.radians(12)
-			p = base + eixo * comp * (t + 0.35 / niveis) + frente * sinal * comp * 0.025
-			d = norm(eixo * math.cos(tilt) + frente * sinal * math.sin(tilt))
-			_espigueta(m, p, d, ls * esc * 0.9, faixa, fase, gordura)
-	topo = base + eixo * comp * 0.66
-	_espigueta(m, topo, eixo, ls * 0.85, faixa, fase, gordura)
-	# Aristas: da ponta do grão do topo e dos dois grãos do último nível.
-	for sinal, ab in ((0, 0.0), (1, 0.32), (-1, 0.32), (1, 0.12)):
-		d = norm(eixo * math.cos(ab) + lado * sinal * math.sin(ab))
-		inicio = topo + eixo * ls * 0.72 + lado * sinal * comp * 0.06
-		_arista(m, inicio, d, comp * 0.36 * (1.0 - 0.25 * (ab < 0.2 and sinal != 0)), faixa, fase)
-	# Nozinho na base da espiga.
-	revolucao(m, base - eixo * comp * 0.06, eixo, comp * 0.12, [(0, 0), (0.25, 0.3), (0.7, 0.3), (1, 0.12)], 6, faixa,
-			  (0.3, fase, 0.0, 1.0), uv_vertical=(0.1, 0.3))
+			a = tilt * 0.35
+			da = norm(eixo * math.cos(a) + fora * math.sin(a))
+			_arista(m, p + d * ls * esc * 0.9, da, comp * (0.3 + 0.14 * u), faixa, fase)
+	topo = base + eixo * comp * (0.03 + passo * niveis)
+	_espigueta(m, topo, eixo, ls * 0.8, faixa, fase, gordura)
+	_arista(m, topo + eixo * ls * 0.74, eixo, comp * 0.5, faixa, fase)
 
 
-def _colmo_curvo(base, altura, inclinacao, direcao, passos=10, curva=1.6):
-	"""Colmo que sai em pé e vai deitando até `inclinacao` (rad) na ponta."""
-	pts = [np.asarray(base, float)]
-	p = pts[0].copy()
-	ds = altura / passos
-	for i in range(passos):
-		u = (i + 0.5) / passos
-		th = inclinacao * u ** curva
-		p = p + ds * (math.cos(th) * CIMA + math.sin(th) * direcao)
-		pts.append(p.copy())
-	return pts
+def _colmo_reto(m, base, d, comp, raio, faixa, fase, nos=(0.42, 0.64)):
+	"""Colmo reto com dois nós (anel mais grosso), afinando para o topo."""
+	ss = [0.0]
+	for n in nos:
+		ss += [n - 0.03, n, n + 0.03]
+	ss += [1.0]
+	pts = [base + d * comp * s for s in ss]
+	raios = [raio * (1.0 - 0.3 * s) * (1.3 if any(abs(s - n) < 1e-6 for n in nos) else 1.0) for s in ss]
+	tubo(m, pts, raios, 6, lambda s: uv_degrade(faixa, s), (0.0, 0.75), fase)
 
 
 def trigo_fase(fase: str, rng) -> Malha:
-	"""v4 (uma cultura por vez): tufo de lâminas de capim gordinhas; colmos
-	que saem juntos da base e vão deitando para um lado, como no conceito;
-	espigas de grãos gordos em gota com arista curta (verdes no jovem,
-	douradas no maduro, com folhas e colmos dourados)."""
+	"""v5 (conceito refeito com hastes retas, culturas-v3/trigo-v5/A): broto em
+	tufo de lâminas; jovem e pronto como um feixe de 7 colmos retos que só
+	abrem um pouco desde a base, com nós, uma folha saindo de alguns colmos,
+	saia de lâminas longas na base e espigas de grãos em espinha de peixe com
+	bigodes retos para cima (verdes e magras no jovem, douradas no pronto)."""
 	a = ATLAS_TRIGO
 	m = Malha()
 	giro = 0.5 + rng.uniform(-0.05, 0.05)
-	direita = dir_h(giro)  # lado para onde as espigas deitam (direita na foto da loja)
+	direita = dir_h(giro)  # direita na foto da loja
 	frente_foto = norm(np.cross(direita, CIMA))
 	if fase == "broto":
-		# Tufinho de 7 lâminas em pé, abrindo um pouco.
-		n = 7
+		n = 9
 		for i in range(n):
-			u = (i + 0.5) / n - 0.5
-			ang = giro + (math.pi if u < 0 else 0.0) + (rng.uniform(-0.5, 0.5) if abs(u) > 0.1 else math.pi / 2 * (1 if i % 2 else -1))
-			comp = 0.1 * (1.05 - 0.6 * abs(u)) * rng.uniform(0.92, 1.05)
-			folha_capim(m, np.zeros(3) + dir_h(ang) * 0.003, ang, 0.0, comp, 0.02, rng.uniform(0, 1),
-						theta0=math.radians(4 + 38 * abs(u)), theta1=math.radians(18 + 70 * abs(u)), curva=1.4,
-						linhas=10, colunas=2, convexo=0.9, ponta_redonda=1.2, afina_desde=0.4, abre_inicio=0.75,
+			u = (i + 0.5) / n - 0.5  # -0.5 (esquerda) .. 0.5 (direita)
+			ang = giro + (math.pi if u < 0 else 0.0) + rng.uniform(-0.7, 0.7)
+			comp = 0.11 * (1.0 - 0.45 * abs(u) * 2 * 0.5) * rng.uniform(0.85, 1.05)
+			folha_capim(m, dir_h(ang) * 0.004, ang, 0.0, comp, 0.024, rng.uniform(0, 1),
+						theta0=math.radians(4 + 40 * abs(u)), theta1=math.radians(12 + 80 * abs(u)), curva=1.4,
+						linhas=9, colunas=2, convexo=0.9, ponta_redonda=1.1, afina_desde=0.45, abre_inicio=0.75,
 						mostrar=0.4)
 		return m
 	maduro = fase == "maduro"
 	reg_folha = REG_PELE2 if maduro else REG_FOLHA
 	fg = a.faixa("grao_ouro" if maduro else "grao_verde")
 	fc = a.faixa("colmo_ouro" if maduro else "colmo_verde")
-	# Lâminas da base, longas, arqueando para fora (mais para os lados da foto).
-	laminas = [(-0.9, 0.44), (-0.35, 0.34), (0.15, 0.4), (0.6, 0.44), (1.0, 0.36), (2.6, 0.3)] if not maduro else \
-		[(-0.95, 0.52), (-0.3, 0.4), (0.45, 0.46), (1.0, 0.5), (2.7, 0.36)]
-	for k, (desvio, comp) in enumerate(laminas):
-		ang = giro + (math.pi if desvio < 0 else 0.0) + (abs(desvio) - 0.5) * 0.8 + rng.uniform(-0.1, 0.1)
-		folha_capim(m, dir_h(ang) * 0.004, ang, 0.0, comp * rng.uniform(0.95, 1.05), 0.07 if maduro else 0.06, rng.uniform(0, 1),
-					theta0=math.radians(8 + 8 * (k % 2)), theta1=math.radians((84 if maduro else 76) + 20 * (k % 3)), curva=1.7,
-					linhas=14, colunas=2, convexo=0.9, ponta_redonda=1.2, afina_desde=0.45, abre_inicio=0.7,
-					reg=reg_folha, mostrar=0.5)
-	# Colmos com espiga: deitando para a direita, abrindo também para frente e para trás.
-	if maduro:
-		colmos = [(0.76, -0.22, 0.25), (0.74, 0.14, -0.3), (0.66, 0.44, 0.4), (0.53, 0.76, -0.35), (0.4, 1.06, 0.1)]
-		comp_e, niveis, pende = 0.28, 4, 0.3
-	else:
-		colmos = [(0.56, -0.22, 0.3), (0.58, 0.12, -0.3), (0.5, 0.44, 0.4), (0.41, 0.74, -0.35), (0.32, 1.0, 0.1)]
-		comp_e, niveis, pende = 0.17, 4, 0.4
-	for k, (alt, incl, prof) in enumerate(colmos):
-		d = norm(direita * math.cos(prof) + frente_foto * math.sin(prof))
-		inclinacao = incl * (1.0 if maduro else 0.8)
-		base = np.array([0.0, 0.0, 0.0]) + d * 0.004 * k
-		pts = _colmo_curvo(base, alt, inclinacao, d)
-		raio = 0.012 if maduro else 0.0095
-		tubo(m, pts, [raio * (1.0 - 0.35 * i / (len(pts) - 1)) for i in range(len(pts))], 6,
-			 lambda s: uv_degrade(fc, s), (0.0, 0.75), 0.15 * k)
-		tg = norm(pts[-1] - pts[-2])
-		# A espiga pende um pouco mais que o colmo.
-		eixo = norm(tg * math.cos(pende) + norm(d - tg * np.dot(d, tg)) * math.sin(pende))
-		_espiga_trigo(m, pts[-1], eixo, comp_e * rng.uniform(0.92, 1.05), niveis, fg, 0.15 * k, direita,
-					  1.0 if maduro else 0.8)
+	# Colmos: (inclinação para o lado da foto, inclinação para frente/trás, altura do topo da espiga).
+	colmos = [(-21, 5, 0.76), (-13.5, -8, 0.86), (-6.5, 9, 0.93), (0, -3, 1.0), (7, 8, 0.92), (14, -7, 0.87), (21, 4, 0.77)]
+	comp_e = 0.28 if maduro else 0.2
+	esc_h = 1.0 if maduro else 0.7
+	raio = 0.0105 if maduro else 0.009
+	for k, (lat, prof, h) in enumerate(colmos):
+		lat, prof = math.radians(lat + rng.uniform(-1.5, 1.5)), math.radians(prof)
+		d = norm(CIMA + direita * math.tan(lat) + frente_foto * math.tan(prof))
+		base = direita * 0.035 * math.sin(lat) * 4 + frente_foto * 0.03 * math.sin(prof) * 4
+		h = h * esc_h * rng.uniform(0.97, 1.02)
+		comp_c = (h - comp_e) / d[1]
+		_colmo_reto(m, base, d, comp_c, raio, fc, 0.15 * k)
+		_espiga_trigo(m, base + d * comp_c, d, comp_e * rng.uniform(0.95, 1.04), 5 if maduro else 4, fg, 0.15 * k,
+					  direita, 1.0 if maduro else 0.72, faixa_raquis=fc)
+		# Folha que sai do nó de baixo de alguns colmos, para fora do feixe.
+		if k in (0, 2, 4, 6) or (not maduro and k == 3):
+			lado_f = math.copysign(1.0, lat) if abs(lat) > 1e-3 else (1.0 if k % 2 else -1.0)
+			ang = giro + (0.0 if lado_f > 0 else math.pi) + rng.uniform(-0.35, 0.35)
+			no = base + d * comp_c * 0.42
+			folha_capim(m, no, ang, raio * 1.1, (0.3 if maduro else 0.24) * rng.uniform(0.9, 1.05), 0.046, rng.uniform(0, 1),
+						theta0=math.radians(14), theta1=math.radians(52), curva=1.6, bainha=0.035,
+						linhas=10, colunas=2, convexo=0.9, ponta_redonda=1.1, afina_desde=0.45,
+						reg=reg_folha, mostrar=0.5)
+	# Saia de lâminas longas em volta da base.
+	n = 13
+	for i in range(n):
+		ang = giro + math.tau * i / n + rng.uniform(-0.2, 0.2)
+		lateral = abs(math.cos(ang - giro))  # 1 nos lados da foto, 0 na frente e atrás
+		comp = (0.4 + 0.13 * lateral) * (1.0 if maduro else 0.95) * rng.uniform(0.85, 1.05)
+		folha_capim(m, dir_h(ang) * 0.006, ang, 0.0, comp, 0.064 if maduro else 0.056, rng.uniform(0, 1),
+					theta0=math.radians(6 + 10 * (i % 2) + 6 * lateral), theta1=math.radians((48 if maduro else 44) + 40 * lateral),
+					curva=1.7, linhas=10, colunas=2, convexo=0.9, ponta_redonda=1.1, afina_desde=0.45,
+					abre_inicio=0.7, reg=reg_folha, mostrar=0.5)
 	return m
 
 
