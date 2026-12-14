@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-from plantas_comum import (contorno_da_textura, CIMA, REG_FOLHA, REG_PELE, REG_PELE2, Atlas, Malha, bezier, dir_h, domo, esfera,
+from plantas_comum import (contorno_da_textura, quadros, CIMA, REG_FOLHA, REG_PELE, REG_PELE2, Atlas, Malha, bezier, dir_h, domo, esfera,
 						   estrela, fita, flor, folha, largura_ovalada, norm, revolucao, rot_y, serrilha,
 						   tubo, uv_degrade, escrever_glb)
 
@@ -52,6 +52,17 @@ def uv_fita(reg=REG_FOLHA, largura_textura=0.075, larg_de=None):
 	return f
 
 
+def fita_da_textura(m, cultura, pontos, fase, *, alarga=1.0, reg=REG_FOLHA, arquivo="textura_folha.png", **kw):
+	"""Fita (folha de capim: milho, trigo, arroz) com o contorno e a UV da
+	folha desenhada na textura: a largura sai na proporção do desenho."""
+	larg, _ = contorno(cultura, arquivo, reserva=lambda t: 0.12 * math.sin(math.pi * t ** 0.8) ** 0.7)
+	comp = float(sum(np.linalg.norm(np.asarray(b) - np.asarray(a)) for a, b in zip(pontos, pontos[1:])))
+	u0, v0, u1, v1 = reg
+	uv = lambda t, s: (u0 + (0.5 + s * larg(t)) * (u1 - u0), v0 + (0.97 - 0.93 * t) * (v1 - v0))
+	kw.setdefault("dobra", 0.2)
+	fita(m, pontos, comp / 0.93 * alarga, fase, largura_de=larg, uv_de=uv, **kw)
+
+
 def caminho_arqueado(inicio, direcao, comprimento, subida, caida, passos=9, abre=0.95):
 	"""Curva de folha que sai subindo, abre para fora e cai na ponta."""
 	d = norm(direcao)
@@ -74,85 +85,100 @@ ATLAS_MILHO = Atlas(
 
 
 def milho_fase(fase: str, rng) -> Malha:
+	"""v2: folhas largas da textura (contorno do GPT) arqueadas, alternadas em
+	dois lados como no conceito; caule grosso com nós; espigas meio cobertas
+	pela palha; pendão denso só no maduro."""
 	a = ATLAS_MILHO
 	m = Malha()
 	cfg = {
-		"broto": dict(caule=0.12, folhas=3, comp=0.2, larg=0.065, raio=0.012, pendao=0, espigas=0),
-		"jovem": dict(caule=0.5, folhas=6, comp=0.36, larg=0.095, raio=0.018, pendao=1, espigas=0),
-		"maduro": dict(caule=0.92, folhas=8, comp=0.42, larg=0.11, raio=0.024, pendao=2, espigas=2),
+		"broto": dict(caule=0.05, folhas=3, comp=0.15, raio=0.012, pendao=0, espigas=0),
+		"jovem": dict(caule=0.5, folhas=6, comp=0.3, raio=0.022, pendao=1, espigas=0),
+		"maduro": dict(caule=0.95, folhas=8, comp=0.42, raio=0.03, pendao=2, espigas=2),
 	}[fase]
 	h = cfg["caule"]
-	# Caule com nós: anéis um pouco mais grossos a cada entrenó.
-	passos = 14
-	pontos = [np.array([0.004 * math.sin(i * 0.7), h * i / (passos - 1), 0.003 * math.cos(i * 0.5)]) for i in range(passos)]
+	passos = 16
+	pontos = [np.array([0.003 * math.sin(i * 0.7), h * i / (passos - 1), 0.002 * math.cos(i * 0.5)]) for i in range(passos)]
 	raios = []
+	n_nos = max(2, cfg["folhas"] // 2 + 1)
 	for i in range(passos):
 		s = i / (passos - 1)
-		no = 1.0 + 0.12 * max(0.0, math.cos(s * math.pi * 2 * 4)) ** 8
-		raios.append(cfg["raio"] * (1.15 - 0.5 * s) * no)
+		no = 1.0 + 0.16 * max(0.0, math.cos(s * math.pi * 2 * n_nos)) ** 10
+		raios.append(cfg["raio"] * (1.12 - 0.42 * s) * no)
 	faixa = a.faixa("caule")
-	tubo(m, pontos, raios, 8, lambda s: uv_degrade(faixa, s), (0.0, 0.3), 0.1)
-	# Folhas alternadas, em espiral leve, mais compridas embaixo.
+	tubo(m, pontos, raios, 10, lambda s: uv_degrade(faixa, s), (0.0, 0.3), 0.1, tampa=True)
 	giro = rng.uniform(0, math.tau)
 	n = cfg["folhas"]
-	larg_de = lambda t: (min(1.0, t * 5 + 0.45)) * (1.0 - t ** 2.4) * 0.5
 	for i in range(n):
-		s = (i + 0.6) / (n + 0.4)
-		y = h * (0.08 + 0.84 * s) if fase != "broto" else h * (0.45 + 0.5 * s)
-		ang = giro + i * (math.pi + 0.35) + rng.uniform(-0.15, 0.15)
-		d = dir_h(ang)
-		comp = cfg["comp"] * (1.05 - 0.4 * s) * rng.uniform(0.92, 1.06)
+		s = (i + 0.5) / n
 		if fase == "broto":
-			comp = cfg["comp"] * (0.8 + 0.25 * i / max(n - 1, 1))
-		subida = 0.55 + 0.25 * s
-		caida = 0.55 + 0.15 * (1 - s)
-		inicio = np.array([0.0, y, 0.0]) + d * cfg["raio"] * 0.6
-		c = caminho_arqueado(inicio, d, comp, subida, caida, passos=11, abre=0.9)
-		fita(m, c, cfg["larg"] * (1.1 - 0.3 * s), rng.uniform(0, 1), largura_de=larg_de, dobra=0.18,
-			 uv_de=uv_fita(larg_de=larg_de), flex=(0.15, 1.0), torcao=rng.uniform(-0.4, 0.4))
+			y = h * (0.55 + 0.45 * s)
+			ang = giro + i * (math.tau / 3)
+			comp = cfg["comp"] * (0.75 + 0.35 * i / (n - 1))
+			subida, caida, abre = 0.7, 0.55, 0.75
+		else:
+			y = h * (0.1 + 0.86 * s)
+			# Dois lados (dístico), girando um pouco a cada par.
+			ang = giro + (i % 2) * math.pi + (i // 2) * 0.45 + rng.uniform(-0.1, 0.1)
+			comp = cfg["comp"] * (1.08 - 0.42 * s) * rng.uniform(0.95, 1.05)
+			subida, caida, abre = 0.45 + 0.15 * s, 0.75 - 0.2 * s, 0.92
+		d = dir_h(ang)
+		inicio = np.array([0.0, y, 0.0]) + d * cfg["raio"] * 0.5
+		c = caminho_arqueado(inicio, d, comp, subida, caida, passos=12, abre=abre)
+		# Rolagem: a folha mostra a face para o lado (como no conceito) e não só a quina.
+		rol = (0.55 if (i % 2 == 0) else -0.55) + rng.uniform(-0.1, 0.1)
+		fita_da_textura(m, "milho", c, rng.uniform(0, 1), dobra=0.22, flex=(0.15, 1.0), colunas=3,
+						torcao=rng.uniform(-0.12, 0.12), rolagem=rol, alarga=1.1)
 	topo = np.array([0.0, h, 0.0])
-	# Pendão: botão no jovem, ramos dourados no maduro.
+	fp = a.faixa("pendao")
 	if cfg["pendao"] == 1:
-		revolucao(m, topo - CIMA * 0.01, CIMA, 0.07, [(0, 0), (0.1, 0.18), (0.5, 0.2), (0.85, 0.12), (1, 0)], 8,
-				  (a.cor("botao")[0] - 0.01, a.cor("botao")[1] - 0.01, a.cor("botao")[0] + 0.01, a.cor("botao")[1] + 0.01),
-				  (0.3, 0.2, 0.0, 1.0))
-	elif cfg["pendao"] == 2:
-		fp = a.faixa("pendao")
-		tubo(m, [topo, topo + CIMA * 0.1, topo + CIMA * 0.2], [0.008, 0.006, 0.002], 6, lambda s: uv_degrade(fp, s), (0.3, 0.6), 0.3)
-		for k in range(6):
-			d = dir_h(giro + k * math.tau / 6 + 0.3)
-			base = topo + CIMA * (0.03 + 0.012 * k)
-			c = bezier(base, base + CIMA * 0.06 + d * 0.02, base + d * 0.09 + CIMA * 0.07, base + d * 0.13 + CIMA * 0.02, 6)
-			tubo(m, c, [0.009, 0.009, 0.008, 0.007, 0.005, 0.002], 5, lambda s: uv_degrade(fp, 0.4 + 0.6 * s), (0.4, 0.9), 0.3 + 0.1 * k)
-	# Espigas na axila das folhas do meio, inclinadas para fora.
-	for e in range(cfg["espigas"]):
-		y = h * (0.46 + 0.14 * e)
-		d = dir_h(giro + 1.1 + e * (math.pi + 0.5))
-		eixo = norm(CIMA * 1.0 + d * 0.5)
-		base = np.array([0.0, y, 0.0]) + d * cfg["raio"] * 0.9
-		comp = 0.17
-		revolucao(m, base + eixo * comp * 0.12, eixo, comp,
-				  [(0, 0), (0.03, 0.22), (0.12, 0.33), (0.4, 0.36), (0.7, 0.32), (0.88, 0.22), (0.97, 0.1), (1, 0)], 12,
-				  REG_PELE, (0.25, 0.4, 1.0, 1.0))
-		# Palha: três folhas largas abraçando a metade de baixo, abertas.
-		x_, y_ = norm(np.cross(eixo, CIMA)), None
-		y_ = np.cross(eixo, x_)
-		for k in range(3):
-			ang = k * math.tau / 3 + 0.4
-			radial = math.cos(ang) * x_ + math.sin(ang) * y_
-			p0 = base
-			c = bezier(p0, p0 + eixo * comp * 0.3 + radial * 0.065, p0 + eixo * comp * 0.65 + radial * 0.08,
-					   p0 + eixo * comp * 0.85 + radial * 0.1, 7)
-			u0, v0, u1, v1 = REG_PELE2
-			fita(m, c, 0.085, rng.uniform(0, 1), largura_de=lambda t: (0.45 + 0.4 * math.sin(math.pi * min(t * 1.3, 1))) * (1 - t ** 3) * 0.5,
-				 dobra=-0.6, uv_de=lambda t, s, u0=u0, v0=v0, u1=u1, v1=v1: (u0 + (0.5 + s * 0.4) * (u1 - u0), v0 + (0.05 + t * 0.9) * (v1 - v0)),
-				 flex=(0.2, 0.4))
-		# Cabelo na ponta.
-		ponta = base + eixo * comp * 1.1
-		uc = a.cor("cabelo")
+		# Botão do pendão: espiguinha verde-amarelada com 3 ramos fechados.
 		for k in range(4):
-			d2 = norm(eixo + 0.5 * dir_h(k * math.tau / 4))
-			c = [ponta - eixo * 0.012, ponta + d2 * 0.018, ponta + d2 * 0.035 - CIMA * 0.01]
+			d = dir_h(giro + k * math.tau / 4)
+			base = topo - CIMA * 0.01
+			c = bezier(base, base + CIMA * 0.03 + d * 0.004, base + CIMA * 0.06 + d * 0.01, base + CIMA * (0.08 + 0.01 * (k == 0)) + d * 0.012 * (k > 0), 5)
+			tubo(m, c, [0.014, 0.016, 0.013, 0.008, 0.001], 6, lambda s, k=k: (0.6 + 0.3 * s, 0.1 + 0.08 * k), (0.4, 0.8), 0.3)
+	elif cfg["pendao"] == 2:
+		eixo_top = topo + CIMA * 0.2
+		tubo(m, [topo, topo + CIMA * 0.1, eixo_top], [0.011, 0.008, 0.002], 6, lambda s: uv_degrade(fp, 0.3 + 0.7 * s), (0.3, 0.7), 0.3)
+		for k in range(11):
+			d = dir_h(giro + k * 2.4)
+			base = topo + CIMA * (0.03 + 0.014 * (k % 6))
+			comp = 0.15 + 0.035 * (k % 3)
+			c = bezier(base, base + CIMA * comp * 0.7 + d * comp * 0.15, base + d * comp * 0.6 + CIMA * comp * 0.9,
+					   base + d * comp * 0.95 + CIMA * comp * 0.55, 7)
+			# Ramos com a textura dos grãos (dourado granulado, como no conceito).
+			tubo(m, c, [0.012, 0.015, 0.015, 0.014, 0.012, 0.008, 0.002], 6,
+				 lambda s, k=k: (0.6 + 0.3 * s, 0.06 + 0.035 * k), (0.5, 1.0), 0.3 + 0.07 * k)
+	for e in range(cfg["espigas"]):
+		y = h * (0.42 + 0.17 * e)
+		d = dir_h(giro + math.pi / 2 + e * math.pi + 0.25)
+		eixo = norm(CIMA * 1.0 + d * 0.62)
+		base = np.array([0.0, y, 0.0]) + d * cfg["raio"] * 0.8
+		comp = 0.3
+		raio_e = 0.21
+		revolucao(m, base + eixo * comp * 0.1, eixo, comp,
+				  [(0, 0), (0.03, 0.12), (0.12, 0.19), (0.4, raio_e), (0.7, 0.18), (0.88, 0.13), (0.97, 0.06), (1, 0)], 14,
+				  REG_PELE, (0.25, 0.4, 1.0, 1.0))
+		# Palha: quatro folhas largas abraçando a espiga até 2/3 e abrindo na ponta.
+		x_ = norm(np.cross(eixo, CIMA))
+		y_ = np.cross(eixo, x_)
+		u0, v0, u1, v1 = REG_PELE2
+		for k in range(4):
+			ang = k * math.tau / 4 + 0.3
+			radial = math.cos(ang) * x_ + math.sin(ang) * y_
+			r0 = comp * raio_e * 0.95
+			comp_p = comp * (0.62 + 0.12 * (k % 2))
+			c = bezier(base, base + eixo * comp_p * 0.35 + radial * r0 * 1.15, base + eixo * comp_p * 0.75 + radial * r0 * 1.12,
+					   base + eixo * comp_p + radial * r0 * 1.35, 8)
+			fita(m, c, comp * 0.3, rng.uniform(0, 1),
+				 largura_de=lambda t: (0.55 + 0.45 * math.sin(math.pi * min(t * 1.2, 1))) * (1 - t ** 4) * 0.5,
+				 dobra=-0.5, uv_de=lambda t, s, u0=u0, v0=v0, u1=u1, v1=v1: (u0 + (0.5 + s * 0.4) * (u1 - u0), v0 + (0.05 + t * 0.9) * (v1 - v0)),
+				 flex=(0.2, 0.4), colunas=3)
+		ponta = base + eixo * comp * 1.08
+		uc = a.cor("cabelo")
+		for k in range(6):
+			d2 = norm(eixo * 0.6 + 0.6 * dir_h(k * math.tau / 6))
+			c = [ponta - eixo * 0.015, ponta + d2 * 0.025, ponta + d2 * 0.045 - CIMA * 0.012]
 			tubo(m, c, [0.004, 0.003, 0.0015], 4, lambda s, uc=uc: uc, (0.4, 0.6), 0.5)
 	return m
 
@@ -275,83 +301,94 @@ ATLAS_ABOBORA = Atlas(
 	faixas={"rama": [(0.0, (96, 140, 50)), (1.0, (130, 180, 64))],
 			"cabo": [(0.0, (120, 130, 60)), (0.6, (110, 104, 52)), (1.0, (96, 84, 46))]},
 	pele=("textura_fruto.png", (240, 120, 30)), pele2=("textura_fruto_verde.png", (100, 160, 50)),
-	folha_lisa=(100, 168, 52))
+	folha_lisa=(100, 168, 52), sulco=0.45)
 
 
 def abobora_fruto(m, a, centro_chao, altura, maduro, fase):
-	"""Abóbora achatada com gomos, apoiada no chão, cabo grosso no topo."""
-	perfil = [(0.0, 0.0), (0.03, 0.22), (0.1, 0.44), (0.22, 0.6), (0.4, 0.68), (0.6, 0.67), (0.78, 0.58), (0.9, 0.42), (0.97, 0.2), (1.0, 0.0)]
+	"""Abóbora achatada com gomos suaves, apoiada no chão, cabo grosso no topo."""
+	perfil = [(0.0, 0.0), (0.015, 0.14), (0.05, 0.3), (0.1, 0.44), (0.17, 0.55), (0.26, 0.63), (0.38, 0.68), (0.5, 0.69),
+			  (0.62, 0.67), (0.74, 0.61), (0.84, 0.51), (0.92, 0.37), (0.97, 0.2), (1.0, 0.0)]
 	topo = np.asarray(centro_chao) + CIMA * altura
-	revolucao(m, topo + CIMA * altura * 0.04, -CIMA, altura * 1.04, perfil, 24, REG_PELE if maduro else REG_PELE2,
-			  (0.05, fase, 1.0, 1.0), gomos=8, fundo_gomo=0.16)
+	revolucao(m, topo + CIMA * altura * 0.06, -CIMA, altura * 1.06, perfil, 48, REG_PELE if maduro else REG_PELE2,
+			  (0.05, fase, 1.0, 1.0), gomos=8, fundo_gomo=0.14, uv_por_gomo=True)
 	fc = a.faixa("cabo")
-	c = bezier(topo - CIMA * altura * 0.05, topo + CIMA * altura * 0.12, topo + CIMA * altura * 0.2 + np.array([0.04, 0, 0]) * altura * 3,
-			   topo + CIMA * altura * 0.22 + np.array([0.08, 0, 0.02]) * altura * 3, 6)
-	tubo(m, c, [altura * r for r in (0.1, 0.085, 0.075, 0.07, 0.068, 0.07)], 7, lambda s: uv_degrade(fc, s), (0.05, 0.1), fase)
+	lado = np.array([1.0, 0.0, 0.25])
+	c = bezier(topo - CIMA * altura * 0.04, topo + CIMA * altura * 0.14, topo + CIMA * altura * 0.24 + lado * altura * 0.08,
+			   topo + CIMA * altura * 0.27 + lado * altura * 0.2, 7)
+	tubo(m, c, [altura * r for r in (0.11, 0.09, 0.08, 0.075, 0.072, 0.07, 0.07)], 8, lambda s: uv_degrade(fc, s), (0.05, 0.1), fase,
+		 tampa=True)
 
 
 def abobora_folha(m, a, base, ang, alcance, altura, comp, incl, fase, rng):
+	"""Folha redonda de 5 lobos deitada, com pecíolo curto e curvo."""
 	fr = a.faixa("rama")
 	d = dir_h(ang)
 	fim = base + d * alcance + CIMA * altura
-	c = bezier(base, base + CIMA * altura * 0.45 + d * alcance * 0.35, fim - d * alcance * 0.15 - CIMA * altura * 0.1, fim, 7)
-	tubo(m, c, [comp * r for r in (0.04, 0.036, 0.033, 0.031, 0.03, 0.029, 0.028)], 6, lambda s: uv_degrade(fr, s), (0.05, 0.4), fase)
+	c = bezier(base, base + CIMA * altura * 0.8 + d * alcance * 0.1, fim - d * alcance * 0.3 + CIMA * altura * 0.1, fim, 6)
+	tubo(m, c, [comp * r for r in (0.035, 0.032, 0.03, 0.028, 0.027, 0.026)], 6, lambda s: uv_degrade(fr, s), (0.05, 0.4), fase)
 	dl = norm(d * math.cos(incl) + CIMA * math.sin(incl))
-	folha_da_textura(m, "abobora", fim - dl * comp * 0.04, dl, comp, fase, abaulado=0.18, dobra=0.05, caida=0.12,
-					 torcao=rng.uniform(-0.15, 0.15), flex_base=0.4)
+	folha_da_textura(m, "abobora", fim - dl * comp * 0.06, dl, comp, fase, abaulado=0.2, dobra=0.04, caida=0.1,
+					 torcao=rng.uniform(-0.12, 0.12), flex_base=0.4, colunas=4)
 
 
 def abobora_fase(fase: str, rng) -> Malha:
+	"""v2: rama baixa no chão com folhas redondas deitadas em roseta (sem
+	hastes em V), abóbora lisa de 8 gomos, broto maior."""
 	a = ATLAS_ABOBORA
 	m = Malha()
 	giro = rng.uniform(0, math.tau)
 	fr = a.faixa("rama")
 	if fase == "broto":
-		# Dois cotilédones ovais e uma folhinha verdadeira.
-		tubo(m, [np.zeros(3), CIMA * 0.05, CIMA * 0.08], [0.006, 0.005, 0.0045], 6, lambda s: uv_degrade(fr, s), (0.0, 0.3), 0.1)
-		topo = CIMA * 0.08
+		tubo(m, [np.zeros(3), CIMA * 0.04, CIMA * 0.06], [0.009, 0.008, 0.007], 6, lambda s: uv_degrade(fr, s), (0.0, 0.3), 0.1)
+		topo = CIMA * 0.06
 		for k in (0, 1):
-			d = norm(dir_h(giro + k * math.pi) + CIMA * 0.25)
-			folha(m, topo, d, 0.06, 0.04, 0.2 + k * 0.3, largura_de=lambda t: largura_ovalada(t, 0.5, 0.5), abaulado=0.15, caida=0.08, linhas=10, colunas=2)
-		abobora_folha(m, a, topo, giro + math.pi / 2, 0.02, 0.03, 0.06, 0.7, 0.6, rng)
+			d = norm(dir_h(giro + k * math.pi) + CIMA * 0.35)
+			folha(m, topo, d, 0.075, 0.06, 0.2 + k * 0.3, largura_de=lambda t: largura_ovalada(t, 0.5, 0.45), abaulado=0.18,
+				  caida=0.06, linhas=10, colunas=3)
+		abobora_folha(m, a, topo, giro + math.pi / 2, 0.015, 0.03, 0.09, 0.85, 0.6, rng)
 		return m
-	cfg = {"jovem": dict(folhas=5, comp=0.2, alcance=0.17, altura=0.13, fruto=0.08, maduro=False, flor=True),
-		   "maduro": dict(folhas=6, comp=0.22, alcance=0.24, altura=0.15, fruto=0.32, maduro=True, flor=False)}[fase]
-	# Rama no chão, de trás para os lados, de onde saem as folhas.
+	cfg = {"jovem": dict(folhas=5, comp=0.2, alcance=0.1, altura=0.05, fruto=0.09, maduro=False),
+		   "maduro": dict(folhas=7, comp=0.22, alcance=0.13, altura=0.06, fruto=0.36, maduro=True)}[fase]
 	frente = dir_h(giro)
-	tras = -frente
 	lado = np.cross(CIMA, frente)
-	rama = [tras * 0.05 + lado * x + CIMA * 0.012 for x in np.linspace(-cfg["alcance"] * 0.9, cfg["alcance"] * 0.9, 9)]
-	rama = [p + tras * 0.04 * math.cos(i * 0.7) for i, p in enumerate(rama)]
-	tubo(m, rama, cfg["comp"] * 0.045, 6, lambda s: uv_degrade(fr, 0.3 + 0.4 * s), (0.0, 0.1), 0.1)
+	# Rama curva no chão, de um lado para o outro, passando atrás da abóbora.
+	rama = []
+	for i in range(13):
+		t = i / 12
+		ang = math.pi * (0.15 + 0.7 * t)
+		rama.append(-frente * math.sin(ang) * cfg["alcance"] * 0.9 + lado * math.cos(ang) * cfg["alcance"] * 1.6 + CIMA * 0.012)
+	tubo(m, rama, cfg["comp"] * 0.05, 7, lambda s: uv_degrade(fr, 0.3 + 0.4 * s), (0.0, 0.1), 0.1)
 	n = cfg["folhas"]
 	for i in range(n):
 		u = (i + 0.5) / n
 		base = rama[int(u * (len(rama) - 1))]
-		# Abertas em leque para trás e para os lados (a abóbora fica na frente).
-		ang = giro + math.pi + (u - 0.5) * math.pi * 1.5 + rng.uniform(-0.15, 0.15)
 		meio = 1.0 - abs(u - 0.5) * 2
-		abobora_folha(m, a, base, ang, cfg["alcance"] * (0.45 + 0.3 * meio), cfg["altura"] * (0.75 + 0.45 * meio),
-					  cfg["comp"] * rng.uniform(0.9, 1.08), 0.45 + 0.35 * (1 - meio), rng.uniform(0, 1), rng)
+		# Para fora da curva da rama (para trás e para os lados).
+		ang = giro + math.pi + (u - 0.5) * math.pi * 1.7 + rng.uniform(-0.2, 0.2)
+		abobora_folha(m, a, base, ang, cfg["alcance"] * (0.3 + 0.25 * meio), cfg["altura"] * (0.8 + 0.8 * meio),
+					  cfg["comp"] * rng.uniform(0.92, 1.08), 0.3 + 0.35 * meio, rng.uniform(0, 1), rng)
+	# Duas folhas menores na frente, dos lados da abóbora.
+	for sinal in (1, -1):
+		abobora_folha(m, a, rama[0 if sinal > 0 else -1], giro + sinal * 1.2, cfg["alcance"] * 0.4, cfg["altura"] * 0.5,
+					  cfg["comp"] * 0.75, 0.2, rng.uniform(0, 1), rng)
+	ug = a.cor("gavinha")
+	ini = rama[-3] + CIMA * 0.01
+	esp = [ini + frente * 0.03 * t + CIMA * (0.06 * t) + 0.022 * (math.cos(t * 11) * frente + math.sin(t * 11) * lado) * (1 - t * 0.5)
+		   for t in np.linspace(0, 1, 22)]
+	tubo(m, esp, 0.0035, 4, lambda s: ug, (0.1, 0.7), 0.7)
 	if cfg["maduro"]:
-		abobora_fruto(m, a, frente * cfg["alcance"] * 0.28, cfg["fruto"] * 0.62, True, 0.0)
-		# Gavinha em espiral.
-		ug = a.cor("gavinha")
-		ini = rama[-2] + CIMA * 0.01
-		esp = [ini + lado * 0.02 * t + CIMA * (0.05 * t) + 0.025 * (math.cos(t * 9) * frente + math.sin(t * 9) * lado) * (1 - t * 0.6)
-			   for t in np.linspace(0, 1, 18)]
-		tubo(m, esp, 0.0035, 4, lambda s: ug, (0.1, 0.7), 0.7)
+		abobora_fruto(m, a, frente * cfg["alcance"] * 0.35, cfg["fruto"] * 0.6, True, 0.0)
 	else:
-		abobora_fruto(m, a, frente * cfg["alcance"] * 0.3 + lado * 0.04, cfg["fruto"] * 0.62, False, 0.3)
-		# Flor em trombeta, amarela.
-		base = rama[3]
-		fim = base + frente * 0.1 + CIMA * 0.13
-		tubo(m, bezier(base, base + CIMA * 0.08, fim - frente * 0.03, fim, 5), 0.006, 6, lambda s: uv_degrade(fr, 0.8), (0.1, 0.6), 0.5)
+		abobora_fruto(m, a, frente * cfg["alcance"] * 0.3 + lado * 0.05, cfg["fruto"] * 0.62, False, 0.3)
+		# Flor em trombeta, amarela, saindo da rama.
+		base = rama[4]
+		fim = base + frente * 0.06 + CIMA * 0.1
+		tubo(m, bezier(base, base + CIMA * 0.07, fim - frente * 0.03, fim, 5), 0.006, 6, lambda s: uv_degrade(fr, 0.8), (0.1, 0.6), 0.5)
 		normal = norm(CIMA + frente * 0.6)
 		revolucao(m, fim - normal * 0.01, normal, 0.06, [(0, 0.05), (0.4, 0.12), (0.8, 0.35), (1.0, 0.6)], 10,
 				  (a.cor("petala_base")[0] - 0.01, a.cor("petala_base")[1] - 0.01, a.cor("petala_base")[0] + 0.01, a.cor("petala_base")[1] + 0.01),
 				  (0.5, 0.5, 0.0, 1.0))
-		flor(m, fim + normal * 0.05, normal, 0.075, 0.5, a.cor("petala"), a.cor("petala_base"), a.cor("miolo"), a.cor("miolo_escuro"),
+		flor(m, fim + normal * 0.05, normal, 0.08, 0.5, a.cor("petala"), a.cor("petala_base"), a.cor("miolo"), a.cor("miolo_escuro"),
 			 pontuda=True, miolo=0.12)
 	return m
 
@@ -367,32 +404,58 @@ def LARGURA_ALFACE(t):
 	return largura_ovalada(t, 0.62, 0.45)
 
 
+def alface_concha(m, raio, ang, meia, theta_base, theta_ponta, abre, fase, larg, babado=0.04, cair=0.0):
+	"""Folha de alface como um pedaço de casca de esfera (taça): base embaixo,
+	ponta para cima; `abre` empurra a ponta para fora e `cair` a faz tombar.
+	O recorte (borda ondulada) e a UV vêm do contorno da folha do GPT."""
+	m.nova_peca()
+	u0, v0, u1, v1 = REG_FOLHA
+	linhas, colunas = 14, 6
+	maior = max(larg(i / 40) for i in range(1, 40)) or 0.5
+	centro = CIMA * raio * 0.97
+	grade = []
+	for i in range(linhas + 1):
+		t = i / linhas
+		th = theta_base + (theta_ponta - theta_base) * t
+		w = larg(min(max(t, 0.02), 0.98)) / maior
+		linha = []
+		for j in range(-colunas, colunas + 1):
+			s = j / colunas
+			phi = ang + s * meia * max(w, 0.0) ** 0.55
+			rr = raio * (1.0 + abre * t ** 2 + babado * t ** 3 * math.sin(9 * s + 3 * t))
+			p = centro + rr * np.array([math.sin(th) * math.cos(phi), math.cos(th), math.sin(th) * math.sin(phi)])
+			p = p - CIMA * cair * raio * t ** 3
+			uv = (u0 + (0.5 + s * larg(min(max(t, 0.02), 0.98)) * 0.97) * (u1 - u0), v0 + (0.97 - 0.93 * t) * (v1 - v0))
+			f = min(1.0, 0.25 + 0.75 * t)
+			linha.append(m.v(p, uv, (f, fase, 0.0, 1.0)))
+		grade.append(linha)
+	for i in range(linhas):
+		for j in range(2 * colunas):
+			m.quad(grade[i][j], grade[i][j + 1], grade[i + 1][j + 1], grade[i + 1][j])
+
+
 def alface_fase(fase: str, rng) -> Malha:
+	"""v2: cabeça de alface em camadas de taça (pedaços de esfera) em volta de
+	um miolo fechado e redondo; borda ondulada pelo contorno da textura."""
 	m = Malha()
 	giro = rng.uniform(0, math.tau)
-	cfg = {"broto": dict(aneis=[(4, 0.05, 0.8, 0.0)], coracao=0),
-		   "jovem": dict(aneis=[(5, 0.09, 0.6, 0.0), (3, 0.075, 1.05, 0.012)], coracao=0),
-		   "maduro": dict(aneis=[(6, 0.115, 0.5, 0.0), (5, 0.1, 0.95, 0.012), (4, 0.085, 1.25, 0.022)], coracao=4)}[fase]
-	for r, (n, comp, incl, raio) in enumerate(cfg["aneis"]):
+	larg, _ = contorno("alface")
+	R = math.radians
+	# (quantas, raio, meia largura, theta base, theta ponta, abre, cair)
+	cfg = {"broto": dict(camadas=[(4, 0.035, R(40), R(172), R(55), 0.45, 0.1)], miolo=0.0),
+		   "jovem": dict(camadas=[(5, 0.06, R(42), R(170), R(58), 0.45, 0.12), (4, 0.048, R(45), R(172), R(35), 0.15, 0.0)], miolo=0.0),
+		   "maduro": dict(camadas=[(6, 0.085, R(42), R(168), R(62), 0.32, 0.12), (5, 0.07, R(46), R(170), R(40), 0.12, 0.0),
+								   (4, 0.056, R(52), R(172), R(18), 0.0, 0.0)], miolo=0.045)}[fase]
+	if cfg["miolo"]:
+		u0, v0, u1, v1 = REG_FOLHA
+		reg_miolo = (u0 + 0.4 * (u1 - u0), v0 + 0.6 * (v1 - v0), u0 + 0.6 * (u1 - u0), v0 + 0.85 * (v1 - v0))
+		d = cfg["miolo"] * 2
+		revolucao(m, CIMA * d * 1.05, -CIMA, d, esfera(0.5, 9, 1.0), 16, reg_miolo, (0.1, 0.0, 0.0, 1.0))
+	for r, (n, raio, meia, tb, tp, abre, cair) in enumerate(cfg["camadas"]):
 		for i in range(n):
-			ang = giro + (i + 0.5 * r) * math.tau / n + rng.uniform(-0.12, 0.12)
-			d = dir_h(ang)
-			dl = norm(d * math.cos(incl) + CIMA * math.sin(incl))
-			comp_i = comp * rng.uniform(0.92, 1.06)
-			folha(m, d * raio + CIMA * 0.004, dl, comp_i, comp_i * 0.95, rng.uniform(0, 1), largura_de=LARGURA_ALFACE,
-				  uv_escala=0.82, abaulado=-0.28, dobra=0.08, caida=0.1 - 0.14 * r, babado=0.045, n_babado=7,
-				  torcao=rng.uniform(-0.1, 0.1), flex_base=0.35, colunas=4, linhas=16)
-	# Coração: bola clara no meio e folhas em concha fechando por cima.
-	if cfg["coracao"]:
-		uc = ATLAS_ALFACE.cor("coracao")
-		revolucao(m, CIMA * 0.085, -CIMA, 0.085, esfera(0.5, 7, 1.0), 12, (uc[0] - 0.01, uc[1] - 0.01, uc[0] + 0.01, uc[1] + 0.01),
-				  (0.1, 0.0, 0.0, 1.0))
-	for i in range(cfg["coracao"]):
-		ang = giro + i * math.tau / cfg["coracao"] + 0.4
-		d = dir_h(ang)
-		dl = norm(-d * 0.35 + CIMA)
-		folha(m, d * 0.025, dl, 0.08, 0.085, rng.uniform(0, 1), largura_de=LARGURA_ALFACE, uv_escala=0.82, abaulado=-0.4,
-			  dobra=0.0, caida=-0.25, babado=0.03, torcao=0.0, flex_base=0.2, colunas=4, linhas=12)
+			ang = giro + (i + 0.5 * r) * math.tau / n + rng.uniform(-0.1, 0.1)
+			alface_concha(m, raio * rng.uniform(0.95, 1.05), ang, meia, tb, tp * rng.uniform(0.92, 1.08), abre, rng.uniform(0, 1),
+						  larg, cair=cair)
 	return m
 
 
@@ -485,55 +548,72 @@ def rabanete_fase(fase: str, rng) -> Malha:
 # ================================================================ trigo e arroz
 
 ATLAS_TRIGO = Atlas(
-	cores={"arista": (236, 200, 110), "arista_verde": (170, 200, 90)},
-	faixas={"colmo": [(0.0, (110, 150, 56)), (1.0, (140, 186, 70))], "colmo_ouro": [(0.0, (200, 160, 70)), (1.0, (240, 204, 100))],
-			"folha_ouro": [(0.0, (206, 168, 72)), (1.0, (244, 210, 110))]},
-	pele=("textura_espiga.png", (236, 190, 80)), folha_lisa=(110, 176, 60))
+	cores={"arista": (232, 180, 70), "arista_verde": (150, 190, 70)},
+	faixas={"colmo": [(0.0, (80, 140, 44)), (1.0, (120, 176, 56))], "colmo_ouro": [(0.0, (196, 136, 40)), (1.0, (236, 176, 60))],
+			"folha_ouro": [(0.0, (200, 140, 42)), (1.0, (240, 184, 70))]},
+	pele=("textura_espiga.png", (236, 180, 60)), folha_lisa=(110, 176, 60))
 
 
 def trigo_fase(fase: str, rng) -> Malha:
+	"""v2: tufo de folhas na base em todas as fases e espigas gordas em leque
+	(verdes no jovem, douradas e um pouco curvadas no maduro)."""
 	a = ATLAS_TRIGO
 	m = Malha()
 	giro = rng.uniform(0, math.tau)
-	cfg = {"broto": dict(colmos=0, laminas=4, alt=0.1, ouro=False),
-		   "jovem": dict(colmos=4, laminas=4, alt=0.45, ouro=False),
-		   "maduro": dict(colmos=5, laminas=4, alt=0.7, ouro=True)}[fase]
-	larg_de = lambda t: (min(1.0, t * 5 + 0.4)) * (1.0 - t ** 2.0) * 0.5
+	cfg = {"broto": dict(colmos=0, laminas=6, alt=0.12, tufo=0.12, ouro=False, espiga=0.0),
+		   "jovem": dict(colmos=4, laminas=8, alt=0.42, tufo=0.3, ouro=False, espiga=0.17),
+		   "maduro": dict(colmos=5, laminas=7, alt=0.6, tufo=0.3, ouro=True, espiga=0.22)}[fase]
 	fo = a.faixa("folha_ouro")
-	uv_l = (lambda t, s: uv_degrade(fo, t)) if cfg["ouro"] else uv_fita(larg_de=larg_de, largura_textura=0.05)
-	# Lâminas da base, arqueadas para fora.
-	for i in range(cfg["laminas"]):
-		d = dir_h(giro + i * math.tau / cfg["laminas"] + 0.3)
-		comp = cfg["alt"] * (0.9 if fase == "broto" else 0.45) * rng.uniform(0.85, 1.1)
-		c = caminho_arqueado(d * 0.004, d, comp, 0.9 if fase == "broto" else 0.6, 0.35 if fase == "broto" else 0.6, abre=0.5)
-		fita(m, c, comp * 0.07 if fase != "broto" else comp * 0.09, rng.uniform(0, 1), largura_de=larg_de, dobra=0.2, uv_de=uv_l, flex=(0.1, 1.0))
+	larg, _ = contorno("trigo")
+	# Tufo da base: lâminas largas arqueando para fora.
+	n = cfg["laminas"]
+	for i in range(n):
+		d = dir_h(giro + i * math.tau / n + rng.uniform(-0.2, 0.2))
+		comp = cfg["tufo"] * rng.uniform(0.8, 1.1)
+		subida = 0.95 if fase == "broto" else 0.75
+		c = caminho_arqueado(d * 0.006, d, comp, subida, 0.35 + 0.2 * (i % 2), abre=0.45 + 0.15 * (i % 3))
+		if cfg["ouro"]:
+			fita(m, c, comp / 0.93 * 2.8, rng.uniform(0, 1), largura_de=larg, dobra=0.25,
+				 uv_de=lambda t, s: uv_degrade(fo, t), flex=(0.1, 1.0), colunas=2, rolagem=rng.uniform(-0.3, 0.3))
+		else:
+			fita_da_textura(m, "trigo", c, rng.uniform(0, 1), alarga=2.8, dobra=0.25, flex=(0.1, 1.0), colunas=2,
+							rolagem=rng.uniform(-0.3, 0.3))
 	fc = a.faixa("colmo_ouro" if cfg["ouro"] else "colmo")
-	for k in range(cfg["colmos"]):
-		d = dir_h(giro + k * math.tau / cfg["colmos"] + rng.uniform(-0.2, 0.2))
-		alt = cfg["alt"] * rng.uniform(0.85, 1.05)
-		incl = 0.12 + 0.1 * (k % 2)
-		fim = d * alt * incl * 1.6 + CIMA * alt
-		c = bezier(d * 0.008, d * 0.015 + CIMA * alt * 0.4, fim - CIMA * alt * 0.3 - d * alt * 0.05, fim, 8)
-		tubo(m, c, [r * 1.6 for r in (0.006, 0.0055, 0.005, 0.0048, 0.0045, 0.0042, 0.004, 0.0038)], 6, lambda s: uv_degrade(fc, s), (0.0, 0.7), 0.2 * k)
-		eixo = norm(c[-1] - c[-2] + d * 0.02 * (2 if cfg["ouro"] else 0))
-		comp_e = alt * (0.3 if cfg['ouro'] else 0.22)
-		revolucao(m, fim - eixo * comp_e * 0.05, eixo, comp_e, [(0, 0.0), (0.06, 0.14), (0.25, 0.2), (0.6, 0.19), (0.85, 0.13), (1.0, 0.0)], 8,
-				  REG_PELE, (0.6, 0.2 * k, 1.0, 1.0), achatar=0.75)
-		# Aristas curtas.
+	nc = cfg["colmos"]
+	for k in range(nc):
+		# Leque: colmos abrindo para os lados, o do meio mais alto.
+		u = (k + 0.5) / nc - 0.5
+		lado = 0.0 if u >= 0 else math.pi
+		d = dir_h(giro + lado + (0.5 if k % 2 else -0.5) * 0.6 + rng.uniform(-0.15, 0.15))
+		alt = cfg["alt"] * (1.0 - 0.3 * abs(u)) * rng.uniform(0.95, 1.03)
+		incl = 0.06 + 0.75 * abs(u)
+		fim = d * alt * incl + CIMA * alt
+		c = bezier(d * 0.006, d * 0.01 + CIMA * alt * 0.4, fim - CIMA * alt * 0.3 - d * alt * incl * 0.4, fim, 9)
+		tubo(m, c, [r * 2.0 for r in (0.006, 0.0056, 0.0052, 0.005, 0.0047, 0.0044, 0.0042, 0.004, 0.0038)], 6,
+			 lambda s: uv_degrade(fc, s), (0.0, 0.7), 0.2 * k)
+		eixo = norm(c[-1] - c[-2] + d * (0.06 if cfg["ouro"] else 0.01))
+		comp_e = cfg["espiga"] * (1.0 - 0.15 * abs(u))
+		revolucao(m, fim - eixo * comp_e * 0.04, eixo, comp_e,
+				  [(0, 0.0), (0.05, 0.12), (0.18, 0.2), (0.45, 0.23), (0.72, 0.2), (0.9, 0.13), (1.0, 0.0)], 10,
+				  REG_PELE, (0.6, 0.2 * k, 1.0, 1.0), achatar=0.72)
+		# Aristas curtas na ponta e nos lados.
 		ua = a.cor("arista") if cfg["ouro"] else a.cor("arista_verde")
-		x_, y_, _ = (norm(np.cross(eixo, CIMA if abs(eixo[1]) < 0.9 else np.array([1.0, 0, 0]))), None, None)
+		x_ = norm(np.cross(eixo, CIMA if abs(eixo[1]) < 0.9 else np.array([1.0, 0, 0])))
 		y_ = np.cross(eixo, x_)
-		for j in range(6):
-			t = 0.35 + 0.6 * j / 5
+		for j in range(7):
+			t = 0.3 + 0.7 * j / 6
 			ang = j * 2.2
-			p0 = fim + eixo * comp_e * t
-			saida = norm(eixo * 1.4 + (math.cos(ang) * x_ + math.sin(ang) * y_))
-			tubo(m, [p0, p0 + saida * comp_e * 0.45], [0.0025, 0.0008], 3, lambda s, ua=ua: ua, (0.7, 0.8), 0.2 * k)
+			p0 = fim + eixo * comp_e * t + (math.cos(ang) * x_ + math.sin(ang) * y_ * 0.7) * comp_e * 0.15
+			saida = norm(eixo * 1.6 + (math.cos(ang) * x_ + math.sin(ang) * y_))
+			tubo(m, [p0, p0 + saida * comp_e * 0.35], [0.003, 0.0008], 3, lambda s, ua=ua: ua, (0.7, 0.8), 0.2 * k)
 		# Uma lâmina no meio do colmo.
-		p = c[3]
 		d2 = dir_h(giro + k * 2.1 + 1.0)
-		c2 = caminho_arqueado(p, d2, alt * 0.35, 0.5, 0.6, abre=0.7)
-		fita(m, c2, alt * 0.03, rng.uniform(0, 1), largura_de=larg_de, dobra=0.2, uv_de=uv_l, flex=(0.3, 1.0))
+		c2 = caminho_arqueado(c[3], d2, alt * 0.3, 0.5, 0.6, abre=0.7)
+		if cfg["ouro"]:
+			fita(m, c2, alt * 0.3 / 0.93 * 1.8, rng.uniform(0, 1), largura_de=larg, dobra=0.2,
+				 uv_de=lambda t, s: uv_degrade(fo, t), flex=(0.3, 1.0))
+		else:
+			fita_da_textura(m, "trigo", c2, rng.uniform(0, 1), alarga=1.8, dobra=0.2, flex=(0.3, 1.0))
 	return m
 
 
@@ -547,46 +627,53 @@ ATLAS_ARROZ = Atlas(
 
 
 def arroz_fase(fase: str, rng) -> Malha:
+	"""v2: touceira de folhas largas em leque (contorno da textura) e cachos
+	pendentes de grãos alongados bem juntos (verdes e eretos no jovem? não: o
+	jovem é só a touceira, como no conceito)."""
 	a = ATLAS_ARROZ
 	m = Malha()
 	giro = rng.uniform(0, math.tau)
-	cfg = {"broto": dict(laminas=5, alt=0.1, paniculas=0),
-		   "jovem": dict(laminas=7, alt=0.42, paniculas=0),
-		   "maduro": dict(laminas=8, alt=0.62, paniculas=3)}[fase]
-	larg_de = lambda t: (min(1.0, t * 5 + 0.5)) * (1.0 - t ** 2.0) * 0.5
-	uv_l = uv_fita(larg_de=larg_de, largura_textura=0.11)
+	cfg = {"broto": dict(laminas=5, alt=0.11, paniculas=0),
+		   "jovem": dict(laminas=8, alt=0.4, paniculas=0),
+		   "maduro": dict(laminas=9, alt=0.52, paniculas=3)}[fase]
 	fc = a.faixa("colmo")
-	# Touceira: lâminas largas saindo juntas, quase em pé, arqueando no fim.
 	n = cfg["laminas"]
 	for i in range(n):
-		d = dir_h(giro + i * math.tau / n + rng.uniform(-0.25, 0.25))
-		comp = cfg["alt"] * rng.uniform(0.8, 1.05)
-		base = d * 0.012
-		c = bezier(base, base + CIMA * comp * 0.45, base + CIMA * comp * 0.85 + d * comp * 0.25,
-				   base + CIMA * comp * (0.75 + 0.1 * (i % 2)) + d * comp * 0.5, 10)
-		fita(m, c, comp * (0.14 if fase == "broto" else 0.12), rng.uniform(0, 1), largura_de=larg_de, dobra=0.3, uv_de=uv_l, flex=(0.05, 1.0))
-	# Panículas: colmo que sobe e tomba para o lado com grãos pendurados.
+		# Leque: abre mais para os dois lados, as do meio mais em pé.
+		u = (i + 0.5) / n - 0.5
+		d = dir_h(giro + (0.0 if u >= 0 else math.pi) + rng.uniform(-0.45, 0.45))
+		comp = cfg["alt"] * (1.0 - 0.35 * abs(u)) * rng.uniform(0.9, 1.05)
+		abre = 0.25 + 0.9 * abs(u)
+		base = d * 0.008
+		c = bezier(base, base + CIMA * comp * 0.55, base + CIMA * comp * 0.95 + d * comp * abre * 0.4,
+				   base + CIMA * comp * (0.7 - 0.3 * abs(u)) + d * comp * abre * 0.95, 12)
+		fita_da_textura(m, "arroz", c, rng.uniform(0, 1), alarga=0.5, dobra=0.3, flex=(0.05, 1.0), colunas=3,
+						rolagem=(0.5 if u >= 0 else -0.5) + rng.uniform(-0.15, 0.15))
+	ug = a.cor("grao")
 	for k in range(cfg["paniculas"]):
-		d = dir_h(giro + 0.5 + k * 1.5)
-		alt = cfg["alt"] * (0.95 + 0.06 * k)
-		topo = d * alt * 0.12 + CIMA * alt
+		d = dir_h(giro + math.pi / 2 + (k - 1) * 0.55)
+		alt = cfg["alt"] * (1.0 + 0.06 * (k == 1))
+		topo = d * alt * 0.1 + CIMA * alt * 0.92
 		colmo = bezier(d * 0.01, d * 0.02 + CIMA * alt * 0.5, topo - CIMA * alt * 0.15, topo, 7)
 		tubo(m, colmo, [0.008, 0.0075, 0.007, 0.0065, 0.006, 0.0055, 0.005], 6, lambda s: uv_degrade(fc, s), (0.0, 0.6), 0.2 * k)
-		comp_p = alt * 0.55
-		ramo = bezier(topo, topo + d * comp_p * 0.35 + CIMA * comp_p * 0.12, topo + d * comp_p * 0.75 - CIMA * comp_p * 0.1,
-					  topo + d * comp_p * 0.85 - CIMA * comp_p * 0.55, 9)
+		comp_p = alt * 0.6
+		ramo = bezier(topo, topo + d * comp_p * 0.4 + CIMA * comp_p * 0.15, topo + d * comp_p * 0.75,
+					  topo + d * comp_p * 0.8 - CIMA * comp_p * 0.65, 14)
 		fr = a.faixa("ramo")
-		tubo(m, ramo, [0.005 * (1 - 0.6 * s) for s in np.linspace(0, 1, 9)], 5, lambda s: uv_degrade(fr, s), (0.6, 1.0), 0.2 * k)
+		tubo(m, ramo, [0.006 * (1 - 0.6 * s) for s in np.linspace(0, 1, 14)], 5, lambda s: uv_degrade(fr, s), (0.6, 1.0), 0.2 * k)
 		lado = norm(np.cross(CIMA, d))
-		for j in range(1, 9):
+		qs = quadros(ramo)
+		for j in range(2, 14):
 			p = ramo[j]
-			for sinal in (1, -1):
-				if j == 8 and sinal < 0:
+			t_ = qs[j][0]
+			for sinal, giro_g in ((1, 0.0), (-1, 0.0), (0, 1.0)):
+				if sinal == 0 and j % 2:
 					continue
-				eixo = norm(-CIMA * 0.7 + lado * sinal * 0.6 + d * 0.2)
-				tam = comp_p * 0.17 * (1.0 - 0.03 * j)
-				revolucao(m, p + lado * sinal * 0.004, eixo, tam, [(0, 0), (0.15, 0.25), (0.5, 0.33), (0.85, 0.22), (1, 0)], 7,
-						  REG_PELE, (0.8, 0.2 * k, 1.0, 1.0), achatar=0.8)
+				# Grãos apontando para a frente e para baixo ao longo do cacho.
+				eixo = norm(t_ * 0.9 - CIMA * 0.35 + lado * sinal * 0.55 + norm(np.cross(t_, lado)) * 0.3 * giro_g)
+				tam = comp_p * 0.24 * (1.0 - 0.03 * j)
+				revolucao(m, p, eixo, tam, [(0, 0), (0.12, 0.22), (0.45, 0.32), (0.8, 0.24), (1, 0)], 7,
+						  REG_PELE, (0.8, 0.2 * k, 1.0, 1.0), achatar=0.75)
 	return m
 
 
@@ -596,7 +683,7 @@ ATLAS_BATATA = Atlas(
 	cores={"petala": (250, 248, 240), "petala_base": (236, 236, 220), "miolo": (248, 200, 40), "miolo_escuro": (230, 170, 30),
 		   "botao": (150, 190, 90)},
 	faixas={"caule": [(0.0, (92, 140, 50)), (1.0, (130, 180, 64))]},
-	pele=("textura_batata.png", (210, 160, 90)), folha_lisa=(100, 168, 52))
+	pele=("textura_batata.png", (210, 160, 90)), folha_lisa=(100, 168, 52), pele_sat=0.62, pele_luz=0.92)
 
 
 def batata_folha_composta(m, a, no, d, comp, tam, fase, rng, pares=1):
@@ -606,23 +693,23 @@ def batata_folha_composta(m, a, no, d, comp, tam, fase, rng, pares=1):
 	tubo(m, c, [tam * r for r in (0.06, 0.05, 0.045, 0.04, 0.035, 0.03)], 6, lambda s: uv_degrade(fc, 0.5 + 0.5 * s), (0.2, 0.6), fase)
 	dd = norm(c[-1] - c[-2])
 	folha_da_textura(m, "batata", fim - dd * tam * 0.03, norm(dd + CIMA * 0.4), tam, fase, linhas=12, colunas=2,
-					 abaulado=0.25, caida=0.18, torcao=rng.uniform(-0.15, 0.15), flex_base=0.5, alarga=0.85)
+					 abaulado=0.25, caida=0.18, torcao=rng.choice([-1, 1]) * rng.uniform(0.35, 0.6), flex_base=0.5, alarga=1.15)
 	lado = norm(np.cross(CIMA, dd))
 	for p in range(pares):
 		ponto = c[3 - p]
 		for sinal in (1, -1):
 			dl = norm(lado * sinal + dd * 0.6 + CIMA * 0.35)
 			folha_da_textura(m, "batata", ponto, dl, tam * 0.75, fase, linhas=10, colunas=2, abaulado=0.25, caida=0.15,
-							 torcao=rng.uniform(-0.2, 0.2), flex_base=0.5, alarga=0.85)
+							 torcao=sinal * rng.uniform(0.3, 0.55), flex_base=0.5, alarga=1.15)
 
 
 def batata_fase(fase: str, rng) -> Malha:
 	a = ATLAS_BATATA
 	m = Malha()
 	giro = rng.uniform(0, math.tau)
-	cfg = {"broto": dict(h=0.1, nos=2, comp=0.07, tam=0.09, pares=0, flores=0, batatas=0),
-		   "jovem": dict(h=0.32, nos=5, comp=0.14, tam=0.16, pares=1, flores=3, batatas=0),
-		   "maduro": dict(h=0.42, nos=6, comp=0.17, tam=0.19, pares=1, flores=4, batatas=3)}[fase]
+	cfg = {"broto": dict(h=0.08, nos=2, comp=0.06, tam=0.11, pares=0, flores=0, batatas=0),
+		   "jovem": dict(h=0.3, nos=6, comp=0.1, tam=0.15, pares=1, flores=3, batatas=0),
+		   "maduro": dict(h=0.4, nos=8, comp=0.12, tam=0.18, pares=2, flores=5, batatas=3)}[fase]
 	h = cfg["h"]
 	fc = a.faixa("caule")
 	passos = 8
@@ -630,10 +717,13 @@ def batata_fase(fase: str, rng) -> Malha:
 	tubo(m, caule, [(0.004 + 0.016 * h) * (1.15 - 0.5 * i / (passos - 1)) for i in range(passos)], 7, lambda s: uv_degrade(fc, s), (0.0, 0.4), 0.2)
 	for i in range(cfg["nos"]):
 		s = (i + 0.5) / cfg["nos"]
-		no = caule[min(int((0.2 + 0.7 * s) * (passos - 1)), passos - 1)]
+		no = caule[min(int((0.08 + 0.8 * s) * (passos - 1)), passos - 1)]
 		ang = giro + i * 2.4
-		tam = cfg["tam"] * (1.1 - 0.25 * s)
-		batata_folha_composta(m, a, no, norm(dir_h(ang) + CIMA * 0.1), cfg["comp"] * (1.1 - 0.35 * s), tam, rng.uniform(0, 1), rng, cfg["pares"])
+		tam = cfg["tam"] * (1.15 - 0.35 * s)
+		# As de baixo mais deitadas e compridas: cobrem o chão.
+		d = norm(dir_h(ang) + CIMA * (0.25 + 0.5 * s))
+		batata_folha_composta(m, a, no, d, cfg["comp"] * (1.25 - 0.55 * s), tam, rng.uniform(0, 1), rng,
+							  cfg["pares"] if s < 0.7 else 1 if cfg["pares"] else 0)
 		if fase == "broto":
 			batata_folha_composta(m, a, no, norm(-dir_h(ang) + CIMA * 0.1), cfg["comp"], tam, rng.uniform(0, 1), rng, 0)
 	topo = caule[-1]
@@ -647,10 +737,11 @@ def batata_fase(fase: str, rng) -> Malha:
 			 pontuda=False, miolo=0.2)
 	# Batatas na base, por fora, meio desenterradas.
 	for j in range(cfg["batatas"]):
-		d = dir_h(giro + 0.4 + j * 0.9)
-		centro = d * (0.08 + 0.03 * (j % 2)) + CIMA * 0.03
-		eixo = norm(d + np.array([0.0, 0.15, 0.0]) + dir_h(giro + j * 2.0) * 0.6)
-		comp = 0.14 * (1.0 - 0.1 * j)
+		# Inteiras, deitadas no chão na frente da planta.
+		d = dir_h(giro + math.pi + (j - 1) * 0.75)
+		comp = 0.2 * (1.0 - 0.08 * j)
+		centro = d * (0.1 + 0.03 * (j % 2)) + CIMA * comp * 0.38
+		eixo = norm(dir_h(giro + j * 1.9 + 0.6) + CIMA * 0.08)
 		revolucao(m, centro - eixo * comp * 0.5, eixo, comp, [(0, 0), (0.06, 0.25), (0.2, 0.4), (0.5, 0.44), (0.8, 0.38), (0.94, 0.22), (1, 0)],
 				  12, REG_PELE, (0.0, 0.0, 1.0, 1.0), achatar=0.82)
 	return m

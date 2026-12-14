@@ -54,24 +54,24 @@
 				"nome": "Broto",
 				"modelo": "res://assets/models/alface/alface_broto.glb",
 				"inicio": 0.0,
-				"altura_inicial": 0.08,
-				"altura_final": 0.114
+				"altura_inicial": 0.125,
+				"altura_final": 0.179
 			},
 			{
 				"id": "jovem",
 				"nome": "Jovem",
 				"modelo": "res://assets/models/alface/alface_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.143,
-				"altura_final": 0.205
+				"altura_inicial": 0.209,
+				"altura_final": 0.299
 			},
 			{
 				"id": "maduro",
 				"nome": "Madura",
 				"modelo": "res://assets/models/alface/alface.glb",
 				"inicio": 1.0,
-				"altura_inicial": 0.271,
-				"altura_final": 0.271
+				"altura_inicial": 0.394,
+				"altura_final": 0.394
 			}
 		]
 	},
@@ -200,24 +200,24 @@
 				"nome": "Broto",
 				"modelo": "res://assets/models/batata/batata_broto.glb",
 				"inicio": 0.0,
-				"altura_inicial": 0.111,
-				"altura_final": 0.159
+				"altura_inicial": 0.104,
+				"altura_final": 0.149
 			},
 			{
 				"id": "jovem",
 				"nome": "Jovem",
 				"modelo": "res://assets/models/batata/batata_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.274,
-				"altura_final": 0.392
+				"altura_inicial": 0.251,
+				"altura_final": 0.359
 			},
 			{
 				"id": "maduro",
 				"nome": "Madura",
 				"modelo": "res://assets/models/batata/batata.glb",
 				"inicio": 1.0,
-				"altura_inicial": 0.528,
-				"altura_final": 0.528
+				"altura_inicial": 0.497,
+				"altura_final": 0.497
 			}
 		],
 		"tempo_crescimento_s": 1800.0,
@@ -284,8 +284,8 @@
 				"nome": "Jovem",
 				"modelo": "res://assets/models/trigo/trigo_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.412,
-				"altura_final": 0.589,
+				"altura_inicial": 0.488,
+				"altura_final": 0.697,
 				"fruto_verde": 1.0
 			},
 			{
@@ -321,24 +321,24 @@
 				"nome": "Broto",
 				"modelo": "res://assets/models/abobora/abobora_broto.glb",
 				"inicio": 0.0,
-				"altura_inicial": 0.121,
-				"altura_final": 0.173
+				"altura_inicial": 0.123,
+				"altura_final": 0.176
 			},
 			{
 				"id": "jovem",
 				"nome": "Jovem",
 				"modelo": "res://assets/models/abobora/abobora_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.202,
-				"altura_final": 0.289
+				"altura_inicial": 0.165,
+				"altura_final": 0.236
 			},
 			{
 				"id": "maduro",
 				"nome": "Madura",
 				"modelo": "res://assets/models/abobora/abobora.glb",
 				"inicio": 1.0,
-				"altura_inicial": 0.325,
-				"altura_final": 0.325
+				"altura_inicial": 0.286,
+				"altura_final": 0.286
 			}
 		]
 	},

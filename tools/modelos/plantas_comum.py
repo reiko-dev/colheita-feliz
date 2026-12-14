@@ -48,7 +48,7 @@ class Atlas:
 	de reserva.
 	"""
 
-	def __init__(self, cores: dict, faixas: dict, pele=None, pele2=None, folha_lisa=(100, 168, 52)):
+	def __init__(self, cores: dict, faixas: dict, pele=None, pele2=None, folha_lisa=(100, 168, 52), sulco=0.0, pele_sat=1.0, pele_luz=1.0):
 		assert len(cores) <= 16 and len(faixas) <= 4
 		self.cores = dict(cores)
 		self.nomes_cores = list(cores)
@@ -57,6 +57,12 @@ class Atlas:
 		self.pele = pele  # (arquivo, cor lisa)
 		self.pele2 = pele2
 		self.folha_lisa = folha_lisa
+		# sulco: escurece as beiradas esquerda e direita das peles (gomos da
+		# abóbora mapeados um por um com uv_por_gomo).
+		self.sulco = sulco
+		# Ajuste da primeira pele (saturação e brilho), para casar a cor do GPT
+		# com o conceito depois do shader.
+		self.pele_sat, self.pele_luz = pele_sat, pele_luz
 
 	def cor(self, nome: str):
 		i = self.nomes_cores.index(nome)
@@ -88,6 +94,19 @@ class Atlas:
 		for reg, pele in ((REG_PELE, self.pele), (REG_PELE2, self.pele2)):
 			if pele:
 				colar(pele[0], reg, pele[1])
+				if reg == REG_PELE and (self.pele_sat != 1.0 or self.pele_luz != 1.0):
+					x0, y0 = int(reg[0] * LADO_ATLAS), int(reg[1] * LADO_ATLAS)
+					bloco = np.asarray(atlas.crop((x0, y0, x0 + meio, y0 + meio)), np.float32)
+					lum = (bloco * np.array([0.299, 0.587, 0.114], np.float32)).sum(axis=2, keepdims=True)
+					bloco = (lum + (bloco - lum) * self.pele_sat) * self.pele_luz
+					atlas.paste(Image.fromarray(np.clip(bloco, 0, 255).astype(np.uint8)), (x0, y0))
+				if self.sulco:
+					x0, y0 = int(reg[0] * LADO_ATLAS), int(reg[1] * LADO_ATLAS)
+					bloco = np.asarray(atlas.crop((x0, y0, x0 + meio, y0 + meio)), np.float32)
+					xs = (np.arange(meio) + 0.5) / meio
+					fator = 1.0 - self.sulco * (1.0 - np.sin(np.pi * xs)) ** 2.5
+					bloco *= fator[None, :, None]
+					atlas.paste(Image.fromarray(np.clip(bloco, 0, 255).astype(np.uint8)), (x0, y0))
 		desenho = ImageDraw.Draw(atlas)
 		for i, nome in enumerate(self.nomes_faixas):
 			pontos = self.faixas[nome]
@@ -319,7 +338,7 @@ def folha(m: Malha, origem, direcao, comprimento, largura, fase, *, largura_de=l
 
 
 def fita(m: Malha, pontos, largura, fase, *, largura_de=None, dobra=0.25, uv_de=None, flex=(0.2, 1.0),
-		 colunas=2, torcao=0.0):
+		 colunas=2, torcao=0.0, rolagem=0.0):
 	"""Folha em fita (milho, trigo, arroz) seguindo uma curva: a largura fica
 	no plano horizontal da curva e a fita dobra em V na nervura."""
 	m.nova_peca()
@@ -339,7 +358,7 @@ def fita(m: Malha, pontos, largura, fase, *, largura_de=None, dobra=0.25, uv_de=
 		lat = np.cross(CIMA, d)
 		lat = norm(lat) if np.linalg.norm(lat) > 1e-6 else np.array([1.0, 0.0, 0.0])
 		up = np.cross(d, lat)
-		a = torcao * t
+		a = rolagem + torcao * t
 		lat, up = lat * math.cos(a) + up * math.sin(a), up * math.cos(a) - lat * math.sin(a)
 		w = largura * largura_de(t)
 		linha = []
@@ -362,7 +381,7 @@ def fita(m: Malha, pontos, largura, fase, *, largura_de=None, dobra=0.25, uv_de=
 # ---------------------------------------------------------------- volumes
 
 def revolucao(m: Malha, topo, direcao, tamanho, perfil, lados, reg, cor, *, gomos=0, fundo_gomo=0.0,
-			  achatar=1.0, uv_vertical=(0.04, 0.96)):
+			  achatar=1.0, uv_vertical=(0.04, 0.96), uv_por_gomo=False):
 	"""Sólido de revolução (fruto, raiz, espiga): perfil [(t, raio)], t de 0
 	(topo) a 1 (ponta), raio relativo a `tamanho`. gomos faz os sulcos da
 	abóbora. reg é a região da textura (enrolada em volta)."""
@@ -377,23 +396,54 @@ def revolucao(m: Malha, topo, direcao, tamanho, perfil, lados, reg, cor, *, gomo
 			aneis.append([m.v(c, ((u0 + u1) / 2, vv), cor)])
 			continue
 		anel = []
+		por = lados // gomos if (uv_por_gomo and gomos) else 0
 		for k in range(lados + 1):
-			a = math.tau * k / lados
-			rr = r
-			if gomos:
-				rr *= 1.0 - fundo_gomo * (0.5 - 0.5 * math.cos(gomos * a)) ** 0.6
-			p = c + tamanho * rr * (math.cos(a) * x + math.sin(a) * y * achatar)
-			anel.append(m.v(p, (u0 + (0.04 + 0.92 * k / lados) * (u1 - u0), vv), cor))
+			# Com uv_por_gomo cada gomo usa a largura toda da textura (a costura
+			# fica no sulco); os vértices da costura são duplicados.
+			reps = [k] if not por or k % por or k in (0, lados) else [k, k]
+			for rep, kk in enumerate(reps):
+				a = math.tau * kk / lados
+				rr = r
+				if gomos:
+					rr *= 1.0 - fundo_gomo * (0.5 - 0.5 * math.cos(gomos * a)) ** 0.6
+				p = c + tamanho * rr * (math.cos(a) * x + math.sin(a) * y * achatar)
+				if por:
+					local = (kk % por) / por if not (rep == 0 and len(reps) == 2) else 1.0
+					if kk == lados:
+						local = 1.0
+					uu = u0 + (0.04 + 0.92 * local) * (u1 - u0)
+				else:
+					uu = u0 + (0.04 + 0.92 * kk / lados) * (u1 - u0)
+				anel.append(m.v(p, (uu, vv), cor))
 		aneis.append(anel)
 	for i in range(len(aneis) - 1):
 		a_, b_ = aneis[i], aneis[i + 1]
-		for k in range(lados):
-			if len(a_) == 1:
-				m.tri(a_[0], b_[k + 1], b_[k])
-			elif len(b_) == 1:
-				m.tri(a_[k], a_[k + 1], b_[0])
-			else:
-				m.quad(a_[k], a_[k + 1], b_[k + 1], b_[k])
+		if len(a_) == 1 or len(b_) == 1:
+			anel = b_ if len(a_) == 1 else a_
+			pares = _pares_anel(anel, lados, gomos if uv_por_gomo else 0)
+			for k0, k1 in pares:
+				if len(a_) == 1:
+					m.tri(a_[0], b_[k1], b_[k0])
+				else:
+					m.tri(a_[k0], a_[k1], b_[0])
+		else:
+			for k0, k1 in _pares_anel(a_, lados, gomos if uv_por_gomo else 0):
+				m.quad(a_[k0], a_[k1], b_[k1], b_[k0])
+
+
+def _pares_anel(anel, lados, gomos):
+	"""Índices (k, k+1) dos segmentos de um anel, pulando a costura duplicada."""
+	if not gomos or len(anel) == lados + 1:
+		return [(k, k + 1) for k in range(lados)]
+	por = lados // gomos
+	pares = []
+	idx = 0
+	for k in range(lados):
+		pares.append((idx, idx + 1))
+		idx += 1
+		if (k + 1) % por == 0 and (k + 1) < lados:
+			idx += 1  # pula o vértice duplicado da costura
+	return pares
 
 
 def esfera(raio_meio=0.5, aneis=7, achatado=1.0):
