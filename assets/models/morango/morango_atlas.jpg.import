@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b8v4i6qlc5ty4"
-path="res://.godot/imported/morango_Color_fe8ba4dd-313c-4985-9eae-b39ad53f8b8c.jpg-ea9529cdfacd8b918fa088df59a1b7f2.ctex"
+uid="uid://bf5n1xsntefsb"
+path="res://.godot/imported/morango_atlas.jpg-85ce3034dbc48ca3a37d0e5132f7217d.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "5ce428f988ca9d1b3a09d6219c632a44"
 }
 
 [deps]
 
-source_file="res://assets/models/morango/morango_Color_fe8ba4dd-313c-4985-9eae-b39ad53f8b8c.jpg"
-dest_files=["res://.godot/imported/morango_Color_fe8ba4dd-313c-4985-9eae-b39ad53f8b8c.jpg-ea9529cdfacd8b918fa088df59a1b7f2.ctex"]
+source_file="res://assets/models/morango/morango_atlas.jpg"
+dest_files=["res://.godot/imported/morango_atlas.jpg-85ce3034dbc48ca3a37d0e5132f7217d.ctex"]
 
 [params]
 
