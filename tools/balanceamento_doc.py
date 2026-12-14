@@ -240,13 +240,16 @@ def montar(cfg: bal.Config) -> str:
     celeiro = sum(int(d["moedas"]) for d in jogo["economia"]["deposito"]["niveis"])
     ferramentas = sum(int(d["moedas"]) for d in construcoes["ferramentas"].values())
     obras = sum(eco.custo_total_do_objeto(d, construcoes) * int(d.get("limite", 1)) for d in construcoes["objetos"].values() if d.get("tipo") == "construcao")
-    enfeites = sum(int(d["moedas"]) * int(d.get("limite", 1)) for d in construcoes["objetos"].values() if d.get("tipo") != "construcao")
+    enfeites = sum(int(d["moedas"]) * int(d.get("limite", 1)) for d in construcoes["objetos"].values() if d.get("tipo") not in ("construcao", "animal"))
+    animais = sum(int(d["moedas"]) * int(d.get("limite", 1)) for d in construcoes["objetos"].values() if d.get("tipo") == "animal")
+    animais_gemas = sum(int(d.get("gemas", 0)) * int(d.get("limite", 1)) for d in construcoes["objetos"].values() if d.get("tipo") == "animal")
     P(T(["Destino", "Total", "Quando pesa"], [
         ["Território", n(total_terra), "do primeiro dia ao fim"],
         ["Celeiro, do nível 2 ao 10", n(celeiro), "cada nível custa perto de um dia de lucro da fase em que faz falta"],
         ["Ferramentas (as 4)", n(ferramentas), "primeiro e segundo dia"],
         ["Construções (banca, poço e 2 galinheiros)", n(obras), "primeira semana"],
         ["Decorações, comprando o limite de todas", n(enfeites), "quando o jogador quiser"],
+        ["Animais pagos em moedas, comprando o limite", n(animais), f"depois do nível 9; os outros custam {n(animais_gemas)} Gemas no total, e o simulador não compra animais"],
     ]))
     P("\nA banca dá 10% a mais em toda venda para sempre, por isso deixou de custar o mesmo que uma decoração. "
       "O ovo do galinheiro passou a valer 40 Moedinhas: no começo um galinheiro cheio é um bom dinheiro, e depois vira detalhe, porque o valor do ovo não cresce com o nível.\n")
@@ -270,8 +273,8 @@ def montar(cfg: bal.Config) -> str:
     # ------------------------------------------------------------------
     P("## Gemas\n")
     caro, barato = gema_em_reais(cfg)
-    P(f"Uma Gema custa de {bal.reais(barato)} a {bal.reais(caro)}, conforme o pacote. As Gemas compram duas coisas: o passe premium ({cfg.season['passe']['preco_premium_gemas']} Gemas) e giros da roleta de Gemas. "
-      "Nenhuma das duas dá ponto de Season.\n")
+    P(f"Uma Gema custa de {bal.reais(barato)} a {bal.reais(caro)}, conforme o pacote. As Gemas compram o passe premium ({cfg.season['passe']['preco_premium_gemas']} Gemas), giros da roleta de Gemas e os cavalos tordilho, pampa e garanhão (como na Mini Fazenda, só o cavalo marrom saía por moedas). "
+      "Nada disso dá ponto de Season.\n")
     P("Média por mês no primeiro ano de cada perfil (negativo é gasto):\n")
     origens = ["vendas", "roleta de anúncio", "roleta de Gemas", "passe gratuito", "passe premium (prêmios)", "fim da Season", "assinatura", "compradas", "passe premium", "giros pagos"]
     ano = {id_: bal.simular(cfg, id_, 360) for id_ in PERFIS_DA_TABELA}

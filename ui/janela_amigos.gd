@@ -14,6 +14,8 @@ signal pediu_visita(jogador: String)
 signal pediu_presente(jogador: String)
 signal pediu_remocao(jogador: String, apelido: String)
 signal pediu_receber(presente: String)
+## O jogador quer mandar ao amigo o material que ele pediu.
+signal pediu_mandar_material(pedido: String)
 ## O jogador escolheu o material de obra que vai junto com os presentes.
 signal escolheu_material(material: String)
 signal fechou
@@ -156,6 +158,11 @@ func mostrar_mensagem(texto: String, erro: bool = false) -> void:
 	_mensagem.visible = texto != ""
 
 
+## Mesmo efeito de tocar em Mandar no pedido de material.
+func mandar_material(pedido: String) -> void:
+	pediu_mandar_material.emit(pedido)
+
+
 func mensagem() -> String:
 	return _mensagem.text if _mensagem.visible else ""
 
@@ -200,11 +207,26 @@ func _reconstruir() -> void:
 		for presente: Dictionary in presentes:
 			var id := String(presente.get("id", ""))
 			var texto := Textos.t("amigos.presente_de", [_nome(presente.get("de", {})), int(presente.get("quantidade", 0)), String(presente.get("nome_da_cultura", ""))])
-			if String(presente.get("texto_do_material", "")) != "":
+			if int(presente.get("quantidade", 0)) <= 0 and String(presente.get("texto_do_material", "")) != "":
+				# Só material: o amigo atendeu um pedido.
+				texto = Textos.t("amigos.material_de", [_nome(presente.get("de", {})), String(presente["texto_do_material"])])
+			elif String(presente.get("texto_do_material", "")) != "":
 				texto = Textos.t("amigos.presente_de_com_material", [_nome(presente.get("de", {})), int(presente.get("quantidade", 0)), String(presente.get("nome_da_cultura", "")), String(presente["texto_do_material"])])
 			var receber := _botao(Textos.t("amigos.receber"), true)
 			receber.pressed.connect(func() -> void: pediu_receber.emit(id))
 			_lista.add_child(_linha("presente", texto, "", [receber]))
+
+	# Pedidos de material dos amigos (para as obras deles): mandar é de graça.
+	var pedidos_de_material: Array = _dados.get("pedidos_de_material", [])
+	if not pedidos_de_material.is_empty():
+		_lista.add_child(_titulo_da_secao(Textos.t("amigos.secao_pedidos_de_material")))
+		for pedido: Dictionary in pedidos_de_material:
+			var id := String(pedido.get("id", ""))
+			var mandar := _botao(Textos.t("amigos.mandar"), true)
+			mandar.name = "Mandar"
+			mandar.pressed.connect(func() -> void: pediu_mandar_material.emit(id))
+			var texto := Textos.t("amigos.pediu_material", [_nome(pedido.get("de", {})), String(pedido.get("nome_do_material", ""))])
+			_lista.add_child(_linha("presente", texto, "", [mandar]))
 
 	var ajudas: Array = _dados.get("ajudas", [])
 	if not ajudas.is_empty():
