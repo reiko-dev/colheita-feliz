@@ -13,13 +13,23 @@
 		"segundos": "%d s",
 		"minutos_curto": "%d min",
 		"horas": "%d h",
-		"dias": "%d dias"
+		"dias": "%d dias",
+		"dia_um": "1 dia"
 	},
 	"acoes": {
+		"info": "Info",
 		"abrir": "Abrir",
 		"mover": "Mover",
 		"excluir": "Excluir",
-		"guardar_no_estabulo": "Estábulo"
+		"guardar_no_estabulo": "Estábulo",
+		"detalhes": {
+			"fase": "Fase: %s",
+			"fica_pronta": "Fica pronta em",
+			"pronta": "Pronta para colher!",
+			"colher_hoje": "Colher hoje às %s",
+			"colher_amanha": "Colher amanhã às %s",
+			"colher_dia": "Colher em %s às %s"
+		}
 	},
 	"ferramentas": {
 		"andar": "Andar",

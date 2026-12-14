@@ -172,8 +172,17 @@ func _rodar() -> void:
 	_cena.call("_escolher_ferramenta", 0)
 	_cena.call("_atualizar_foco", na_que_cresce)
 	_cena.call("_ao_tocar", na_que_cresce)
-	_conferir(hud.menu_de_acoes_aberto() and hud.acoes_do_menu() == ["mover", "excluir"], "tocar na plantação que cresce abre o menu com Mover e Excluir")
+	_conferir(hud.menu_de_acoes_aberto() and hud.acoes_do_menu() == ["info", "mover", "excluir"], "tocar na plantação que cresce abre o menu com Info, Mover e Excluir")
 	await _foto("04a-menu-de-acoes-da-plantacao")
+	# Info (Vitor, 2026-12-14): abre a gaveta com fase e tempo, sem fechar o
+	# menu; tocar de novo recolhe.
+	(hud.find_child("Acao_info", true, false) as BaseButton).pressed.emit()
+	var textos: Array[String] = hud.textos_dos_detalhes()
+	_conferir(hud.menu_de_acoes_aberto() and hud.detalhes_do_menu_abertos(), "Info abre os detalhes sem fechar o menu")
+	_conferir(textos[0].begins_with("Fase: ") and textos[1].ends_with(" s") and textos[3].ends_with("%"), "os detalhes mostram fase, tempo em segundos e porcentagem (deu %s)" % [textos])
+	await _foto("04a2-detalhes-da-plantacao")
+	(hud.find_child("Acao_info", true, false) as BaseButton).pressed.emit()
+	_conferir(hud.menu_de_acoes_aberto() and not hud.detalhes_do_menu_abertos(), "tocar em Info de novo recolhe os detalhes")
 	(hud.find_child("Acao_mover", true, false) as BaseButton).pressed.emit()
 	_conferir(_cena.get("_ferramenta") == 4 and _cena.get("_origem_do_movimento") == casas[0] and not hud.menu_de_acoes_aberto(), "Mover no menu pega a plantação para mudar de lugar")
 	_cena.call("_escolher_ferramenta", 0)
