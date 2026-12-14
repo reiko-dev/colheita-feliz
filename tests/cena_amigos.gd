@@ -1,6 +1,7 @@
 extends SceneTree
 ## Teste da parte social na cena do quintal, entre contas de mentira no mesmo
-## "servidor": apelido, pedido de amizade, presentes, visita, rega e remoção.
+## "servidor": apelido, pedido de amizade, presentes, visita, rega e remoção,
+## mais a Vizinhança: caixa ao entrar, retribuir, receber tudo e enviar para vários.
 ##
 ## Uso, depois de importar o projeto uma vez:
 ##   godot --headless --path . -s tests/cena_amigos.gd
@@ -106,6 +107,7 @@ func _rodar() -> void:
 	await _testar_pedir_material()
 	await _testar_visita_e_rega()
 	await _testar_ajuda_recebida()
+	await _testar_vizinhanca()
 	await _testar_remocao_e_sem_rede()
 
 	_cena.queue_free()
@@ -223,6 +225,67 @@ func _testar_pedir_material() -> void:
 		achou = achou or String(presente.get("material", "")) == "prego"
 	_conferir(achou, "o prego da Ana chega à caixa do Caio")
 	_conferir(((_cena.get("_novidades") as Dictionary).get("pedidos_de_material", []) as Array).is_empty(), "o pedido some da janela da Ana")
+	janela.fechar()
+
+
+## Caixa "Chegaram presentes!", Retribuir, Receber tudo e "Enviar para N".
+func _testar_vizinhanca() -> void:
+	var janela := _hud().amigos
+	var caixa := _hud().caixa_de_presentes
+	janela.fechar()
+	caixa.fechar()
+	for dados: Array in [["dani", "Dani", "DANI01"], ["edu", "Edu", "EDU001"], ["fabi", "Fabi", "FABI01"], ["gil", "Gil", "GIL001"]]:
+		_novo_jogador(dados[0], dados[1], dados[2])
+		var pedido := _mundo.pedir_amizade(String(dados[0]), "Ana")
+		_mundo.responder_amizade("ana", String(pedido["amizade"]), true)
+	var cordas_antes := _fazenda().quantos_materiais("corda")
+	_conferir(_mundo.operacao("dani", "enviar_presente", {"amigo": "ana", "cultura": "milho", "material": "corda"})["ok"], "a Dani manda milho e corda")
+	_conferir(_mundo.operacao("edu", "enviar_presente", {"amigo": "ana", "cultura": "milho"})["ok"], "o Edu manda milho")
+
+	# Ao entrar com presentes esperando, a caixa abre sozinha (uma vez).
+	_cena.set("_caixa_de_presentes_mostrada", false)
+	_cena.set("_dados_dos_amigos", {})
+	_cena.set("_ultima_busca_de_novidades", -1000000)
+	await _cena.call("_conferir_novidades")
+	_conferir(await _ate(func() -> bool: return caixa.aberta()), "a caixa de presentes abre sozinha")
+	_conferir(caixa.a_retribuir().size() == 2, "a caixa oferece retribuir os dois")
+	caixa.retribuir("dani", "corda")
+	_conferir(await _ate(func() -> bool: return (_mundo.novidades("dani")["presentes"] as Array).size() == 1), "retribuir manda um presente à Dani")
+	_conferir(String((_mundo.novidades("dani")["presentes"] as Array)[0].get("material", "")) == "corda", "com o mesmo material que ela mandou")
+	_conferir(caixa.a_retribuir().size() == 1, "a Dani sai da lista de retribuir")
+	caixa.receber_tudo()
+	_conferir(not caixa.aberta(), "Receber tudo fecha a caixa")
+	_conferir(await _ate(func() -> bool: return (_mundo.novidades("edu")["presentes"] as Array).size() == 1 and ((_cena.get("_novidades") as Dictionary).get("presentes", []) as Array).is_empty()), "Receber tudo recebe a caixa e retribui o Edu")
+	_conferir(_fazenda().quantos_materiais("corda") == cordas_antes + 2, "a corda da Dani entra na fazenda")
+	_conferir(await _livre(), "o jogo termina de falar com o servidor")
+	_cena.set("_ultima_busca_de_novidades", -1000000)
+	await _cena.call("_conferir_novidades")
+	_conferir(not caixa.aberta(), "a caixa não volta a abrir na mesma sessão")
+
+	# A Vizinhança abre na aba Presentes, com os recebidos já retribuídos.
+	_cena.call("_abrir_amigos")
+	_conferir(await _ate(func() -> bool: return not _cena.get("_buscando_amigos")), "a Vizinhança busca os dados")
+	_conferir(janela.aba() == "presentes", "a Vizinhança abre na aba Presentes")
+	_conferir((_cena.get("_presentes_recebidos_da_sessao") as Array).size() >= 2, "os recebidos ficam na aba Presentes")
+	_conferir(janela.ja_presenteado_hoje("dani") and janela.ja_presenteado_hoje("edu"), "Dani e Edu aparecem como retribuídos hoje")
+
+	# Enviar para vários: só quem ainda pode receber hoje vem marcado.
+	var marcados := janela.marcados()
+	_conferir(marcados.has("fabi") and marcados.has("gil") and not marcados.has("dani") and not marcados.has("edu") and not marcados.has("beto"), "vêm marcados só os que ainda podem receber hoje")
+	janela.marcar("gil", false)
+	_conferir(janela.marcados().has("fabi") and not janela.marcados().has("gil"), "desmarcar tira o Gil")
+	janela.marcar_todos(true)
+	janela.enviar_para_marcados()
+	_conferir(await _ate(func() -> bool: return (_mundo.novidades("fabi")["presentes"] as Array).size() == 1 and (_mundo.novidades("gil")["presentes"] as Array).size() == 1), "o presente chega à Fabi e ao Gil")
+	_conferir(await _ate(func() -> bool: return janela.marcados().is_empty()), "depois ninguém mais fica marcado hoje")
+	janela.ir_para_aba("pedidos")
+	_conferir(janela.aba() == "pedidos", "a aba Pedidos abre")
+	janela.ir_para_aba("amigos")
+	_conferir(janela.aba() == "amigos", "a aba Amigos abre")
+	janela.fechar()
+	for id: String in ["dani", "edu", "fabi", "gil"]:
+		_mundo.remover_amigo("ana", id)
+	await _cena.call("_buscar_amigos")
 	janela.fechar()
 
 
