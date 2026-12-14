@@ -18,7 +18,8 @@
 	"acoes": {
 		"abrir": "Abrir",
 		"mover": "Mover",
-		"excluir": "Excluir"
+		"excluir": "Excluir",
+		"guardar_no_estabulo": "Estábulo"
 	},
 	"ferramentas": {
 		"andar": "Andar",
@@ -36,7 +37,7 @@
 		"colher_tudo": "Colher tudo",
 		"colher_tudo_contagem": "Colher tudo (%d)",
 		"colher_tudo_dica": "Colhe todos os tiles prontos, um depois do outro",
-		"amigos": "Amigos",
+		"amigos": "Vizinhança",
 		"missoes": "Missões",
 		"roleta": "Roleta",
 		"rankings": "Ranking",
@@ -141,7 +142,15 @@
 		"fila_para_salvar": "%d ações esperando para salvar",
 		"fila_para_salvar_um": "1 ação esperando para salvar",
 		"enviando": "Enviando",
-		"retorno_do_google_falhou": "Não deu para entrar com o Google. Tente de novo pela Conta."
+		"retorno_do_google_falhou": "Não deu para entrar com o Google. Tente de novo pela Conta.",
+		"guardou_no_estabulo": "%s entrou no estábulo.",
+		"soltou_do_estabulo": "%s saiu do estábulo e está nos guardados. Escolha onde soltar.",
+		"escovou_estabulo": "Escovou %d cavalos: +%s e +%d XP.",
+		"escovou_estabulo_um": "Escovou 1 cavalo: +%s e +%d XP.",
+		"potro_nasceu_no_estabulo": "Nasceu um potrinho no estábulo!",
+		"potro_cresceu_no_estabulo": "Um potrinho cresceu no estábulo e virou %s.",
+		"achou_material": "Achou %s.",
+		"estabulo_melhorado": "O estábulo subiu para o nível %d: agora cabem %d cavalos."
 	},
 	"recusas": {
 		"fila_no_lugar": "Tem uma casa da fila nesse lugar.",
@@ -195,7 +204,13 @@
 		"etapa_errada": "A obra já está em outra etapa.",
 		"sem_material": "Você não tem material para entregar nesta etapa.",
 		"material_desconhecido": "Esse material não existe mais.",
-		"quantidade_invalida": "Quantidade inválida."
+		"quantidade_invalida": "Quantidade inválida.",
+		"nao_e_abrigo": "Isso não é um estábulo.",
+		"nao_e_animal": "Esse item não mora no estábulo.",
+		"abrigo_cheio": "O estábulo está cheio (%d vagas). Melhore o estábulo para ganhar vagas.",
+		"abrigo_nao_guarda": "O estábulo não vai para os guardados. Use o Mover para mudar ele de lugar.",
+		"nivel_maximo": "O estábulo já está no nível máximo.",
+		"sem_material_melhoria": "Faltam %d %s para melhorar."
 	},
 	"dicas": {
 		"terra": "Toque na grama para abrir um canteiro novo.",
@@ -248,7 +263,8 @@
 		"entrega_de_material": "Entregou %d de material na obra: %s",
 		"etapa_concluida": "Concluiu uma etapa da obra: %s",
 		"obra_concluida": "Terminou a obra: %s",
-		"compra_material": "Comprou %d de %s"
+		"compra_material": "Comprou %d de %s",
+		"melhoria_do_abrigo": "Melhorou o %s para o nível %d"
 	},
 	"terreno": {
 		"placa": "À venda\n%d moedas · nível %d"
@@ -305,9 +321,8 @@
 		"faltam": "Faltam %s",
 		"comprar_por": "Comprar por %d",
 		"plantar": "Plantar",
-		"por_plantio": "Por plantio",
+		"ganha": "Ganha",
 		"guardadas": "Guardadas",
-		"como_plantar": "Cada toque numa terra pronta planta e já desconta a semente das moedas.",
 		"aba_vazia": "Nada por aqui ainda.",
 		"escolha_item": "Escolha um item para ver os detalhes.",
 		"categoria_construcao": "Construção",
@@ -356,7 +371,7 @@
 		"material_sem_uso": "Material de obra."
 	},
 	"amigos": {
-		"titulo": "Amigos",
+		"titulo": "Vizinhança",
 		"seu_apelido": "Seu apelido",
 		"apelido_dica": "Escolha um apelido",
 		"salvar": "Salvar",
@@ -367,7 +382,7 @@
 		"adicionar": "Adicionar",
 		"sem_conexao": "Sem conexão. Os amigos aparecem quando a rede voltar.",
 		"carregando": "Buscando seus amigos...",
-		"secao_presentes": "Presentes para você",
+		"secao_presentes": "Presentes recebidos",
 		"secao_ajudas": "Quem ajudou você",
 		"secao_pedidos": "Pedidos de amizade",
 		"secao_amigos": "Seus amigos",
@@ -400,12 +415,49 @@
 		"presentear_dica_com_material": "Manda %d sementes de %s e %s. Um presente por amigo por dia.",
 		"presente_enviado_com_material": "Presente enviado: %d sementes de %s e %s.",
 		"presente_recebido_com_material": "Você recebeu %d sementes de %s e %s.",
-		"secao_pedidos_de_material": "Pedidos para as obras",
+		"secao_pedidos_de_material": "Amigos pedindo ajuda",
 		"pediu_material": "%s pediu %s",
 		"mandar": "Mandar",
 		"material_de": "%s mandou %s",
 		"material_mandado": "Você mandou %s para %s.",
-		"material_recebido": "Você recebeu %s."
+		"material_recebido": "Você recebeu %s.",
+		"aba_presentes": "Presentes",
+		"aba_pedidos": "Pedidos",
+		"aba_amigos": "Amigos",
+		"receber_todos": "Receber todos · %d",
+		"sem_presentes": "Nenhum presente esperando. Quando um amigo mandar, aparece aqui.",
+		"recebido": "recebido",
+		"retribuir": "Retribuir",
+		"retribuido_hoje": "Retribuído hoje",
+		"retribuir_dica": "Devolve um presente igual, de graça. Um presente por amigo por dia.",
+		"mandar_presente": "Mandar presente",
+		"vai_junto": "Junto vão %d sementes de %s. De graça.",
+		"marcar_todos": "Marcar todos",
+		"podem_receber": "%d podem receber hoje",
+		"enviar_para": "Enviar para %d",
+		"enviado_hoje": "enviado hoje",
+		"sem_pedidos_de_material": "Nenhum amigo pediu material hoje.",
+		"meus_pedidos": "Seus pedidos de hoje",
+		"sem_meus_pedidos": "Você ainda não pediu nada hoje.",
+		"como_pedir": "Para pedir, toque numa obra e use Pedir no material que falta. Cada material pode ser pedido uma vez por dia.",
+		"precisa_de": "precisa de %s",
+		"mandar_1": "Mandar 1",
+		"quer_ser_amigo": "quer ser seu amigo",
+		"adicionar_titulo": "Adicionar amigo",
+		"ha_pouco": "agora há pouco",
+		"ha_horas": "há %d h",
+		"ontem": "ontem",
+		"ha_dias": "há %d dias",
+		"caixa_titulo": "Chegaram presentes!",
+		"caixa_lembraram": "%d amigos lembraram de você",
+		"caixa_lembrou": "Um amigo lembrou de você",
+		"caixa_sub": "Retribuir devolve o mesmo presente, de graça.",
+		"caixa_depois": "Depois",
+		"caixa_receber_tudo": "Receber tudo",
+		"caixa_receber_e_retribuir": "Receber tudo e retribuir %d",
+		"enviado_para_varios": "Presente enviado para %d amigos.",
+		"retribuido": "Você retribuiu o presente de %s.",
+		"presentes_recebidos": "Você recebeu %d presentes."
 	},
 	"visita": {
 		"faixa": "Visitando %s. Regas hoje: %d",
@@ -899,7 +951,8 @@
 		"achado": "Você achou %s na colheita. Serve para as obras.",
 		"material_comprado": "Comprou %s.",
 		"de_amigo": "Obra do seu amigo: etapa %d de %d.",
-		"mover": "Obra de %s, etapa %d de %d. Toque sem ferramenta para entregar materiais."
+		"mover": "Obra de %s, etapa %d de %d. Toque sem ferramenta para entregar materiais.",
+		"pedir": "Pedir"
 	},
 	"molduras": {
 		"titulo": "Molduras",
@@ -917,5 +970,24 @@
 		"usar": "Usar esta moldura",
 		"bloqueada": "Bloqueada",
 		"tem": "%d de %d"
+	},
+	"estabulo": {
+		"titulo": "%s, nível %d",
+		"vagas": "%d de %d vagas ocupadas",
+		"vazio": "Nenhum cavalo aqui ainda. Toque num cavalo do terreno e escolha Estábulo para guardar ele aqui.",
+		"pronto": "Pronto para escovar: +%s",
+		"falta": "Pronto em %s",
+		"cresce": "Potrinho: cresce em %s",
+		"cresce_pronto": "Potrinho: pronto para crescer",
+		"soltar": "Soltar",
+		"soltar_dica": "Tira o cavalo do estábulo e põe nos guardados, para soltar no terreno.",
+		"escovar_todos": "Escovar todos",
+		"escovar_n": "Escovar %d prontos",
+		"nada_pronto": "Nenhum pronto agora",
+		"proximo_nivel": "Nível %d: %d vagas",
+		"melhorar": "Melhorar %s",
+		"nivel_maximo": "Nível máximo: o estábulo está completo.",
+		"falta_moedas": "Faltam %s.",
+		"falta_material": "Faltam %d %s. Vem da colheita, dos amigos, dos cavalos (ferradura) ou por Gemas na obra."
 	}
 }

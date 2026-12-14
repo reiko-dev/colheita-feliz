@@ -8,10 +8,10 @@ Antes deste balanceamento os números tinham sido escolhidos só para cada fase 
 
 Com os números de agora:
 
-- O jogador engajado completa o território em 145 dias (4,8 meses) e chega ao nível 40 em 208 dias (6,9 meses).
+- O jogador engajado completa o território em 146 dias (4,9 meses) e chega ao nível 40 em 208 dias (6,9 meses).
 - O jogador casual completa o território em 401 dias (13,4 meses) e chega ao nível 20 em 56 dias (8 semanas).
-- Pagar não é preciso para nada: tudo o que existe no jogo se compra com Moedinhas. O pagante completa o território no dia 142, contra o dia 145 de quem joga igual sem pagar.
-- A roleta de anúncio não quebra a economia: quem vê todos os anúncios que o limite deixa, todos os dias, completa o território no dia 142. O que ela dá de verdade são Gemas, em quantidade pequena.
+- Pagar não é preciso para nada: tudo o que existe no jogo se compra com Moedinhas. O pagante completa o território no dia 142, contra o dia 146 de quem joga igual sem pagar.
+- A roleta de anúncio não quebra a economia: quem vê todos os anúncios que o limite deixa, todos os dias, completa o território no dia 143. O que ela dá de verdade são Gemas, em quantidade pequena.
 - A roleta de Gemas tem um giro grátis por dia e giros pagos com preço que sobe a cada giro do dia. Os primeiros giros são baratos; do oitavo em diante o preço dobra a cada giro.
 - Os testes de regra não dependem mais dos números de `data/`: eles rodam com uma configuração congelada (`supabase/tests/apoio/config_dos_testes.sql`).
 
@@ -39,17 +39,17 @@ Dia em que cada perfil chega a cada ponto, contando do primeiro dia de jogo.
 | Nível 6 (libera Pequeno sítio) | dia 3 | dia 1 | dia 1 | dia 1 | dia 1 |
 | Nível 8 | dia 6 | dia 2 | dia 2 | dia 2 | dia 2 |
 | Nível 10 | dia 10 | dia 3 | dia 3 | dia 3 | dia 3 |
-| Nível 12 (libera Abóbora, Propriedade rural) | dia 16 | dia 5 | dia 5 | dia 5 | dia 5 |
-| Nível 15 (libera Arroz) | dia 27 | dia 10 | dia 9 | dia 9 | dia 9 |
-| Nível 20 (libera Grande fazenda) | dia 56 | dia 22 | dia 21 | dia 20 | dia 21 |
-| Nível 25 | dia 115 | dia 42 | dia 41 | dia 39 | dia 42 |
-| Nível 30 | dia 224 | dia 76 | dia 73 | dia 69 | dia 75 |
-| Nível 35 | dia 402 | dia 128 | dia 123 | dia 118 | dia 127 |
-| Nível 40 | dia 675 | dia 208 | dia 200 | dia 191 | dia 207 |
+| Nível 12 (libera Abóbora, Propriedade rural) | dia 16 | dia 6 | dia 5 | dia 5 | dia 5 |
+| Nível 15 (libera Arroz) | dia 27 | dia 10 | dia 9 | dia 9 | dia 10 |
+| Nível 20 (libera Grande fazenda) | dia 56 | dia 22 | dia 21 | dia 20 | dia 22 |
+| Nível 25 | dia 115 | dia 43 | dia 42 | dia 40 | dia 43 |
+| Nível 30 | dia 224 | dia 76 | dia 73 | dia 70 | dia 76 |
+| Nível 35 | dia 402 | dia 128 | dia 124 | dia 119 | dia 128 |
+| Nível 40 | dia 675 | dia 208 | dia 201 | dia 192 | dia 208 |
 | Quintais vizinhos completo | dia 8 | dia 3 | dia 3 | dia 3 | dia 3 |
-| Pequeno sítio completo | dia 26 | dia 11 | dia 10 | dia 10 | dia 10 |
-| Propriedade rural completo | dia 91 | dia 40 | dia 39 | dia 36 | dia 39 |
-| Grande fazenda completo | dia 401 | dia 145 | dia 142 | dia 129 | dia 142 |
+| Pequeno sítio completo | dia 27 | dia 11 | dia 11 | dia 10 | dia 11 |
+| Propriedade rural completo | dia 92 | dia 41 | dia 39 | dia 36 | dia 40 |
+| Grande fazenda completo | dia 401 | dia 146 | dia 142 | dia 130 | dia 143 |
 
 Como cada perfil está em alguns dias:
 
@@ -58,19 +58,19 @@ Como cada perfil está em alguns dias:
 | Casual | 1 | 4 | 47 | 2 | 2.228 | 1.057 |
 | Casual | 3 | 6 | 72 | 5 | 19.608 | 3.224 |
 | Casual | 7 | 8 | 135 | 6 | 56.188 | 7.232 |
-| Casual | 14 | 11 | 183 | 7 | 118.655 | 11.838 |
-| Casual | 30 | 16 | 275 | 7 | 373.550 | 28.636 |
-| Casual | 60 | 20 | 354 | 8 | 375.100 | 30.970 |
-| Casual | 90 | 23 | 398 | 8 | 375.100 | 32.560 |
-| Casual | 180 | 28 | 476 | 8 | 375.100 | 35.210 |
+| Casual | 14 | 11 | 183 | 7 | 117.359 | 11.764 |
+| Casual | 30 | 16 | 274 | 7 | 373.550 | 28.636 |
+| Casual | 60 | 20 | 353 | 8 | 375.100 | 30.970 |
+| Casual | 90 | 23 | 397 | 8 | 375.100 | 32.560 |
+| Casual | 180 | 28 | 475 | 8 | 375.100 | 35.210 |
 | Casual | 360 | 33 | 561 | 9 | 376.650 | 37.944 |
 | Engajado | 1 | 6 | 94 | 4 | 44.732 | 8.948 |
 | Engajado | 3 | 10 | 148 | 7 | 225.548 | 24.345 |
-| Engajado | 7 | 13 | 199 | 8 | 463.375 | 47.950 |
-| Engajado | 14 | 17 | 277 | 8 | 680.891 | 56.216 |
-| Engajado | 30 | 22 | 367 | 8 | 889.076 | 82.025 |
-| Engajado | 60 | 28 | 453 | 9 | 1.101.070 | 99.516 |
-| Engajado | 90 | 31 | 508 | 9 | 1.136.808 | 105.958 |
+| Engajado | 7 | 13 | 200 | 8 | 456.114 | 47.431 |
+| Engajado | 14 | 17 | 277 | 8 | 671.339 | 55.696 |
+| Engajado | 30 | 22 | 366 | 8 | 876.353 | 81.296 |
+| Engajado | 60 | 27 | 451 | 9 | 1.087.597 | 98.729 |
+| Engajado | 90 | 31 | 507 | 9 | 1.136.808 | 105.958 |
 | Engajado | 180 | 38 | 576 | 10 | 1.139.301 | 113.538 |
 | Engajado | 360 | 40 | 576 | 10 | 1.139.301 | 115.658 |
 
@@ -84,11 +84,11 @@ O lucro do casual para de crescer perto de 243 canteiros: é o que cabe colher e
 | Primeiro bloco de terra na primeira sessão | custa 445 Moedinhas |
 | Quintais vizinhos completos na primeira semana do engajado | dia 3 |
 | Pequeno sítio completo em cerca de duas semanas do engajado | dia 11 |
-| Território inteiro em 4 a 6 meses do engajado | dia 145 |
+| Território inteiro em 4 a 6 meses do engajado | dia 146 |
 | Território inteiro em cerca de um ano do casual | dia 401 |
 | O nível nunca trava a compra de terra por muito tempo | cada estágio é liberado antes de o anterior estar completo, nos dois perfis |
 | Nível 40 depois do território, para sobrar objetivo | engajado: dia 208; casual: dia 675 |
-| Pagar adianta pouco e nunca é preciso | pagante dia 142, baleia dia 129, engajado dia 145 |
+| Pagar adianta pouco e nunca é preciso | pagante dia 142, baleia dia 130, engajado dia 146 |
 
 ## Culturas
 
@@ -127,10 +127,10 @@ XP para passar do nível n ao seguinte: `25 x n^3`. Com expoente inteiro a conta
 | 7 | 5.400 | 11.025 | dia 2 | dia 5 |
 | 9 | 12.800 | 32.400 | dia 3 | dia 8 |
 | 10 | 18.225 | 50.625 | dia 3 | dia 10 |
-| 12 | 33.275 | 108.900 | dia 5 | dia 16 |
+| 12 | 33.275 | 108.900 | dia 6 | dia 16 |
 | 15 | 68.600 | 275.625 | dia 10 | dia 27 |
 | 20 | 171.475 | 902.500 | dia 22 | dia 56 |
-| 25 | 345.600 | 2.250.000 | dia 42 | dia 115 |
+| 25 | 345.600 | 2.250.000 | dia 43 | dia 115 |
 | 30 | 609.725 | 4.730.625 | dia 76 | dia 224 |
 | 35 | 982.600 | 8.850.625 | dia 128 | dia 402 |
 | 40 | 1.482.975 | 15.210.000 | dia 208 | dia 675 |
@@ -151,12 +151,12 @@ A curva antiga (`120 x n^1.8`) pedia 1,3 milhão de XP até o nível 40, e um en
 | 6 | 88 | Cenoura | 38.016 | 44.732 | 19.608 |
 | 7 | 88 | Rabanete | 38.202 | 131.329 | 39.213 |
 | 9 | 118 | Cenoura | 50.976 | 225.548 | 60.771 |
-| 12 | 162 | Cenoura | 69.984 | 313.260 | 127.853 |
-| 15 | 230 | Cenoura | 77.161 | 542.437 | 311.613 |
-| 20 | 318 | Tomate | 95.400 | 806.276 | 375.100 |
-| 25 | 394 | Tomate | 118.200 | 986.995 | 375.100 |
-| 30 | 473 | Tomate | 141.900 | 1.136.808 | 375.100 |
-| 40 | 566 | Tomate | 161.350 | 1.139.301 | 376.650 |
+| 12 | 178 | Cenoura | 76.864 | 415.992 | 124.880 |
+| 15 | 226 | Cenoura | 77.161 | 532.758 | 248.122 |
+| 20 | 312 | Tomate | 93.600 | 793.621 | 375.100 |
+| 25 | 391 | Tomate | 117.300 | 981.043 | 375.100 |
+| 30 | 468 | Tomate | 140.400 | 1.136.808 | 376.650 |
+| 40 | 562 | Tomate | 161.350 | 1.139.301 | 376.650 |
 
 ## Para onde vão as Moedinhas
 
@@ -165,9 +165,9 @@ O território é o grande destino do dinheiro. Preço da próxima casa para quem
 | Estágio | Nível | Casas | Primeira casa | Última casa | Soma das casas | Dias do engajado | Dias do casual |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Quintais vizinhos | 2 | 108 | 4 | 7.764 | 218.748 | 3 | 8 |
-| Pequeno sítio | 6 | 112 | 7.981 | 69.292 | 3.538.388 | 8 | 18 |
-| Propriedade rural | 12 | 144 | 70.287 | 342.819 | 26.311.535 | 29 | 65 |
-| Grande fazenda | 20 | 176 | 345.845 | 1.220.568 | 126.945.288 | 105 | 310 |
+| Pequeno sítio | 6 | 112 | 7.981 | 69.292 | 3.538.388 | 8 | 19 |
+| Propriedade rural | 12 | 144 | 70.287 | 342.819 | 26.311.535 | 30 | 65 |
+| Grande fazenda | 20 | 176 | 345.845 | 1.220.568 | 126.945.288 | 105 | 309 |
 
 Soma de todas as casas: 157.013.959 Moedinhas (o bloco inteiro sai 15% mais barato).
 
@@ -176,7 +176,7 @@ Soma de todas as casas: 157.013.959 Moedinhas (o bloco inteiro sai 15% mais bara
 | Território | 157.013.959 | do primeiro dia ao fim |
 | Celeiro, do nível 2 ao 10 | 5.692.250 | cada nível custa perto de um dia de lucro da fase em que faz falta |
 | Ferramentas (as 4) | 9.100 | primeiro e segundo dia |
-| Construções (banca, poço e 2 galinheiros) | 13.000 | primeira semana |
+| Construções (banca, poço e 2 galinheiros) | 22.000 | primeira semana |
 | Decorações, comprando o limite de todas | 1.089.900 | quando o jogador quiser |
 | Animais pagos em moedas, comprando o limite | 31.200 | depois do nível 9; os outros custam 169 Gemas no total, e o simulador não compra animais |
 
@@ -250,7 +250,7 @@ Valor esperado de um giro: 0,18 Gema, 34 Moedinhas, 0,44 semente e 0,8 XP.
 | 10 anúncios por dia (engajado) | 2,0 | 59 | R$ 2,54 | 376 | 4,8 |
 | 100 anúncios por dia (o teto) | 18,2 | 545 | R$ 23,30 | 3.454 | 44,4 |
 
-Por que não quebra a economia: as Moedinhas do giro são fixas e pequenas. No 1º dia do engajado, 100 anúncios dariam cerca de 3.454 Moedinhas contra 44.732 de lucro jogando; no 7º dia, contra 463.375. Na simulação, o maratonista de anúncio completa cada estágio praticamente no mesmo dia do engajado (dia 3, dia 10, dia 39, dia 142 contra dia 3, dia 11, dia 40, dia 145). O que ele ganha são Gemas: perto de 545 por mês, depois de assistir 3.000 anúncios.
+Por que não quebra a economia: as Moedinhas do giro são fixas e pequenas. No 1º dia do engajado, 100 anúncios dariam cerca de 3.454 Moedinhas contra 44.732 de lucro jogando; no 7º dia, contra 456.114. Na simulação, o maratonista de anúncio completa cada estágio praticamente no mesmo dia do engajado (dia 3, dia 11, dia 40, dia 143 contra dia 3, dia 11, dia 41, dia 146). O que ele ganha são Gemas: perto de 545 por mês, depois de assistir 3.000 anúncios.
 
 Do lado da receita: cada anúncio visto até o fim paga ao jogo uma fração de centavo a poucos centavos (depende do país, da rede e da época; não há medição ainda, é preciso conferir no AdMob depois de ligar). O giro entrega em média 0,18 Gema, que no pacote maior vale R$ 0,01. Se o anúncio pagar menos que isso, baixe o peso dos prêmios de Gema; se pagar bem mais, há folga para ser mais generoso.
 
@@ -290,16 +290,16 @@ Valor esperado de um giro: 1,32 Gema de volta, 12,1 sementes da melhor cultura, 
 
 Como ler: os 3 primeiros giros pagos são o hábito diário de quem tem Gemas (custam 15 no total e devolvem perto de um quarto em Gemas). Dali em diante cada giro sai mais caro pelo mesmo prêmio. É a ideia do Vitor: a baleia pode continuar, e o jogo aceita, mas o custo fica alto de propósito.
 
-O prêmio principal são sementes da melhor cultura liberada, porque valem em qualquer nível. No fim do jogo um giro vale em média 6.173 Moedinhas em sementes e dinheiro, contra 1.139.301 de lucro por dia do engajado. Dez giros pagos por dia custam 807 Gemas (R$ 34,47 por dia) e adiantam o território da baleia do dia 145 para o dia 129. Dá vantagem de conforto, não de ranking: semente não é ponto de Season, e o XP da roleta é pequeno.
+O prêmio principal são sementes da melhor cultura liberada, porque valem em qualquer nível. No fim do jogo um giro vale em média 6.173 Moedinhas em sementes e dinheiro, contra 1.139.301 de lucro por dia do engajado. Dez giros pagos por dia custam 807 Gemas (R$ 34,47 por dia) e adiantam o território da baleia do dia 146 para o dia 130. Dá vantagem de conforto, não de ranking: semente não é ponto de Season, e o XP da roleta é pequeno.
 
 ## Pagar não é obrigatório
 
 | Perfil | Gasto por mês | Nível 20 | Propriedade rural completa | Território completo | Nível 40 |
 | --- | --- | --- | --- | --- | --- |
-| Engajado | nada | dia 22 | dia 40 | dia 145 | dia 208 |
-| Maratonista de anúncio | nada | dia 21 | dia 39 | dia 142 | dia 207 |
-| Pagante | R$ 20,31 | dia 21 | dia 39 | dia 142 | dia 200 |
-| Baleia | R$ 1.024,50 | dia 20 | dia 36 | dia 129 | dia 191 |
+| Engajado | nada | dia 22 | dia 41 | dia 146 | dia 208 |
+| Maratonista de anúncio | nada | dia 22 | dia 40 | dia 143 | dia 208 |
+| Pagante | R$ 20,31 | dia 21 | dia 39 | dia 142 | dia 201 |
+| Baleia | R$ 1.024,50 | dia 20 | dia 36 | dia 130 | dia 192 |
 
 - Não existe item, cultura, terra ou construção que só se compre com dinheiro ou com Gemas.
 - O que a assinatura adianta vem de três lugares: o celeiro maior (menos idas para vender), o XP a mais (5% ou 10%) e, na Platina, 10% a mais de colheita. A Platina é o único ponto em que pagar rende Moedinhas direto, e o teto é esses 10%.
@@ -313,12 +313,12 @@ Antes, colher valia 10 pontos por XP e as missões quase nada: quem tinha a faze
 
 | Perfil | Season | Pontos de colheita | Pontos de missões | Pontos das missões longas | Total | Nível do passe | Completa o passe no |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Casual | 1 | 325.703 | 1.185.000 | 1.000.000 | 2.510.703 | 12 de 20 | não completa |
-| Casual | 2 | 609.630 | 1.185.000 | 1.000.000 | 2.794.630 | 13 de 20 | não completa |
+| Casual | 1 | 320.306 | 1.185.000 | 1.000.000 | 2.505.306 | 12 de 20 | não completa |
+| Casual | 2 | 609.588 | 1.185.000 | 1.000.000 | 2.794.588 | 13 de 20 | não completa |
 | Casual | 6 | 609.840 | 1.185.000 | 1.000.000 | 2.794.840 | 13 de 20 | não completa |
 | Casual | 12 | 612.360 | 1.185.000 | 1.000.000 | 2.797.360 | 13 de 20 | não completa |
-| Engajado | 1 | 1.340.124 | 2.370.000 | 1.200.000 | 4.910.124 | 20 de 20 | dia 26 |
-| Engajado | 2 | 1.957.283 | 2.370.000 | 1.200.000 | 5.527.283 | 20 de 20 | dia 21 |
+| Engajado | 1 | 1.323.379 | 2.370.000 | 1.200.000 | 4.893.379 | 20 de 20 | dia 26 |
+| Engajado | 2 | 1.934.575 | 2.370.000 | 1.200.000 | 5.504.575 | 20 de 20 | dia 21 |
 | Engajado | 6 | 2.193.600 | 2.370.000 | 1.200.000 | 5.763.600 | 20 de 20 | dia 20 |
 | Engajado | 12 | 2.193.600 | 2.370.000 | 1.200.000 | 5.763.600 | 20 de 20 | dia 20 |
 

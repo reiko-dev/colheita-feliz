@@ -34,7 +34,7 @@ XP para passar do nível n ao seguinte: `25 x n^3.0`, arredondado. Nível máxim
 | 5 → 6 | 3.125 | 5.625 | 1 h | Galinheiro, Botas de couro, Pequeno sítio |
 | 6 → 7 | 5.400 | 11.025 | 1 h 45 min | Morango |
 | 7 → 8 | 8.575 | 19.600 | 2 h 40 min |  |
-| 8 → 9 | 12.800 | 32.400 | 3 h 53 min | Trigo, Cavalo alazão |
+| 8 → 9 | 12.800 | 32.400 | 3 h 53 min | Trigo, Cavalo alazão, Estábulo |
 | 9 → 10 | 18.225 | 50.625 | 5 h 34 min |  |
 | 10 → 11 | 25.000 | 75.625 | 7 h 48 min | Cavalo tordilho |
 | 11 → 12 | 33.275 | 108.900 | 10 h 46 min | Abóbora, Propriedade rural |
@@ -172,6 +172,7 @@ Blocos, comprados na ordem de `data/jogo.json` (o preço real depende de quantas
 | cavalo_pampa | Cavalo pampa | Animal | 2 x 3 | 9 Gemas | 9 Gemas | 13 | 6 | 150 moedas e 16 XP a cada 72 h, até 1 (2 moedas/h) |
 | cavalo_garanhao | Garanhão negro | Animal | 2 x 3 | 25 Gemas | 25 Gemas | 15 | 1 | 1500 moedas e 20 XP a cada 48 h, até 1 (31 moedas/h) |
 | potro | Potrinho | Animal | 2 x 3 | 0 | 0 | 15 | 6 |  |
+| estabulo | Estábulo | Construção | 6 x 6 | 9.000 | 9.000 | 9 | 1 |  |
 
 ## Obras por etapas
 
@@ -188,17 +189,23 @@ Banca, poço e galinheiro são construídos em etapas: o preço da tabela acima 
 | Galinheiro | 1. Estrutura de madeira | 40 tábuas, 30 pregos | 70 Gemas |
 | Galinheiro | 2. Tela | 20 telas de arame, 20 pregos | 60 Gemas |
 | Galinheiro | 3. Cobertura | 24 telhas, 10 tábuas | 58 Gemas |
+| Estábulo | 1. Alicerce de pedra | 20 pedras brutas, 16 tábuas | 36 Gemas |
+| Estábulo | 2. Baias | 30 tábuas, 24 pregos | 54 Gemas |
+| Estábulo | 3. Telhado | 30 telhas, 10 tábuas | 70 Gemas |
+| Estábulo | 4. Arreios | 2 selas, 6 ferraduras, 6 cordas | 24 Gemas |
 
 | Material | Preço (Gemas) | Nível | Vezes no rodízio do achado |
 | --- | --- | --- | --- |
-| Tábua | 1 Gemas | 1 | 5 de 21 |
-| Prego | 1 Gemas | 1 | 5 de 21 |
-| Pedra bruta | 1 Gemas | 1 | 2 de 21 |
-| Corda | 1 Gemas | 1 | 2 de 21 |
-| Lona | 3 Gemas | 1 | 1 de 21 |
-| Tela de arame | 2 Gemas | 1 | 2 de 21 |
-| Telha | 2 Gemas | 1 | 3 de 21 |
-| Balde | 3 Gemas | 1 | 1 de 21 |
+| Tábua | 1 Gemas | 1 | 6 de 24 |
+| Prego | 1 Gemas | 1 | 5 de 24 |
+| Pedra bruta | 1 Gemas | 1 | 2 de 24 |
+| Corda | 1 Gemas | 1 | 2 de 24 |
+| Lona | 3 Gemas | 1 | 1 de 24 |
+| Tela de arame | 2 Gemas | 1 | 2 de 24 |
+| Telha | 2 Gemas | 1 | 3 de 24 |
+| Balde | 3 Gemas | 1 | 1 de 24 |
+| Sela | 3 Gemas | 1 | 1 de 24 |
+| Ferradura | 2 Gemas | 1 | 1 de 24 |
 
 Material não é vendido por moedas (Vitor, 2026-12-13). Achado: a cada 10 colheitas o jogador ganha 1 material, seguindo o rodízio acima (mais tábua e prego, que as obras pedem mais). Presente de amigo pode levar materiais junto (quantidade em `data/social.json`). Quem tem pressa completa com Gemas.
 

@@ -209,3 +209,15 @@ Pedido do Vitor (2026-12-11), visual "A2 barro quente" escolhido entre propostas
 - Aviso (Vitor, 2026-12-13, modelo A): plantar em terra sem arar abre um snackbar creme no lugar da dica da ferramenta, com "Essa terra precisa ser arada antes.", o botão Arar (ara aquele canteiro sem largar a semente) e um X que só fecha. Some sozinho em 5 s ou ao trocar de ferramenta (`FarmHud.mostrar_aviso_de_arar`).
 - Preparar e Arar separados (Vitor, 2026-12-13): no speed dial, Preparar (pá, ferramenta `terra`) abre canteiro na grama e Arar (ancinho, ferramenta `arar`) ara o canteiro colhido. Sem ferramenta na mão, passar o mouse num canteiro colhido mostra o ancinho e o clique ara, como a colheita automática.
 - Visual: canal A da máscara do solo. O chão (`shaders/solo_e_grama.gdshaderinc`) troca a terra com sulcos por barro claro e liso (`barro_escuro`, `barro_claro`). A filtragem da máscara faz a passagem para o vizinho arado. Custo medido: mesmas chamadas e triângulos; a máscara passa de RGB para RGBA.
+
+## Estábulo (abrigo de cavalos)
+
+Aprovado pelo Vitor em 2026-12-14. O estábulo (visual "J, duplo com alas", 6 × 6 casas da grade fina) nasce como obra em 4 etapas (alicerce, baias, telhado, arreios); a última pede sela e ferradura, materiais novos. Pronto, é um abrigo (`"abrigo"` em `data/construcoes.json`):
+
+- Um por jogador. Não vai para os guardados (`abrigo_nao_guarda`); pode ser movido.
+- Cavalo do terreno entra pelo menu ("Estábulo") e libera o lugar 2 × 3. Lá dentro rende igual; um toque no estábulo escova todos os prontos (`escovar_abrigo`). O selo mostra quantos estão prontos.
+- Potrinho do garanhão nasce lá dentro se houver vaga, senão vai para os guardados; o potrinho cresce lá dentro também.
+- "Soltar" na janela manda o cavalo para os guardados, e o jogador escolhe onde pôr.
+- 5 níveis: 4, 8, 12, 16 e 20 vagas. Cada melhoria custa moedas e material; cada nível tem o seu modelo, sempre 6 × 6.
+- Os cavalos largam uma ferradura a cada 3 escovadas (`"material"` na produção), porque material não sai por moedas.
+- Números (9.000 de início, melhorias 15 mil a 120 mil) são provisórios.

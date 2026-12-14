@@ -156,11 +156,18 @@ func _linha(item: Dictionary) -> Control:
 	linha.add_theme_constant_override("separation", 12)
 	caixa.add_child(linha)
 
-	# A cor do material, no lugar de um ícone.
-	var ficha := Estilo.painel(Estilo.caixa_com_borda(Color.html(String(item.get("cor", "c98f4e"))), 12, Estilo.MARROM_ESCURO, 2))
-	ficha.custom_minimum_size = Vector2(40.0, 40.0)
-	ficha.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	linha.add_child(ficha)
+	# O ícone do material; sem ícone, a cor dele.
+	var nome_do_icone := String(JanelaAmigos.ICONES_DOS_MATERIAIS.get(id, ""))
+	var icone := Tokens.icone_3d(nome_do_icone) if nome_do_icone != "" else null
+	if icone != null:
+		var figura := Pecas.imagem(icone, 52.0)
+		figura.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		linha.add_child(figura)
+	else:
+		var ficha := Estilo.painel(Estilo.caixa_com_borda(Color.html(String(item.get("cor", "c98f4e"))), 12, Estilo.MARROM_ESCURO, 2))
+		ficha.custom_minimum_size = Vector2(40.0, 40.0)
+		ficha.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		linha.add_child(ficha)
 
 	var coluna := VBoxContainer.new()
 	coluna.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -194,12 +201,17 @@ func _linha(item: Dictionary) -> Control:
 
 	var comprar_quantas := int(item.get("comprar", 0))
 	if not completo and comprar_quantas > 0 and (bool(item.get("pode_pedir", false)) or bool(item.get("ja_pediu", false))):
-		var pedir := Estilo.botao_de_texto(
-			Textos.t("obra.pedido_feito" if bool(item.get("ja_pediu", false)) else "obra.pedir_aos_amigos"), Estilo.CREME, Estilo.CREME_ESCURO, Estilo.MARROM_ESCURO)
+		# Verde com a mãozinha; depois de pedir, "Pedido feito" apagado.
+		var ja_pediu := bool(item.get("ja_pediu", false))
+		var pedir := Pecas.botao_secundario(Textos.t("obra.pedido_feito")) if ja_pediu else Pecas.botao_de_acao(Textos.t("obra.pedir"))
 		pedir.name = "Pedir"
-		pedir.add_theme_font_size_override("font_size", 15)
+		pedir.custom_minimum_size.y = 42.0
+		pedir.add_theme_font_size_override("font_size", 16)
+		pedir.icon = Tokens.icone_3d("heart_badge" if ja_pediu else "ask_hand")
+		pedir.add_theme_constant_override("icon_max_width", 26)
+		pedir.focus_mode = Control.FOCUS_NONE
 		pedir.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		pedir.disabled = bool(item.get("ja_pediu", false))
+		pedir.disabled = ja_pediu
 		pedir.tooltip_text = Textos.t("obra.pedido_feito_dica" if pedir.disabled else "obra.pedir_dica")
 		pedir.pressed.connect(func() -> void: pediu_aos_amigos.emit(id))
 		linha.add_child(pedir)

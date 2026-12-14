@@ -8,8 +8,8 @@ extends Control
 ##
 ## Não conhece as regras: recebe os itens e o saldo, e avisa a compra por sinal.
 ## Cada item é um dicionário:
-##   id, nome, categoria, disponivel (bool), preco, tempo_s, colheita,
-##   fases (nomes, na ordem).
+##   id, nome, categoria, disponivel (bool), preco, tempo_s, colheita, xp,
+##   ganho (moedas que a colheita de um tile rende), fases (nomes, na ordem).
 ## Item que não está disponível aparece trancado, como "Em breve".
 ##
 ## As outras abas recebem itens genéricos por `definir_itens`:
@@ -866,34 +866,27 @@ func _montar_detalhe() -> void:
 		_acertar_largura()
 		return
 
-	var preco := int(item.get("preco", 0))
-	var numeros := HBoxContainer.new()
-	numeros.add_theme_constant_override("separation", 6)
-	_detalhe.add_child(numeros)
+	# Quatro cartões em grade 2x2, cada um com metade da largura (Vitor,
+	# 2026-12-14): tempo, colheita por tile, XP e quanto a colheita rende
+	# vendida. O custo do plantio não aparece aqui.
+	var bloco := VBoxContainer.new()
+	bloco.add_theme_constant_override("separation", 8)
+	_detalhe.add_child(bloco)
+	var numeros := GridContainer.new()
+	numeros.name = "NumerosDaSemente"
+	numeros.columns = 2
+	numeros.add_theme_constant_override("h_separation", 6)
+	numeros.add_theme_constant_override("v_separation", 6)
+	bloco.add_child(numeros)
 	_numero(numeros, Textos.t("loja.cresce_em"), _tempo_por_extenso(float(item.get("tempo_s", 0.0))), _arte("stat_sprout"))
 	_numero(numeros, Textos.t("loja.colhe_titulo"), Textos.t("loja.por_tile", int(item.get("colheita", 0))), _arte("stat_basket"))
 	_numero(numeros, Textos.t("loja.xp"), "+%d" % int(item.get("xp", 0)), _arte("stat_star"))
-
-	# Sem compra de semente (Vitor, 2026-12-10): a Feirinha só mostra a semente
-	# e o preço de cada plantio. Plantar põe a semente na mão; cada toque numa
-	# terra pronta já desconta o preço das moedas.
-	var custo := HBoxContainer.new()
-	custo.name = "CustoDoPlantio"
-	custo.add_theme_constant_override("separation", 6)
-	_detalhe.add_child(custo)
-	_numero(custo, Textos.t("loja.por_plantio"), str(preco), _moeda())
-	var explicacao := Pecas.rotulo(Textos.t("loja.como_plantar"), 13, Tokens.TEXTO_FRACO_NO_CLARO, Tokens.PESO_SEMI)
-	explicacao.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	explicacao.custom_minimum_size.x = 200.0
-	explicacao.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	explicacao.size_flags_stretch_ratio = 2.0
-	explicacao.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	custo.add_child(explicacao)
+	_numero(numeros, Textos.t("loja.ganha"), Textos.t("loja.por_tile", int(item.get("ganho", 0))), _moeda())
 
 	if _falta_nivel(item):
-		_detalhe.add_child(_botao_de_comprar(Textos.t("loja.libera_no_nivel", int(item.get("nivel_minimo", 1))), false, false))
+		bloco.add_child(_botao_de_comprar(Textos.t("loja.libera_no_nivel", int(item.get("nivel_minimo", 1))), false, false))
 	else:
-		_detalhe.add_child(_botao_de_comprar(Textos.t("loja.plantar"), false, true))
+		bloco.add_child(_botao_de_comprar(Textos.t("loja.plantar"), false, true))
 	_acertar_largura()
 
 

@@ -199,7 +199,7 @@ func _rodar() -> void:
 	_cena.call("_abrir_loja")
 	var loja := hud.loja
 	_conferir(loja.ids_da_aba("Sementes").size() == 10, "a loja vende as 10 culturas")
-	_conferir(loja.ids_da_aba("Construções") == ["banca", "poco", "galinheiro"], "a aba Construções tem a banca, o poço e o galinheiro")
+	_conferir(loja.ids_da_aba("Construções") == ["banca", "poco", "galinheiro", "estabulo"], "a aba Construções tem a banca, o poço, o galinheiro e o estábulo")
 	_conferir(loja.ids_da_aba("Decoração").size() >= 6, "a aba Decoração tem os enfeites")
 	_conferir(loja.ids_da_aba("Ferramentas").size() == 4, "a aba Ferramentas tem as 4 melhorias")
 	_conferir(loja.ids_da_aba("Expansões").has("casa") and loja.ids_da_aba("Expansões").has("leste"), "a aba Expansões tem a casa avulsa e os blocos vizinhos")
