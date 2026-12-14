@@ -1,17 +1,31 @@
 #!/usr/bin/env python3
 """Gera por código os três modelos do morango (broto, jovem e maduro).
 
-Sem Tripo: cada fase é montada com as mesmas peças (folha trifoliada, haste,
-flor, fruto e coroa), a mesma paleta e a mesma textura, então as três fases
-parecem a mesma planta crescendo. Não há monte de terra: a planta nasce no
-chão do canteiro.
+Sem Tripo: as três fases são montadas com as mesmas peças (folha, haste,
+flor, fruto e coroa), a mesma paleta e a mesma textura, então parecem a mesma
+planta crescendo. Não há monte de terra: a planta nasce no chão do canteiro.
 
-A textura é um atlas de 1024 px montado a partir das imagens geradas no GPT
-(folha, fruto maduro e fruto verde) mais uma faixa de cores lisas. Sem as
-imagens, o atlas sai só com cores lisas (bom para testar a forma).
+O alvo é o conceito gerado no GPT (conceito_fases.png): folhas largas,
+arredondadas e serrilhadas, abauladas como almofada, hastes grossas que saem
+ruivas da coroa e ficam verdes, frutos lisos e gordos pendurados na borda e
+flores brancas de cinco pétalas. Com menos folhas e menos hastes do que o
+conceito, para a forma ler bem de longe.
+
+Qualidade:
+  - normais suaves dentro de cada peça (folha, haste, fruto, pétala), em vez
+    das faces chapadas da primeira versão, para o sombreado toon dar a volta
+    redonda do conceito;
+  - folha em grade 7 x 16 com dobra na nervura, bordas caídas e ponta curvada;
+  - fruto com 12 lados e 10 anéis.
+
+A textura é um atlas de 1024 px montado a partir das imagens do GPT (folha,
+fruto maduro e fruto verde), mais faixas em degradê para as hastes e uma
+grade de cores lisas. O shader planta_toon satura as cores em 1,3 e clareia
+em 1,05; o atlas já sai com essa conta desfeita, para a cor final no jogo
+ficar a do conceito e não verde-limão.
 
 Cada GLB leva:
-  - malha low-poly com faces chapadas (vértices separados por face);
+  - malha indexada com normais suaves por peça;
   - COLOR_0 com a máscara de vento de planta_toon (R flexibilidade,
     G fase da folha, B fruto), igual ao que tools/gerar_mascara_vento.py grava;
   - o atlas como arquivo ao lado (morango_atlas.jpg), compartilhado pelas fases.
@@ -24,43 +38,74 @@ Uso:
 from __future__ import annotations
 
 import argparse
-import io
 import json
 import math
 import struct
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
-# ---------------------------------------------------------------- paleta
+# ---------------------------------------------------------------- atlas
 
 LADO_ATLAS = 1024
 NOME_ATLAS = "morango_atlas.jpg"
+# Conta do shader planta_toon (saturacao e ganho), desfeita no atlas.
+SATURACAO_SHADER = 1.3
+GANHO_SHADER = 1.05
+
 # Regiões do atlas, em UV do glTF (u para a direita, v para baixo).
 REG_FOLHA = (0.0, 0.0, 0.5, 0.5)
 REG_FRUTO = (0.5, 0.0, 1.0, 0.5)
 REG_FRUTO_VERDE = (0.5, 0.5, 1.0, 1.0)
-# Cores lisas numa grade 4 x 4 em (0, 0.5)-(0.5, 1).
+# Faixas em degradê (v de cima para baixo = da base para a ponta da haste).
+REG_HASTE = (0.0, 0.5, 0.0625, 1.0)
+REG_PEDUNCULO = (0.0625, 0.5, 0.125, 1.0)
+# Cores lisas numa grade 4 x 4 em (0.125, 0.5)-(0.5, 1).
 CORES = {
-	"haste": (104, 146, 60),
-	"haste_ruiva": (116, 74, 54),
-	"coroa": (110, 82, 50),
-	"sepala": (70, 150, 52),
-	"petala": (250, 246, 236),
-	"miolo": (250, 200, 50),
-	"verso_folha": (128, 186, 82),
-	"folha_lisa": (88, 168, 58),
-	"fruto_liso": (222, 48, 50),
-	"fruto_verde_liso": (196, 220, 150),
+	"coroa": (120, 72, 50),
+	"sepala": (92, 156, 52),
+	"sepala_clara": (132, 186, 70),
+	"petala": (252, 250, 242),
+	"petala_base": (236, 238, 214),
+	"miolo": (248, 196, 40),
+	"miolo_escuro": (226, 160, 30),
+	"verso_folha": (140, 190, 90),
 }
 NOMES_CORES = list(CORES.keys())
+# Degradês das hastes: (posição 0..1 da base à ponta, cor).
+DEGRADE_HASTE = [(0.0, (128, 66, 48)), (0.22, (150, 92, 58)), (0.5, (120, 150, 62)), (1.0, (112, 170, 64))]
+DEGRADE_PEDUNCULO = [(0.0, (120, 150, 64)), (1.0, (100, 160, 60))]
 
 
 def uv_da_cor(nome: str) -> tuple[float, float]:
 	i = NOMES_CORES.index(nome)
 	col, lin = i % 4, i // 4
-	return (0.0 + (col + 0.5) * 0.125, 0.5 + (lin + 0.5) * 0.125)
+	lado = 0.375 / 4
+	return (0.125 + (col + 0.5) * lado, 0.5 + (lin + 0.5) * 0.125)
+
+
+def uv_degrade(regiao, s: float) -> tuple[float, float]:
+	u0, v0, u1, v1 = regiao
+	s = min(max(s, 0.0), 1.0)
+	return ((u0 + u1) / 2, v0 + (0.02 + 0.96 * s) * (v1 - v0))
+
+
+def _cor_degrade(pontos, s):
+	for (s0, c0), (s1, c1) in zip(pontos, pontos[1:]):
+		if s <= s1:
+			k = (s - s0) / max(s1 - s0, 1e-6)
+			return tuple(int(round(a + (b - a) * k)) for a, b in zip(c0, c1))
+	return pontos[-1][1]
+
+
+def desfazer_shader(img: Image.Image) -> Image.Image:
+	"""Tira a saturação e o ganho que o shader vai pôr de volta."""
+	a = np.asarray(img, np.float32) / 255.0
+	a = a / GANHO_SHADER
+	lum = (a * np.array([0.299, 0.587, 0.114], np.float32)).sum(axis=2, keepdims=True)
+	a = lum + (a - lum) / SATURACAO_SHADER
+	return Image.fromarray(np.clip(a * 255.0 + 0.5, 0, 255).astype(np.uint8))
 
 
 def montar_atlas(pasta: Path | None) -> Image.Image:
@@ -76,35 +121,76 @@ def montar_atlas(pasta: Path | None) -> Image.Image:
 			img = Image.new("RGB", (meio, meio), cor_lisa)
 		atlas.paste(img, (x0, y0))
 
-	colar("textura_folha.png", REG_FOLHA, CORES["folha_lisa"])
-	colar("textura_fruto.png", REG_FRUTO, CORES["fruto_liso"])
-	colar("textura_fruto_verde.png", REG_FRUTO_VERDE, CORES["fruto_verde_liso"])
+	colar("textura_folha.png", REG_FOLHA, (100, 168, 52))
+	colar("textura_fruto.png", REG_FRUTO, (222, 48, 50))
+	colar("textura_fruto_verde.png", REG_FRUTO_VERDE, (196, 220, 150))
 	desenho = ImageDraw.Draw(atlas)
-	quadro = meio // 4
+	for regiao, pontos in ((REG_HASTE, DEGRADE_HASTE), (REG_PEDUNCULO, DEGRADE_PEDUNCULO)):
+		x0, x1 = int(regiao[0] * LADO_ATLAS), int(regiao[2] * LADO_ATLAS) - 1
+		y0, y1 = int(regiao[1] * LADO_ATLAS), int(regiao[3] * LADO_ATLAS)
+		for y in range(y0, y1):
+			s = ((y - y0) / (y1 - y0) - 0.02) / 0.96
+			desenho.line([(x0, y), (x1, y)], fill=_cor_degrade(pontos, min(max(s, 0.0), 1.0)))
+	lado = int(0.375 / 4 * LADO_ATLAS)
+	alto = int(0.125 * LADO_ATLAS)
 	for i, nome in enumerate(NOMES_CORES):
 		col, lin = i % 4, i // 4
-		x0, y0 = col * quadro, meio + lin * quadro
-		desenho.rectangle([x0, y0, x0 + quadro - 1, y0 + quadro - 1], fill=CORES[nome])
-	return atlas
+		x0, y0 = int(0.125 * LADO_ATLAS) + col * lado, meio + lin * alto
+		desenho.rectangle([x0, y0, x0 + lado - 1, y0 + alto - 1], fill=CORES[nome])
+	return desfazer_shader(atlas)
 
 
 # ---------------------------------------------------------------- malha
 
 class Malha:
-	"""Triângulos com faces chapadas: cada triângulo tem seus 3 vértices."""
+	"""Malha indexada. Cada peça cria os próprios vértices, então as normais
+	saem suaves dentro da peça e com quina entre peças diferentes."""
 
 	def __init__(self):
 		self.pos: list = []
 		self.uv: list = []
 		self.cor: list = []
+		self.peca: list = []
+		self.idx: list = []
+		self._peca = 0
 
-	def tri(self, a, b, c, uva, uvb, uvc, ca, cb, cc):
-		self.pos += [a, b, c]
-		self.uv += [uva, uvb, uvc]
-		self.cor += [ca, cb, cc]
+	def nova_peca(self):
+		self._peca += 1
+
+	def v(self, p, uv, cor) -> int:
+		self.pos.append(np.asarray(p, float))
+		self.uv.append(uv)
+		self.cor.append(cor)
+		self.peca.append(self._peca)
+		return len(self.pos) - 1
+
+	def tri(self, a, b, c):
+		self.idx += [a, b, c]
+
+	def quad(self, a, b, c, d):
+		"""a-b em baixo, d-c em cima (sentido anti-horário visto de fora)."""
+		self.tri(a, b, c)
+		self.tri(a, c, d)
 
 	def quantos(self) -> int:
-		return len(self.pos) // 3
+		return len(self.idx) // 3
+
+	def normais(self) -> np.ndarray:
+		pos = np.asarray(self.pos)
+		idx = np.asarray(self.idx).reshape(-1, 3)
+		n = np.cross(pos[idx[:, 1]] - pos[idx[:, 0]], pos[idx[:, 2]] - pos[idx[:, 0]])
+		acc = np.zeros_like(pos)
+		for k in range(3):
+			np.add.at(acc, idx[:, k], n)
+		# Costuras de UV (mesma posição, mesma peça): mesma normal.
+		chave = {}
+		for i, p in enumerate(pos):
+			chave.setdefault((self.peca[i], *np.round(p, 6)), []).append(i)
+		for grupo in chave.values():
+			if len(grupo) > 1:
+				acc[grupo] = acc[grupo].sum(axis=0)
+		comp = np.linalg.norm(acc, axis=1, keepdims=True)
+		return acc / np.where(comp == 0, 1, comp)
 
 
 def rot_y(v, ang):
@@ -122,257 +208,316 @@ def base_ortonormal(direcao):
 	return x, y, d
 
 
-def tubo(m: Malha, pontos, raios, lados, cor_uv, flex, fase, fruto=0.0):
-	"""Haste: tubo afinando por uma lista de pontos. flex é (inicio, fim)."""
-	aneis = []
-	n = len(pontos)
-	for i, p in enumerate(pontos):
-		if i == n - 1:
-			d = np.asarray(pontos[i]) - np.asarray(pontos[i - 1])
-		else:
-			d = np.asarray(pontos[i + 1]) - np.asarray(pontos[i])
-		x, y, _ = base_ortonormal(d)
-		anel = []
-		for k in range(lados):
-			a = 2 * math.pi * k / lados
-			anel.append(np.asarray(p) + raios[i] * (math.cos(a) * x + math.sin(a) * y))
-		aneis.append(anel)
-	for i in range(n - 1):
-		f0 = flex[0] + (flex[1] - flex[0]) * i / (n - 1)
-		f1 = flex[0] + (flex[1] - flex[0]) * (i + 1) / (n - 1)
-		c0, c1 = (f0, fase, fruto, 1.0), (f1, fase, fruto, 1.0)
-		for k in range(lados):
-			a, b = aneis[i][k], aneis[i][(k + 1) % lados]
-			c, d = aneis[i + 1][k], aneis[i + 1][(k + 1) % lados]
-			m.tri(a, c, b, cor_uv, cor_uv, cor_uv, c0, c1, c0)
-			m.tri(b, c, d, cor_uv, cor_uv, cor_uv, c0, c1, c1)
-
-
-def curva(p0, p1, p2, passos):
-	"""Bézier quadrática."""
-	p0, p1, p2 = (np.asarray(p, float) for p in (p0, p1, p2))
-	return [((1 - t) ** 2) * p0 + 2 * (1 - t) * t * p1 + (t ** 2) * p2
+def bezier(p0, p1, p2, p3, passos):
+	"""Bézier cúbica."""
+	p0, p1, p2, p3 = (np.asarray(p, float) for p in (p0, p1, p2, p3))
+	return [((1 - t) ** 3) * p0 + 3 * ((1 - t) ** 2) * t * p1 + 3 * (1 - t) * t * t * p2 + (t ** 3) * p3
 			for t in np.linspace(0.0, 1.0, passos)]
 
 
-def contorno_foliolo(dentes: int):
-	"""Contorno do folíolo no plano (x lateral, y ao longo da nervura), de 0 a 1.
+def tubo(m: Malha, pontos, raios, lados, regiao, flex, fase, fruto=0.0):
+	"""Haste redonda e lisa por uma lista de pontos, com o degradê da região."""
+	m.nova_peca()
+	n = len(pontos)
+	# Quadro que gira pouco ao longo da curva (transporte paralelo).
+	x, y, _ = base_ortonormal(np.asarray(pontos[1]) - np.asarray(pontos[0]))
+	aneis = []
+	for i, p in enumerate(pontos):
+		if i == 0:
+			d = np.asarray(pontos[1]) - np.asarray(pontos[0])
+		elif i == n - 1:
+			d = np.asarray(pontos[i]) - np.asarray(pontos[i - 1])
+		else:
+			d = np.asarray(pontos[i + 1]) - np.asarray(pontos[i - 1])
+		d = d / np.linalg.norm(d)
+		x = x - d * np.dot(x, d)
+		x /= np.linalg.norm(x)
+		y = np.cross(d, x)
+		s = i / (n - 1)
+		f = flex[0] + (flex[1] - flex[0]) * s
+		uv = uv_degrade(regiao, s)
+		aneis.append([m.v(np.asarray(p) + raios[i] * (math.cos(2 * math.pi * k / lados) * x + math.sin(2 * math.pi * k / lados) * y),
+						  uv, (f, fase, fruto, 1.0)) for k in range(lados)])
+	for i in range(n - 1):
+		for k in range(lados):
+			a, b = aneis[i][k], aneis[i][(k + 1) % lados]
+			c, d = aneis[i + 1][(k + 1) % lados], aneis[i + 1][k]
+			m.quad(a, b, c, d)
 
-	Forma de gota invertida (mais larga perto da ponta), borda serrilhada.
-	Devolve os pontos do lado direito, da base até a ponta.
-	"""
-	lado = []
-	for i in range(dentes + 1):
-		t = i / dentes
-		y = 0.08 + 0.92 * t
-		largura = 0.5 * math.sin(math.pi * (0.1 + 0.9 * t ** 0.8)) ** 0.7
-		if 0 < i < dentes:
-			largura *= 1.0 if i % 2 else 0.86
-		lado.append((largura * 0.9, y))
-	return lado
+
+# ---------------------------------------------------------------- folha
+
+DENTES = 7  # dentes de cada lado da folha
 
 
-def foliolo(m: Malha, origem, direcao, normal_alvo, comprimento, fase, flex_base, rng, dentes=10):
-	"""Um folíolo chapado com dobra em V na nervura e ponta caída."""
+def largura_folha(t: float) -> float:
+	"""Meia largura da folha (0..~0.5) ao longo da nervura, t de 0 (base) a 1
+	(ponta). Ovalada, mais larga perto de 40 % do comprimento, como a textura."""
+	if t <= 0.0 or t >= 1.0:
+		return 0.0
+	base = math.sin(math.pi * t ** 0.8) ** 0.55
+	# Base arredondada (não em cunha): sobe rápido no começo.
+	base *= min(1.0, 0.45 + 2.5 * t)
+	return 0.5 * base
+
+
+def serrilha(t: float) -> float:
+	"""Fator da borda: dentes arredondados depois da base."""
+	if t < 0.12:
+		return 1.0
+	fase = (t - 0.12) / 0.88 * DENTES
+	dente = 1.0 - abs((fase % 1.0) * 2.0 - 1.0)  # 0 no vale, 1 na ponta
+	return 0.93 + 0.07 * dente ** 1.6
+
+
+def folha(m: Malha, origem, direcao, comprimento, largura, fase, flex_base=0.45,
+		  abaulado=0.22, caida=0.18, torcao=0.0):
+	"""Folha inteira (sem folíolos), abaulada: dobra para cima na nervura,
+	bordas caídas como almofada e ponta curvada para baixo."""
+	m.nova_peca()
 	d = np.asarray(direcao, float)
 	d /= np.linalg.norm(d)
-	n = np.asarray(normal_alvo, float)
-	n = n - d * np.dot(n, d)
-	n /= np.linalg.norm(n)
-	lat = np.cross(d, n)
-	lado = contorno_foliolo(dentes)
-	dobra = 0.16 + rng.uniform(-0.04, 0.04)
-	caida = 0.22 + rng.uniform(-0.06, 0.08)
-
-	def ponto(x, y):
-		# x em [-0.45, 0.45], y em [0, 1]; dobra sobe as bordas, a ponta cai.
-		h = abs(x) * dobra - (y ** 2) * caida
-		return np.asarray(origem) + comprimento * (y * d + x * lat + h * n)
-
-	def uv(x, y):
-		u0, v0, u1, v1 = REG_FOLHA
-		u = u0 + (0.5 + x / 0.9 * 0.92) * (u1 - u0)
-		v = v1 - (0.04 + y * 0.92) * (v1 - v0)
-		return (u, v)
-
-	def cor(y):
-		return (min(1.0, flex_base + (1.0 - flex_base) * y), fase, 0.0, 1.0)
-
-	nervura = [(0.0, y) for _, y in lado]
-	for sinal in (1, -1):
-		for i in range(len(lado) - 1):
-			xa, ya = lado[i][0] * sinal, lado[i][1]
-			xb, yb = lado[i + 1][0] * sinal, lado[i + 1][1]
-			ma, mb = nervura[i], nervura[i + 1]
-			pts = [(ma[0], ma[1]), (xa, ya), (xb, yb), (mb[0], mb[1])]
-			if sinal < 0:
-				pts = [pts[0], pts[3], pts[2], pts[1]]
-			a, b, c, e = pts
-			m.tri(ponto(*a), ponto(*b), ponto(*c), uv(*a), uv(*b), uv(*c), cor(a[1]), cor(b[1]), cor(c[1]))
-			m.tri(ponto(*a), ponto(*c), ponto(*e), uv(*a), uv(*c), uv(*e), cor(a[1]), cor(c[1]), cor(e[1]))
-
-
-def folha_trifoliada(m: Malha, angulo, abertura, alcance, altura, tam_foliolo, fase, rng, dentes=10):
-	"""Haste saindo da coroa em arco e três folíolos na ponta."""
-	direcao = rot_y(np.array([1.0, 0.0, 0.0]), angulo)
-	inicio = np.array([0.0, 0.0, 0.0]) + direcao * 0.01
-	meio = direcao * alcance * 0.35 + np.array([0, altura * 1.05, 0])
-	fim = direcao * alcance + np.array([0, altura, 0])
-	pontos = curva(inicio, meio, fim, 4)
-	esp = tam_foliolo * 0.036
-	tubo(m, pontos, [esp * 1.3, esp * 1.1, esp, esp * 0.9], 4, uv_da_cor("haste_ruiva"), (0.0, 0.45), fase)
-	# Os três folíolos apontam para fora, inclinados para cima (abertura).
 	cima = np.array([0.0, 1.0, 0.0])
-	for k, desvio in enumerate((-0.95, 0.0, 0.95)):
-		dir_h = rot_y(direcao, desvio)
-		inclinacao = abertura + rng.uniform(-0.08, 0.08)
-		d = dir_h * math.cos(inclinacao) + cima * math.sin(inclinacao)
-		normal = cima - d * np.dot(cima, d)
-		escala = 1.0 if k == 1 else 0.88
-		foliolo(m, fim, d, normal, tam_foliolo * escala, fase, 0.45, rng, dentes)
+	lat = np.cross(cima, d)
+	if np.linalg.norm(lat) < 1e-6:
+		lat = np.array([1.0, 0.0, 0.0])
+	lat /= np.linalg.norm(lat)
+	n = np.cross(d, lat)
+	# Torção leve em volta da nervura.
+	lat, n = lat * math.cos(torcao) + n * math.sin(torcao), n * math.cos(torcao) - lat * math.sin(torcao)
+
+	linhas = 16  # ao longo da nervura (≈ 2 por dente)
+	colunas = 3  # de cada lado
+	u0, v0, u1, v1 = REG_FOLHA
+	grade = []
+	for i in range(linhas + 1):
+		t = i / linhas
+		w = largura_folha(t) * serrilha(t)
+		linha = []
+		for j in range(-colunas, colunas + 1):
+			s = j / colunas  # -1..1 de borda a borda
+			# Altura: sobe da nervura (dobra em V suave), cai nas bordas
+			# (almofada) e cai na ponta.
+			h = (0.10 * abs(s) - abaulado * s * s) * w * 2.0 - caida * t * t
+			p = np.asarray(origem) + comprimento * t * d + largura * s * w * lat + comprimento * h * n
+			# UV: o contorno da textura (folha em pé, ponta em cima).
+			uu = u0 + (0.5 + s * w * 0.74) * (u1 - u0)
+			vv = v0 + (0.97 - t * 0.93) * (v1 - v0)
+			f = min(1.0, flex_base + (1.0 - flex_base) * t * (0.7 + 0.3 * abs(s)))
+			linha.append(m.v(p, (uu, vv), (f, fase, 0.0, 1.0)))
+		grade.append(linha)
+	for i in range(linhas):
+		for j in range(2 * colunas):
+			m.quad(grade[i][j], grade[i][j + 1], grade[i + 1][j + 1], grade[i + 1][j])
+
+
+def folha_com_haste(m: Malha, angulo, alcance, altura, comprimento, inclinacao, fase, rng,
+					raio_haste, origem_raio=0.012):
+	"""Haste grossa saindo da coroa em arco e uma folha na ponta, aberta para
+	fora e levantada `inclinacao` rad do chão."""
+	direcao = rot_y(np.array([1.0, 0.0, 0.0]), angulo)
+	cima = np.array([0.0, 1.0, 0.0])
+	inicio = direcao * origem_raio
+	fim = direcao * alcance + cima * altura
+	# Sobe quase reta e só no fim abre para fora.
+	pontos = bezier(inicio, inicio + cima * altura * 0.55, fim - direcao * alcance * 0.35 - cima * altura * 0.05, fim, 7)
+	raios = [raio_haste * (1.25 - 0.45 * s) for s in np.linspace(0, 1, 7)]
+	tubo(m, pontos, raios, 7, REG_HASTE, (0.0, 0.4), fase)
+	d = direcao * math.cos(inclinacao) + cima * math.sin(inclinacao)
+	largura = comprimento * rng.uniform(1.0, 1.1)
+	folha(m, fim - d * comprimento * 0.02, d, comprimento, largura, fase,
+		  abaulado=rng.uniform(0.18, 0.26), caida=rng.uniform(0.14, 0.24), torcao=rng.uniform(-0.12, 0.12))
+
+
+# ---------------------------------------------------------------- fruto, flor, coroa
+
+# Perfil do morango: (t do cálice à ponta, raio relativo ao comprimento).
+PERFIL_FRUTO = [(0.0, 0.0), (0.015, 0.2), (0.06, 0.36), (0.16, 0.45), (0.3, 0.47),
+				(0.46, 0.43), (0.62, 0.35), (0.78, 0.24), (0.91, 0.12), (1.0, 0.0)]
 
 
 def fruto(m: Malha, topo, direcao, tamanho, maduro: bool, fase):
-	"""Morango facetado pendurado: anéis do cálice até a ponta + cálice em estrela."""
+	"""Morango liso pendurado: anéis do cálice até a ponta + cálice em estrela."""
+	m.nova_peca()
 	x, y, d = base_ortonormal(direcao)
-	t_aneis = [0.0, 0.18, 0.45, 0.72, 0.9]
-	raios = [0.30, 0.42, 0.40, 0.27, 0.12]
-	lados = 7
-	reg = REG_FRUTO if maduro else REG_FRUTO_VERDE
-	u0, v0, u1, v1 = reg
+	lados = 12
+	u0, v0, u1, v1 = REG_FRUTO if maduro else REG_FRUTO_VERDE
+	cor = (0.35, fase, 1.0, 1.0)
 	aneis = []
-	for t, r in zip(t_aneis, raios):
+	for t, r in PERFIL_FRUTO:
+		vv = v0 + (0.04 + t * 0.92) * (v1 - v0)
+		if r == 0.0:
+			aneis.append([m.v(np.asarray(topo) + tamanho * t * d, ((u0 + u1) / 2, vv), cor)])
+			continue
 		anel = []
 		for k in range(lados + 1):
 			a = 2 * math.pi * k / lados
 			p = np.asarray(topo) + tamanho * (t * d + r * (math.cos(a) * x + math.sin(a) * y))
-			anel.append((p, (u0 + (k / lados) * (u1 - u0), v0 + (0.05 + t * 0.9) * (v1 - v0))))
+			anel.append(m.v(p, (u0 + 0.04 * (u1 - u0) + (k / lados) * 0.92 * (u1 - u0), vv), cor))
 		aneis.append(anel)
-	ponta = np.asarray(topo) + tamanho * 1.02 * d
-	cor = (0.35, fase, 1.0, 1.0)
 	for i in range(len(aneis) - 1):
+		a_, b_ = aneis[i], aneis[i + 1]
 		for k in range(lados):
-			(a, ua), (b, ub) = aneis[i][k], aneis[i][k + 1]
-			(c, uc), (e, ue) = aneis[i + 1][k], aneis[i + 1][k + 1]
-			m.tri(a, b, c, ua, ub, uc, cor, cor, cor)
-			m.tri(b, e, c, ub, ue, uc, cor, cor, cor)
-	for k in range(lados):
-		(a, ua), (b, ub) = aneis[-1][k], aneis[-1][k + 1]
-		up = ((ua[0] + ub[0]) / 2, v1 - 0.02 * (v1 - v0))
-		m.tri(a, b, ponta, ua, ub, up, cor, cor, cor)
-	# Tampa de cima, escondida pelo cálice.
-	centro = np.asarray(topo)
-	for k in range(lados):
-		(a, ua), (b, ub) = aneis[0][k], aneis[0][k + 1]
-		m.tri(centro, b, a, ua, ub, ua, cor, cor, cor)
-	# Cálice: estrela de 5 sépalas abertas sobre o ombro do fruto.
-	sep = uv_da_cor("sepala")
-	cor_c = (0.35, fase, 0.0, 1.0)
-	base_c = np.asarray(topo) + tamanho * 0.03 * d
-	for k in range(5):
-		a = 2 * math.pi * k / 5 + 0.3
+			if len(a_) == 1:
+				m.tri(a_[0], b_[k + 1], b_[k])
+			elif len(b_) == 1:
+				m.tri(a_[k], a_[k + 1], b_[0])
+			else:
+				m.quad(a_[k], a_[k + 1], b_[k + 1], b_[k])
+	# Cálice: estrela de 7 sépalas deitadas sobre o ombro do fruto.
+	n_sep = 7
+	cor_c = (0.4, fase, 0.0, 1.0)
+	base_c = np.asarray(topo) + tamanho * 0.02 * d
+	for k in range(n_sep):
+		m.nova_peca()
+		a = 2 * math.pi * k / n_sep + 0.2
 		radial = math.cos(a) * x + math.sin(a) * y
 		lado_v = -math.sin(a) * x + math.cos(a) * y
-		pontinha = base_c + tamanho * (0.62 * radial + 0.12 * d)
-		l1 = base_c + tamanho * (0.16 * radial + 0.13 * lado_v)
-		l2 = base_c + tamanho * (0.16 * radial - 0.13 * lado_v)
-		m.tri(base_c, l1, pontinha, sep, sep, sep, cor_c, cor_c, cor_c)
-		m.tri(base_c, pontinha, l2, sep, sep, sep, cor_c, cor_c, cor_c)
+		pts = []
+		for i, (t, w) in enumerate(((0.0, 0.07), (0.3, 0.1), (0.62, 0.075), (0.88, 0.03))):
+			# Sai do centro, encosta no ombro e a ponta levanta um pouco.
+			alc = tamanho * (0.08 + t * 0.5)
+			desce = tamanho * (0.02 + 0.13 * t - 0.16 * t ** 3)
+			centro = base_c + radial * alc + d * desce
+			uvc = uv_da_cor("sepala") if i < 2 else uv_da_cor("sepala_clara")
+			pts.append((m.v(centro + lado_v * tamanho * w, uvc, cor_c),
+						m.v(centro - d * tamanho * 0.025, uvc, cor_c),
+						m.v(centro - lado_v * tamanho * w, uvc, cor_c)))
+		ponta = m.v(base_c + radial * tamanho * 0.64, uv_da_cor("sepala_clara"), cor_c)
+		for i in range(len(pts) - 1):
+			(e0, c0, d0), (e1, c1, d1) = pts[i], pts[i + 1]
+			m.quad(c0, e0, e1, c1)
+			m.quad(d0, c0, c1, d1)
+		e, c, dd = pts[-1]
+		m.tri(c, e, ponta)
+		m.tri(dd, c, ponta)
 
 
-def flor(m: Malha, centro, tamanho, fase):
-	cima = np.array([0.0, 1.0, 0.0])
-	x, y, d = base_ortonormal(cima + np.array([0.15, 0.0, 0.1]))
-	pet, mio = uv_da_cor("petala"), uv_da_cor("miolo")
+def flor(m: Malha, centro, normal, tamanho, fase):
+	"""Cinco pétalas redondas um pouco em concha e o miolo amarelo em domo."""
+	x, y, d = base_ortonormal(normal)
 	cor = (0.6, fase, 0.0, 1.0)
 	c = np.asarray(centro)
 	for k in range(5):
+		m.nova_peca()
 		a = 2 * math.pi * k / 5
 		r = math.cos(a) * x + math.sin(a) * y
 		l = -math.sin(a) * x + math.cos(a) * y
-		b0 = c + tamanho * 0.15 * r
-		b1 = c + tamanho * (0.55 * r + 0.28 * l + 0.05 * d)
-		b2 = c + tamanho * (0.75 * r + 0.06 * d)
-		b3 = c + tamanho * (0.55 * r - 0.28 * l + 0.05 * d)
-		m.tri(b0, b1, b2, pet, pet, pet, cor, cor, cor)
-		m.tri(b0, b2, b3, pet, pet, pet, cor, cor, cor)
-	topo = c + tamanho * 0.12 * d
-	for k in range(5):
-		a0, a1 = 2 * math.pi * k / 5, 2 * math.pi * (k + 1) / 5
-		p0 = c + tamanho * 0.2 * (math.cos(a0) * x + math.sin(a0) * y)
-		p1 = c + tamanho * 0.2 * (math.cos(a1) * x + math.sin(a1) * y)
-		m.tri(topo, p0, p1, mio, mio, mio, cor, cor, cor)
+		base = m.v(c + tamanho * (0.1 * r - 0.02 * d), uv_da_cor("petala_base"), cor)
+		borda = []
+		for j in range(9):
+			# Pétala quase redonda: centro a 0.52 do miolo, raio ~0.3.
+			b = math.pi * (-0.62 + 1.24 * j / 8)
+			px = 0.52 + 0.3 * math.cos(b)
+			py = 0.33 * math.sin(b)
+			# Concha: as bordas sobem.
+			alt = 0.05 + 0.1 * (px - 0.2) + 0.09 * abs(math.sin(b))
+			borda.append(m.v(c + tamanho * (px * r + py * l + alt * d), uv_da_cor("petala"), cor))
+		meio = m.v(c + tamanho * (0.45 * r + 0.06 * d), uv_da_cor("petala"), cor)
+		for j in range(8):
+			m.tri(meio, borda[j], borda[j + 1])
+		m.tri(base, borda[0], meio)
+		m.tri(base, meio, borda[-1])
+	# Miolo em domo.
+	m.nova_peca()
+	aneis = []
+	for i, (rr, hh) in enumerate(((0.22, 0.02), (0.18, 0.1), (0.1, 0.15))):
+		uvm = uv_da_cor("miolo_escuro") if i == 0 else uv_da_cor("miolo")
+		aneis.append([m.v(c + tamanho * (rr * (math.cos(2 * math.pi * k / 10) * x + math.sin(2 * math.pi * k / 10) * y) + hh * d), uvm, cor)
+					  for k in range(10)])
+	topo = m.v(c + tamanho * 0.17 * d, uv_da_cor("miolo"), cor)
+	for i in range(len(aneis) - 1):
+		for k in range(10):
+			m.quad(aneis[i][k], aneis[i][(k + 1) % 10], aneis[i + 1][(k + 1) % 10], aneis[i + 1][k])
+	for k in range(10):
+		m.tri(aneis[-1][k], aneis[-1][(k + 1) % 10], topo)
 
 
 def coroa(m: Malha, raio, altura):
+	"""Coroa ruiva em domo baixo, de onde saem as hastes."""
+	m.nova_peca()
 	uvc = uv_da_cor("coroa")
 	cor = (0.0, 0.0, 0.0, 1.0)
-	lados = 6
-	topo = np.array([0.0, altura, 0.0])
+	lados = 9
+	aneis = []
+	for rr, hh in ((1.0, -0.2), (0.95, 0.35), (0.6, 0.85)):
+		aneis.append([m.v((math.cos(2 * math.pi * k / lados) * raio * rr, altura * hh, math.sin(2 * math.pi * k / lados) * raio * rr), uvc, cor)
+					  for k in range(lados)])
+	topo = m.v((0.0, altura, 0.0), uvc, cor)
+	for i in range(len(aneis) - 1):
+		for k in range(lados):
+			a, b = aneis[i][k], aneis[i][(k + 1) % lados]
+			m.quad(b, a, aneis[i + 1][k], aneis[i + 1][(k + 1) % lados])
 	for k in range(lados):
-		a0, a1 = 2 * math.pi * k / lados, 2 * math.pi * (k + 1) / lados
-		p0 = np.array([math.cos(a0) * raio, 0.0, math.sin(a0) * raio])
-		p1 = np.array([math.cos(a1) * raio, 0.0, math.sin(a1) * raio])
-		m.tri(topo, p1, p0, uvc, uvc, uvc, cor, cor, cor)
+		m.tri(aneis[-1][(k + 1) % lados], aneis[-1][k], topo)
 
 
 # ---------------------------------------------------------------- fases
 
 # Medidas em metros (a planta madura cabe na casa de 0,67 m de um canteiro
-# 3 x 3). Cada anel de folhas: (quantas, alcance da haste, altura da haste,
-# tamanho do folíolo, inclinação do folíolo para cima em rad).
+# 3 x 3; o jogo reescala pela altura de cada fase, então valem as proporções).
+# Cada anel de folhas: (quantas, alcance da haste, altura da haste,
+# comprimento da folha, inclinação da folha em rad).
 FASES = {
-	"broto": dict(aneis=[(3, 0.022, 0.055, 0.036, 0.55)], flores=0, verdes=0, maduros=0,
-				 fruto=0.0, dentes=8, coroa=(0.012, 0.012)),
-	"jovem": dict(aneis=[(6, 0.085, 0.085, 0.085, 0.38), (3, 0.04, 0.14, 0.075, 0.62)],
-				 flores=2, verdes=1, maduros=0, fruto=0.045, dentes=10, coroa=(0.02, 0.02)),
-	"maduro": dict(aneis=[(7, 0.13, 0.11, 0.115, 0.32), (4, 0.06, 0.19, 0.1, 0.6)],
-				  flores=1, verdes=0, maduros=5, fruto=0.1, dentes=10, coroa=(0.028, 0.026)),
+	"broto": dict(
+		aneis=[(2, 0.02, 0.04, 0.042, 0.3), (1, 0.004, 0.07, 0.046, 1.1)],
+		raio_haste=0.0042, flores=0, verdes=0, maduros=0, fruto=0.0, coroa=(0.011, 0.009)),
+	"jovem": dict(
+		aneis=[(4, 0.04, 0.045, 0.095, 0.3), (2, 0.02, 0.085, 0.085, 0.8)],
+		raio_haste=0.0058, flores=2, verdes=1, maduros=0, fruto=0.046, coroa=(0.02, 0.018)),
+	"maduro": dict(
+		aneis=[(5, 0.06, 0.06, 0.12, 0.25), (4, 0.03, 0.12, 0.11, 0.75)],
+		raio_haste=0.0072, flores=1, verdes=0, maduros=4, fruto=0.075, coroa=(0.026, 0.022)),
 }
 
 
-def montar_fase(nome: str, semente: int = 11) -> Malha:
+def montar_fase(nome: str, semente: int = 5) -> Malha:
 	p = FASES[nome]
 	rng = np.random.default_rng(semente)
 	m = Malha()
 	coroa(m, *p["coroa"])
 	giro = rng.uniform(0, math.tau)
-	altura_topo = 0.0
-	for r, (quantas, alcance, altura, tam, inclinacao) in enumerate(p["aneis"]):
+	cima = np.array([0.0, 1.0, 0.0])
+	for r, (quantas, alcance, altura, comp, inclinacao) in enumerate(p["aneis"]):
 		deslocado = giro + (math.pi / quantas if r else 0.0)
 		for i in range(quantas):
-			ang = deslocado + math.tau * i / quantas + rng.uniform(-0.18, 0.18)
-			folha_trifoliada(m, ang, inclinacao + rng.uniform(-0.06, 0.06), alcance * rng.uniform(0.9, 1.1),
-							 altura * rng.uniform(0.9, 1.1), tam * rng.uniform(0.92, 1.06), rng.uniform(0, 1), rng, p["dentes"])
-		altura_topo = max(altura_topo, altura)
+			ang = deslocado + math.tau * i / quantas + rng.uniform(-0.15, 0.15)
+			folha_com_haste(m, ang, alcance * rng.uniform(0.92, 1.08), altura * rng.uniform(0.92, 1.08),
+							comp * rng.uniform(0.94, 1.06), inclinacao + rng.uniform(-0.06, 0.06),
+							rng.uniform(0, 1), rng, p["raio_haste"], p["coroa"][0] * 0.5)
 	externo = p["aneis"][0]
-	# Flores saem do meio, um pouco acima das folhas de dentro.
+	interno = p["aneis"][-1]
+	# Flores saem do meio, acima das folhas de dentro, viradas para cima e
+	# um pouco para fora (aparecem na câmera de cima).
 	for j in range(p["flores"]):
-		ang = giro + math.tau * (j + 0.3) / max(p["flores"], 1) + rng.uniform(-0.3, 0.3)
+		ang = giro + math.tau * (j + 0.25) / max(p["flores"], 1) + rng.uniform(-0.3, 0.3)
 		direcao = rot_y(np.array([1.0, 0.0, 0.0]), ang)
 		fase = rng.uniform(0, 1)
-		fim = direcao * externo[1] * 0.35 + np.array([0, altura_topo * 1.12, 0])
-		pontos = curva([0, 0, 0], np.array([0, altura_topo * 0.8, 0]), fim, 4)
-		esp = externo[3] * 0.045
-		tubo(m, pontos, [esp, esp * 0.9, esp * 0.8, esp * 0.7], 4, uv_da_cor("haste"), (0.0, 0.6), fase)
-		flor(m, fim, externo[3] * 0.4, fase)
-	# Frutos pendem na borda de fora, entre as folhas do anel externo.
+		alto = interno[2] + interno[3] * 0.55 * math.sin(interno[4]) + 0.012
+		fim = direcao * externo[1] * (0.3 + 0.35 * j) + cima * alto
+		pontos = bezier(direcao * 0.004, cima * alto * 0.5, fim - cima * alto * 0.2, fim, 6)
+		raio = p["raio_haste"] * 0.7
+		tubo(m, pontos, [raio * (1.1 - 0.3 * s) for s in np.linspace(0, 1, 6)], 6, REG_PEDUNCULO, (0.0, 0.6), fase)
+		flor(m, fim, cima * 1.0 + direcao * 0.25, externo[3] * 0.4, fase)
+	# Frutos pendem na borda de fora, entre as folhas do anel externo, numa
+	# haste que sobe por dentro e desce em arco por cima das folhas.
 	frutos = [False] * p["verdes"] + [True] * p["maduros"]
 	for j, maduro in enumerate(frutos):
-		ang = giro + math.tau * (j + 0.5) / len(frutos) + rng.uniform(-0.2, 0.2)
+		ang = giro + math.tau * (j + 0.5) / len(frutos) + rng.uniform(-0.15, 0.15)
 		direcao = rot_y(np.array([1.0, 0.0, 0.0]), ang)
 		fase = rng.uniform(0, 1)
-		tam = p["fruto"] * rng.uniform(0.92, 1.08)
-		# A câmera do jogo olha de cima: o fruto fica por cima da borda das
-		# folhas de fora, deitado para fora, para o vermelho aparecer.
-		pende = direcao * 0.9 + np.array([0.0, -0.75, 0.0])
+		tam = p["fruto"] * rng.uniform(0.94, 1.06)
+		alcance_folha = externo[1] + externo[3] * 0.85
+		pende = direcao * 0.62 + np.array([0.0, -0.78, 0.0])
 		pende /= np.linalg.norm(pende)
-		altura_fruto = max(tam * 1.0 * -pende[1] + 0.01, externo[2] * 1.0)
-		fim = direcao * (externo[1] + externo[3] * 0.45) + np.array([0, altura_fruto, 0])
-		meio = direcao * externo[1] * 0.45 + np.array([0, altura_fruto + externo[2] * 0.6, 0])
-		pontos = curva([0, 0, 0], meio, fim, 4)
-		esp = externo[3] * 0.05
-		tubo(m, pontos, [esp, esp * 0.9, esp * 0.8, esp * 0.75], 4, uv_da_cor("haste"), (0.0, 0.35), fase)
+		raio_fim = alcance_folha * (0.92 if maduro else 0.85)
+		altura_fim = max(externo[2] * 0.85, tam * 0.85)
+		fim = direcao * raio_fim + cima * altura_fim
+		pico = altura_fim + externo[2] * 0.45
+		pontos = bezier(direcao * 0.006, cima * pico * 0.9 + direcao * raio_fim * 0.15,
+						direcao * raio_fim * 0.8 + cima * pico, fim, 8)
+		raio = p["raio_haste"] * 0.8
+		tubo(m, pontos, [raio * (1.15 - 0.35 * s) for s in np.linspace(0, 1, 8)], 6, REG_HASTE, (0.0, 0.35), fase)
 		fruto(m, fim, pende, tam, maduro, fase)
 	return m
 
@@ -383,13 +528,8 @@ def escrever_glb(m: Malha, nome_atlas: str, caminho: Path, nome: str):
 	pos = np.asarray(m.pos, np.float32)
 	uv = np.asarray(m.uv, np.float32)
 	cor = np.clip(np.asarray(m.cor, np.float32), 0.0, 1.0)
-	# Normais chapadas por triângulo.
-	tri = pos.reshape(-1, 3, 3)
-	n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
-	comp = np.linalg.norm(n, axis=1, keepdims=True)
-	n = n / np.where(comp == 0, 1, comp)
-	normais = np.repeat(n, 3, axis=0).astype(np.float32)
-	indices = np.arange(len(pos), dtype=np.uint32)
+	normais = m.normais().astype(np.float32)
+	indices = np.asarray(m.idx, dtype=np.uint32)
 	cor8 = np.round(cor * 255).astype(np.uint8)
 
 	blocos = []
@@ -461,16 +601,17 @@ def main():
 	ap = argparse.ArgumentParser()
 	ap.add_argument("--texturas", type=Path, default=None)
 	ap.add_argument("--saida", type=Path, required=True)
+	ap.add_argument("--semente", type=int, default=5)
 	args = ap.parse_args()
 	atlas = montar_atlas(args.texturas)
 	args.saida.mkdir(parents=True, exist_ok=True)
 	# O atlas fica ao lado dos GLBs, num arquivo só que as três fases usam.
 	atlas.save(args.saida / NOME_ATLAS, "JPEG", quality=90)
 	for fase, arquivo in (("broto", "morango_broto.glb"), ("jovem", "morango_jovem.glb"), ("maduro", "morango.glb")):
-		m = montar_fase(fase)
+		m = montar_fase(fase, args.semente)
 		escrever_glb(m, NOME_ATLAS, args.saida / arquivo, "morango_" + fase)
 		p = np.asarray(m.pos); r = np.hypot(p[:, 0], p[:, 2]).max()
-		print(f"{arquivo}: {m.quantos()} triângulos, altura {p[:, 1].max():.3f} m, raio {r:.3f} m, y mínimo {p[:, 1].min():.3f}")
+		print(f"{arquivo}: {m.quantos()} triângulos, {len(p)} vértices, altura {p[:, 1].max():.3f} m, raio {r:.3f} m, y mínimo {p[:, 1].min():.3f}")
 
 
 if __name__ == "__main__":
