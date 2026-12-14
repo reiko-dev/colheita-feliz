@@ -301,7 +301,7 @@
 			"moedas": 5200,
 			"nivel_minimo": 9,
 			"limite": 6,
-			"producao": { "nome": "escovada", "nome_plural": "escovadas", "intervalo_s": 259200, "maximo": 1, "moedas": 150, "xp": 8 },
+			"producao": { "nome": "escovada", "nome_plural": "escovadas", "intervalo_s": 259200, "maximo": 1, "moedas": 150, "xp": 8, "material": { "id": "ferradura", "a_cada": 3 } },
 			"modelo": "res://assets/models/animais/cavalo_alazao.glb",
 			"altura": 1.5,
 			"animado": true
@@ -316,7 +316,7 @@
 			"gemas": 15,
 			"nivel_minimo": 11,
 			"limite": 6,
-			"producao": { "nome": "escovada", "nome_plural": "escovadas", "intervalo_s": 259200, "maximo": 1, "moedas": 150, "xp": 12 },
+			"producao": { "nome": "escovada", "nome_plural": "escovadas", "intervalo_s": 259200, "maximo": 1, "moedas": 150, "xp": 12, "material": { "id": "ferradura", "a_cada": 3 } },
 			"modelo": "res://assets/models/animais/cavalo_tordilho.glb",
 			"altura": 1.5,
 			"animado": true
@@ -331,7 +331,7 @@
 			"gemas": 9,
 			"nivel_minimo": 13,
 			"limite": 6,
-			"producao": { "nome": "escovada", "nome_plural": "escovadas", "intervalo_s": 259200, "maximo": 1, "moedas": 150, "xp": 16 },
+			"producao": { "nome": "escovada", "nome_plural": "escovadas", "intervalo_s": 259200, "maximo": 1, "moedas": 150, "xp": 16, "material": { "id": "ferradura", "a_cada": 3 } },
 			"modelo": "res://assets/models/animais/cavalo_pampa.glb",
 			"altura": 1.5,
 			"animado": true
@@ -346,7 +346,7 @@
 			"gemas": 25,
 			"nivel_minimo": 15,
 			"limite": 1,
-			"producao": { "nome": "escovada", "nome_plural": "escovadas", "intervalo_s": 172800, "maximo": 1, "moedas": 1500, "xp": 20, "filhote": { "tipo": "potro", "a_cada": 2 } },
+			"producao": { "nome": "escovada", "nome_plural": "escovadas", "intervalo_s": 172800, "maximo": 1, "moedas": 1500, "xp": 20, "filhote": { "tipo": "potro", "a_cada": 2 }, "material": { "id": "ferradura", "a_cada": 3 } },
 			"modelo": "res://assets/models/animais/cavalo_garanhao.glb",
 			"altura": 1.5,
 			"animado": true
@@ -364,6 +364,52 @@
 			"modelo": "res://assets/models/animais/cavalo_alazao.glb",
 			"altura": 0.9,
 			"animado": true
+		},
+		"estabulo": {
+			"nome": "Estábulo",
+			"descricao": "Guarde os cavalos aqui dentro: eles continuam rendendo, e um toque escova todos de uma vez.",
+			"tipo": "construcao",
+			"tamanho": [6, 6],
+			"enche": true,
+			"moedas": 9000,
+			"nivel_minimo": 9,
+			"limite": 1,
+			"obra": {
+				"etapas": [
+					{
+						"nome": "Alicerce de pedra",
+						"feito": "Alicerce pronto",
+						"materiais": { "pedra_bruta": 20, "tabua": 16 }
+					},
+					{
+						"nome": "Baias",
+						"feito": "Baias montadas",
+						"materiais": { "tabua": 30, "prego": 24 }
+					},
+					{
+						"nome": "Telhado",
+						"feito": "Telhado no lugar",
+						"materiais": { "telha": 30, "tabua": 10 }
+					},
+					{
+						"nome": "Arreios",
+						"feito": "Estábulo pronto",
+						"materiais": { "sela": 2, "ferradura": 6, "corda": 6 }
+					}
+				]
+			},
+			"abrigo": {
+				"aceita": "animal",
+				"niveis": [
+					{ "vagas": 4, "modelo": "res://assets/models/objetos/estabulo_nivel1.glb" },
+					{ "vagas": 8, "moedas": 15000, "materiais": { "tabua": 20, "telha": 10, "ferradura": 4 }, "modelo": "res://assets/models/objetos/estabulo_nivel2.glb" },
+					{ "vagas": 12, "moedas": 30000, "materiais": { "tabua": 30, "pedra_bruta": 20, "sela": 2 }, "modelo": "res://assets/models/objetos/estabulo_nivel3.glb" },
+					{ "vagas": 16, "moedas": 60000, "materiais": { "telha": 30, "ferradura": 8, "sela": 3 }, "modelo": "res://assets/models/objetos/estabulo_nivel4.glb" },
+					{ "vagas": 20, "moedas": 120000, "materiais": { "tabua": 40, "telha": 40, "ferradura": 12, "sela": 4 }, "modelo": "res://assets/models/objetos/estabulo_nivel5.glb" }
+				]
+			},
+			"modelo": "res://assets/models/objetos/estabulo_nivel1.glb",
+			"altura": 3.0
 		}
 	},
 	"ferramentas": {
@@ -408,10 +454,12 @@
 		"lona": { "nome": "Lona", "nome_plural": "Lonas", "gemas": 3, "nivel_minimo": 1, "cor": "d9563c" },
 		"tela": { "nome": "Tela de arame", "nome_plural": "Telas de arame", "gemas": 2, "nivel_minimo": 1, "cor": "b8c2c9" },
 		"telha": { "nome": "Telha", "nome_plural": "Telhas", "gemas": 2, "nivel_minimo": 1, "cor": "b5532f" },
-		"balde": { "nome": "Balde", "nome_plural": "Baldes", "gemas": 3, "nivel_minimo": 1, "cor": "7d8fa3" }
+		"balde": { "nome": "Balde", "nome_plural": "Baldes", "gemas": 3, "nivel_minimo": 1, "cor": "7d8fa3" },
+		"sela": { "nome": "Sela", "nome_plural": "Selas", "gemas": 3, "nivel_minimo": 1, "cor": "8a4b2a" },
+		"ferradura": { "nome": "Ferradura", "nome_plural": "Ferraduras", "gemas": 2, "nivel_minimo": 1, "cor": "a7adb4" }
 	},
 	"achados": {
 		"a_cada_colheitas": 10,
-		"materiais": ["tabua", "prego", "tabua", "telha", "prego", "pedra_bruta", "tabua", "tela", "prego", "corda", "tabua", "telha", "prego", "pedra_bruta", "tela", "tabua", "lona", "prego", "telha", "corda", "balde"]
+		"materiais": ["tabua", "prego", "tabua", "telha", "prego", "pedra_bruta", "tabua", "tela", "prego", "corda", "tabua", "telha", "prego", "pedra_bruta", "tela", "tabua", "lona", "prego", "telha", "corda", "balde", "ferradura", "tabua", "sela"]
 	}
 }

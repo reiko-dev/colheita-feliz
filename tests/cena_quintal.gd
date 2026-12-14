@@ -301,7 +301,7 @@ func _rodar() -> void:
 	await _foto("11-loja")
 	var botao_plantar := hud.loja.find_child("Comprar", true, false) as Button
 	_conferir(botao_plantar != null and botao_plantar.text == "Plantar", "a semente na Feirinha tem o botão Plantar (%s)" % (botao_plantar.text if botao_plantar != null else "nenhum"))
-	_conferir(hud.loja.find_child("CustoDoPlantio", true, false) != null and hud.loja.find_child("Quantidade", true, false) == null, "a Feirinha mostra o custo do plantio e não pede quantidade")
+	_conferir(hud.loja.find_child("NumerosDaSemente", true, false) != null and hud.loja.find_child("Quantidade", true, false) == null, "a Feirinha mostra os números da semente e não pede quantidade")
 	_cena.call("_ao_pedir_compra", "milho", 1)
 	_conferir(fazenda.moedas == moedas and fazenda.quantidade_de_sementes("milho") == 0, "escolher a semente não gasta moedas nem guarda semente")
 	_conferir(not hud.loja.aberta(), "escolher a semente fecha a Feirinha")

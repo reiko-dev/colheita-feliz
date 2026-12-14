@@ -34,6 +34,10 @@ const COMPRAR_MATERIAL := "comprar_material"
 const COLOCAR_CERCA := "colocar_cerca"
 const MOVER_CERCA := "mover_cerca"
 const GUARDAR_CERCA := "guardar_cerca"
+const GUARDAR_NO_ABRIGO := "guardar_no_abrigo"
+const SOLTAR_DO_ABRIGO := "soltar_do_abrigo"
+const ESCOVAR_ABRIGO := "escovar_abrigo"
+const MELHORAR_ABRIGO := "melhorar_abrigo"
 
 
 ## {"x", "y"} de uma casa, para o campo "dados".
@@ -102,6 +106,14 @@ static func aplicar(fazenda: Farm, tipo: String, dados: Dictionary, agora: float
 			return fazenda.guardar_cerca(Vector3i(c.x, c.y, int(dados.get("eixo", 0))))
 		COMPRAR_MATERIAL:
 			return fazenda.comprar_material(String(dados.get("material", "")), int(dados.get("quantidade", 0)), agora, id_op)
+		GUARDAR_NO_ABRIGO:
+			return fazenda.guardar_no_abrigo(c, Vector2i(int(dados.get("abrigo_x", 0)), int(dados.get("abrigo_y", 0))))
+		SOLTAR_DO_ABRIGO:
+			return fazenda.soltar_do_abrigo(c, int(dados.get("indice", -1)))
+		ESCOVAR_ABRIGO:
+			return fazenda.escovar_abrigo(c, agora, id_op)
+		MELHORAR_ABRIGO:
+			return fazenda.melhorar_abrigo(c, agora, id_op)
 	return {"ok": false, "motivo": "operacao_desconhecida"}
 
 
@@ -175,6 +187,16 @@ static func _objetos(origem: Variant) -> String:
 				var obra: Variant = item.get("obra")
 				if typeof(obra) == TYPE_DICTIONARY:
 					parte += ",obra%d:%s" % [int(obra.get("etapa", 0)), _quantidades(obra.get("entregue", {})).replace(",", "+")]
+				# Abrigo: o nível e os animais lá dentro, na ordem. Nível 1 vazio
+				# é o mesmo que não ter os campos (o servidor só grava ao mudar).
+				var tipos: Array = []
+				var lista_de_animais: Variant = item.get("animais", [])
+				if typeof(lista_de_animais) == TYPE_ARRAY:
+					for animal: Variant in lista_de_animais:
+						if typeof(animal) == TYPE_DICTIONARY:
+							tipos.append(String(animal.get("tipo", "")))
+				if int(item.get("nivel", 1)) > 1 or not tipos.is_empty():
+					parte += ",nivel%d:%s" % [int(item.get("nivel", 1)), "+".join(tipos)]
 				partes.append(parte)
 	partes.sort()
 	return ";".join(partes)

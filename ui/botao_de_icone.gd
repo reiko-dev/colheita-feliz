@@ -15,6 +15,8 @@ const ICONES_3D := {
 	"cam_abrir": "cam_open", "cam_fechar": "cam_close",
 	# Card Info do menu da plantação (Codex, 2026-12-14).
 	"info": "info",
+	# Guardar no estábulo (2026-12-14): o ícone da aba Animais.
+	"estabulo": "cat_animals",
 }
 
 var ativo := false:
