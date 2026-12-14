@@ -1789,6 +1789,28 @@ func pode_escovar_abrigo(canto: Vector2i, agora: float) -> Dictionary:
 	return _aceita({"objeto": String(_objetos[canto]["tipo"]), "animais": prontos, "moedas": moedas_, "xp": xp_})
 
 
+## Quantos animais do abrigo estão prontos para escovar (o selo em cima dele).
+func animais_prontos(canto: Vector2i, agora: float) -> int:
+	if em_obra(canto):
+		return 0
+	var prontos := 0
+	for animal: Dictionary in animais_no_abrigo(canto):
+		if bool(_conta_do_animal(String(animal["tipo"]), float(animal["desde"]), agora)["pronto"]):
+			prontos += 1
+	return prontos
+
+
+## Cada animal do abrigo, na ordem: {"tipo", "pronto", "falta", "moedas",
+## "cresce"}. Para a janela do estábulo.
+func estado_dos_animais(canto: Vector2i, agora: float) -> Array:
+	var lista: Array = []
+	for animal: Dictionary in animais_no_abrigo(canto):
+		var conta := _conta_do_animal(String(animal["tipo"]), float(animal["desde"]), agora)
+		lista.append({"tipo": String(animal["tipo"]), "pronto": bool(conta["pronto"]), "falta": float(conta["falta"]),
+			"moedas": int(conta["moedas"]), "cresce": bool(conta["cresce"])})
+	return lista
+
+
 ## Um animal: {"pronto", "falta", "quantidade", "moedas", "xp", "cresce"}.
 func _conta_do_animal(tipo: String, desde: float, agora: float) -> Dictionary:
 	var crescimento := crescimento_do_objeto(tipo)

@@ -18,7 +18,8 @@
 	"acoes": {
 		"abrir": "Abrir",
 		"mover": "Mover",
-		"excluir": "Excluir"
+		"excluir": "Excluir",
+		"guardar_no_estabulo": "Estábulo"
 	},
 	"ferramentas": {
 		"andar": "Andar",
@@ -140,7 +141,15 @@
 		"fila_para_salvar": "%d ações esperando para salvar",
 		"fila_para_salvar_um": "1 ação esperando para salvar",
 		"enviando": "Enviando",
-		"retorno_do_google_falhou": "Não deu para entrar com o Google. Tente de novo pela Conta."
+		"retorno_do_google_falhou": "Não deu para entrar com o Google. Tente de novo pela Conta.",
+		"guardou_no_estabulo": "%s entrou no estábulo.",
+		"soltou_do_estabulo": "%s saiu do estábulo e está nos guardados. Escolha onde soltar.",
+		"escovou_estabulo": "Escovou %d cavalos: +%s e +%d XP.",
+		"escovou_estabulo_um": "Escovou 1 cavalo: +%s e +%d XP.",
+		"potro_nasceu_no_estabulo": "Nasceu um potrinho no estábulo!",
+		"potro_cresceu_no_estabulo": "Um potrinho cresceu no estábulo e virou %s.",
+		"achou_material": "Achou %s.",
+		"estabulo_melhorado": "O estábulo subiu para o nível %d: agora cabem %d cavalos."
 	},
 	"recusas": {
 		"fila_no_lugar": "Tem uma casa da fila nesse lugar.",
@@ -194,7 +203,13 @@
 		"etapa_errada": "A obra já está em outra etapa.",
 		"sem_material": "Você não tem material para entregar nesta etapa.",
 		"material_desconhecido": "Esse material não existe mais.",
-		"quantidade_invalida": "Quantidade inválida."
+		"quantidade_invalida": "Quantidade inválida.",
+		"nao_e_abrigo": "Isso não é um estábulo.",
+		"nao_e_animal": "Esse item não mora no estábulo.",
+		"abrigo_cheio": "O estábulo está cheio (%d vagas). Melhore o estábulo para ganhar vagas.",
+		"abrigo_nao_guarda": "O estábulo não vai para os guardados. Use o Mover para mudar ele de lugar.",
+		"nivel_maximo": "O estábulo já está no nível máximo.",
+		"sem_material_melhoria": "Faltam %d %s para melhorar."
 	},
 	"dicas": {
 		"terra": "Toque numa casa livre para preparar a terra.",
@@ -246,7 +261,8 @@
 		"entrega_de_material": "Entregou %d de material na obra: %s",
 		"etapa_concluida": "Concluiu uma etapa da obra: %s",
 		"obra_concluida": "Terminou a obra: %s",
-		"compra_material": "Comprou %d de %s"
+		"compra_material": "Comprou %d de %s",
+		"melhoria_do_abrigo": "Melhorou o %s para o nível %d"
 	},
 	"terreno": {
 		"placa": "À venda\n%d moedas · nível %d"
@@ -915,5 +931,24 @@
 		"usar": "Usar esta moldura",
 		"bloqueada": "Bloqueada",
 		"tem": "%d de %d"
+	},
+	"estabulo": {
+		"titulo": "%s, nível %d",
+		"vagas": "%d de %d vagas ocupadas",
+		"vazio": "Nenhum cavalo aqui ainda. Toque num cavalo do terreno e escolha Estábulo para guardar ele aqui.",
+		"pronto": "Pronto para escovar: +%s",
+		"falta": "Pronto em %s",
+		"cresce": "Potrinho: cresce em %s",
+		"cresce_pronto": "Potrinho: pronto para crescer",
+		"soltar": "Soltar",
+		"soltar_dica": "Tira o cavalo do estábulo e põe nos guardados, para soltar no terreno.",
+		"escovar_todos": "Escovar todos",
+		"escovar_n": "Escovar %d prontos",
+		"nada_pronto": "Nenhum pronto agora",
+		"proximo_nivel": "Nível %d: %d vagas",
+		"melhorar": "Melhorar %s",
+		"nivel_maximo": "Nível máximo: o estábulo está completo.",
+		"falta_moedas": "Faltam %s.",
+		"falta_material": "Faltam %d %s. Vem da colheita, dos amigos, dos cavalos (ferradura) ou por Gemas na obra."
 	}
 }
