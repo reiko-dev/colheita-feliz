@@ -48,7 +48,7 @@ class Atlas:
 	de reserva.
 	"""
 
-	def __init__(self, cores: dict, faixas: dict, pele=None, pele2=None, folha_lisa=(100, 168, 52), sulco=0.0, pele_sat=1.0, pele_luz=1.0):
+	def __init__(self, cores: dict, faixas: dict, pele=None, pele2=None, folha_lisa=(100, 168, 52), sulco=0.0, pele_sat=1.0, pele_luz=1.0, folha_img=None, pele2_img=None):
 		assert len(cores) <= 16 and len(faixas) <= 4
 		self.cores = dict(cores)
 		self.nomes_cores = list(cores)
@@ -63,6 +63,10 @@ class Atlas:
 		# Ajuste da primeira pele (saturação e brilho), para casar a cor do GPT
 		# com o conceito depois do shader.
 		self.pele_sat, self.pele_luz = pele_sat, pele_luz
+		# folha_img: função que devolve a imagem da folha feita por código
+		# (ocupa a região toda, sem fundo para preencher).
+		self.folha_img = folha_img
+		self.pele2_img = pele2_img
 
 	def cor(self, nome: str):
 		i = self.nomes_cores.index(nome)
@@ -85,13 +89,20 @@ class Atlas:
 				img = Image.new("RGB", (meio, meio), cor_lisa)
 			atlas.paste(img, (x0, y0))
 
-		colar(arquivo_folha, REG_FOLHA, self.folha_lisa)
-		# Fundo da folha (verde escuro) vira a cor da folha ao redor: assim o
-		# recorte da malha pode passar um pouco do contorno (lóbulos) sem
-		# mostrar manchas escuras.
-		x1 = int(REG_FOLHA[2] * LADO_ATLAS)
-		atlas.paste(preencher_fundo(atlas.crop((0, 0, x1, x1))), (0, 0))
+		if self.folha_img:
+			atlas.paste(self.folha_img(meio).convert("RGB").resize((meio, meio), Image.LANCZOS), (0, 0))
+		else:
+			colar(arquivo_folha, REG_FOLHA, self.folha_lisa)
+			# Fundo da folha (verde escuro) vira a cor da folha ao redor: assim o
+			# recorte da malha pode passar um pouco do contorno (lóbulos) sem
+			# mostrar manchas escuras.
+			x1 = int(REG_FOLHA[2] * LADO_ATLAS)
+			atlas.paste(preencher_fundo(atlas.crop((0, 0, x1, x1))), (0, 0))
 		for reg, pele in ((REG_PELE, self.pele), (REG_PELE2, self.pele2)):
+			if reg == REG_PELE2 and self.pele2_img:
+				atlas.paste(self.pele2_img(meio).convert("RGB").resize((meio, meio), Image.LANCZOS),
+							(int(reg[0] * LADO_ATLAS), int(reg[1] * LADO_ATLAS)))
+				continue
 			if pele:
 				colar(pele[0], reg, pele[1])
 				if reg == REG_PELE and (self.pele_sat != 1.0 or self.pele_luz != 1.0):
