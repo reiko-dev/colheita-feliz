@@ -68,6 +68,11 @@ const RECUSA_SO_NASCE := "so_nasce"
 const RECUSA_SEM_GEMAS := "sem_gemas"
 const RECUSA_JA_ARADO := "ja_arado"
 const RECUSA_PRECISA_ARAR := "precisa_arar"
+const RECUSA_NAO_E_ABRIGO := "nao_e_abrigo"
+const RECUSA_NAO_E_ANIMAL := "nao_e_animal"
+const RECUSA_ABRIGO_CHEIO := "abrigo_cheio"
+const RECUSA_ABRIGO_NAO_GUARDA := "abrigo_nao_guarda"
+const RECUSA_NIVEL_MAXIMO := "nivel_maximo"
 
 const TIPO_TILE := "tile"
 const TIPO_COMPRA := "compra_semente"
@@ -84,6 +89,7 @@ const TIPO_CONQUISTA := "conquista"
 const TIPO_OBRA := "obra_iniciada"
 const TIPO_ENTREGA := "entrega_de_material"
 const TIPO_MATERIAL := "compra_material"
+const TIPO_MELHORIA_DO_ABRIGO := "melhoria_do_abrigo"
 
 ## Quantas transações e ids de operação ficam guardados.
 const LIMITE_DO_HISTORICO := 120
@@ -1153,6 +1159,7 @@ func objetos() -> Array:
 		var item := {"tipo": String(dados["tipo"]), "x": canto.x, "y": canto.y, "rot": int(dados["rot"]), "desde": float(dados["desde"])}
 		if dados.has("obra"):
 			item["obra"] = (dados["obra"] as Dictionary).duplicate(true)
+		_copiar_abrigo(dados, item)
 		lista.append(item)
 	lista.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a["y"] < b["y"] or (a["y"] == b["y"] and a["x"] < b["x"]))
@@ -1179,6 +1186,7 @@ func objeto_em(canto: Vector2i) -> Dictionary:
 	}
 	if dados.has("obra"):
 		objeto["obra"] = (dados["obra"] as Dictionary).duplicate(true)
+	_copiar_abrigo(dados, objeto)
 	return objeto
 
 
@@ -1192,6 +1200,10 @@ func quantos_tem(tipo: String) -> int:
 	for canto: Vector2i in _objetos:
 		if String(_objetos[canto]["tipo"]) == tipo:
 			total += 1
+		# Os animais dentro do abrigo também contam.
+		for animal: Variant in _objetos[canto].get("animais", []):
+			if String((animal as Dictionary).get("tipo", "")) == tipo:
+				total += 1
 	for chave: Vector3i in _cercas:
 		if String(_cercas[chave]["tipo"]) == tipo:
 			total += 1
@@ -1333,6 +1345,10 @@ func guardar_objeto(canto: Vector2i) -> Dictionary:
 	if em_obra(canto):
 		return _recusa(RECUSA_EM_OBRA)
 	var tipo := String(_objetos[canto]["tipo"])
+	# O abrigo (estábulo) não vai para os guardados: perderia o nível e os
+	# animais lá dentro.
+	if e_abrigo(tipo):
+		return _recusa(RECUSA_ABRIGO_NAO_GUARDA)
 	_objetos.erase(canto)
 	guardados[tipo] = quantos_guardados(tipo) + 1
 	_refazer_casas_dos_objetos()
@@ -1607,6 +1623,7 @@ func coletar_producao(canto: Vector2i, agora: float, id_op: String = "") -> Dict
 			guardados[tipo_do_filhote] = quantos_guardados(tipo_do_filhote) + nascidos
 			resultado["filhote"] = tipo_do_filhote
 			resultado["filhotes"] = nascidos
+	_material_da_producao(String(resultado["objeto"]), producao, quantidade, resultado)
 	# Cheia, a contagem recomeça agora. Senão, o tempo que sobrou continua valendo.
 	if quantidade >= maxi(1, int(producao.get("maximo", 1))):
 		_objetos[canto]["desde"] = agora
@@ -1621,6 +1638,302 @@ func coletar_producao(canto: Vector2i, agora: float, id_op: String = "") -> Dict
 		"moedas": int(resultado["moedas"]), "xp": int(resultado["xp"]),
 	})
 	return resultado
+
+
+## O animal larga material de obra de vez em quando ("material": {"id",
+## "a_cada"} na produção): a cada `a_cada` recolhidas, um. Conta pela
+## estatística "material_de_<tipo>", igual no servidor. Põe "material" e
+## "materiais_achados" no resultado.
+func _material_da_producao(tipo: String, producao: Dictionary, quantidade: int, resultado: Dictionary) -> void:
+	var regra: Variant = producao.get("material", {})
+	if typeof(regra) != TYPE_DICTIONARY or dados_do_material(String((regra as Dictionary).get("id", ""))).is_empty():
+		return
+	var chave := "material_de_" + tipo
+	var antes := int(estatisticas.get(chave, 0))
+	_somar_estatistica(chave, quantidade)
+	var a_cada := maxi(1, int((regra as Dictionary).get("a_cada", 10)))
+	var achados := floori((antes + quantidade) / float(a_cada)) - floori(antes / float(a_cada))
+	if achados <= 0:
+		return
+	var id := String((regra as Dictionary)["id"])
+	materiais[id] = quantos_materiais(id) + achados
+	resultado["material"] = id
+	resultado["materiais_achados"] = int(resultado.get("materiais_achados", 0)) + achados
+
+
+# --- Abrigo de animais (o estábulo) ---
+#
+# Item com "abrigo" em data/construcoes.json: {"aceita": "animal", "niveis":
+# [{"vagas", "moedas", "materiais", "modelo"}]}. Pronto (sem obra), guarda
+# animais do terreno, que saem do chão e continuam produzindo lá dentro.
+# No objeto ficam "nivel" (1 é o primeiro) e "animais": [{"tipo", "desde"}].
+# Um toque escova todos; o filhote nasce lá dentro se houver vaga.
+
+func e_abrigo(tipo: String) -> bool:
+	return not niveis_do_abrigo(tipo).is_empty()
+
+
+## Os níveis do abrigo: [{"vagas", "moedas", "materiais", "modelo"}].
+func niveis_do_abrigo(tipo: String) -> Array:
+	var abrigo: Variant = dados_do_objeto(tipo).get("abrigo", {})
+	if typeof(abrigo) != TYPE_DICTIONARY:
+		return []
+	var niveis: Variant = (abrigo as Dictionary).get("niveis", [])
+	return niveis if typeof(niveis) == TYPE_ARRAY else []
+
+
+## Nível do abrigo com o canto dado (1 é o primeiro), ou 0 se não é abrigo.
+func nivel_do_abrigo(canto: Vector2i) -> int:
+	if not _objetos.has(canto) or not e_abrigo(String(_objetos[canto]["tipo"])):
+		return 0
+	return clampi(int(_objetos[canto].get("nivel", 1)), 1, niveis_do_abrigo(String(_objetos[canto]["tipo"])).size())
+
+
+func vagas_do_abrigo(canto: Vector2i) -> int:
+	var nivel_atual := nivel_do_abrigo(canto)
+	if nivel_atual <= 0:
+		return 0
+	return maxi(0, int((niveis_do_abrigo(String(_objetos[canto]["tipo"]))[nivel_atual - 1] as Dictionary).get("vagas", 0)))
+
+
+## Os animais lá dentro: [{"tipo", "desde"}], na ordem em que entraram.
+func animais_no_abrigo(canto: Vector2i) -> Array:
+	if not _objetos.has(canto):
+		return []
+	return (_objetos[canto].get("animais", []) as Array).duplicate(true)
+
+
+## Canto do primeiro abrigo pronto do terreno, ou SEM_CASA.
+func abrigo_pronto() -> Vector2i:
+	var cantos := _objetos.keys()
+	cantos.sort()
+	for canto: Vector2i in cantos:
+		if e_abrigo(String(_objetos[canto]["tipo"])) and not em_obra(canto):
+			return canto
+	return SEM_CASA
+
+
+## Verdadeiro se o item é um animal que o abrigo aceita.
+func animal_do_abrigo(tipo_do_abrigo: String, tipo: String) -> bool:
+	var abrigo: Variant = dados_do_objeto(tipo_do_abrigo).get("abrigo", {})
+	var aceita := String((abrigo as Dictionary).get("aceita", "animal")) if typeof(abrigo) == TYPE_DICTIONARY else "animal"
+	return String(dados_do_objeto(tipo).get("tipo", "")) == aceita
+
+
+func pode_guardar_no_abrigo(animal: Vector2i, abrigo: Vector2i) -> Dictionary:
+	if not _objetos.has(animal) or not _objetos.has(abrigo):
+		return _recusa(RECUSA_SEM_OBJETO)
+	var tipo_do_abrigo := String(_objetos[abrigo]["tipo"])
+	if not e_abrigo(tipo_do_abrigo):
+		return _recusa(RECUSA_NAO_E_ABRIGO)
+	if em_obra(abrigo):
+		return _recusa(RECUSA_EM_OBRA)
+	if not animal_do_abrigo(tipo_do_abrigo, String(_objetos[animal]["tipo"])):
+		return _recusa(RECUSA_NAO_E_ANIMAL)
+	if animais_no_abrigo(abrigo).size() >= vagas_do_abrigo(abrigo):
+		return _recusa(RECUSA_ABRIGO_CHEIO, {"vagas": vagas_do_abrigo(abrigo)})
+	return _aceita({"objeto": String(_objetos[animal]["tipo"])})
+
+
+## Põe o animal do terreno no abrigo. Ele sai do chão e a produção continua
+## contando de onde estava.
+func guardar_no_abrigo(animal: Vector2i, abrigo: Vector2i) -> Dictionary:
+	var resultado := pode_guardar_no_abrigo(animal, abrigo)
+	if not resultado["ok"]:
+		return resultado
+	var dentro: Array = _objetos[abrigo].get("animais", [])
+	dentro.append({"tipo": String(_objetos[animal]["tipo"]), "desde": float(_objetos[animal]["desde"])})
+	_objetos[abrigo]["animais"] = dentro
+	_objetos.erase(animal)
+	_refazer_casas_dos_objetos()
+	return resultado
+
+
+## Tira do abrigo o animal da posição `indice`. Ele vai para os guardados,
+## e o jogador escolhe onde soltar. A produção dele recomeça.
+func soltar_do_abrigo(abrigo: Vector2i, indice: int) -> Dictionary:
+	if not _objetos.has(abrigo) or not e_abrigo(String(_objetos[abrigo]["tipo"])):
+		return _recusa(RECUSA_NAO_E_ABRIGO)
+	var dentro: Array = _objetos[abrigo].get("animais", [])
+	if indice < 0 or indice >= dentro.size():
+		return _recusa(RECUSA_SEM_OBJETO)
+	var tipo := String((dentro[indice] as Dictionary)["tipo"])
+	dentro.remove_at(indice)
+	_objetos[abrigo]["animais"] = dentro
+	guardados[tipo] = quantos_guardados(tipo) + 1
+	return _aceita({"objeto": tipo})
+
+
+## Quanto o abrigo tem para escovar agora, sem mudar nada: {"ok", "moedas",
+## "xp", "animais"} ou a recusa nada_a_coletar com "falta" (segundos até o
+## próximo).
+func pode_escovar_abrigo(canto: Vector2i, agora: float) -> Dictionary:
+	if not _objetos.has(canto) or not e_abrigo(String(_objetos[canto]["tipo"])):
+		return _recusa(RECUSA_NAO_E_ABRIGO)
+	if em_obra(canto):
+		return _recusa(RECUSA_EM_OBRA)
+	var prontos := 0
+	var moedas_ := 0
+	var xp_ := 0
+	var falta := INF
+	for animal: Dictionary in animais_no_abrigo(canto):
+		var conta := _conta_do_animal(String(animal["tipo"]), float(animal["desde"]), agora)
+		if bool(conta["pronto"]):
+			prontos += 1
+			moedas_ += int(conta["moedas"])
+			xp_ += int(conta["xp"])
+		elif float(conta["falta"]) < falta:
+			falta = float(conta["falta"])
+	if prontos == 0:
+		return _recusa(RECUSA_NADA_A_COLETAR, {"falta": 0.0 if falta == INF else falta})
+	return _aceita({"objeto": String(_objetos[canto]["tipo"]), "animais": prontos, "moedas": moedas_, "xp": xp_})
+
+
+## Um animal: {"pronto", "falta", "quantidade", "moedas", "xp", "cresce"}.
+func _conta_do_animal(tipo: String, desde: float, agora: float) -> Dictionary:
+	var crescimento := crescimento_do_objeto(tipo)
+	if not crescimento.is_empty():
+		var falta_ := desde + float(crescimento.get("em_s", 0)) - agora
+		return {"pronto": falta_ <= 0.0, "falta": maxf(0.0, falta_), "quantidade": 0, "moedas": 0,
+			"xp": maxi(0, int(crescimento.get("xp", 0))), "cresce": true}
+	var producao: Variant = dados_do_objeto(tipo).get("producao", {})
+	if typeof(producao) != TYPE_DICTIONARY or (producao as Dictionary).is_empty():
+		return {"pronto": false, "falta": INF, "quantidade": 0, "moedas": 0, "xp": 0, "cresce": false}
+	var intervalo := intervalo_da_producao(producao)
+	var quantidade := clampi(floori((agora - desde) / intervalo), 0, maxi(1, int(producao.get("maximo", 1))))
+	return {"pronto": quantidade > 0, "falta": maxf(0.0, desde + intervalo - agora), "quantidade": quantidade,
+		"moedas": quantidade * maxi(0, int(producao.get("moedas", 0))), "xp": quantidade * maxi(0, int(producao.get("xp", 0))),
+		"cresce": false}
+
+
+## Escova todos os animais prontos do abrigo de uma vez: as moedas e o XP
+## entram na hora. O potrinho pronto cresce ali dentro; o filhote que nasce
+## entra no abrigo se houver vaga, senão vai para os guardados.
+func escovar_abrigo(canto: Vector2i, agora: float, id_op: String = "") -> Dictionary:
+	if _ja_aplicada(id_op):
+		return _repetida()
+	var resultado := pode_escovar_abrigo(canto, agora)
+	if not resultado["ok"]:
+		return resultado
+	var dentro: Array = _objetos[canto].get("animais", [])
+	var nascidos: Array = []
+	var cresceram: Array = []
+	var quantidade_total := 0
+	for animal: Dictionary in dentro:
+		var tipo := String(animal["tipo"])
+		var conta := _conta_do_animal(tipo, float(animal["desde"]), agora)
+		if not bool(conta["pronto"]):
+			continue
+		if bool(conta["cresce"]):
+			var vira: Array = crescimento_do_objeto(tipo).get("vira", [])
+			var novo := String(vira[int(estatisticas.get("potros_crescidos", 0)) % vira.size()])
+			_somar_estatistica("potros_crescidos", 1)
+			animal["tipo"] = novo
+			animal["desde"] = agora
+			cresceram.append(novo)
+			continue
+		var producao: Dictionary = dados_do_objeto(tipo).get("producao", {})
+		var quantidade := int(conta["quantidade"])
+		quantidade_total += quantidade
+		var filhote: Variant = producao.get("filhote", {})
+		if typeof(filhote) == TYPE_DICTIONARY and not (filhote as Dictionary).is_empty():
+			var chave := "filhotes_de_" + tipo
+			var antes := int(estatisticas.get(chave, 0))
+			_somar_estatistica(chave, quantidade)
+			var a_cada := maxi(1, int((filhote as Dictionary).get("a_cada", 10)))
+			for i in floori((antes + quantidade) / float(a_cada)) - floori(antes / float(a_cada)):
+				nascidos.append(String((filhote as Dictionary).get("tipo", "")))
+		_material_da_producao(tipo, producao, quantidade, resultado)
+		if quantidade >= maxi(1, int(producao.get("maximo", 1))):
+			animal["desde"] = agora
+		else:
+			animal["desde"] = float(animal["desde"]) + quantidade * intervalo_da_producao(producao)
+	var para_os_guardados := 0
+	for tipo_do_filhote: String in nascidos:
+		if dentro.size() < vagas_do_abrigo(canto):
+			dentro.append({"tipo": tipo_do_filhote, "desde": agora})
+		else:
+			guardados[tipo_do_filhote] = quantos_guardados(tipo_do_filhote) + 1
+			para_os_guardados += 1
+	_objetos[canto]["animais"] = dentro
+	if not nascidos.is_empty():
+		resultado["filhote"] = String(nascidos[0])
+		resultado["filhotes"] = nascidos.size()
+		resultado["filhotes_nos_guardados"] = para_os_guardados
+	if not cresceram.is_empty():
+		resultado["cresceram"] = cresceram
+	moedas += int(resultado["moedas"])
+	resultado["niveis_ganhos"] = _ganhar_xp(int(resultado["xp"]))
+	_somar_estatistica("producao_coletada", quantidade_total)
+	_somar_estatistica("moedas_ganhas", int(resultado["moedas"]))
+	_registrar(id_op, TIPO_PRODUCAO, agora, {
+		"objeto": String(resultado["objeto"]), "quantidade": quantidade_total,
+		"moedas": int(resultado["moedas"]), "xp": int(resultado["xp"]),
+	})
+	return resultado
+
+
+## O que a próxima melhoria do abrigo custa: {"ok", "nivel", "vagas",
+## "moedas", "materiais"} ou a recusa.
+func pode_melhorar_abrigo(canto: Vector2i) -> Dictionary:
+	if not _objetos.has(canto) or not e_abrigo(String(_objetos[canto]["tipo"])):
+		return _recusa(RECUSA_NAO_E_ABRIGO)
+	if em_obra(canto):
+		return _recusa(RECUSA_EM_OBRA)
+	var niveis := niveis_do_abrigo(String(_objetos[canto]["tipo"]))
+	var atual := nivel_do_abrigo(canto)
+	if atual >= niveis.size():
+		return _recusa(RECUSA_NIVEL_MAXIMO)
+	var proximo: Dictionary = niveis[atual]
+	var preco := maxi(0, int(proximo.get("moedas", 0)))
+	var receita: Dictionary = proximo.get("materiais", {})
+	var custo := {"nivel": atual + 1, "vagas": int(proximo.get("vagas", 0)), "moedas": preco, "materiais": receita.duplicate()}
+	if moedas < preco:
+		return _recusa(RECUSA_SEM_MOEDAS, custo.merged({"falta": preco - moedas}))
+	for id: String in receita:
+		if quantos_materiais(id) < int(receita[id]):
+			return _recusa(RECUSA_SEM_MATERIAL, custo.merged({"material": id, "falta": int(receita[id]) - quantos_materiais(id)}))
+	return _aceita(custo)
+
+
+## Sobe o abrigo um nível: paga as moedas e o material, e ganha vagas.
+func melhorar_abrigo(canto: Vector2i, agora: float, id_op: String = "") -> Dictionary:
+	if _ja_aplicada(id_op):
+		return _repetida()
+	var resultado := pode_melhorar_abrigo(canto)
+	if not resultado["ok"]:
+		return resultado
+	moedas -= int(resultado["moedas"])
+	var receita: Dictionary = resultado["materiais"]
+	for id: String in receita:
+		materiais[id] = quantos_materiais(id) - int(receita[id])
+		if int(materiais[id]) <= 0:
+			materiais.erase(id)
+	_objetos[canto]["nivel"] = int(resultado["nivel"])
+	_registrar(id_op, TIPO_MELHORIA_DO_ABRIGO, agora, {
+		"objeto": String(_objetos[canto]["tipo"]), "nivel": int(resultado["nivel"]), "moedas": -int(resultado["moedas"]),
+	})
+	return resultado
+
+
+## Põe em `destino` o nível e os animais do abrigo (para o save e o servidor).
+func _copiar_abrigo(origem: Dictionary, destino: Dictionary) -> void:
+	if not e_abrigo(String(origem["tipo"])) or origem.has("obra"):
+		return
+	destino["nivel"] = maxi(1, int(origem.get("nivel", 1)))
+	destino["animais"] = (origem.get("animais", []) as Array).duplicate(true)
+
+
+## Lê do save o nível e os animais de um abrigo, só com o que as regras conhecem.
+func _ler_abrigo(tipo: String, item: Dictionary, destino: Dictionary) -> void:
+	destino["nivel"] = clampi(int(item.get("nivel", 1)), 1, maxi(1, niveis_do_abrigo(tipo).size()))
+	var dentro: Array = []
+	var lista: Variant = item.get("animais", [])
+	if typeof(lista) == TYPE_ARRAY:
+		for animal: Variant in lista:
+			if typeof(animal) == TYPE_DICTIONARY and animal_do_abrigo(tipo, String(animal.get("tipo", ""))):
+				dentro.append({"tipo": String(animal["tipo"]), "desde": float(animal.get("desde", 0.0))})
+	destino["animais"] = dentro
 
 
 # --- Obras por etapas ---
@@ -2292,6 +2605,8 @@ func _carregar_objetos(dados: Dictionary) -> void:
 				_objetos[canto] = {"tipo": tipo, "rot": rot, "desde": float(item.get("desde", 0.0))}
 				if em_andamento:
 					_objetos[canto]["obra"] = _obra_lida(tipo, obra)
+				elif e_abrigo(tipo):
+					_ler_abrigo(tipo, item, _objetos[canto])
 				_refazer_casas_dos_objetos()
 			elif em_andamento:
 				# Obra que não cabe mais onde estava não vira prédio pronto: o
