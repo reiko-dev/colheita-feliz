@@ -1383,7 +1383,8 @@ func _montar_aviso_de_arar(coluna: VBoxContainer) -> void:
 	disco.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	disco.custom_minimum_size = Vector2(48.0, 48.0)
 	linha.add_child(disco)
-	disco.add_child(Estilo.imagem(Estilo.icone("ancinho"), 36.0))
+	var figura_do_aviso := Tokens.icone_3d("tool_rake")
+	disco.add_child(Estilo.imagem(figura_do_aviso if figura_do_aviso != null else Estilo.icone("ancinho"), 40.0))
 	var texto := Pecas.rotulo(Textos.t("recusas.precisa_arar"), 18)
 	texto.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	linha.add_child(texto)

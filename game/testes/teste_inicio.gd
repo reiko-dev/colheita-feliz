@@ -2853,12 +2853,15 @@ func _dica_da_ferramenta() -> String:
 ## broto e troca para a planta madura quando a foto do modelo 3D fica pronta.
 func _preparar_cursores() -> void:
 	_cursores["nenhuma"] = _cursor_da_textura(Estilo.icone("ponteiro"), Vector2(0.23, 0.11))
-	_cursores["terra"] = _cursor_da_textura(Estilo.icone("pa"), Vector2(0.22, 0.83))
+	# Preparar, Colher e Arar usam os mesmos ícones 3D do speed dial. A ponta
+	# fica onde a ferramenta trabalha (pixels no desenho de 256 px): bico da pá,
+	# ponta da lâmina da foice e ponta do dente do meio do ancinho.
+	_cursores["terra"] = _cursor_3d("tool_soil", Vector2(52.0, 220.0))
 	_cursores["plantar"] = _cursor_com_planta(Estilo.icone("semente"))
 	if _cursores["plantar"].is_empty():
 		_cursores["plantar"] = _cursor_da_textura(Estilo.icone("plantar"), Vector2(0.5, 0.84))
-	_cursores["colher"] = _cursor_da_textura(Estilo.icone("foice"), Vector2(0.75, 0.2))
-	_cursores["arar"] = _cursor_da_textura(Estilo.icone("ancinho"), Vector2(0.78, 0.18))
+	_cursores["colher"] = _cursor_3d("tool_harvest", Vector2(58.0, 58.0))
+	_cursores["arar"] = _cursor_3d("tool_rake", Vector2(84.0, 222.0))
 	_cursores["mover"] = _cursor_da_textura(Estilo.icone("mover"), Vector2(0.5, 0.5))
 	_cursores["excluir"] = _cursor_da_textura(Estilo.icone("excluir"), Vector2(0.5, 0.5))
 
@@ -2875,6 +2878,30 @@ func _cursor_da_textura(textura: Texture2D, ponta: Vector2) -> Dictionary:
 	imagem.convert(Image.FORMAT_RGBA8)
 	imagem.resize(LADO_DO_CURSOR, LADO_DO_CURSOR, Image.INTERPOLATE_LANCZOS)
 	return {"textura": ImageTexture.create_from_image(imagem), "ponta": ponta * float(LADO_DO_CURSOR)}
+
+
+## Cursor a partir de um ícone 3D (assets/ui/icones3d, 256 px). Corta a sobra
+## transparente em volta para a ferramenta encher o cursor; `ponta_em_px` é o
+## ponto do clique no desenho original. Sem o ícone 3D, cai no vetorial.
+func _cursor_3d(nome: String, ponta_em_px: Vector2) -> Dictionary:
+	var textura := Tokens.icone_3d(nome)
+	if textura == null:
+		return {}
+	var imagem := textura.get_image()
+	if imagem == null:
+		return {}
+	if imagem.is_compressed():
+		imagem.decompress()
+	imagem.convert(Image.FORMAT_RGBA8)
+	var usado := imagem.get_used_rect()
+	var lado := maxi(usado.size.x, usado.size.y)
+	var canto := Vector2i(usado.position.x - (lado - usado.size.x) / 2, usado.position.y - (lado - usado.size.y) / 2)
+	var quadrado := Image.create(lado, lado, false, Image.FORMAT_RGBA8)
+	quadrado.blit_rect(imagem, Rect2i(canto, Vector2i(lado, lado)), Vector2i.ZERO)
+	quadrado.resize(LADO_DO_CURSOR, LADO_DO_CURSOR, Image.INTERPOLATE_LANCZOS)
+	var ponta := (ponta_em_px - Vector2(canto)) / float(lado) * float(LADO_DO_CURSOR)
+	ponta = ponta.clamp(Vector2.ZERO, Vector2.ONE * float(LADO_DO_CURSOR - 1))
+	return {"textura": ImageTexture.create_from_image(quadrado), "ponta": ponta}
 
 
 func _cursor_atual() -> Dictionary:
