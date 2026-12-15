@@ -1165,72 +1165,210 @@ def arroz_fase(fase: str, rng) -> Malha:
 
 
 # ================================================================ batata
+#
+# Conceito: culturas-v3/gpt/batata/conceito_fases.png. A mesma planta nas três
+# fases: hastes grossas que saem da base em candelabro (abrem e sobem), folhas
+# compostas em cachos (um folíolo na ponta e pares dos lados, largos e
+# abaulados), buquê de flores brancas de miolo amarelo com botões no alto e,
+# no pronto, três batatas grandes e calombudas abraçando a base.
+
+def textura_pele_batata(lado, *, claro=(238, 148, 44), meio=(206, 118, 34), pinta=(156, 80, 20), semente=11):
+	"""Casca da batata (conceito: dourada, lisa, com pintinhas marrons e
+	olhinhos afundados). u dá a volta na batata: tudo emenda em u = 0 e 1."""
+	from PIL import ImageDraw, ImageFilter
+	ys, xs = np.mgrid[0:lado, 0:lado].astype(np.float32)
+	u = (xs + 0.5) / lado * math.tau
+	t = (ys + 0.5) / lado
+	rng = np.random.default_rng(semente)
+	mistura = np.zeros((lado, lado), np.float32)
+	for _ in range(7):
+		k = int(rng.integers(1, 4))
+		mistura += np.sin(u * k + t * rng.uniform(4, 11) + rng.uniform(0, math.tau)) * rng.uniform(0.3, 1.0)
+	mistura = (mistura - mistura.min()) / (mistura.max() - mistura.min())
+	c = lambda cor: np.array(cor, np.float32)[None, None, :]
+	img = c(claro) * (1 - mistura[..., None] * 0.7) + c(meio) * mistura[..., None] * 0.7
+	pil = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
+	camada = Image.new("L", (lado, lado), 0)
+	d = ImageDraw.Draw(camada)
+	for _ in range(int(lado * 0.9)):
+		x, y, r = rng.uniform(0, lado), rng.uniform(0, lado), rng.uniform(0.6, 2.2) * lado / 512
+		for dx in (-lado, 0, lado):
+			d.ellipse([x + dx - r, y - r, x + dx + r, y + r], fill=int(rng.uniform(90, 200)))
+	for _ in range(22):
+		# Manchas maiores e suaves.
+		x, y, r = rng.uniform(0, lado), rng.uniform(0, lado), rng.uniform(0.012, 0.03) * lado
+		for dx in (-lado, 0, lado):
+			d.ellipse([x + dx - r, y - r * 0.7, x + dx + r, y + r * 0.7], fill=int(rng.uniform(40, 80)))
+	camada = camada.filter(ImageFilter.GaussianBlur(lado / 900))
+	pil = Image.composite(Image.new("RGB", (lado, lado), pinta), pil, camada)
+	# Olhinhos: risco escuro curto com a borda de cima clara.
+	luz = ImageDraw.Draw(pil)
+	for _ in range(10):
+		x, y = rng.uniform(0, lado), rng.uniform(0.1, 0.9) * lado
+		w, h = lado * rng.uniform(0.014, 0.022), lado * rng.uniform(0.005, 0.008)
+		for dx in (-lado, 0, lado):
+			luz.ellipse([x + dx - w, y - h * 2.2, x + dx + w, y + h * 0.4], fill=(250, 170, 70))
+			luz.ellipse([x + dx - w * 0.8, y - h, x + dx + w * 0.8, y + h], fill=(130, 62, 10))
+	return pil.filter(ImageFilter.GaussianBlur(lado / 1400))
+
+
+def textura_folha_batata(lado):
+	"""Folha do GPT um pouco mais escura e menos amarela: no close o verde
+	saía (124, 176, 2) contra (109, 151, 17) no conceito."""
+	from plantas_comum import preencher_fundo
+	caminho = TEXTURAS / "batata" / "textura_folha.png" if TEXTURAS else None
+	if not (caminho and caminho.exists()):
+		return Image.new("RGB", (lado, lado), (96, 150, 44))
+	img = preencher_fundo(Image.open(caminho).convert("RGB").resize((lado, lado), Image.LANCZOS))
+	a = np.asarray(img, np.float32) * np.array([0.88, 0.86, 1.0], np.float32) + np.array([0, 0, 12], np.float32)
+	return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
 
 ATLAS_BATATA = Atlas(
 	cores={"petala": (250, 248, 240), "petala_base": (236, 236, 220), "miolo": (248, 200, 40), "miolo_escuro": (230, 170, 30),
-		   "botao": (150, 190, 90)},
-	faixas={"caule": [(0.0, (92, 140, 50)), (1.0, (130, 180, 64))]},
-	pele=("textura_batata.png", (210, 160, 90)), folha_lisa=(100, 168, 52), pele_sat=0.62, pele_luz=0.92)
+		   "botao": (176, 200, 96), "botao_claro": (226, 230, 196)},
+	faixas={"caule": [(0.0, (104, 150, 40)), (1.0, (140, 188, 56))]},
+	pele=("textura_batata.png", (200, 140, 64)), folha_lisa=(100, 168, 52), pele_sat=0.85, pele_luz=0.86,
+	pele2_img=lambda lado: textura_pele_batata(lado), folha_img=textura_folha_batata, fundo_cores=(250, 248, 240))
 
 
-def batata_folha_composta(m, a, no, d, comp, tam, fase, rng, pares=1):
+def _batata_foliolo(m, origem, d, tam, fase, torcao, flex):
+	folha_da_textura(m, "batata", origem, d, tam, fase, linhas=10, colunas=2, abaulado=0.32, dobra=0.12,
+					 caida=0.16, torcao=torcao, flex_base=flex, alarga=1.3)
+
+
+# Vento: as hastes ficam paradas (flex 0) e o cacho balança inteiro, com a
+# mesma fase no talinho e nos folíolos; assim nada se solta na emenda.
+FLEX_TALO = 0.3
+
+
+def batata_folha_composta(m, a, origem, d, tam, fase, rng, pares=2):
+	"""Folha composta: talinho com um folíolo grande na ponta e `pares` pares
+	de folíolos dos lados (o de perto da ponta maior)."""
 	fc = a.faixa("caule")
-	fim = no + d * comp + CIMA * comp * 0.3
-	c = bezier(no, no + d * comp * 0.3 + CIMA * comp * 0.35, fim - d * comp * 0.2 + CIMA * 0.02, fim, 6)
-	tubo(m, c, [tam * r for r in (0.06, 0.05, 0.045, 0.04, 0.035, 0.03)], 6, lambda s: uv_degrade(fc, 0.5 + 0.5 * s), (0.2, 0.6), fase)
+	d = norm(d)
+	lado = np.cross(CIMA, d)
+	lado = norm(lado) if np.linalg.norm(lado) > 1e-6 else np.array([1.0, 0.0, 0.0])
+	comp = tam * (0.45 + 0.28 * pares)
+	fim = origem + d * comp
+	c = bezier(origem, origem + d * comp * 0.35 + CIMA * comp * 0.12, fim - d * comp * 0.3, fim, 5)
+	tubo(m, c, [tam * r for r in (0.075, 0.065, 0.055, 0.05, 0.045)], 5, lambda s: uv_degrade(fc, 0.6 + 0.4 * s),
+		 (0.0, FLEX_TALO), fase)
 	dd = norm(c[-1] - c[-2])
-	folha_da_textura(m, "batata", fim - dd * tam * 0.03, norm(dd + CIMA * 0.4), tam, fase, linhas=12, colunas=2,
-					 abaulado=0.25, caida=0.18, torcao=rng.choice([-1, 1]) * rng.uniform(0.35, 0.6), flex_base=0.5, alarga=1.15)
-	lado = norm(np.cross(CIMA, dd))
+	_batata_foliolo(m, c[-1] - dd * tam * 0.05, norm(dd + CIMA * 0.22), tam, fase, rng.uniform(-0.25, 0.25), FLEX_TALO)
 	for p in range(pares):
-		ponto = c[3 - p]
+		ip = [3, 2, 1][min(p, 2)]
+		esc = (0.8, 0.62, 0.5)[min(p, 2)]
 		for sinal in (1, -1):
-			dl = norm(lado * sinal + dd * 0.6 + CIMA * 0.35)
-			folha_da_textura(m, "batata", ponto, dl, tam * 0.75, fase, linhas=10, colunas=2, abaulado=0.25, caida=0.15,
-							 torcao=sinal * rng.uniform(0.3, 0.55), flex_base=0.5, alarga=1.15)
+			dl = norm(lado * sinal + dd * (0.65 - 0.15 * p) + CIMA * 0.3)
+			_batata_foliolo(m, c[ip], dl, tam * esc * rng.uniform(0.93, 1.05), fase, sinal * rng.uniform(0.2, 0.45), FLEX_TALO * ip / 4)
+
+
+def _batata_tuberculo(m, centro, eixo, comp, rng):
+	"""Batata calombuda: revolução ovalada com ondas de baixa frequência."""
+	ini = len(m.pos)
+	revolucao(m, centro - eixo * comp * 0.5, eixo, comp,
+			  [(0, 0), (0.04, 0.2), (0.12, 0.33), (0.25, 0.4), (0.42, 0.43), (0.6, 0.42), (0.76, 0.38), (0.9, 0.27), (0.97, 0.14), (1, 0)],
+			  14, REG_PELE2, (0.0, 0.0, 1.0, 1.0), achatar=0.84, uv_vertical=(0.08, 0.92))
+	f = rng.uniform(0, math.tau, 6)
+	for k in range(ini, len(m.pos)):
+		r = m.pos[k] - centro
+		onda = (0.05 * math.sin(r[0] / comp * 9 + f[0]) * math.sin(r[2] / comp * 8 + f[1])
+				+ 0.035 * math.sin(r[1] / comp * 11 + f[2]) + 0.03 * math.sin((r[0] + r[2]) / comp * 13 + f[3]))
+		m.pos[k] = centro + r * (1.0 + onda)
+
+
+def _ponto(uv):
+	return (uv[0], uv[1], uv[0], uv[1])
+
+
+def _batata_buque(m, a, base, giro, flores, botoes, tam, fase, rng):
+	"""Buquê de flores no alto: pedúnculos curtos saindo de um ponto."""
+	fc = a.faixa("caule")
+	for j in range(flores + botoes):
+		ang = giro + j * math.tau * 0.382 * 1.0 + rng.uniform(-0.25, 0.25)
+		d = dir_h(ang)
+		abre = 0.8 + 0.45 * (j % 2)
+		alto = tam * (1.5 + 0.6 * ((j * 7) % 3) / 2)
+		fim = base + d * tam * abre + CIMA * alto
+		tubo(m, bezier(base, base + CIMA * alto * 0.5, fim - d * tam * 0.1, fim, 4), tam * 0.06, 5,
+			 lambda s: uv_degrade(fc, 0.85 + 0.15 * s), (0.0, 0.6), fase)
+		if j < flores:
+			flor(m, fim, norm(CIMA * 1.0 + d * 0.75), tam * rng.uniform(0.95, 1.05), fase, a.cor("petala"), a.cor("petala_base"),
+				 a.cor("miolo"), a.cor("miolo_escuro"), pontuda=False, miolo=0.24)
+		else:
+			bd = norm(CIMA + d * 0.5)
+			revolucao(m, fim - bd * tam * 0.05, bd, tam * 0.55, [(0, 0), (0.15, 0.26), (0.45, 0.36), (0.75, 0.3), (0.95, 0.12), (1, 0)],
+					  8, _ponto(a.cor("botao")), (0.6, fase, 0.0, 1.0))
+			# Ponta clara do botão (pétalas fechadas).
+			revolucao(m, fim + bd * tam * 0.3, bd, tam * 0.25, [(0, 0.2), (0.5, 0.18), (1, 0)], 8, _ponto(a.cor("botao_claro")),
+					  (0.6, fase, 0.0, 1.0))
 
 
 def batata_fase(fase: str, rng) -> Malha:
 	a = ATLAS_BATATA
 	m = Malha()
-	giro = rng.uniform(0, math.tau)
-	cfg = {"broto": dict(h=0.08, nos=2, comp=0.06, tam=0.11, pares=0, flores=0, batatas=0),
-		   "jovem": dict(h=0.3, nos=6, comp=0.1, tam=0.15, pares=1, flores=3, batatas=0),
-		   "maduro": dict(h=0.4, nos=8, comp=0.12, tam=0.18, pares=2, flores=5, batatas=3)}[fase]
-	h = cfg["h"]
 	fc = a.faixa("caule")
-	passos = 8
-	caule = [np.array([0.006 * math.sin(i * 0.9), h * i / (passos - 1), 0.005 * math.sin(i * 0.6 + 1)]) for i in range(passos)]
-	tubo(m, caule, [(0.004 + 0.016 * h) * (1.15 - 0.5 * i / (passos - 1)) for i in range(passos)], 7, lambda s: uv_degrade(fc, s), (0.0, 0.4), 0.2)
-	for i in range(cfg["nos"]):
-		s = (i + 0.5) / cfg["nos"]
-		no = caule[min(int((0.08 + 0.8 * s) * (passos - 1)), passos - 1)]
-		ang = giro + i * 2.4
-		tam = cfg["tam"] * (1.15 - 0.35 * s)
-		# As de baixo mais deitadas e compridas: cobrem o chão.
-		d = norm(dir_h(ang) + CIMA * (0.25 + 0.5 * s))
-		batata_folha_composta(m, a, no, d, cfg["comp"] * (1.25 - 0.55 * s), tam, rng.uniform(0, 1), rng,
-							  cfg["pares"] if s < 0.7 else 1 if cfg["pares"] else 0)
-		if fase == "broto":
-			batata_folha_composta(m, a, no, norm(-dir_h(ang) + CIMA * 0.1), cfg["comp"], tam, rng.uniform(0, 1), rng, 0)
-	topo = caule[-1]
-	batata_folha_composta(m, a, topo, norm(CIMA + dir_h(giro) * 0.3), cfg["comp"] * 0.5, cfg["tam"] * 0.8, 0.3, rng, 0)
-	# Flores brancas em buquê no alto.
-	for j in range(cfg["flores"]):
-		d = dir_h(giro + 0.8 + j * math.tau / max(cfg["flores"], 1))
-		fim = topo + d * 0.045 + CIMA * (0.06 + 0.012 * (j % 2))
-		tubo(m, bezier(topo, topo + CIMA * 0.03, fim - d * 0.01, fim, 4), 0.003, 5, lambda s: uv_degrade(fc, 0.9), (0.4, 0.8), 0.6)
-		flor(m, fim, norm(CIMA + d * 0.6), 0.045, 0.6, a.cor("petala"), a.cor("petala_base"), a.cor("miolo"), a.cor("miolo_escuro"),
-			 pontuda=False, miolo=0.2)
-	# Batatas na base, por fora, meio desenterradas.
+	giro = rng.uniform(0, math.tau)
+	cfg = {
+		"broto": dict(h=0.14, hastes=2, nos=1, tam=0.072, abre=0.04, pares=1, topo_pares=1, flores=0, botoes=0, batatas=0, r=0.0065, sai=0.3),
+		"jovem": dict(h=0.36, hastes=3, nos=3, tam=0.078, abre=0.045, pares=2, topo_pares=1, flores=3, botoes=1, batatas=0, r=0.0075, sai=0.02),
+		"maduro": dict(h=0.44, hastes=4, nos=4, tam=0.098, abre=0.085, pares=2, topo_pares=2, flores=5, botoes=2, batatas=3, r=0.009, sai=0.02),
+	}[fase]
+	h, tam = cfg["h"], cfg["tam"]
+	# Haste central: sobe reta até o buquê.
+	topo_central = h * (0.72 if cfg["flores"] else 0.78)
+	central = [np.array([0.008 * h * math.sin(i * 1.3), topo_central * i / 6, 0.008 * h * math.cos(i * 0.9)]) for i in range(7)]
+	tubo(m, central, [cfg["r"] * (1.15 - 0.4 * i / 6) for i in range(7)], 7, lambda s: uv_degrade(fc, s * 0.8), (0.0, 0.0), 0.2, tampa=True)
+	# Hastes laterais em candelabro: saem da base, abrem e sobem.
+	for k in range(cfg["hastes"]):
+		ang = giro + math.tau * k / cfg["hastes"] + rng.uniform(-0.25, 0.25)
+		rad = dir_h(ang)
+		hk = h * (0.62 - 0.08 * (k % 2)) if cfg["flores"] else h * (0.62 - 0.1 * (k % 2))
+		ab = cfg["abre"] * rng.uniform(0.9, 1.1)
+		p0 = CIMA * topo_central * cfg["sai"]
+		hk = max(hk, p0[1] + h * 0.35)
+		sobe = hk - p0[1]
+		pts = bezier(p0, p0 + rad * ab * 0.75 + CIMA * sobe * 0.12, p0 + rad * ab + CIMA * sobe * 0.45, p0 + rad * ab * 1.05 + CIMA * sobe, 8)
+		tubo(m, pts, [cfg["r"] * 0.85 * (1.0 - 0.45 * i / 7) for i in range(8)], 6, lambda s: uv_degrade(fc, 0.1 + 0.7 * s), (0.0, 0.0), 0.2, tampa=True)
+		for n in range(cfg["nos"]):
+			s = (n + 1) / cfg["nos"]
+			idx = min(7, int(round((0.25 + 0.75 * s) * 7)))
+			lado_ang = ang + (0.6 if n % 2 else -0.6) * (1 if k % 2 else -1)
+			elev = math.radians(15 + 30 * s)
+			d = dir_h(lado_ang) * math.cos(elev) + CIMA * math.sin(elev)
+			if n == cfg["nos"] - 1:
+				# Ponta da haste: o cacho continua subindo.
+				d = norm(rad * 0.55 + CIMA)
+			batata_folha_composta(m, a, pts[idx], d, tam * (1.12 - 0.25 * s) * rng.uniform(0.95, 1.05), rng.uniform(0, 1), rng,
+								  cfg["pares"] if s < 0.9 else max(1, cfg["pares"] - 1))
+	# Folhas na haste central, entre as laterais.
+	for n in range(cfg["nos"] - 1 if cfg["nos"] > 1 else 0):
+		s = (n + 1) / cfg["nos"]
+		ang = giro + math.pi / cfg["hastes"] + n * 2.4
+		elev = math.radians(25 + 25 * s)
+		d = dir_h(ang) * math.cos(elev) + CIMA * math.sin(elev)
+		batata_folha_composta(m, a, central[min(6, int(round(s * 6)))], d, tam * 0.95, rng.uniform(0, 1), rng, cfg["pares"])
+	topo = central[-1]
+	# Tufo do topo: no broto e no pronto as folhas novas passam por cima.
+	if fase != "jovem":
+		alto = h - topo_central
+		ponta = topo + CIMA * alto * (0.55 if fase == "broto" else 0.3) + dir_h(giro + 2.0) * alto * 0.15
+		tubo(m, bezier(topo, topo + CIMA * alto * 0.25, ponta - CIMA * alto * 0.1, ponta, 4), cfg["r"] * 0.55, 5,
+			 lambda s: uv_degrade(fc, 0.8 + 0.2 * s), (0.0, 0.0), 0.4)
+		for j, desvio in enumerate((0.0, 2.2, 4.3)):
+			d = norm(CIMA * (1.6 if j == 0 else 0.7) + dir_h(giro + 2.0 + desvio) * (0.35 if j == 0 else 1.0))
+			batata_folha_composta(m, a, ponta, d, tam * (0.9 if j == 0 else 0.78), 0.5 + 0.1 * j, rng,
+								  cfg["topo_pares"] if j == 0 else 1)
+	if cfg["flores"]:
+		_batata_buque(m, a, topo, giro + 0.6, cfg["flores"], cfg["botoes"], 0.032 * (h / 0.5) ** 0.5 * 1.6, 0.6, rng)
+	# Batatas grandes e calombudas em volta da base.
 	for j in range(cfg["batatas"]):
-		# Inteiras, deitadas no chão na frente da planta.
-		d = dir_h(giro + math.pi + (j - 1) * 0.75)
-		comp = 0.2 * (1.0 - 0.08 * j)
-		centro = d * (0.1 + 0.03 * (j % 2)) + CIMA * comp * 0.38
-		eixo = norm(dir_h(giro + j * 1.9 + 0.6) + CIMA * 0.08)
-		revolucao(m, centro - eixo * comp * 0.5, eixo, comp, [(0, 0), (0.06, 0.25), (0.2, 0.4), (0.5, 0.44), (0.8, 0.38), (0.94, 0.22), (1, 0)],
-				  12, REG_PELE, (0.0, 0.0, 1.0, 1.0), achatar=0.82)
+		ang = giro + 0.5 + j * math.tau / 3 + rng.uniform(-0.2, 0.2)
+		comp = 0.15 * (1.0 - 0.07 * j)
+		centro = dir_h(ang) * 0.072 + CIMA * comp * 0.3
+		eixo = norm(dir_h(ang + math.pi / 2 + rng.uniform(-0.4, 0.4)) + CIMA * rng.uniform(-0.1, 0.15))
+		_batata_tuberculo(m, centro, eixo, comp, rng)
 	return m
 
 
