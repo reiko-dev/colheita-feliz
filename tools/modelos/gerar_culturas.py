@@ -144,7 +144,7 @@ FRENTE_DA_FOTO = norm(np.array([0.55, 0.0, 1.0]))
 
 def folha_capim(m, no, ang, raio_caule, comp, larg, fase, *, theta0, theta1, curva=1.5, bainha=0.0,
 				linhas=16, colunas=3, convexo=1.1, torcao=0.0, rolagem=0.0, ponta_redonda=0.6,
-				reg=REG_FOLHA, flex=(0.05, 1.0), mostrar=0.0, afina_desde=0.66, abre_inicio=None):
+				reg=REG_FOLHA, flex=(0.05, 1.0), mostrar=0.0, afina_desde=0.66, abre_inicio=None, concentra=1.3):
 	"""mostrar: gira a lâmina em volta do próprio eixo (rad) para a face de
 	cima ficar de frente para a câmera da foto, como no desenho do conceito."""
 	"""Folha de milho: a bainha abraça o caule (seção em C em volta dele),
@@ -167,7 +167,8 @@ def folha_capim(m, no, ang, raio_caule, comp, larg, fase, *, theta0, theta1, cur
 	passos = linhas
 	# Passos mais curtos perto da base: a passagem da bainha para a lâmina
 	# fica lisa (sem quina serrilhada).
-	marcas = [comp * (i / passos) ** 1.3 for i in range(passos + 1)]
+	# (concentra = 1: passos iguais, melhor para folhas que dobram na ponta).
+	marcas = [comp * (i / passos) ** concentra for i in range(passos + 1)]
 	for i in range(passos + 1):
 		pts.append(p.copy())
 		ts.append((bainha + marcas[i]) / total)
@@ -986,61 +987,180 @@ def trigo_fase(fase: str, rng) -> Malha:
 
 # ================================================================ arroz
 
+def textura_grao_arroz(lado, *, claro, meio, escuro, sulcos=2, semente=7):
+	"""Casca do grão de arroz (conceito arroz-v5/A, cacho_perto.png): dourada,
+	com um risco fino ao comprido de cada lado (u dá a volta no grão) e as pontas mais
+	escuras (v vai da base, em cima, à ponta, embaixo)."""
+	ys, xs = np.mgrid[0:lado, 0:lado].astype(np.float32)
+	u = (xs + 0.5) / lado
+	t = (ys + 0.5) / lado
+	c = lambda cor: np.array(cor, np.float32)[None, None, :]
+	img = c(claro) * np.ones((lado, lado, 1), np.float32)
+	ks = ((0.5 + 0.5 * np.cos(u * math.tau * sulcos)) ** 30)[..., None] * 0.35
+	img = img * (1 - ks) + c(meio) * ks
+	kp = ((np.abs(t - 0.5) * 2) ** 2.5)[..., None] * 0.65
+	img = img * (1 - kp) + c(escuro) * kp
+	rng = np.random.default_rng(semente)
+	ruido = rng.normal(0, 1, (lado // 16, lado // 16)).astype(np.float32)
+	ruido = np.asarray(Image.fromarray(((ruido * 20) + 128).clip(0, 255).astype(np.uint8)).resize((lado, lado), Image.BICUBIC), np.float32)
+	img *= (1.0 + (ruido - 128.0) / 128.0 * 0.04)[..., None]
+	return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
+
+
 ATLAS_ARROZ = Atlas(
-	cores={"grao": (236, 186, 70)},
-	faixas={"colmo": [(0.0, (130, 160, 56)), (1.0, (170, 200, 80))], "ramo": [(0.0, (190, 170, 70)), (1.0, (220, 180, 80))],
-			"folha_ouro": [(0.0, (160, 180, 70)), (1.0, (214, 206, 100))]},
-	pele=("textura_espiga.png", (236, 186, 70)), folha_lisa=(130, 186, 70))
+	cores={"verde": (128, 166, 12)}, fundo_cores=(128, 166, 12),
+	# Ordem das faixas: o ráquis amarelo encosta (pela borda do atlas) na casca
+	# dourada, e o grão verde encosta no fundo verde da grade de cores.
+	faixas={"ramo": [(0.0, (184, 160, 10)), (1.0, (214, 184, 24))],
+			"colmo": [(0.0, (120, 148, 6)), (0.6, (156, 172, 12)), (1.0, (186, 186, 22))],
+			"colmo_verde": [(0.0, (96, 136, 4)), (0.6, (128, 162, 8)), (1.0, (150, 180, 18))],
+			"grao_verde": [(0.0, (84, 124, 2)), (0.25, (120, 156, 6)), (0.6, (164, 194, 30)), (1.0, (130, 166, 12))]},
+	pele=(None, (226, 168, 14)),
+	folha_lisa=(140, 170, 10),
+	folha_img=lambda lado: textura_folha_capim(
+		lado, claro=(128, 160, 20), meio=(82, 118, 4), borda=(52, 82, 2), ponta=(144, 140, 8),
+		bainha=(92, 122, 6), nervura=(160, 184, 60), nervuras=5, semente=8),
+	pele2_img=lambda lado: textura_grao_arroz(lado, claro=(228, 152, 16), meio=(184, 104, 6), escuro=(154, 80, 2)))
+
+PERFIL_GRAO_ARROZ = [(0.0, 0.0), (0.12, 0.2), (0.42, 0.3), (0.78, 0.25), (1.0, 0.0)]
+PERFIL_GRAO_ARROZ_VERDE = [(0.0, 0.0), (0.14, 0.16), (0.45, 0.21), (0.8, 0.15), (1.0, 0.0)]
+
+
+def _grao_arroz(m, base, d, comp, reg, fase, lados=7):
+	revolucao(m, base, d, comp, PERFIL_GRAO_ARROZ, lados, reg, (0.8, fase, 0.0, 1.0), achatar=0.82)
+
+
+def _cacho_arroz(m, a, fora, alt_pico, inclina, comp, nos, grao, fase, rng):
+	"""Haste + cacho pendente do conceito (cacho_perto.png): a haste sobe
+	quase reta, o ráquis vira por cima num arco e cai, e os grãos gordos se
+	agrupam em volta dele (3 por nó, girando 60 graus a cada nó), apontando
+	para a ponta do cacho. fora: direção (no chão) para onde o cacho cai."""
+	lateral = norm(np.cross(CIMA, fora))
+	direcao = lambda th: math.cos(th) * CIMA + math.sin(th) * fora
+	# Ráquis relativo ao topo da haste: vira rápido no começo e depois pende.
+	n_r = 10
+	th0, th1 = inclina, math.radians(168)
+	passo = comp / n_r
+	rel = [np.zeros(3)]
+	for i in range(n_r):
+		u = (i + 0.5) / n_r
+		th = th0 + (th1 - th0) * (1 - (1 - u) ** 2.2)
+		rel.append(rel[-1] + passo * direcao(th))
+	sobe = max(float(q[1]) for q in rel)
+	h_haste = alt_pico - sobe
+	topo = fora * 0.012 + direcao(inclina) * (h_haste / math.cos(inclina))
+	base = fora * 0.012
+	haste = [base + (topo - base) * s for s in np.linspace(0, 1, 6)]
+	fc = a.faixa("colmo")
+	tubo(m, haste, [0.0075 - 0.0025 * s for s in np.linspace(0, 1, 6)], 5, lambda s: uv_degrade(fc, s), (0.0, 0.55), fase)
+	raquis = [topo + q for q in rel]
+	fr = a.faixa("ramo")
+	tubo(m, raquis, [0.005 - 0.0025 * s for s in np.linspace(0, 1, n_r + 1)], 4, lambda s: uv_degrade(fr, s), (0.55, 1.0), fase)
+	qs = quadros(raquis)
+	for k in range(nos):
+		u = 0.1 + 0.86 * k / max(1, nos - 1)
+		x = u * n_r
+		i = min(n_r - 1, int(x))
+		f = x - i
+		p = raquis[i] * (1 - f) + raquis[i + 1] * f
+		t_ = norm(qs[i][0] * (1 - f) + qs[i + 1][0] * f)
+		y_ = norm(np.cross(t_, lateral))
+		x_ = norm(np.cross(y_, t_))
+		esc = 0.72 + 0.34 * math.sin(math.pi * min(1.0, u * 1.1)) - 0.06 * u
+		phi0 = k * math.pi / 3 + rng.uniform(-0.2, 0.2)
+		for j in range(3):
+			phi = phi0 + j * math.tau / 3
+			radial = math.cos(phi) * y_ + math.sin(phi) * x_
+			tilt = math.radians(21 + rng.uniform(-4, 4))
+			d = norm(t_ * math.cos(tilt) + radial * math.sin(tilt))
+			_grao_arroz(m, p + radial * 0.013, d, grao * esc * rng.uniform(0.94, 1.04), REG_PELE2, fase)
+	_grao_arroz(m, raquis[-1] - qs[-1][0] * grao * 0.25, qs[-1][0], grao * 0.86, REG_PELE2, fase)
+
+
+def _cacho_arroz_jovem(m, a, base, d, comp_haste, comp, nos, grao, fase, rng):
+	"""Cacho ainda verde do jovem: em pé, fino, grãos colados ao eixo em duas
+	fileiras alternadas, com a ponta levemente curvada."""
+	fc = a.faixa("colmo_verde")
+	topo = base + d * comp_haste
+	tubo(m, [base + d * comp_haste * s for s in np.linspace(0, 1, 6)], [0.0065 - 0.002 * s for s in np.linspace(0, 1, 6)], 5,
+		 lambda s: uv_degrade(fc, s), (0.0, 0.6), fase)
+	lado = norm(np.cross(CIMA, d))
+	if np.linalg.norm(lado) < 1e-6:
+		lado = np.array([1.0, 0.0, 0.0])
+	frente = norm(np.cross(d, lado))
+	eixo_fim = norm(d + frente * 0.35)
+	eixo = [topo + (d * (1 - s) + eixo_fim * s) * comp * s for s in np.linspace(0, 1, 5)]
+	tubo(m, eixo, [0.0045, 0.004, 0.0035, 0.003, 0.002], 4, lambda s: uv_degrade(fc, 1.0), (0.6, 1.0), fase)
+	fg = a.faixa("grao_verde")
+	for k in range(nos):
+		u = 0.05 + 0.78 * k / max(1, nos - 1)
+		ax = norm(d * (1 - u) + eixo_fim * u)
+		p = topo + (d * (1 - u) + eixo_fim * u) * comp * u
+		esc = 0.85 + 0.2 * math.sin(math.pi * u) - 0.15 * u
+		for sinal in (1, -1):
+			giro = math.radians(55 if k % 2 == 0 else 125) * sinal
+			radial = math.cos(giro) * lado + math.sin(giro) * frente
+			dd = norm(ax * math.cos(math.radians(11)) + radial * math.sin(math.radians(11)))
+			revolucao(m, p + radial * 0.004, dd, grao * esc * rng.uniform(0.94, 1.04), PERFIL_GRAO_ARROZ_VERDE, 5, fg,
+					  (0.7, fase, 0.0, 1.0), achatar=0.82, uv_vertical=(0.05, 0.95))
+	pt = topo + eixo_fim * comp * 0.88
+	revolucao(m, pt, eixo_fim, grao * 0.8, PERFIL_GRAO_ARROZ_VERDE, 5, fg, (0.8, fase, 0.0, 1.0), achatar=0.82, uv_vertical=(0.05, 0.95))
+
+
+def _touceira_arroz(m, rng, escala, aneis):
+	"""Leque de lâminas longas e arqueadas do conceito: as de dentro sobem
+	quase retas e só a ponta cai; as de fora abrem e despencam para os lados."""
+	giro = rng.uniform(0, math.tau)
+	for r, (n, comp, th0, th1, curva, largura) in enumerate(aneis):
+		desloc = rng.uniform(0, math.tau)
+		for i in range(n):
+			ang = giro + desloc + math.tau * (i + 0.5 * (r % 2)) / n + rng.uniform(-0.18, 0.18)
+			folha_capim(m, dir_h(ang) * 0.006 * (1 + r), ang, 0.0, comp * escala * rng.uniform(0.9, 1.06), largura * rng.uniform(0.92, 1.05),
+						rng.uniform(0, 1), theta0=math.radians(th0 + rng.uniform(-3, 3)), theta1=math.radians(th1 + rng.uniform(-8, 8)),
+						curva=curva, linhas=11, colunas=1, convexo=0.9, ponta_redonda=0.9, afina_desde=0.55, abre_inicio=0.3,
+						concentra=1.05,
+						flex=(0.05, 1.0))
 
 
 def arroz_fase(fase: str, rng) -> Malha:
-	"""v2: touceira de folhas largas em leque (contorno da textura) e cachos
-	pendentes de grãos alongados bem juntos (verdes e eretos no jovem? não: o
-	jovem é só a touceira, como no conceito)."""
+	"""v5 (conceito novo, culturas-v3/arroz-v5/A): broto em tufo de lâminas
+	finas; jovem em touceira cheia de lâminas arqueadas com 4 cachos verdes
+	em pé; pronto em touceira maior com 6 cachos dourados que sobem, viram
+	por cima e caem em volta da planta, cheios de grãos gordos."""
 	a = ATLAS_ARROZ
 	m = Malha()
+	if fase == "broto":
+		n = 9
+		giro = rng.uniform(0, math.tau)
+		for i in range(n):
+			dentro = i < 3
+			ang = giro + math.tau * i / (3 if dentro else 6) + rng.uniform(-0.3, 0.3)
+			comp = (0.25 if dentro else 0.2) * rng.uniform(0.9, 1.05)
+			folha_capim(m, dir_h(ang) * 0.004, ang, 0.0, comp, 0.036, rng.uniform(0, 1),
+						theta0=math.radians(3 if dentro else 14), theta1=math.radians(16 if dentro else 52), curva=1.5,
+						linhas=9, colunas=2, convexo=0.9, ponta_redonda=1.0, afina_desde=0.45, abre_inicio=0.7)
+		return m
+	if fase == "jovem":
+		_touceira_arroz(m, rng, 0.7, [(4, 0.92, 2, 44, 1.8, 0.048), (8, 0.92, 3, 100, 2.6, 0.085), (8, 0.85, 6, 135, 2.6, 0.085),
+									   (7, 0.74, 10, 155, 2.3, 0.08), (5, 0.6, 18, 165, 2.0, 0.075)])
+		giro = rng.uniform(0, math.tau)
+		for k in range(4):
+			ang = giro + math.tau * k / 4 + rng.uniform(-0.25, 0.25)
+			lean = math.radians(13 + 5 * (k % 2))
+			d = norm(CIMA * math.cos(lean) + dir_h(ang) * math.sin(lean))
+			alt = (0.76 if k % 2 == 0 else 0.7) * rng.uniform(0.97, 1.02)
+			comp = 0.19
+			_cacho_arroz_jovem(m, a, dir_h(ang) * 0.016, d, (alt - comp) / d[1], comp, 7, 0.056, 0.25 * k, rng)
+		return m
+	_touceira_arroz(m, rng, 1.0, [(5, 0.92, 2, 48, 1.8, 0.052), (9, 0.92, 3, 100, 2.6, 0.095), (9, 0.85, 6, 135, 2.6, 0.095),
+								  (8, 0.74, 10, 155, 2.3, 0.09), (6, 0.6, 18, 165, 2.0, 0.085)])
 	giro = rng.uniform(0, math.tau)
-	cfg = {"broto": dict(laminas=5, alt=0.11, paniculas=0),
-		   "jovem": dict(laminas=8, alt=0.4, paniculas=0),
-		   "maduro": dict(laminas=9, alt=0.52, paniculas=3)}[fase]
-	fc = a.faixa("colmo")
-	n = cfg["laminas"]
-	for i in range(n):
-		# Leque: abre mais para os dois lados, as do meio mais em pé.
-		u = (i + 0.5) / n - 0.5
-		d = dir_h(giro + (0.0 if u >= 0 else math.pi) + rng.uniform(-0.45, 0.45))
-		comp = cfg["alt"] * (1.0 - 0.35 * abs(u)) * rng.uniform(0.9, 1.05)
-		abre = 0.25 + 0.9 * abs(u)
-		base = d * 0.008
-		c = bezier(base, base + CIMA * comp * 0.55, base + CIMA * comp * 0.95 + d * comp * abre * 0.4,
-				   base + CIMA * comp * (0.7 - 0.3 * abs(u)) + d * comp * abre * 0.95, 12)
-		fita_da_textura(m, "arroz", c, rng.uniform(0, 1), alarga=0.5, dobra=0.3, flex=(0.05, 1.0), colunas=3,
-						rolagem=(0.5 if u >= 0 else -0.5) + rng.uniform(-0.15, 0.15))
-	ug = a.cor("grao")
-	for k in range(cfg["paniculas"]):
-		d = dir_h(giro + math.pi / 2 + (k - 1) * 0.55)
-		alt = cfg["alt"] * (1.0 + 0.06 * (k == 1))
-		topo = d * alt * 0.1 + CIMA * alt * 0.92
-		colmo = bezier(d * 0.01, d * 0.02 + CIMA * alt * 0.5, topo - CIMA * alt * 0.15, topo, 7)
-		tubo(m, colmo, [0.008, 0.0075, 0.007, 0.0065, 0.006, 0.0055, 0.005], 6, lambda s: uv_degrade(fc, s), (0.0, 0.6), 0.2 * k)
-		comp_p = alt * 0.6
-		ramo = bezier(topo, topo + d * comp_p * 0.4 + CIMA * comp_p * 0.15, topo + d * comp_p * 0.75,
-					  topo + d * comp_p * 0.8 - CIMA * comp_p * 0.65, 14)
-		fr = a.faixa("ramo")
-		tubo(m, ramo, [0.006 * (1 - 0.6 * s) for s in np.linspace(0, 1, 14)], 5, lambda s: uv_degrade(fr, s), (0.6, 1.0), 0.2 * k)
-		lado = norm(np.cross(CIMA, d))
-		qs = quadros(ramo)
-		for j in range(2, 14):
-			p = ramo[j]
-			t_ = qs[j][0]
-			for sinal, giro_g in ((1, 0.0), (-1, 0.0), (0, 1.0)):
-				if sinal == 0 and j % 2:
-					continue
-				# Grãos apontando para a frente e para baixo ao longo do cacho.
-				eixo = norm(t_ * 0.9 - CIMA * 0.35 + lado * sinal * 0.55 + norm(np.cross(t_, lado)) * 0.3 * giro_g)
-				tam = comp_p * 0.24 * (1.0 - 0.03 * j)
-				revolucao(m, p, eixo, tam, [(0, 0), (0.12, 0.22), (0.45, 0.32), (0.8, 0.24), (1, 0)], 7,
-						  REG_PELE, (0.8, 0.2 * k, 1.0, 1.0), achatar=0.75)
+	picos = [0.98, 0.74, 0.92, 0.66, 0.88, 0.7]
+	for k, pico in enumerate(picos):
+		ang = giro + math.tau * k / 6 + rng.uniform(-0.2, 0.2)
+		inclina = math.radians(10 + 6 * (k % 2) + rng.uniform(-2, 2))
+		_cacho_arroz(m, a, dir_h(ang), pico * rng.uniform(0.98, 1.02), inclina, 0.42 * rng.uniform(0.95, 1.05), 7, 0.088,
+					 0.17 * k, rng)
 	return m
 
 

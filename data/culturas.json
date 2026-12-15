@@ -361,8 +361,8 @@
 				"nome": "Jovem",
 				"modelo": "res://assets/models/arroz/arroz_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.369,
-				"altura_final": 0.527
+				"altura_inicial": 0.444,
+				"altura_final": 0.635
 			},
 			{
 				"id": "maduro",
