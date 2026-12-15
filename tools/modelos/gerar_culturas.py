@@ -1037,19 +1037,21 @@ def _cacho_arroz(m, a, fora, alt_pico, inclina, comp, nos, grao, fase, rng):
 	para a ponta do cacho. fora: direção (no chão) para onde o cacho cai."""
 	lateral = norm(np.cross(CIMA, fora))
 	direcao = lambda th: math.cos(th) * CIMA + math.sin(th) * fora
-	# Ráquis relativo ao topo da haste: vira rápido no começo e depois pende.
-	n_r = 10
-	th0, th1 = inclina, math.radians(168)
+	# Ráquis relativo ao topo da haste: vira num arco (na primeira metade do
+	# comprimento) e depois pende, sem se afastar muito do meio da planta.
+	n_r = 14
+	th0, th1 = inclina, math.radians(170)
 	passo = comp / n_r
 	rel = [np.zeros(3)]
 	for i in range(n_r):
 		u = (i + 0.5) / n_r
-		th = th0 + (th1 - th0) * (1 - (1 - u) ** 2.2)
+		k_ = min(1.0, u / 0.55)
+		th = th0 + (th1 - th0) * (1 - (1 - k_) ** 2)
 		rel.append(rel[-1] + passo * direcao(th))
 	sobe = max(float(q[1]) for q in rel)
 	h_haste = alt_pico - sobe
-	topo = fora * 0.012 + direcao(inclina) * (h_haste / math.cos(inclina))
-	base = fora * 0.012
+	topo = fora * 0.006 + direcao(inclina) * (h_haste / math.cos(inclina))
+	base = fora * 0.006
 	haste = [base + (topo - base) * s for s in np.linspace(0, 1, 6)]
 	fc = a.faixa("colmo")
 	tubo(m, haste, [0.0075 - 0.0025 * s for s in np.linspace(0, 1, 6)], 5, lambda s: uv_degrade(fc, s), (0.0, 0.55), fase)
@@ -1071,7 +1073,7 @@ def _cacho_arroz(m, a, fora, alt_pico, inclina, comp, nos, grao, fase, rng):
 		for j in range(3):
 			phi = phi0 + j * math.tau / 3
 			radial = math.cos(phi) * y_ + math.sin(phi) * x_
-			tilt = math.radians(21 + rng.uniform(-4, 4))
+			tilt = math.radians(17 + rng.uniform(-3, 3))
 			d = norm(t_ * math.cos(tilt) + radial * math.sin(tilt))
 			_grao_arroz(m, p + radial * 0.013, d, grao * esc * rng.uniform(0.94, 1.04), REG_PELE2, fase)
 	_grao_arroz(m, raquis[-1] - qs[-1][0] * grao * 0.25, qs[-1][0], grao * 0.86, REG_PELE2, fase)
@@ -1088,7 +1090,7 @@ def _cacho_arroz_jovem(m, a, base, d, comp_haste, comp, nos, grao, fase, rng):
 	if np.linalg.norm(lado) < 1e-6:
 		lado = np.array([1.0, 0.0, 0.0])
 	frente = norm(np.cross(d, lado))
-	eixo_fim = norm(d + frente * 0.35)
+	eixo_fim = norm(d + frente * 0.2)
 	eixo = [topo + (d * (1 - s) + eixo_fim * s) * comp * s for s in np.linspace(0, 1, 5)]
 	tubo(m, eixo, [0.0045, 0.004, 0.0035, 0.003, 0.002], 4, lambda s: uv_degrade(fc, 1.0), (0.6, 1.0), fase)
 	fg = a.faixa("grao_verde")
@@ -1146,19 +1148,19 @@ def arroz_fase(fase: str, rng) -> Malha:
 		giro = rng.uniform(0, math.tau)
 		for k in range(4):
 			ang = giro + math.tau * k / 4 + rng.uniform(-0.25, 0.25)
-			lean = math.radians(13 + 5 * (k % 2))
+			lean = math.radians(7 + 3 * (k % 2))
 			d = norm(CIMA * math.cos(lean) + dir_h(ang) * math.sin(lean))
-			alt = (0.76 if k % 2 == 0 else 0.7) * rng.uniform(0.97, 1.02)
+			alt = (0.78 if k % 2 == 0 else 0.72) * rng.uniform(0.97, 1.02)
 			comp = 0.19
-			_cacho_arroz_jovem(m, a, dir_h(ang) * 0.016, d, (alt - comp) / d[1], comp, 7, 0.056, 0.25 * k, rng)
+			_cacho_arroz_jovem(m, a, dir_h(ang) * 0.01, d, (alt - comp) / d[1], comp, 7, 0.056, 0.25 * k, rng)
 		return m
 	_touceira_arroz(m, rng, 1.0, [(5, 0.92, 2, 48, 1.8, 0.052), (9, 0.92, 3, 100, 2.6, 0.095), (9, 0.85, 6, 135, 2.6, 0.095),
 								  (8, 0.74, 10, 155, 2.3, 0.09), (6, 0.6, 18, 165, 2.0, 0.085)])
 	giro = rng.uniform(0, math.tau)
-	picos = [0.98, 0.74, 0.92, 0.66, 0.88, 0.7]
+	picos = [0.98, 0.82, 0.94, 0.76, 0.9, 0.84]
 	for k, pico in enumerate(picos):
 		ang = giro + math.tau * k / 6 + rng.uniform(-0.2, 0.2)
-		inclina = math.radians(10 + 6 * (k % 2) + rng.uniform(-2, 2))
+		inclina = math.radians(4 + 3 * (k % 2) + rng.uniform(-1.5, 1.5))
 		_cacho_arroz(m, a, dir_h(ang), pico * rng.uniform(0.98, 1.02), inclina, 0.42 * rng.uniform(0.95, 1.05), 7, 0.088,
 					 0.17 * k, rng)
 	return m
