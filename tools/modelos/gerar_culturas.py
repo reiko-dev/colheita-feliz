@@ -596,102 +596,364 @@ def tomate_fase(fase: str, rng) -> Malha:
 
 # ================================================================ abóbora
 
+def _folha_abobora_img(lado):
+	"""Folha do GPT com o fundo preenchido e o verde puxado para o do
+	conceito (o close saía verde-limão: mediana G 204 contra 155)."""
+	from plantas_comum import preencher_fundo
+	caminho = TEXTURAS / "abobora" / "textura_folha.png" if TEXTURAS else None
+	if not (caminho and caminho.exists()):
+		return Image.new("RGB", (lado, lado), (90, 140, 40))
+	img = preencher_fundo(Image.open(caminho).convert("RGB").resize((lado, lado), Image.LANCZOS))
+	a = np.asarray(img, np.float32) * np.array([0.9, 0.8, 0.85], np.float32)
+	return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
 ATLAS_ABOBORA = Atlas(
-	cores={"cabo": (110, 120, 50), "cabo_escuro": (90, 96, 44), "petala": (252, 200, 40),
-		   "petala_base": (236, 160, 30), "miolo": (240, 150, 30), "miolo_escuro": (210, 120, 20),
-		   "gavinha": (130, 170, 60)},
-	faixas={"rama": [(0.0, (96, 140, 50)), (1.0, (130, 180, 64))],
-			"cabo": [(0.0, (120, 130, 60)), (0.6, (110, 104, 52)), (1.0, (96, 84, 46))]},
+	cores={"cabo_ponta": (214, 196, 140), "cabo_ponta_escura": (176, 150, 96), "miolo": (232, 130, 20),
+		   "miolo_escuro": (200, 96, 14), "gavinha": (120, 160, 40), "calice": (96, 136, 40),
+		   "cotiledone": (96, 150, 36), "cotiledone_borda": (84, 136, 32)},
+	# Faixas vizinhas com cores parecidas (lição do atlas: de longe o mipmap
+	# mistura a faixa do lado).
+	faixas={"rama": [(0.0, (80, 112, 38)), (0.5, (100, 140, 46)), (1.0, (118, 156, 52))],
+			"peciolo": [(0.0, (90, 124, 42)), (1.0, (124, 160, 54))],
+			"cabo": [(0.0, (84, 100, 40)), (0.45, (110, 106, 50)), (0.8, (140, 116, 64)), (1.0, (190, 164, 108))],
+			"petala": [(0.0, (226, 116, 14)), (0.35, (242, 160, 22)), (1.0, (250, 204, 40))]},
 	pele=("textura_fruto.png", (240, 120, 30)), pele2=("textura_fruto_verde.png", (100, 160, 50)),
-	folha_lisa=(100, 168, 52), sulco=0.45)
+	folha_lisa=(100, 168, 52), sulco=0.45, pele_sat=1.3, pele_luz=0.9, fundo_cores=(100, 130, 46),
+	folha_img=lambda lado: _folha_abobora_img(lado))
+
+# Ponto da textura da folha onde as nervuras se juntam (base do limbo).
+BASE_FOLHA_ABOBORA = (0.5, 0.875)
+_RAIOS_ABOBORA = None
 
 
-def abobora_fruto(m, a, centro_chao, altura, maduro, fase):
-	"""Abóbora achatada com gomos suaves, apoiada no chão, cabo grosso no topo."""
-	perfil = [(0.0, 0.0), (0.015, 0.14), (0.05, 0.3), (0.1, 0.44), (0.17, 0.55), (0.26, 0.63), (0.38, 0.68), (0.5, 0.69),
-			  (0.62, 0.67), (0.74, 0.61), (0.84, 0.51), (0.92, 0.37), (0.97, 0.2), (1.0, 0.0)]
-	topo = np.asarray(centro_chao) + CIMA * altura
-	revolucao(m, topo + CIMA * altura * 0.06, -CIMA, altura * 1.06, perfil, 48, REG_PELE if maduro else REG_PELE2,
-			  (0.05, fase, 1.0, 1.0), gomos=8, fundo_gomo=0.14, uv_por_gomo=True)
+def _raios_folha_abobora(n=72):
+	"""Contorno polar da folha de 5 lóbulos da textura do GPT, a partir da base
+	das nervuras: r(θ) em unidades da textura (0..1), θ = 0 para a ponta."""
+	global _RAIOS_ABOBORA
+	if _RAIOS_ABOBORA is not None:
+		return _RAIOS_ABOBORA
+	caminho = TEXTURAS / "abobora" / "textura_folha.png" if TEXTURAS else None
+	angs = np.linspace(-math.pi, math.pi, n, endpoint=False)
+	if caminho and caminho.exists():
+		img = np.asarray(Image.open(caminho).convert("RGB").resize((512, 512)), np.float32)
+		fundo = np.median(np.concatenate([img[:8, :8].reshape(-1, 3), img[:8, -8:].reshape(-1, 3)]), axis=0)
+		masc = np.linalg.norm(img - fundo, axis=2) > 38
+		bx, by = BASE_FOLHA_ABOBORA
+		raios = []
+		for a in angs:
+			dx, dy = math.sin(a), -math.cos(a)
+			r = 0.0
+			while r < 0.9:
+				x, y = bx + dx * (r + 0.004), by + dy * (r + 0.004)
+				if not (0 <= x < 1 and 0 <= y < 1) or not masc[int(y * 512), int(x * 512)]:
+					break
+				r += 0.004
+			raios.append(max(r - 0.012, 0.0))
+		raios = np.asarray(raios)
+		# Suaviza um pouco o serrilhado do pixel.
+		raios = np.convolve(np.pad(raios, 3, mode="wrap"), [0.05, 0.1, 0.2, 0.3, 0.2, 0.1, 0.05], mode="valid")
+	else:
+		# Sem textura: 5 lóbulos redondos.
+		raios = 0.42 + 0.06 * np.cos(5 * angs) - 0.25 * np.clip(np.abs(angs) - 2.4, 0, None)
+	_RAIOS_ABOBORA = (angs, raios)
+	return _RAIOS_ABOBORA
+
+
+def folha_lobada(m, base, frente, normal, comp, fase, *, concha=0.12, caida=0.12, ondas=0.035, aneis=5, flex_base=0.35):
+	"""Folha redonda de 5 lóbulos em leque polar a partir da base: o recorte
+	segue a textura (lóbulos e recortes de verdade), a UV é a projeção plana
+	da textura. concha levanta as bordas, caida baixa a ponta e ondas faz o
+	ondulado entre as nervuras."""
+	m.nova_peca()
+	angs, raios = _raios_folha_abobora()
+	r_ponta = float(raios[np.argmin(np.abs(angs))])
+	esc = comp / r_ponta
+	n = norm(normal)
+	f = norm(np.asarray(frente) - n * np.dot(frente, n))
+	lat = np.cross(n, f)
+	u0, v0, u1, v1 = REG_FOLHA
+	bx, by = BASE_FOLHA_ABOBORA
+	centro = m.v(base, (u0 + bx * (u1 - u0), v0 + by * (v1 - v0)), (flex_base, fase, 0.0, 1.0))
+	grade = []
+	for k in range(1, aneis + 1):
+		rho = (k / aneis) ** 0.85
+		anel = []
+		for a, r in zip(angs, raios):
+			rr = rho * r
+			x, y = math.sin(a) * rr, math.cos(a) * rr  # y para a ponta, x para o lado
+			p = np.asarray(base) + esc * (y * f + x * lat)
+			alt = concha * (rr / r_ponta) ** 2 - caida * max(0.0, y / r_ponta) ** 2.2
+			alt += ondas * (rr / r_ponta) ** 1.5 * math.cos(5 * a)
+			p = p + esc * r_ponta * alt * n
+			uv = (u0 + (bx + x) * (u1 - u0), v0 + (by - y) * (v1 - v0))
+			fl = min(1.0, flex_base + (1.0 - flex_base) * rr / r_ponta)
+			anel.append(m.v(p, uv, (fl, fase, 0.0, 1.0)))
+		grade.append(anel)
+	nn = len(angs)
+	for j in range(nn):
+		m.tri(centro, grade[0][j], grade[0][(j + 1) % nn])
+	for k in range(aneis - 1):
+		for j in range(nn):
+			j2 = (j + 1) % nn
+			m.quad(grade[k][j], grade[k + 1][j], grade[k + 1][j2], grade[k][j2])
+
+
+def _gavinha(m, a, ini, direcao, comp, voltas, raio, fase, grossura=0.0055):
+	"""Gavinha: sobe arqueada e termina num caracol que fecha."""
+	d = norm(direcao)
+	x, y, _ = base_ortonormal(d)
+	pts = []
+	n = 34
+	for i in range(n):
+		t = i / (n - 1)
+		eixo = np.asarray(ini) + d * comp * (t ** 0.8)
+		enrola = max(0.0, (t - 0.45) / 0.55)
+		ang = enrola * voltas * math.tau
+		r = raio * enrola ** 0.5 * (1.0 - 0.55 * enrola)
+		pts.append(eixo - d * comp * 0.35 * enrola ** 1.4 + r * (math.cos(ang) * x + math.sin(ang) * y) - r * x)
+	tubo(m, pts, [grossura * (1.0 - 0.55 * i / (n - 1)) for i in range(n)], 5, lambda s: a.cor("gavinha"), (0.3, 0.9), fase)
+
+
+def _cabo_abobora(m, a, topo, altura, giro, fase, grosso=1.0):
+	"""Cabo grosso de 5 quinas, alargado na base, curvo, com o corte claro."""
 	fc = a.faixa("cabo")
-	lado = np.array([1.0, 0.0, 0.25])
-	c = bezier(topo - CIMA * altura * 0.04, topo + CIMA * altura * 0.14, topo + CIMA * altura * 0.24 + lado * altura * 0.08,
-			   topo + CIMA * altura * 0.27 + lado * altura * 0.2, 7)
-	tubo(m, c, [altura * r for r in (0.11, 0.09, 0.08, 0.075, 0.072, 0.07, 0.07)], 8, lambda s: uv_degrade(fc, s), (0.05, 0.1), fase,
-		 tampa=True)
+	lado = dir_h(giro)
+	c = bezier(topo - CIMA * altura * 0.06, topo + CIMA * altura * 0.2, topo + CIMA * altura * 0.36 + lado * altura * 0.05,
+			   topo + CIMA * altura * 0.42 + lado * altura * 0.16, 8)
+	n = len(c)
+	raios = [altura * grosso * r for r in (0.15, 0.11, 0.085, 0.075, 0.07, 0.068, 0.068, 0.07)]
+	m.nova_peca()
+	aneis = []
+	for i, (p, (d, x, y)) in enumerate(zip(c, quadros(c))):
+		s = i / (n - 1)
+		anel = []
+		for k in range(16):
+			ang = math.tau * k / 16
+			r = raios[i] * (1.0 - 0.16 * (0.5 - 0.5 * math.cos(5 * ang)) ** 0.7)
+			anel.append(m.v(np.asarray(p) + r * (math.cos(ang) * x + math.sin(ang) * y), uv_degrade(fc, s * 0.85), (0.05, fase, 1.0, 1.0)))
+		aneis.append(anel)
+	for i in range(n - 1):
+		for k in range(16):
+			m.quad(aneis[i][k], aneis[i][(k + 1) % 16], aneis[i + 1][(k + 1) % 16], aneis[i + 1][k])
+	# Corte do cabo: tampa clara, um pouco afundada.
+	d, x, y = quadros(c)[-1]
+	meio = m.v(c[-1] - d * raios[-1] * 0.15, a.cor("cabo_ponta"), (0.05, fase, 1.0, 1.0))
+	borda = [m.v(m.pos[v], a.cor("cabo_ponta_escura"), (0.05, fase, 1.0, 1.0)) for v in aneis[-1]]
+	for k in range(16):
+		m.tri(borda[k], borda[(k + 1) % 16], meio)
 
 
-def abobora_folha(m, a, base, ang, alcance, altura, comp, incl, fase, rng):
-	"""Folha redonda de 5 lobos deitada, com pecíolo curto e curvo."""
-	fr = a.faixa("rama")
+def abobora_fruto(m, a, centro_chao, diam, maduro, fase, giro=0.0, gomos=10, achatar=0.8, fundo=0.11, por_gomo=7):
+	"""Abóbora redonda e larga, gomos abaulados (meia-lua) com sulco estreito
+	e vincado (cada gomo é uma peça: normais lisas no gomo, quina no sulco),
+	topo afundado onde nasce o cabo e fundo apoiado no chão. A textura cobre
+	cada gomo de lado a lado (o atlas escurece as beiradas = sulco)."""
+	altura = diam * achatar
+	perfil = [(0.0, 0.04), (0.025, 0.14), (0.06, 0.25), (0.11, 0.35), (0.18, 0.43), (0.27, 0.48), (0.38, 0.505), (0.5, 0.512),
+			  (0.62, 0.5), (0.73, 0.465), (0.83, 0.4), (0.91, 0.3), (0.965, 0.17), (1.0, 0.03)]
+	reg = REG_PELE if maduro else REG_PELE2
+	u0, v0, u1, v1 = reg
+	topo = np.asarray(centro_chao) + CIMA * altura
+	h = altura * 1.02
+	cor = (0.05, fase, 1.0, 1.0)
+	for g in range(gomos):
+		m.nova_peca()
+		aneis = []
+		for t, r in perfil:
+			y = topo[1] + altura * 0.02 - h * t
+			vv = v0 + (0.04 + 0.92 * t) * (v1 - v0)
+			# Perto dos polos o gomo afina (o sulco fecha no cabo e no fundo).
+			polo = min(1.0, min(t, 1.0 - t) / 0.12)
+			anel = []
+			for k in range(por_gomo + 1):
+				u = k / por_gomo
+				ang = giro + math.tau * (g + u) / gomos
+				bojo = math.sqrt(max(0.0, 1.0 - (2 * u - 1) ** 2))
+				rr = r / achatar * h * (1.0 - fundo * polo + fundo * polo * bojo ** 0.6)
+				p = np.array([topo[0] + math.cos(ang) * rr, y, topo[2] + math.sin(ang) * rr])
+				anel.append(m.v(p, (u0 + (0.04 + 0.92 * u) * (u1 - u0), vv), cor))
+			aneis.append(anel)
+		for i in range(len(aneis) - 1):
+			for k in range(por_gomo):
+				m.quad(aneis[i][k], aneis[i][k + 1], aneis[i + 1][k + 1], aneis[i + 1][k])
+		# Tampas dos polos (pequenas, escondidas pelo cabo e pelo chão).
+		for anel, yy, sentido in ((aneis[0], topo[1] + altura * 0.02, 1), (aneis[-1], topo[1] + altura * 0.02 - h, -1)):
+			c = m.v(np.array([topo[0], yy - sentido * altura * 0.04, topo[2]]), (u0 + 0.5 * (u1 - u0), v0 + (0.02 if sentido > 0 else 0.98) * (v1 - v0)), cor)
+			for k in range(por_gomo):
+				if sentido > 0:
+					m.tri(anel[k + 1], anel[k], c)
+				else:
+					m.tri(anel[k], anel[k + 1], c)
+	_cabo_abobora(m, a, topo - CIMA * altura * 0.03, altura * (1.0 if maduro else 1.15), giro, fase, grosso=1.0 if maduro else 0.8)
+	return topo
+
+
+def _flor_abobora(m, a, base, eixo, tam, fase):
+	"""Flor em trombeta de 5 pétalas pontudas que abrem e viram para fora,
+	laranja no fundo e amarela na borda, com estigma e cálice verde."""
+	m.nova_peca()
+	d = norm(eixo)
+	x, y, _ = base_ortonormal(d)
+	fp = a.faixa("petala")
+	lados = 50
+	perfil = [(0.0, 0.07), (0.15, 0.1), (0.32, 0.15), (0.5, 0.21), (0.64, 0.29), (0.76, 0.4), (0.86, 0.52), (0.94, 0.62), (1.0, 0.68)]
+	aneis = []
+	for i, (t, r) in enumerate(perfil):
+		anel = []
+		w = max(0.0, (t - 0.45) / 0.55)
+		for k in range(lados):
+			ang = math.tau * k / lados
+			lobo = abs(math.cos(2.5 * ang)) ** 0.8  # 5 pontas
+			rr = r * (1.0 - 0.45 * w * (1.0 - lobo)) * (1.0 + 0.5 * w * w * lobo)
+			hh = t - 0.25 * w ** 2 * lobo  # a ponta da pétala vira para fora e cai
+			p = np.asarray(base) + tam * (d * hh + rr * (math.cos(ang) * x + math.sin(ang) * y))
+			anel.append(m.v(p, uv_degrade(fp, 0.1 + 0.9 * t), (0.6, fase, 0.0, 1.0)))
+		aneis.append(anel)
+	for i in range(len(aneis) - 1):
+		for k in range(lados):
+			m.quad(aneis[i][k], aneis[i][(k + 1) % lados], aneis[i + 1][(k + 1) % lados], aneis[i + 1][k])
+	fundo = m.v(np.asarray(base), uv_degrade(fp, 0.0), (0.6, fase, 0.0, 1.0))
+	for k in range(lados):
+		m.tri(aneis[0][(k + 1) % lados], aneis[0][k], fundo)
+	tubo(m, [np.asarray(base) + d * tam * 0.05, np.asarray(base) + d * tam * 0.42, np.asarray(base) + d * tam * 0.5],
+		 [tam * 0.07, tam * 0.06, tam * 0.1], 6, lambda s: a.cor("miolo_escuro") if s < 0.5 else a.cor("miolo"), (0.6, 0.6), fase, tampa=True)
+	# Bojo verde (ovário) e cálice.
+	revolucao(m, np.asarray(base) - d * tam * 0.16, d, tam * 0.2, esfera(0.42, 6), 8, (a.cor("calice")[0] - 0.001, a.cor("calice")[1] - 0.001,
+			  a.cor("calice")[0] + 0.001, a.cor("calice")[1] + 0.001), (0.5, fase, 0.0, 1.0))
+	estrela(m, np.asarray(base) + d * tam * 0.02, d, tam * 0.5, 5, a.cor("calice"), a.cor("calice"), fase, alcance=0.6,
+			levanta=-0.25, largura=0.06, giro=0.3, cor_r=0.6)
+
+
+def _peciolo_folha(m, a, no, ang, alcance, altura, comp, incl, fase, rng, giro_lado=0.0):
+	"""Pecíolo que sai do nó da rama, sobe arqueado e segura a folha quase
+	deitada, inclinada para fora (incl em radianos a partir do horizontal)."""
+	fr = a.faixa("peciolo")
 	d = dir_h(ang)
-	fim = base + d * alcance + CIMA * altura
-	c = bezier(base, base + CIMA * altura * 0.8 + d * alcance * 0.1, fim - d * alcance * 0.3 + CIMA * altura * 0.1, fim, 6)
-	tubo(m, c, [comp * r for r in (0.035, 0.032, 0.03, 0.028, 0.027, 0.026)], 6, lambda s: uv_degrade(fr, s), (0.05, 0.4), fase)
-	dl = norm(d * math.cos(incl) + CIMA * math.sin(incl))
-	folha_da_textura(m, "abobora", fim - dl * comp * 0.06, dl, comp, fase, abaulado=0.2, dobra=0.04, caida=0.1,
-					 torcao=rng.uniform(-0.12, 0.12), flex_base=0.4, colunas=4)
+	fim = np.asarray(no) + d * alcance + CIMA * altura
+	c = bezier(no, np.asarray(no) + CIMA * altura * 0.75 + d * alcance * 0.05, fim - d * alcance * 0.35 + CIMA * altura * 0.12, fim, 8)
+	tubo(m, c, [comp * r for r in (0.05, 0.045, 0.04, 0.037, 0.035, 0.034, 0.034, 0.036)], 6, lambda s: uv_degrade(fr, s), (0.05, 0.45), fase)
+	# A folha olha para cima e um pouco para fora; a ponta aponta para fora.
+	frente = norm(d * math.cos(incl) + CIMA * math.sin(incl) + dir_h(ang + math.pi / 2) * giro_lado)
+	normal = norm(CIMA * math.cos(incl) - d * math.sin(incl))
+	folha_lobada(m, fim, frente, normal, comp, fase, concha=rng.uniform(0.1, 0.16), caida=rng.uniform(0.12, 0.2),
+				 ondas=rng.uniform(0.025, 0.045))
+
+
+def _rama(m, a, pontos, raio, fase, fim_raio=None):
+	fr = a.faixa("rama")
+	n = len(pontos)
+	raios = [raio * (1.0 - (1.0 - (fim_raio or raio) / raio) * i / (n - 1)) for i in range(n)]
+	tubo(m, pontos, raios, 7, lambda s: uv_degrade(fr, 0.25 + 0.6 * s), (0.0, 0.15), fase)
+	# Nós: anéis um pouco mais grossos de tanto em tanto.
+	for i in range(2, n - 1, 3):
+		p0, p1 = pontos[i - 1], pontos[i + 1]
+		dd = norm(np.asarray(p1) - np.asarray(p0))
+		tubo(m, [np.asarray(pontos[i]) - dd * raios[i] * 0.8, np.asarray(pontos[i]), np.asarray(pontos[i]) + dd * raios[i] * 0.8],
+			 [raios[i] * 1.05, raios[i] * 1.3, raios[i] * 1.05], 7, lambda s: uv_degrade(fr, 0.2), (0.0, 0.0), fase)
+
+
+def _arco_rama(raio, alto, voltas=0.85, n=21, giro=0.0):
+	"""Rama rasteira em espiral em volta do centro, subindo um pouco no meio
+	do caminho."""
+	pts = []
+	for i in range(n):
+		t = i / (n - 1)
+		ang = giro + math.tau * voltas * t
+		r = raio * (0.75 + 0.35 * t)
+		pts.append(np.array([math.sin(ang) * r, 0.018 + alto * math.sin(math.pi * t) ** 1.5, math.cos(ang) * r]))
+	return pts
+
+
+def _coroa_abobora(m, a, rng, pts, folhas, fase0=0.0):
+	"""Folhas em volta do centro, como uma tigela: cada uma num pecíolo que
+	sai do ponto mais perto da rama, a ponta para fora e a face para o meio.
+	folhas: (ângulo a partir da frente em graus, raio, altura, comprimento,
+	inclinação em graus)."""
+	for i, (ang_g, raio, alt, comp, incl_g) in enumerate(folhas):
+		ang = math.radians(ang_g)
+		d = np.array([math.sin(ang), 0.0, math.cos(ang)])
+		alvo = d * raio + CIMA * alt
+		no = min(pts, key=lambda p: np.linalg.norm((p - alvo) * np.array([1, 0, 1])))
+		_peciolo_ate(m, a, no, alvo, d, comp * rng.uniform(0.95, 1.05), math.radians(incl_g + 10 + rng.uniform(-4, 4)), fase0 + 0.13 * i, rng)
+
+
+def _peciolo_ate(m, a, no, fim, d, comp, incl, fase, rng):
+	fr = a.faixa("peciolo")
+	no = np.asarray(no)
+	fim = np.asarray(fim)
+	alt = fim[1] - no[1]
+	c = bezier(no, no + CIMA * alt * 0.35 + (fim - no) * np.array([0.4, 0, 0.4]), fim - d * comp * 0.1 - CIMA * alt * 0.1, fim, 7)
+	tubo(m, c, [comp * r for r in (0.055, 0.05, 0.045, 0.042, 0.04, 0.04, 0.042)], 6, lambda s: uv_degrade(fr, s), (0.05, 0.45), fase)
+	lat = np.cross(CIMA, d)
+	# A face olha para cima e um pouco para o meio (a câmera do jogo gira em
+	# volta, então a planta tem de ler bem de qualquer lado).
+	dn = d
+	frente = norm(d * math.cos(incl) + CIMA * math.sin(incl) + lat * rng.uniform(-0.12, 0.12))
+	normal = norm(CIMA * math.cos(incl) - dn * math.sin(incl))
+	folha_lobada(m, fim - frente * comp * 0.04, frente, normal, comp, fase, concha=rng.uniform(0.08, 0.12), caida=rng.uniform(0.34, 0.42),
+				 ondas=rng.uniform(0.025, 0.04))
 
 
 def abobora_fase(fase: str, rng) -> Malha:
-	"""v2: rama baixa no chão com folhas redondas deitadas em roseta (sem
-	hastes em V), abóbora lisa de 8 gomos, broto maior."""
+	"""v5 (conceito culturas-v3/abobora): broto com 2 cotilédones e a primeira
+	folha lobada; jovem com rama em arco, 6 folhas redondas de 5 lóbulos em
+	pecíolos, flor em sino e abóbora verde pequena; pronta com rama em arco
+	atrás de uma abóbora grande de 10 gomos fundos e cabo grosso, folhas em
+	tigela em volta e gavinhas em caracol. A frente da planta é +Z (o jogo
+	gira cada pé)."""
 	a = ATLAS_ABOBORA
 	m = Malha()
-	giro = rng.uniform(0, math.tau)
-	fr = a.faixa("rama")
+	frente = np.array([0.0, 0.0, 1.0])
+	lado = np.array([1.0, 0.0, 0.0])
 	if fase == "broto":
-		tubo(m, [np.zeros(3), CIMA * 0.04, CIMA * 0.06], [0.009, 0.008, 0.007], 6, lambda s: uv_degrade(fr, s), (0.0, 0.3), 0.1)
-		topo = CIMA * 0.06
-		for k in (0, 1):
-			d = norm(dir_h(giro + k * math.pi) + CIMA * 0.35)
-			folha(m, topo, d, 0.075, 0.06, 0.2 + k * 0.3, largura_de=lambda t: largura_ovalada(t, 0.5, 0.45), abaulado=0.18,
-				  caida=0.06, linhas=10, colunas=3)
-		abobora_folha(m, a, topo, giro + math.pi / 2, 0.015, 0.03, 0.09, 0.85, 0.6, rng)
+		fr = a.faixa("rama")
+		haste = [np.zeros(3), CIMA * 0.045 + frente * 0.005, CIMA * 0.08]
+		tubo(m, haste, [0.015, 0.014, 0.012], 7, lambda s: uv_degrade(fr, 0.5 + 0.4 * s), (0.0, 0.3), 0.1)
+		topo = haste[-1]
+		# Cotilédones ovais e gordinhos, quase deitados, com a textura do miolo
+		# da folha (nervura central clara).
+		u0, v0, u1, v1 = REG_FOLHA
+		reg_cot = (u0 + 0.3 * (u1 - u0), v0 + 0.12 * (v1 - v0), u0 + 0.7 * (u1 - u0), v0 + 0.62 * (v1 - v0))
+		for k, sinal in enumerate((1, -1)):
+			d = norm(lado * sinal + CIMA * 0.18 + frente * 0.08)
+			folha(m, topo, d, 0.135, 0.095, 0.2 + k * 0.3, largura_de=lambda t: largura_ovalada(t, 0.52, 0.38), abaulado=0.35,
+				  dobra=0.05, caida=0.08, linhas=10, colunas=3, reg=reg_cot, uv_escala=0.9)
+		fp = a.faixa("peciolo")
+		c = bezier(topo, topo + CIMA * 0.015, topo + CIMA * 0.025 - frente * 0.004, topo + CIMA * 0.03 - frente * 0.008, 5)
+		tubo(m, c, 0.0055, 5, lambda s: uv_degrade(fp, s), (0.3, 0.6), 0.5)
+		folha_lobada(m, c[-1], norm(CIMA + frente * 0.25), norm(frente * 1.0 + CIMA * 0.25), 0.06, 0.5, concha=0.18, caida=0.06,
+					 ondas=0.03, aneis=4)
 		return m
-	cfg = {"jovem": dict(folhas=5, comp=0.2, alcance=0.1, altura=0.05, fruto=0.09, maduro=False),
-		   "maduro": dict(folhas=7, comp=0.22, alcance=0.13, altura=0.06, fruto=0.36, maduro=True)}[fase]
-	frente = dir_h(giro)
-	lado = np.cross(CIMA, frente)
-	# Rama curva no chão, de um lado para o outro, passando atrás da abóbora.
-	rama = []
-	for i in range(13):
-		t = i / 12
-		ang = math.pi * (0.15 + 0.7 * t)
-		rama.append(-frente * math.sin(ang) * cfg["alcance"] * 0.9 + lado * math.cos(ang) * cfg["alcance"] * 1.6 + CIMA * 0.012)
-	tubo(m, rama, cfg["comp"] * 0.05, 7, lambda s: uv_degrade(fr, 0.3 + 0.4 * s), (0.0, 0.1), 0.1)
-	n = cfg["folhas"]
-	for i in range(n):
-		u = (i + 0.5) / n
-		base = rama[int(u * (len(rama) - 1))]
-		meio = 1.0 - abs(u - 0.5) * 2
-		# Para fora da curva da rama (para trás e para os lados).
-		ang = giro + math.pi + (u - 0.5) * math.pi * 1.7 + rng.uniform(-0.2, 0.2)
-		abobora_folha(m, a, base, ang, cfg["alcance"] * (0.3 + 0.25 * meio), cfg["altura"] * (0.8 + 0.8 * meio),
-					  cfg["comp"] * rng.uniform(0.92, 1.08), 0.3 + 0.35 * meio, rng.uniform(0, 1), rng)
-	# Duas folhas menores na frente, dos lados da abóbora.
-	for sinal in (1, -1):
-		abobora_folha(m, a, rama[0 if sinal > 0 else -1], giro + sinal * 1.2, cfg["alcance"] * 0.4, cfg["altura"] * 0.5,
-					  cfg["comp"] * 0.75, 0.2, rng.uniform(0, 1), rng)
-	ug = a.cor("gavinha")
-	ini = rama[-3] + CIMA * 0.01
-	esp = [ini + frente * 0.03 * t + CIMA * (0.06 * t) + 0.022 * (math.cos(t * 11) * frente + math.sin(t * 11) * lado) * (1 - t * 0.5)
-		   for t in np.linspace(0, 1, 22)]
-	tubo(m, esp, 0.0035, 4, lambda s: ug, (0.1, 0.7), 0.7)
-	if cfg["maduro"]:
-		abobora_fruto(m, a, frente * cfg["alcance"] * 0.35, cfg["fruto"] * 0.6, True, 0.0)
-	else:
-		abobora_fruto(m, a, frente * cfg["alcance"] * 0.3 + lado * 0.05, cfg["fruto"] * 0.62, False, 0.3)
-		# Flor em trombeta, amarela, saindo da rama.
-		base = rama[4]
-		fim = base + frente * 0.06 + CIMA * 0.1
-		tubo(m, bezier(base, base + CIMA * 0.07, fim - frente * 0.03, fim, 5), 0.006, 6, lambda s: uv_degrade(fr, 0.8), (0.1, 0.6), 0.5)
-		normal = norm(CIMA + frente * 0.6)
-		revolucao(m, fim - normal * 0.01, normal, 0.06, [(0, 0.05), (0.4, 0.12), (0.8, 0.35), (1.0, 0.6)], 10,
-				  (a.cor("petala_base")[0] - 0.01, a.cor("petala_base")[1] - 0.01, a.cor("petala_base")[0] + 0.01, a.cor("petala_base")[1] + 0.01),
-				  (0.5, 0.5, 0.0, 1.0))
-		flor(m, fim + normal * 0.05, normal, 0.08, 0.5, a.cor("petala"), a.cor("petala_base"), a.cor("miolo"), a.cor("miolo_escuro"),
-			 pontuda=True, miolo=0.12)
+	if fase == "jovem":
+		pts = _arco_rama(0.09, 0.03, voltas=0.8, giro=0.9)
+		_rama(m, a, pts, 0.014, 0.1, 0.009)
+		_coroa_abobora(m, a, rng, pts, [(45, 0.18, 0.09, 0.2, 32), (105, 0.19, 0.15, 0.21, 40), (165, 0.16, 0.2, 0.22, 46),
+										 (225, 0.19, 0.16, 0.21, 40), (290, 0.18, 0.1, 0.2, 34), (345, 0.14, 0.06, 0.15, 26)])
+		# Abóbora verde pequena num cabinho curvo, para a frente.
+		no = pts[3]
+		pos = frente * 0.06 + lado * 0.03
+		cb = bezier(no, no + CIMA * 0.04, pos + CIMA * 0.12, pos + CIMA * 0.085, 6)
+		tubo(m, cb, 0.006, 5, lambda s: uv_degrade(a.faixa("rama"), 0.7), (0.1, 0.3), 0.3)
+		abobora_fruto(m, a, pos, 0.11, False, 0.3, giro=2.0, gomos=8, achatar=0.82)
+		# Flor em trombeta num pedúnculo alto, no meio da planta.
+		no = pts[10]
+		eixo = norm(CIMA + frente * 0.45 - lado * 0.2)
+		fim = -frente * 0.02 - lado * 0.04 + CIMA * 0.24
+		tubo(m, bezier(no, no + CIMA * 0.12, fim - eixo * 0.06, fim, 7), 0.0055, 5, lambda s: uv_degrade(a.faixa("peciolo"), s), (0.1, 0.7), 0.5)
+		_flor_abobora(m, a, fim, eixo, 0.1, 0.5)
+		_gavinha(m, a, pts[15] + CIMA * 0.005, norm(CIMA + lado * 0.3 - frente * 0.2), 0.16, 1.6, 0.025, 0.7)
+		return m
+	pts = _arco_rama(0.2, 0.06, voltas=0.9, giro=0.6)
+	_rama(m, a, pts, 0.022, 0.1, 0.014)
+	abobora_fruto(m, a, np.zeros(3), 0.42, True, 0.0, giro=2.4)
+	# Coroa de folhas grandes em volta da abóbora, abaixo do topo dela, com a
+	# ponta para fora: de qualquer lado a abóbora aparece no meio.
+	_coroa_abobora(m, a, rng, pts, [(0, 0.3, 0.07, 0.27, 26), (50, 0.31, 0.15, 0.29, 36), (100, 0.3, 0.1, 0.28, 30),
+									 (150, 0.3, 0.17, 0.3, 38), (200, 0.31, 0.1, 0.28, 30), (250, 0.3, 0.17, 0.3, 38),
+									 (305, 0.31, 0.11, 0.28, 32)])
+	_gavinha(m, a, pts[4] + CIMA * 0.01, norm(CIMA * 1.0 + pts[4] * np.array([1.2, 0, 1.2])), 0.32, 1.6, 0.04, 0.7, grossura=0.0065)
+	_gavinha(m, a, pts[15] + CIMA * 0.01, norm(CIMA * 0.8 + pts[15] * np.array([1.5, 0, 1.5])), 0.18, 1.5, 0.024, 0.4)
 	return m
 
 
