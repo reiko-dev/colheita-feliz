@@ -54,24 +54,24 @@
 				"nome": "Broto",
 				"modelo": "res://assets/models/alface/alface_broto.glb",
 				"inicio": 0.0,
-				"altura_inicial": 0.125,
-				"altura_final": 0.179
+				"altura_inicial": 0.066,
+				"altura_final": 0.095
 			},
 			{
 				"id": "jovem",
 				"nome": "Jovem",
 				"modelo": "res://assets/models/alface/alface_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.209,
-				"altura_final": 0.299
+				"altura_inicial": 0.173,
+				"altura_final": 0.247
 			},
 			{
 				"id": "maduro",
 				"nome": "Madura",
 				"modelo": "res://assets/models/alface/alface.glb",
 				"inicio": 1.0,
-				"altura_inicial": 0.394,
-				"altura_final": 0.394
+				"altura_inicial": 0.309,
+				"altura_final": 0.309
 			}
 		]
 	},
