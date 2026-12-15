@@ -200,24 +200,24 @@
 				"nome": "Broto",
 				"modelo": "res://assets/models/batata/batata_broto.glb",
 				"inicio": 0.0,
-				"altura_inicial": 0.104,
-				"altura_final": 0.149
+				"altura_inicial": 0.204,
+				"altura_final": 0.292
 			},
 			{
 				"id": "jovem",
 				"nome": "Jovem",
 				"modelo": "res://assets/models/batata/batata_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.251,
-				"altura_final": 0.359
+				"altura_inicial": 0.334,
+				"altura_final": 0.477
 			},
 			{
 				"id": "maduro",
 				"nome": "Madura",
 				"modelo": "res://assets/models/batata/batata.glb",
 				"inicio": 1.0,
-				"altura_inicial": 0.497,
-				"altura_final": 0.497
+				"altura_inicial": 0.671,
+				"altura_final": 0.671
 			}
 		],
 		"tempo_crescimento_s": 1800.0,
