@@ -155,6 +155,18 @@ func _no(canto: Vector2i) -> ObjetoDoTerreno:
 	return (_cena.get("_objetos_no_mundo") as Dictionary).get(canto)
 
 
+func _conferir_cavalos(no: ObjetoDoTerreno, quantidade: int) -> void:
+	var cavalos := no.get_node_or_null("Corpo/Modelo/Cavalos")
+	_conferir(cavalos != null and cavalos.get_child_count() == quantidade, "quantidade de cavalos visíveis: %d" % quantidade)
+	if cavalos == null:
+		return
+	var animais := _fazenda().animais_no_abrigo(ESTABULO)
+	for i in mini(quantidade, cavalos.get_child_count()):
+		var lugar := cavalos.get_node("Lugar%d" % i)
+		_conferir(lugar.get_meta("tipo") == animais[i]["tipo"], "a baia %d mostra o animal guardado" % i)
+		_conferir(ModeloGlb.achar_tocador(lugar).current_animation == "parado", "cavalo animado na baia %d" % i)
+
+
 func _rodar() -> void:
 	_servidor = ServidorFalso.new(_config, _culturas)
 	root.add_child(_servidor)
@@ -187,6 +199,7 @@ func _rodar() -> void:
 		hud.obra.entregar()
 	_conferir(not fazenda.em_obra(ESTABULO) and fazenda.nivel_do_abrigo(ESTABULO) == 1, "depois das 4 etapas o estábulo fica pronto, no nível 1")
 	_conferir(_no(ESTABULO) != null and int(_no(ESTABULO).get_meta("nivel_do_abrigo", 0)) == 1, "o terreno mostra o modelo do nível 1")
+	_conferir_cavalos(_no(ESTABULO), 0)
 	await _foto("02-estabulo-nivel-1")
 
 	# 2. O estábulo pronto não vai para os guardados.
@@ -216,6 +229,7 @@ func _rodar() -> void:
 	_tocar_na_casa(CAVALOS[0])
 	_conferir(_escolher_no_menu("estabulo"), "o menu do cavalo oferece guardar no estábulo")
 	_conferir(not fazenda.objeto_em(CAVALOS[0]).has("tipo") and fazenda.animais_no_abrigo(ESTABULO).size() == 1, "o cavalo sai do terreno e entra no estábulo")
+	_conferir_cavalos(_no(ESTABULO), 1)
 	for casa: Vector2i in [CAVALOS[1], CAVALOS[2]]:
 		_tocar_na_casa(casa)
 		if not hud.menu_de_acoes_aberto():
@@ -266,12 +280,21 @@ func _rodar() -> void:
 		_conferir(fazenda.nivel_do_abrigo(ESTABULO) == nivel and fazenda.moedas < antes, "o estábulo sobe para o nível %d e cobra" % nivel)
 		_conferir(_no(ESTABULO) != null and int(_no(ESTABULO).get_meta("nivel_do_abrigo", 0)) == nivel, "o modelo do nível %d aparece" % nivel)
 		hud.estabulo.fechar()
+		_conferir_cavalos(_no(ESTABULO), mini(nivel, 3))
 		await _foto("%02d-estabulo-nivel-%d" % [4 + nivel, nivel])
 		_cena.call("_abrir_estabulo", ESTABULO)
 	_conferir(not hud.estabulo.pode_melhorar() and fazenda.vagas_do_abrigo(ESTABULO) == 20, "no nível 5 são 20 vagas e não há mais melhoria")
 	await _foto("10-janela-nivel-maximo", false)
 	hud.estabulo.fechar()
 	_conferir(await _tudo_enviado() and _iguais(), "aparelho e servidor iguais no fim")
+
+	var bandeira := ModeloGlb.achar_tocador(_no(ESTABULO).get_node("Corpo/Modelo"))
+	_conferir(bandeira != null and bandeira.current_animation == "BandeiraAction", "bandeira em movimento no nível máximo")
+	_cena.call("_por_na_mao", "estabulo", 1, ESTABULO)
+	var previa: ObjetoDoTerreno = _cena.get("_previa")
+	_conferir(previa.rot == 1 and previa.altura() == _no(ESTABULO).altura(), "a prévia gira mantendo o tamanho do nível 5")
+	_conferir_cavalos(previa, 3)
+	_cena.call("_sair_da_edicao")
 
 	# 7. Sair e voltar: o estábulo volta com o nível e os cavalos.
 	_cena.call("_salvar")
@@ -280,6 +303,12 @@ func _rodar() -> void:
 	await _abrir()
 	_conferir(await _tudo_enviado(), "a cena volta na conta")
 	_conferir(_fazenda().nivel_do_abrigo(ESTABULO) == 5 and _fazenda().animais_no_abrigo(ESTABULO).size() == 3, "depois de voltar, o estábulo segue no nível 5 com 3 animais")
+	_conferir_cavalos(_no(ESTABULO), 3)
+	_cena.call("_abrir_estabulo", ESTABULO)
+	for restantes in [2, 1, 0]:
+		_hud().estabulo.soltar(0)
+		_conferir_cavalos(_no(ESTABULO), restantes)
+	_conferir(await _tudo_enviado() and _iguais(), "estábulo vazio também no servidor")
 	_cena.call("_salvar")
 	_cena.queue_free()
 	await _esperar(0.2)

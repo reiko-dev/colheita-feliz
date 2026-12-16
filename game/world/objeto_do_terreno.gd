@@ -65,7 +65,14 @@ func _init(tipo_: String = "", dados: Dictionary = {}, lado: Vector2 = Vector2(2
 		var cabe := minf(lado.x * ocupacao / maxf(base.x, 0.001), lado.y * ocupacao / maxf(base.y, 0.001))
 		_altura_do_modelo = cabe if enche else minf(altura, cabe)
 		_altura = _altura_do_modelo
-		if bool(dados.get("animado", false)):
+		if tipo == "estabulo":
+			# A mesma escala nos cinco níveis deixa a construção crescer dentro das 6×6 casas.
+			var ajuste: Transform3D = modelo["ajuste"]
+			var escala := minf(lado.x, lado.y) / 5.4
+			_altura = minf(cabe, escala / ajuste.basis.x.length())
+			_altura_do_modelo = _altura
+			_modelo = EstabuloVisual.new(caminho, _altura, int(dados.get("nivel_do_abrigo", 1)))
+		elif bool(dados.get("animado", false)):
 			_modelo = ModeloGlb.instanciar_animado(caminho, _altura)
 			_iniciar_animacao()
 		else:
@@ -76,6 +83,11 @@ func _init(tipo_: String = "", dados: Dictionary = {}, lado: Vector2 = Vector2(2
 	else:
 		_altura_do_modelo = maxf(0.1, float(dados.get("altura", 1.0)))
 	definir_giro(rot_)
+
+
+func atualizar_abrigo(fazenda: Farm, canto: Vector2i) -> void:
+	if _modelo is EstabuloVisual and _etapa < 0:
+		_modelo.atualizar(fazenda, canto)
 
 
 ## Animal (cavalo): fica parado e de vez em quando pasta. Cada um começa num
