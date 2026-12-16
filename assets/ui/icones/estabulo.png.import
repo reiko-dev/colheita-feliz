@@ -2,31 +2,28 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dj7r1yvpx0wmm"
-path="res://.godot/imported/estabulo_nivel1_estabulo_nivel1_basecolor.jpg-ab8b919e8e2293b8dc95adcef565f8d5.ctex"
+uid="uid://dgdk0y7sxo05u"
+path="res://.godot/imported/estabulo.png-e5b76dbe45401585d9c31a40b5c16f86.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "5a6feaa2861ffa9b55f24312365e5300"
 }
 
 [deps]
 
-source_file="res://assets/models/objetos/estabulo_nivel1_estabulo_nivel1_basecolor.jpg"
-dest_files=["res://.godot/imported/estabulo_nivel1_estabulo_nivel1_basecolor.jpg-ab8b919e8e2293b8dc95adcef565f8d5.ctex"]
+source_file="res://assets/ui/icones/estabulo.png"
+dest_files=["res://.godot/imported/estabulo.png-e5b76dbe45401585d9c31a40b5c16f86.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
-compress/lossy_quality=0.8
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
@@ -39,5 +36,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=512
+process/size_limit=0
 detect_3d/compress_to=1

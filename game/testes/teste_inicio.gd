@@ -5150,7 +5150,7 @@ func _sincronizar_cercas() -> void:
 	_arestas_com_cerca = _fazenda.arestas_que_barram()
 
 
-func _criar_objeto(tipo: String, canto: Vector2i, rot: int) -> ObjetoDoTerreno:
+func _montar_objeto(tipo: String, canto: Vector2i, rot: int) -> ObjetoDoTerreno:
 	var lado := Vector2(_fazenda.tamanho_do_objeto(tipo)) * _lado
 	var dados := _fazenda.dados_do_objeto(tipo)
 	# Abrigo (estábulo): cada nível tem o seu modelo.
@@ -5160,8 +5160,14 @@ func _criar_objeto(tipo: String, canto: Vector2i, rot: int) -> ObjetoDoTerreno:
 		if modelo_do_nivel != "":
 			dados = dados.duplicate()
 			dados["modelo"] = modelo_do_nivel
+			dados["nivel_do_abrigo"] = nivel_do_abrigo
 	var no := ObjetoDoTerreno.new(tipo, dados, lado, rot)
 	no.set_meta("nivel_do_abrigo", nivel_do_abrigo)
+	return no
+
+
+func _criar_objeto(tipo: String, canto: Vector2i, rot: int) -> ObjetoDoTerreno:
+	var no := _montar_objeto(tipo, canto, rot)
 	no.name = "%s_%d_%d" % [tipo.capitalize(), canto.x, canto.y]
 	_raiz_dos_objetos.add_child(no)
 	var lugar := _unidades_em_metros(Rect2i(canto, _fazenda.tamanho_do_objeto(tipo, rot)))
@@ -5176,6 +5182,7 @@ func _atualizar_producao() -> void:
 		if _fazenda.dados_do_objeto(no.tipo).has("producao"):
 			no.definir_producao(_fazenda.producao_pronta(canto, _relogio) if _visita.is_empty() else 0, Estilo.icone("moeda"))
 		elif _fazenda.e_abrigo(no.tipo):
+			no.atualizar_abrigo(_fazenda, canto)
 			no.definir_producao(_fazenda.animais_prontos(canto, _relogio) if _visita.is_empty() else 0, Estilo.icone("moeda"))
 
 
@@ -5885,7 +5892,9 @@ func _por_na_mao(tipo: String, rot: int, de: Vector2i, obra: bool = false, cerca
 	_na_mao = {"tipo": tipo, "rot": posmod(rot, 4), "de": de, "obra": obra}
 	if de != SEM_CASA and _objetos_no_mundo.has(de):
 		(_objetos_no_mundo[de] as Node3D).visible = false
-	_previa = ObjetoDoTerreno.new(tipo, _fazenda.dados_do_objeto(tipo), Vector2(_fazenda.tamanho_do_objeto(tipo)) * _lado, rot)
+	_previa = _montar_objeto(tipo, de, rot)
+	if de != SEM_CASA:
+		_previa.atualizar_abrigo(_fazenda, de)
 	_previa.name = "Previa"
 	_previa.virar_previa()
 	_raiz_dos_objetos.add_child(_previa)
