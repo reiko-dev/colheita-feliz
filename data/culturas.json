@@ -16,16 +16,16 @@
 				"nome": "Broto",
 				"modelo": "res://assets/models/milho/milho_broto.glb",
 				"inicio": 0.0,
-				"altura_inicial": 0.14,
-				"altura_final": 0.36
+				"altura_inicial": 0.304,
+				"altura_final": 0.435
 			},
 			{
 				"id": "jovem",
 				"nome": "Jovem",
 				"modelo": "res://assets/models/milho/milho_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.5,
-				"altura_final": 0.95
+				"altura_inicial": 0.629,
+				"altura_final": 0.899
 			},
 			{
 				"id": "maduro",
@@ -54,24 +54,24 @@
 				"nome": "Broto",
 				"modelo": "res://assets/models/alface/alface_broto.glb",
 				"inicio": 0.0,
-				"altura_inicial": 0.09,
-				"altura_final": 0.12
+				"altura_inicial": 0.125,
+				"altura_final": 0.179
 			},
 			{
 				"id": "jovem",
 				"nome": "Jovem",
 				"modelo": "res://assets/models/alface/alface_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.13,
-				"altura_final": 0.16
+				"altura_inicial": 0.209,
+				"altura_final": 0.299
 			},
 			{
 				"id": "maduro",
 				"nome": "Madura",
 				"modelo": "res://assets/models/alface/alface.glb",
 				"inicio": 1.0,
-				"altura_inicial": 0.17,
-				"altura_final": 0.17
+				"altura_inicial": 0.394,
+				"altura_final": 0.394
 			}
 		]
 	},
@@ -86,24 +86,24 @@
 				"nome": "Broto",
 				"modelo": "res://assets/models/rabanete/rabanete_broto.glb",
 				"inicio": 0.0,
-				"altura_inicial": 0.2,
-				"altura_final": 0.3
+				"altura_inicial": 0.088,
+				"altura_final": 0.126
 			},
 			{
 				"id": "jovem",
 				"nome": "Jovem",
 				"modelo": "res://assets/models/rabanete/rabanete_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.42,
-				"altura_final": 0.55
+				"altura_inicial": 0.183,
+				"altura_final": 0.261
 			},
 			{
 				"id": "maduro",
 				"nome": "Maduro",
 				"modelo": "res://assets/models/rabanete/rabanete.glb",
 				"inicio": 1.0,
-				"altura_inicial": 0.68,
-				"altura_final": 0.68
+				"altura_inicial": 0.42,
+				"altura_final": 0.42
 			}
 		],
 		"tempo_crescimento_s": 120.0,
@@ -130,25 +130,24 @@
 				"nome": "Broto",
 				"modelo": "res://assets/models/cenoura/cenoura_broto.glb",
 				"inicio": 0.0,
-				"altura_inicial": 0.3,
-				"altura_final": 0.45
+				"altura_inicial": 0.148,
+				"altura_final": 0.212
 			},
 			{
 				"id": "jovem",
 				"nome": "Jovem",
 				"modelo": "res://assets/models/cenoura/cenoura_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.6,
-				"altura_final": 0.8
+				"altura_inicial": 0.307,
+				"altura_final": 0.438
 			},
 			{
 				"id": "maduro",
 				"nome": "Madura",
 				"modelo": "res://assets/models/cenoura/cenoura.glb",
 				"inicio": 1.0,
-				"altura_inicial": 0.9,
-				"altura_final": 0.9,
-				"enterrar": 0.62
+				"altura_inicial": 0.707,
+				"altura_final": 0.707
 			}
 		]
 	},
@@ -169,16 +168,16 @@
 				"nome": "Broto",
 				"modelo": "res://assets/models/tomate/tomate_broto.glb",
 				"inicio": 0.0,
-				"altura_inicial": 0.3,
-				"altura_final": 0.45
+				"altura_inicial": 0.21,
+				"altura_final": 0.3
 			},
 			{
 				"id": "jovem",
 				"nome": "Jovem",
 				"modelo": "res://assets/models/tomate/tomate_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.6,
-				"altura_final": 0.85
+				"altura_inicial": 0.436,
+				"altura_final": 0.623
 			},
 			{
 				"id": "maduro",
@@ -201,24 +200,24 @@
 				"nome": "Broto",
 				"modelo": "res://assets/models/batata/batata_broto.glb",
 				"inicio": 0.0,
-				"altura_inicial": 0.2,
-				"altura_final": 0.32
+				"altura_inicial": 0.104,
+				"altura_final": 0.149
 			},
 			{
 				"id": "jovem",
 				"nome": "Jovem",
 				"modelo": "res://assets/models/batata/batata_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.42,
-				"altura_final": 0.6
+				"altura_inicial": 0.251,
+				"altura_final": 0.359
 			},
 			{
 				"id": "maduro",
 				"nome": "Madura",
 				"modelo": "res://assets/models/batata/batata.glb",
 				"inicio": 1.0,
-				"altura_inicial": 0.78,
-				"altura_final": 0.78
+				"altura_inicial": 0.497,
+				"altura_final": 0.497
 			}
 		],
 		"tempo_crescimento_s": 1800.0,
@@ -245,24 +244,24 @@
 				"nome": "Broto",
 				"modelo": "res://assets/models/morango/morango_broto.glb",
 				"inicio": 0.0,
-				"altura_inicial": 0.25,
-				"altura_final": 0.35
+				"altura_inicial": 0.1,
+				"altura_final": 0.15
 			},
 			{
 				"id": "jovem",
 				"nome": "Jovem",
 				"modelo": "res://assets/models/morango/morango_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.3,
-				"altura_final": 0.4
+				"altura_inicial": 0.19,
+				"altura_final": 0.27
 			},
 			{
 				"id": "maduro",
 				"nome": "Maduro",
 				"modelo": "res://assets/models/morango/morango.glb",
 				"inicio": 1.0,
-				"altura_inicial": 0.6,
-				"altura_final": 0.6
+				"altura_inicial": 0.35,
+				"altura_final": 0.35
 			}
 		]
 	},
@@ -277,16 +276,17 @@
 				"nome": "Broto",
 				"modelo": "res://assets/models/trigo/trigo_broto.glb",
 				"inicio": 0.0,
-				"altura_inicial": 0.15,
-				"altura_final": 0.3
+				"altura_inicial": 0.199,
+				"altura_final": 0.285
 			},
 			{
 				"id": "jovem",
 				"nome": "Jovem",
 				"modelo": "res://assets/models/trigo/trigo_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.45,
-				"altura_final": 0.75
+				"altura_inicial": 0.467,
+				"altura_final": 0.667,
+				"fruto_verde": 1.0
 			},
 			{
 				"id": "maduro",
@@ -321,24 +321,24 @@
 				"nome": "Broto",
 				"modelo": "res://assets/models/abobora/abobora_broto.glb",
 				"inicio": 0.0,
-				"altura_inicial": 0.3,
-				"altura_final": 0.45
+				"altura_inicial": 0.123,
+				"altura_final": 0.176
 			},
 			{
 				"id": "jovem",
 				"nome": "Jovem",
 				"modelo": "res://assets/models/abobora/abobora_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.5,
-				"altura_final": 0.7
+				"altura_inicial": 0.165,
+				"altura_final": 0.236
 			},
 			{
 				"id": "maduro",
 				"nome": "Madura",
 				"modelo": "res://assets/models/abobora/abobora.glb",
 				"inicio": 1.0,
-				"altura_inicial": 0.8,
-				"altura_final": 0.8
+				"altura_inicial": 0.286,
+				"altura_final": 0.286
 			}
 		]
 	},
@@ -353,24 +353,24 @@
 				"nome": "Broto",
 				"modelo": "res://assets/models/arroz/arroz_broto.glb",
 				"inicio": 0.0,
-				"altura_inicial": 0.15,
-				"altura_final": 0.28
+				"altura_inicial": 0.178,
+				"altura_final": 0.255
 			},
 			{
 				"id": "jovem",
 				"nome": "Jovem",
 				"modelo": "res://assets/models/arroz/arroz_jovem.glb",
 				"inicio": 0.35,
-				"altura_inicial": 0.4,
-				"altura_final": 0.65
+				"altura_inicial": 0.452,
+				"altura_final": 0.646
 			},
 			{
 				"id": "maduro",
 				"nome": "Maduro",
 				"modelo": "res://assets/models/arroz/arroz.glb",
 				"inicio": 1.0,
-				"altura_inicial": 0.8,
-				"altura_final": 0.8
+				"altura_inicial": 0.85,
+				"altura_final": 0.85
 			}
 		],
 		"tempo_crescimento_s": 28800.0,
