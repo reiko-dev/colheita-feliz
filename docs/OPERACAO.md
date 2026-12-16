@@ -1,12 +1,12 @@
 # Operação em produção
 
-Como o Colheita Feliz é publicado, monitorado e recuperado. Tudo roda no GitHub Actions e no Supabase; nada depende do Mac.
+Como o Colheita Feliz é publicado, monitorado e recuperado. O pipeline de produção é descrito abaixo. Atualmente a prévia Web é compilada no GitHub Actions e publicada no Cloudflare R2 pelo Mac autorizado, via Wrangler. Consulte o [runbook da publicação da prévia Web](DEPLOY_PREVIA_WEB.md).
 
 ## Visão geral
 
 | Peça | Onde | Arquivo |
 | --- | --- | --- |
-| Publicar a versão Web e as páginas legais | GitHub Actions → Cloudflare R2 (ou GitHub Pages) | `.github/workflows/publicar-web.yml`, `tools/publicar_r2.sh` |
+| Publicar a versão Web e as páginas legais | GitHub Actions → Cloudflare R2 (ou GitHub Pages); prévia atualmente enviada pelo Mac | `.github/workflows/publicar-web.yml`, `tools/publicar_r2.sh`, [runbook de prévia](DEPLOY_PREVIA_WEB.md) |
 | Aplicar migrações e funções no Supabase | GitHub Actions, à mão, com aprovação em produção | `.github/workflows/publicar-banco.yml` |
 | Backup diário do banco | GitHub Actions, criptografado com age | `.github/workflows/backup-banco.yml` |
 | Monitor de hora em hora | GitHub Actions, abre issue `alerta-producao` | `.github/workflows/monitor.yml`, `tools/monitor.py` |
@@ -59,6 +59,8 @@ Toda release (Web de dev ou de produção, e todo APK) sai com versão e build n
 - **APK**: `tools/gerar_apk.sh dev debug` (ou `producao release`). Ele configura, exporta e devolve `export_presets.cfg` e a tela de abertura como estavam.
 
 ## Publicar uma versão
+
+Para publicar a prévia `dev` em `colheita.kepzen.com` pelo Mac, use [DEPLOY_PREVIA_WEB.md](DEPLOY_PREVIA_WEB.md). O procedimento seguinte é o fluxo de release de produção.
 
 1. Tudo no `main` e verde no CI. Baixe o build de dev do `main` (Actions → Publicar Web → artefato `web-dev`) e jogue.
 2. Migrações novas? Rode **Publicar banco** em `producao` com "simular" ligado, confira a lista, e rode de novo com "simular" desligado. O GitHub pede a sua aprovação e faz um backup antes.
