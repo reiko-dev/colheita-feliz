@@ -5,7 +5,7 @@ extends Node3D
 const LUGARES := [
 	[Vector3(0.24, 0.0, -0.35)],
 	[Vector3(0.0, 0.04, -0.05), Vector3(-1.0, 0.04, -0.56)],
-	[Vector3(0.0, 0.09, 1.56), Vector3(-0.81, 0.04, 0.48), Vector3(0.81, 0.04, 0.48)],
+	[Vector3(-0.03, 0.09, 1.86), Vector3(-0.99, 0.04, 0.70), Vector3(0.99, 0.04, 0.70)],
 ]
 
 var _lugares: Array
@@ -51,7 +51,7 @@ func atualizar(fazenda: Farm, canto: Vector2i) -> void:
 		cavalo.name = nome
 		cavalo.set_meta("tipo", tipo)
 		cavalo.position = _lugares[i]
-		cavalo.rotation.y = -0.38 if i == 0 else signf(cavalo.position.x) * 0.61
+		cavalo.rotation.y = -0.68 if i == 0 else signf(cavalo.position.x) * 0.54
 		_cavalos.add_child(cavalo)
 		var tocador := ModeloGlb.achar_tocador(cavalo)
 		if tocador != null and tocador.has_animation("parado"):
