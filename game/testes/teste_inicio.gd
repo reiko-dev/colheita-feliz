@@ -4981,6 +4981,7 @@ func _montar_interface(culturas: Dictionary) -> void:
 	_hud.loja.fechou.connect(_ao_fechar_loja)
 	_hud.loja.pediu_item.connect(_ao_pedir_item)
 	_hud.loja.pediu_colocar.connect(_ao_pedir_colocar)
+	_hud.obra.pediu_soltar.connect(func(i: int) -> void: _soltar_animal(_obra_aberta, i))
 	_hud.obra.pediu_entregar.connect(_ao_pedir_entregar)
 	_hud.obra.pediu_comprar.connect(_ao_pedir_comprar_material)
 	_hud.obra.pediu_aos_amigos.connect(_ao_pedir_material_aos_amigos)
@@ -5556,6 +5557,7 @@ func _atualizar_obra() -> void:
 				como += Textos.t("obra.como_achado")
 		var linha := item.duplicate()
 		linha.merge({
+			"singular": _nome_do_material(id, 1), "pode_unitario": comprar > 0 and _fazenda.pode_comprar_material(id, 1)["ok"],
 			"nome": _nome_do_material(id, 2), "cor": String(material.get("cor", "c98f4e")), "preco": preco, "gemas": em_gemas,
 			"comprar": comprar, "pode_comprar": comprar > 0 and _fazenda.pode_comprar_material(id, comprar)["ok"],
 			"como_obter": como,
@@ -5573,7 +5575,12 @@ func _atualizar_obra() -> void:
 		texto_do_botao = Textos.t("obra.entregar")
 		if fecha:
 			texto_do_botao = Textos.t("obra.entregar_e_terminar") if ultima else Textos.t("obra.entregar_e_concluir")
+	var animais: Array = []
+	for animal: Dictionary in _fazenda.animais_no_abrigo(_obra_aberta):
+		animais.append(_nome_do_objeto(String(animal.tipo)))
 	_hud.obra.definir({
+		"colonial": _fazenda.abrigo_por_etapa(tipo), "canto": _obra_aberta,
+		"animais": animais, "vagas": _fazenda.vagas_do_abrigo(_obra_aberta), "gemas": _fazenda.gemas,
 		"nome": _nome_do_objeto(tipo), "etapa": int(situacao["etapa"]), "etapas": int(situacao["etapas"]),
 		"nome_da_etapa": String(situacao["nome"]), "nomes_das_etapas": nomes,
 		"beneficio": String(dados.get("descricao", "")), "itens": itens,
@@ -5831,7 +5838,10 @@ func _escovar_abrigo(canto: Vector2i) -> void:
 
 
 func _ao_pedir_soltar_do_estabulo(indice: int) -> void:
-	var canto := _estabulo_aberto
+	_soltar_animal(_estabulo_aberto, indice)
+
+
+func _soltar_animal(canto: Vector2i, indice: int) -> void:
 	if canto == SEM_CASA or not _visita.is_empty():
 		return
 	var resultado := _fazenda.soltar_do_abrigo(canto, indice)

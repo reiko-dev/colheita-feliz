@@ -7,6 +7,7 @@ extends JanelaBase
 ## avisa por sinal o que o jogador pediu.
 
 ## O jogador quer entregar o que tem dos materiais da etapa.
+signal pediu_soltar(indice: int)
 signal pediu_entregar
 ## O jogador quer comprar `quantidade` do material na Feirinha.
 signal pediu_comprar(material: String, quantidade: int)
@@ -26,6 +27,7 @@ var _passos: HBoxContainer
 var _lista: VBoxContainer
 var _rodape: Label
 var _entregar: Button
+var colonial := preload("res://ui/projeto_colonial.gd").new()
 
 
 func _init() -> void:
@@ -48,11 +50,28 @@ func _init() -> void:
 	_entregar.custom_minimum_size.y = 52.0
 	_entregar.pressed.connect(func() -> void: pediu_entregar.emit())
 	_corpo.add_child(_entregar)
+	add_child(colonial)
+	colonial.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	colonial.hide()
+	colonial.sair.connect(fechar)
+	colonial.entregar.connect(entregar)
+	colonial.pedir.connect(pedir_aos_amigos)
+	colonial.comprar.connect(pediu_comprar.emit)
+	colonial.soltar.connect(pediu_soltar.emit)
+	fechou.connect(colonial.reiniciar)
 
 
 func definir(dados: Dictionary) -> void:
 	_dados = dados
-	_reconstruir()
+	colonial.visible = dados.get("colonial", false)
+	_corpo.get_parent().get_parent().visible = not colonial.visible
+	if colonial.visible:
+		_entregar.disabled = not dados.pode_entregar
+		_entregar.text = dados.texto_do_botao
+		_subtitulo.text = dados.nome_da_etapa
+		colonial.definir(dados)
+	else:
+		_reconstruir()
 
 
 # --- O que os testes leem ---

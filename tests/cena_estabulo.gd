@@ -189,18 +189,43 @@ func _rodar() -> void:
 	hud.responder_confirmacao(true)
 	_conferir(fazenda.em_obra(ESTABULO) and String(fazenda.objeto_em(ESTABULO).get("tipo", "")) == "estabulo", "o estábulo começa como obra")
 	await _foto("01-obra-do-estabulo")
+	var sim := Farm.new(_config, _culturas)
+	var salvo := fazenda.para_dicionario()
+	salvo["objetos"].append({"tipo":"cavalo_alazao", "x":0, "y":12, "desde":0})
+	sim.carregar(salvo)
+	_conferir(not sim.pode_guardar_no_abrigo(CAVALOS[0], ESTABULO).ok, "sem vagas na fundação")
+	for obj: Dictionary in salvo.objetos:
+		if obj.tipo == "estabulo":
+			obj.obra = {"etapa":1, "entregue":{"prego":4}}
+	sim.carregar(salvo)
+	_conferir(sim.quantos_materiais("prego") == int(salvo.materiais.get("prego",0)) + 4, "devolve créditos da obra antiga")
+	_conferir(sim.guardar_no_abrigo(CAVALOS[0], ESTABULO).ok, "guarda durante a obra")
+	sim.carregar(sim.para_dicionario())
+	_conferir(sim.animais_no_abrigo(ESTABULO).size() == 1 and sim.vagas_do_abrigo(ESTABULO) == 5, "preserva animais ao carregar a obra")
 	var etapas := fazenda.etapas_da_obra("estabulo").size()
 	_conferir(etapas == 4, "a obra tem 4 etapas")
 	for i in etapas:
 		_tocar_na_casa(ESTABULO)
 		_escolher_no_menu("abrir")
+		_conferir(fazenda.vagas_do_abrigo(ESTABULO) == i * 5, "capacidade acompanha a obra")
+		_conferir(hud.obra.colonial.visible, "abre o painel colonial")
+		if i == 1:
+			var painel := hud.obra.colonial
+			var saldo := fazenda.gemas
+			painel.abrir_compra("tijolo")
+			painel.alterar(1)
+			painel.pagar()
+			_conferir(fazenda.gemas == saldo - 2, "confirma duas unidades em gemas")
+		var unidades := 0
 		for item: Dictionary in fazenda.situacao_da_obra(ESTABULO)["itens"]:
+			unidades += int(item.precisa)
 			hud.obra.comprar(String(item["id"]))
+		_conferir(unidades == 15, "quinze materiais na etapa")
 		hud.obra.entregar()
-	_conferir(not fazenda.em_obra(ESTABULO) and fazenda.nivel_do_abrigo(ESTABULO) == 1, "depois das 4 etapas o estábulo fica pronto, no nível 1")
-	_conferir(_no(ESTABULO) != null and int(_no(ESTABULO).get_meta("nivel_do_abrigo", 0)) == 1, "o terreno mostra o modelo do nível 1")
+	_conferir(not fazenda.em_obra(ESTABULO) and fazenda.nivel_do_abrigo(ESTABULO) == 5, "obra completa no nível 5")
+	_conferir(_no(ESTABULO) != null and int(_no(ESTABULO).get_meta("nivel_do_abrigo", 0)) == 5, "o terreno mostra o modelo do nível 5")
 	_conferir_cavalos(_no(ESTABULO), 0)
-	await _foto("02-estabulo-nivel-1")
+	await _foto("02-estabulo-nivel-5")
 
 	# 2. O estábulo pronto não vai para os guardados.
 	_tocar_na_casa(ESTABULO)
@@ -261,7 +286,7 @@ func _rodar() -> void:
 	# O garanhão foi escovado no chão e de novo lá dentro: nasceu um potrinho
 	# lá dentro (um a cada 2 escovadas), que ocupa a quarta vaga.
 	_conferir(fazenda.animais_no_abrigo(ESTABULO).size() == 4 and String((fazenda.animais_no_abrigo(ESTABULO)[3] as Dictionary)["tipo"]) == "potro", "o potrinho do garanhão nasce dentro do estábulo")
-	_conferir(hud.estabulo.texto_das_vagas() == Textos.t("estabulo.vagas", [4, 4]) and hud.estabulo.quantos_animais() == 4, "a janela mostra 4 de 4 vagas")
+	_conferir(hud.estabulo.texto_das_vagas() == Textos.t("estabulo.vagas", [4, 20]) and hud.estabulo.quantos_animais() == 4, "a janela mostra 4 de 20 vagas")
 	_conferir(not hud.estabulo.pode_escovar(), "sem cavalo pronto, Escovar fica apagado")
 	_conferir(not hud.estabulo.pode_melhorar(), "sem material, Melhorar fica apagado")
 	await _foto("05-janela-do-estabulo", false)
@@ -269,27 +294,14 @@ func _rodar() -> void:
 	_conferir(fazenda.animais_no_abrigo(ESTABULO).size() == 3 and fazenda.quantos_guardados("cavalo_alazao") == 1, "Soltar manda o cavalo para os guardados")
 	_conferir(hud.estabulo.quantos_animais() == 3, "a janela se atualiza depois de soltar")
 
-	# 6. Melhorar até o nível 5, com o modelo mudando a cada nível.
-	_mudar_as_duas(func(estado: Dictionary) -> void:
-		estado["materiais"] = {"tabua": 200, "telha": 200, "pedra_bruta": 100, "ferradura": 100, "sela": 50})
-	_cena.call("_abrir_estabulo", ESTABULO)
-	for nivel in range(2, 6):
-		_conferir(hud.estabulo.pode_melhorar(), "com material e moedas, Melhorar para o nível %d acende" % nivel)
-		var antes := fazenda.moedas
-		hud.estabulo.melhorar()
-		_conferir(fazenda.nivel_do_abrigo(ESTABULO) == nivel and fazenda.moedas < antes, "o estábulo sobe para o nível %d e cobra" % nivel)
-		_conferir(_no(ESTABULO) != null and int(_no(ESTABULO).get_meta("nivel_do_abrigo", 0)) == nivel, "o modelo do nível %d aparece" % nivel)
-		hud.estabulo.fechar()
-		_conferir_cavalos(_no(ESTABULO), mini(nivel, 3))
-		await _foto("%02d-estabulo-nivel-%d" % [4 + nivel, nivel])
-		_cena.call("_abrir_estabulo", ESTABULO)
+	# 6. A construção já libera todas as vagas sem nova cobrança.
+	_conferir_cavalos(_no(ESTABULO), 3)
 	_conferir(not hud.estabulo.pode_melhorar() and fazenda.vagas_do_abrigo(ESTABULO) == 20, "no nível 5 são 20 vagas e não há mais melhoria")
 	await _foto("10-janela-nivel-maximo", false)
 	hud.estabulo.fechar()
 	_conferir(await _tudo_enviado() and _iguais(), "aparelho e servidor iguais no fim")
 
-	var bandeira := ModeloGlb.achar_tocador(_no(ESTABULO).get_node("Corpo/Modelo"))
-	_conferir(bandeira != null and bandeira.current_animation == "BandeiraAction", "bandeira em movimento no nível máximo")
+	_conferir(_no(ESTABULO).get_node("Corpo/Modelo").get_child(0).scene_file_path.ends_with("estabulo_nivel5.glb"), "modelo colonial concluído")
 	_cena.call("_por_na_mao", "estabulo", 1, ESTABULO)
 	var previa: ObjetoDoTerreno = _cena.get("_previa")
 	_conferir(previa.rot == 1 and previa.altura() == _no(ESTABULO).altura(), "a prévia gira mantendo o tamanho do nível 5")
