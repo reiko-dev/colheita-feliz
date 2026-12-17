@@ -189,13 +189,15 @@ Banca, poço e galinheiro são construídos em etapas: o preço da tabela acima 
 | Galinheiro | 1. Estrutura de madeira | 40 tábuas, 30 pregos | 70 Gemas |
 | Galinheiro | 2. Tela | 20 telas de arame, 20 pregos | 60 Gemas |
 | Galinheiro | 3. Cobertura | 24 telhas, 10 tábuas | 58 Gemas |
-| Estábulo | 1. Alicerce de pedra | 20 pedras brutas, 16 tábuas | 36 Gemas |
-| Estábulo | 2. Baias | 30 tábuas, 24 pregos | 54 Gemas |
-| Estábulo | 3. Telhado | 30 telhas, 10 tábuas | 70 Gemas |
-| Estábulo | 4. Arreios | 2 selas, 6 ferraduras, 6 cordas | 24 Gemas |
+| Estábulo | 1. Estrutura | 8 tábuas, 5 sacos de cimento, 2 tijolos | 15 Gemas |
+| Estábulo | 2. Baias | 10 tijolos, 5 sacos de cimento | 15 Gemas |
+| Estábulo | 3. Cobertura | 4 tábuas, 2 sacos de cimento, 6 ferraduras, 3 selas | 15 Gemas |
+| Estábulo | 4. Arreios | 6 ferraduras, 9 selas | 15 Gemas |
 
 | Material | Preço (Gemas) | Nível | Vezes no rodízio do achado |
 | --- | --- | --- | --- |
+| Tijolo | 1 Gemas | 1 | 0 de 24 |
+| Cimento | 1 Gemas | 1 | 0 de 24 |
 | Tábua | 1 Gemas | 1 | 6 de 24 |
 | Prego | 1 Gemas | 1 | 5 de 24 |
 | Pedra bruta | 1 Gemas | 1 | 2 de 24 |
@@ -204,8 +206,8 @@ Banca, poço e galinheiro são construídos em etapas: o preço da tabela acima 
 | Tela de arame | 2 Gemas | 1 | 2 de 24 |
 | Telha | 2 Gemas | 1 | 3 de 24 |
 | Balde | 3 Gemas | 1 | 1 de 24 |
-| Sela | 3 Gemas | 1 | 1 de 24 |
-| Ferradura | 2 Gemas | 1 | 1 de 24 |
+| Sela | 1 Gemas | 1 | 1 de 24 |
+| Ferradura | 1 Gemas | 1 | 1 de 24 |
 
 Material não é vendido por moedas (Vitor, 2026-12-13). Achado: a cada 10 colheitas o jogador ganha 1 material, seguindo o rodízio acima (mais tábua e prego, que as obras pedem mais). Presente de amigo pode levar materiais junto (quantidade em `data/social.json`). Quem tem pressa completa com Gemas.
 
