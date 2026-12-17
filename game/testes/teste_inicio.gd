@@ -2021,7 +2021,11 @@ func _ajustar_sombra_a_distancia() -> void:
 	if _campo != null and _camera != null and distancia > 0.0:
 		# A janela mede pixels reais, mesmo com o HUD redimensionado.
 		var altura := get_window().size.y
-		_campo.atualizar_trigo(altura / (2.0 * distancia * tan(deg_to_rad(_camera.fov) * 0.5)))
+		var pixels := altura / (2.0 * distancia * tan(deg_to_rad(_camera.fov) * 0.5))
+		var planos: Array[Plane] = []
+		if pixels > 280.0:
+			planos = _camera.get_frustum()
+		_campo.atualizar_trigo(pixels, _camera.global_transform, distancia, planos)
 	# De longe as plantas deixam de fazer sombra (com folga, para não ficar
 	# ligando e desligando na beira do limite).
 	if _campo != null and _qualidade != null and not has_meta("sombra_das_plantas_fixa"):

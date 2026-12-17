@@ -2564,17 +2564,19 @@ func _testar_zoom_do_trigo() -> void:
 	var material := no.material_override as ShaderMaterial
 	_conferir(leve.surface_get_array_index_len(0) <= 400 * 3, "trigo intermediário respeita o limite de 400 triângulos")
 	_conferir(material.shader == CampoDePlantas.SHADER_TRIGO, "trigo intermediário usa o vento das folhas")
+	_conferir(material.get_shader_parameter("trigo_maduro") == true, "o lote usa só a faixa dourada do atlas")
 	campo.definir_vento(false)
 	_conferir(material.shader == CampoDePlantas.SHADER_SEM_VENTO, "trigo respeita vento desligado")
+	_conferir(material.get_shader_parameter("trigo_maduro") == true, "ao desligar o vento a cor dourada permanece")
 	campo.definir_vento(true)
 	_conferir(material.shader == CampoDePlantas.SHADER_TRIGO, "trigo recupera o vento no mesmo zoom")
 	var perto := CropPlant._carregar_modelo(CampoDePlantas.TRIGO_PERTO)["malha"] as Mesh
 	campo.atualizar_trigo(118.0)
 	_conferir(lote.mesh == perto and campo.com_sombra() and campo.com_vento(), "a 10 m o trigo mantém vento e sombra com grãos em volume")
 	_conferir(perto.surface_get_array_index_len(0) <= 800 * 3, "trigo próximo respeita o limite de 800 triângulos")
-	campo.atualizar_trigo(200.0)
+	campo.atualizar_trigo(335.0)
 	_conferir(lote.mesh == perto, "a folga evita alternar malhas na borda do zoom")
-	campo.atualizar_trigo(220.0)
+	campo.atualizar_trigo(360.0)
 	_conferir(lote.mesh == modelo["malha"], "o zoom próximo preserva o trigo original")
 	_conferir(material.shader == CropPlant.SHADER_PLANTA, "o zoom próximo preserva o shader original")
 	var distante := CropPlant._carregar_modelo(CampoDePlantas.TRIGO_DISTANTE)["malha"] as Mesh
@@ -2593,6 +2595,13 @@ func _testar_zoom_do_trigo() -> void:
 	_conferir(campo.lotes() == 2 and bloco.multimesh.mesh == leve, "novo bloco de trigo respeita o zoom atual")
 	_conferir(is_equal_approx(bloco.lod_bias, no.lod_bias), "blocos novos e antigos mantêm o mesmo detalhe")
 	_conferir(bloco.custom_aabb.has_point(base + Vector3.UP) and bloco.custom_aabb.has_point(base - Vector3.RIGHT * 0.5), "a caixa inclui a espiga e as folhas na borda do bloco")
+	var camera := Transform3D(Basis.IDENTITY, Vector3(0, 0, 30))
+	campo.atualizar_trigo(36.0, camera, 30.0)
+	_conferir(lote.mesh == leve and bloco.multimesh.mesh == distante, "o bloco ao fundo troca antes do bloco mais próximo")
+	campo.atualizar_trigo(14.0, camera, 86.0)
+	_conferir(lote.mesh == distante and bloco.multimesh.mesh == distante, "no zoom de 100% toda a lavoura mantém as espigas")
+	campo.atualizar_trigo(600.0, camera, 30.0, [Plane(Vector3.RIGHT, 3.0)])
+	_conferir(lote.mesh == modelo["malha"] and bloco.multimesh.mesh == perto, "só o bloco inteiramente fora da tela reduz a sombra")
 	campo.free()
 
 
