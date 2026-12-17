@@ -12,6 +12,8 @@ const LADO_DO_BLOCO := 8.0
 const BLOCO_TRIGO := 4.0
 const TRIGO_MADURO := "res://assets/models/trigo/trigo.glb"
 const TRIGO_INTERMEDIARIO := "res://assets/models/trigo/trigo_intermediario.glb"
+const TRIGO_DISTANTE := "res://assets/models/trigo/trigo_distante.glb"
+const TRIGO_PERTO := "res://assets/models/trigo/trigo_perto.glb"
 const SHADER_TRIGO: Shader = preload("res://shaders/trigo.gdshader")
 ## De quantas em quantas vagas o lote cresce.
 const PASSO := 36
@@ -36,7 +38,8 @@ var _pecas_mudaram := false
 var _espera_das_pecas := 0.0
 ## As plantas em lote fazem sombra? Desligada com a câmera longe.
 var _com_sombra := true
-var _trigo_intermediario := false
+var _modelo_trigo := TRIGO_MADURO
+var _detalhe_trigo := 1.0
 ## As plantas em lote balançam com o vento? Desligado com a câmera longe.
 var _com_vento := true
 
@@ -225,7 +228,7 @@ func com_vento() -> bool:
 
 
 func _shader(trigo: bool) -> Shader:
-	if trigo and _trigo_intermediario and _com_vento:
+	if trigo and _modelo_trigo != TRIGO_MADURO and _com_vento:
 		return SHADER_TRIGO
 	return CropPlant.SHADER_PLANTA if _com_vento else SHADER_SEM_VENTO
 
@@ -248,25 +251,41 @@ func lotes() -> int:
 	return _lotes.size()
 
 
-## Faixa em pixels por metro no foco. De muito perto preserva o modelo
-## completo e de longe deixa o LOD original assumir. A folga evita oscilação.
+## Em 633 px de altura, 10 m projetam 118 px/m e 62 m projetam 19 px/m.
+## A folga entre ida e volta evita oscilar ao cruzar os limites.
 func atualizar_trigo(pixels_por_metro: float) -> void:
-	var usar := pixels_por_metro >= 38.0 and pixels_por_metro <= 90.0
-	if _trigo_intermediario:
-		usar = pixels_por_metro >= 32.0 and pixels_por_metro <= 100.0
-	if usar == _trigo_intermediario:
+	var proximo := TRIGO_INTERMEDIARIO
+	if pixels_por_metro < (42.0 if _modelo_trigo == TRIGO_DISTANTE else 36.0):
+		proximo = TRIGO_DISTANTE
+	elif pixels_por_metro > (190.0 if _modelo_trigo == TRIGO_MADURO else 210.0):
+		proximo = TRIGO_MADURO
+	elif pixels_por_metro > (90.0 if _modelo_trigo == TRIGO_PERTO else 100.0):
+		proximo = TRIGO_PERTO
+	# Compensa a redução automática por grade antes da troca. Sem isso,
+	# as espigas ficam transparentes contra a terra no fim da faixa.
+	var detalhe := 1.0
+	if proximo == TRIGO_DISTANTE:
+		detalhe = 64.0
+	elif proximo == TRIGO_INTERMEDIARIO:
+		detalhe = clampf(60.0 / pixels_por_metro, 1.0, 2.0)
+	if proximo == _modelo_trigo and is_equal_approx(detalhe, _detalhe_trigo):
 		return
-	_trigo_intermediario = usar
+	var mudou_modelo := proximo != _modelo_trigo
+	_modelo_trigo = proximo
+	_detalhe_trigo = detalhe
 	for grupo: Dictionary in _lotes.values():
 		if grupo["trigo"]:
-			var lote: MultiMesh = grupo["lote"]
-			lote.mesh = _malha_do_trigo()
-			((grupo["no"] as MultiMeshInstance3D).material_override as ShaderMaterial).shader = _shader(true)
+			if mudou_modelo:
+				_aplicar_trigo(grupo["no"])
+			else:
+				(grupo["no"] as MultiMeshInstance3D).lod_bias = detalhe
 
 
-func _malha_do_trigo() -> Mesh:
-	var caminho := TRIGO_INTERMEDIARIO if _trigo_intermediario else TRIGO_MADURO
-	return CropPlant._carregar_modelo(caminho)["malha"]
+func _aplicar_trigo(no: MultiMeshInstance3D) -> void:
+	no.multimesh.mesh = CropPlant._carregar_modelo(_modelo_trigo)["malha"]
+	# A redução por grade elimina as espigas quando têm poucos pixels.
+	no.lod_bias = _detalhe_trigo
+	(no.material_override as ShaderMaterial).shader = _shader(true)
 
 
 func _criar_lote(chave: String, modelo: Dictionary, fruto_verde: float, caminho: String, lado: float) -> Dictionary:
@@ -274,7 +293,7 @@ func _criar_lote(chave: String, modelo: Dictionary, fruto_verde: float, caminho:
 	lote.transform_format = MultiMesh.TRANSFORM_3D
 	lote.use_custom_data = true
 	var trigo := caminho == TRIGO_MADURO
-	lote.mesh = _malha_do_trigo() if trigo and _trigo_intermediario else modelo["malha"]
+	lote.mesh = modelo["malha"]
 	lote.instance_count = PASSO
 	lote.visible_instance_count = 0
 	var material := ShaderMaterial.new()
@@ -293,6 +312,7 @@ func _criar_lote(chave: String, modelo: Dictionary, fruto_verde: float, caminho:
 	var canto := Vector3(float(partes[0]) * lado, 0.0, float(partes[1]) * lado)
 	# Trigo maduro mede 0,95 m. Inclui a rotação das folhas e a rajada de vento.
 	if trigo:
+		_aplicar_trigo(no)
 		no.custom_aabb = AABB(canto - Vector3(0.7, 0.2, 0.7), Vector3(lado + 1.4, 1.5, lado + 1.4))
 	else:
 		no.custom_aabb = AABB(canto - Vector3(2.0, 1.0, 2.0), Vector3(lado + 4.0, 6.0, lado + 4.0))

@@ -878,7 +878,7 @@ def _arista(m, base, d, comp, faixa, fase):
 	tubo(m, pts, [0.0034, 0.0019, 0.0003], 3, lambda s: uv_degrade(faixa, 0.62 + 0.3 * s), (0.7, 1.0), fase)
 
 
-def _espiga_trigo(m, base, eixo, comp, niveis, faixa, fase, lado_ref, gordura=1.0, faixa_raquis=None, leve=False):
+def _espiga_trigo(m, base, eixo, comp, niveis, faixa, fase, lado_ref, gordura=1.0, faixa_raquis=None, leve=False, perto=False):
 	"""Espiga do conceito v5 (espiga_perto.png): grãos grandes em espinha de
 	peixe, alternando esquerda e direita ao longo do ráquis, cada um com
 	um bigode reto apontando para cima, e o grão da ponta em pé com o bigode
@@ -889,7 +889,7 @@ def _espiga_trigo(m, base, eixo, comp, niveis, faixa, fase, lado_ref, gordura=1.
 	frente = np.cross(eixo, lado)
 	ls = comp * 0.36
 	passo = 0.68 / niveis
-	if leve:
+	if leve and not perto:
 		# O perfil dos grãos compartilha a linha central da espiga.
 		m.nova_peca()
 		cor = (0.55, fase, 0.0, 1.0)
@@ -911,7 +911,23 @@ def _espiga_trigo(m, base, eixo, comp, niveis, faixa, fase, lado_ref, gordura=1.
 		m.tri(ponto(0.69, -0.09, 0, 0.4), ponto(0.69, 0.09, 0, 0.4), ponto(1.06, 0, 0, 0.95))
 		m.tri(ponto(0.95, -0.018, 0, 0.6), ponto(0.95, 0.018, 0, 0.6), ponto(1.47, 0, 0, 1.0))
 		return
-	if faixa_raquis is not None:
+	def grao(p, d, tamanho, direcao, comprimento, topo=False, exposto=True):
+		ponta = p + d * tamanho * (0.925 if topo else 0.9)
+		if not perto:
+			_espigueta(m, p, d, tamanho, faixa, fase, gordura)
+			_arista(m, ponta, direcao, comprimento, faixa, fase)
+			return
+		# Um anel triangular por grão mantém o volume dos dois lados.
+		cor = (0.55, fase, 0.0, 1.0)
+		revolucao(m, p, d, tamanho, [(0, 0), (0.41, 0.5), (1, 0)], 3, faixa, cor)
+		if not exposto:
+			return
+		m.nova_peca()
+		m.tri(m.v(ponta - lado * 0.0034, uv_degrade(faixa, 0.62), cor),
+			  m.v(ponta + lado * 0.0034, uv_degrade(faixa, 0.62), cor),
+			  m.v(ponta + direcao * comprimento, uv_degrade(faixa, 0.92), cor))
+
+	if faixa_raquis is not None and not perto:
 		tubo(m, [base - eixo * comp * 0.02, base + eixo * comp * 0.7], [0.0075, 0.005], 5,
 			 lambda s: uv_degrade(faixa_raquis, 0.9), (0.75, 0.8), fase)
 	for k in range(niveis):
@@ -927,11 +943,9 @@ def _espiga_trigo(m, base, eixo, comp, niveis, faixa, fase, lado_ref, gordura=1.
 			d = norm(eixo * math.cos(tilt) + fora * math.sin(tilt))
 			a = tilt * 0.35
 			da = norm(eixo * math.cos(a) + fora * math.sin(a))
-			_espigueta(m, p, d, ls * esc, faixa, fase, gordura)
-			_arista(m, p + d * ls * esc * 0.9, da, comp * (0.3 + 0.14 * u), faixa, fase)
+			grao(p, d, ls * esc, da, comp * (0.3 + 0.14 * u), exposto=k >= niveis - 2)
 	topo = base + eixo * comp * (0.03 + passo * niveis)
-	_espigueta(m, topo, eixo, ls * 0.8, faixa, fase, gordura)
-	_arista(m, topo + eixo * ls * 0.74, eixo, comp * 0.5, faixa, fase)
+	grao(topo, eixo, ls * 0.8, eixo, comp * 0.5, topo=True)
 
 
 def _colmo_reto(m, base, d, comp, raio, faixa, fase, nos=(0.42, 0.64)):
@@ -945,7 +959,29 @@ def _colmo_reto(m, base, d, comp, raio, faixa, fase, nos=(0.42, 0.64)):
 	tubo(m, pts, raios, 6, lambda s: uv_degrade(faixa, s), (0.0, 0.75), fase)
 
 
-def trigo_fase(fase: str, rng, *, leve=False) -> Malha:
+def _trigo_distante(m, colmos, direita, frente, fc, fg):
+	"""A poucos pixels por espiga, duas faces cruzadas mantêm o dourado
+	em qualquer rotação. Os colmos usam o mesmo atlas do trigo próximo."""
+	for k, (lat, prof, h) in enumerate(colmos):
+		d = norm(CIMA + direita * math.tan(math.radians(lat)) + frente * math.tan(math.radians(prof)))
+		base = direita * 0.14 * math.sin(math.radians(lat))
+		espiga = base + d * ((h - 0.28) / d[1])
+		cor = (0.55, 0.15 * k, 0.0, 1.0)
+		for lado in (direita, frente):
+			m.nova_peca()
+			larg = lado * 0.016
+			m.quad(m.v(base - larg, uv_degrade(fc, 0), cor), m.v(base + larg, uv_degrade(fc, 0), cor),
+				   m.v(espiga + larg, uv_degrade(fc, 1), cor), m.v(espiga - larg, uv_degrade(fc, 1), cor))
+			m.nova_peca()
+			meio = espiga + d * 0.14
+			m.quad(m.v(espiga - d * 0.03, uv_degrade(fg, 0.15), cor),
+				   m.v(meio + lado * 0.092, uv_degrade(fg, 0.6), cor),
+				   m.v(espiga + d * 0.34, uv_degrade(fg, 0.95), cor),
+				   m.v(meio - lado * 0.092, uv_degrade(fg, 0.6), cor))
+	return m
+
+
+def trigo_fase(fase: str, rng, *, leve=False, distante=False, perto=False) -> Malha:
 	"""v5 (conceito refeito com hastes retas, culturas-v3/trigo-v5/A): broto em
 	tufo de lâminas; jovem e pronto como um feixe de 7 colmos retos que só
 	abrem um pouco desde a base, com nós, uma folha saindo de alguns colmos,
@@ -973,6 +1009,8 @@ def trigo_fase(fase: str, rng, *, leve=False) -> Malha:
 	fc = a.faixa("colmo_ouro" if maduro else "colmo_verde")
 	# Colmos: (inclinação para o lado da foto, inclinação para frente/trás, altura do topo da espiga).
 	colmos = [(-21, 5, 0.76), (-13.5, -8, 0.86), (-6.5, 9, 0.93), (0, -3, 1.0), (7, 8, 0.92), (14, -7, 0.87), (21, 4, 0.77)]
+	if distante:
+		return _trigo_distante(m, colmos, direita, frente_foto, fc, fg)
 	comp_e = 0.28 if maduro else 0.2
 	esc_h = 1.0 if maduro else 0.7
 	raio = 0.0105 if maduro else 0.009
@@ -988,7 +1026,7 @@ def trigo_fase(fase: str, rng, *, leve=False) -> Malha:
 		else:
 			_colmo_reto(m, base, d, comp_c, raio, fc, 0.15 * k)
 		_espiga_trigo(m, base + d * comp_c, d, comp_e * rng.uniform(0.95, 1.04), 5 if maduro else 4, fg, 0.15 * k,
-					  direita, 1.0 if maduro else 0.72, faixa_raquis=fc, leve=leve)
+					  direita, 1.0 if maduro else 0.72, faixa_raquis=fc, leve=leve, perto=perto)
 		# Folha que sai do nó de baixo de alguns colmos, para fora do feixe.
 		if k in (0, 2, 4, 6) or (not maduro and k == 3):
 			lado_f = math.copysign(1.0, lat) if abs(lat) > 1e-3 else (1.0 if k % 2 else -1.0)
@@ -1289,6 +1327,10 @@ CULTURAS = {
 def gerar_trigo_intermediario(pasta, semente):
 	m = trigo_fase("maduro", np.random.default_rng(semente), leve=True)
 	escrever_glb(m, "trigo_atlas.jpg", pasta / "trigo_intermediario.glb", "trigo_intermediario", GERADOR)
+	m = trigo_fase("maduro", np.random.default_rng(semente), distante=True)
+	escrever_glb(m, "trigo_atlas.jpg", pasta / "trigo_distante.glb", "trigo_distante", GERADOR)
+	m = trigo_fase("maduro", np.random.default_rng(semente), leve=True, perto=True)
+	escrever_glb(m, "trigo_atlas.jpg", pasta / "trigo_perto.glb", "trigo_perto", GERADOR)
 
 
 def main():
