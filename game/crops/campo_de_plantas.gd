@@ -38,8 +38,11 @@ var _pecas_mudaram := false
 var _espera_das_pecas := 0.0
 ## As plantas em lote fazem sombra? Desligada com a câmera longe.
 var _com_sombra := true
-var _modelo_trigo := TRIGO_MADURO
-var _detalhe_trigo := 1.0
+var _pixels_trigo := INF
+var _distancia_foco := 0.0
+var _eixo_camera := Vector3.ZERO
+var _origem_camera := Vector3.ZERO
+var _planos_trigo: Array[Plane] = []
 ## As plantas em lote balançam com o vento? Desligado com a câmera longe.
 var _com_vento := true
 
@@ -220,15 +223,15 @@ func definir_vento(ligado: bool) -> void:
 		return
 	_com_vento = ligado
 	for grupo: Dictionary in _lotes.values():
-		((grupo["no"] as MultiMeshInstance3D).material_override as ShaderMaterial).shader = _shader(grupo["trigo"])
+		((grupo["no"] as MultiMeshInstance3D).material_override as ShaderMaterial).shader = _shader(grupo["modelo_trigo"])
 
 
 func com_vento() -> bool:
 	return _com_vento
 
 
-func _shader(trigo: bool) -> Shader:
-	if trigo and _modelo_trigo != TRIGO_MADURO and _com_vento:
+func _shader(modelo_trigo: String) -> Shader:
+	if not modelo_trigo.is_empty() and modelo_trigo != TRIGO_MADURO and _com_vento:
 		return SHADER_TRIGO
 	return CropPlant.SHADER_PLANTA if _com_vento else SHADER_SEM_VENTO
 
@@ -253,14 +256,46 @@ func lotes() -> int:
 
 ## Em 633 px de altura, 10 m projetam 118 px/m e 62 m projetam 19 px/m.
 ## A folga entre ida e volta evita oscilar ao cruzar os limites.
-func atualizar_trigo(pixels_por_metro: float) -> void:
+func atualizar_trigo(pixels_por_metro: float, camera := Transform3D.IDENTITY, distancia := 0.0, planos: Array[Plane] = []) -> void:
+	var origem := camera.origin
+	var eixo := -camera.basis.z
+	if is_equal_approx(_pixels_trigo, pixels_por_metro) and is_equal_approx(_distancia_foco, distancia) \
+			and origem.is_equal_approx(_origem_camera) and eixo.is_equal_approx(_eixo_camera) and planos == _planos_trigo:
+		return
+	_pixels_trigo = pixels_por_metro
+	_distancia_foco = distancia
+	_origem_camera = origem
+	_eixo_camera = eixo
+	_planos_trigo = planos
+	for grupo: Dictionary in _lotes.values():
+		if grupo["modelo_trigo"] != "":
+			_aplicar_trigo(grupo)
+
+
+func _aplicar_trigo(grupo: Dictionary) -> void:
+	var no: MultiMeshInstance3D = grupo["no"]
+	var atual: String = grupo["modelo_trigo"]
+	var pixels_por_metro := _pixels_trigo
+	if _distancia_foco > 0.0:
+		# Troca primeiro os blocos ao fundo. Limita a diferença nas bordas
+		# para que blocos fora da tela não peçam uma malha cara para a sombra.
+		var profundidade := (no.custom_aabb.get_center() - _origem_camera).dot(_eixo_camera)
+		pixels_por_metro *= clampf(_distancia_foco / maxf(profundidade, 0.01), 0.86, 1.14)
 	var proximo := TRIGO_INTERMEDIARIO
-	if pixels_por_metro < (42.0 if _modelo_trigo == TRIGO_DISTANTE else 36.0):
+	if pixels_por_metro < (40.0 if atual == TRIGO_DISTANTE else 36.0):
 		proximo = TRIGO_DISTANTE
-	elif pixels_por_metro > (190.0 if _modelo_trigo == TRIGO_MADURO else 210.0):
+	elif pixels_por_metro > (320.0 if atual == TRIGO_MADURO else 350.0):
 		proximo = TRIGO_MADURO
-	elif pixels_por_metro > (90.0 if _modelo_trigo == TRIGO_PERTO else 100.0):
+	elif pixels_por_metro > (90.0 if atual == TRIGO_PERTO else 100.0):
 		proximo = TRIGO_PERTO
+	# Fora do enquadramento o bloco só projeta sombra. Testa a caixa
+	# inteira, incluindo a folga para as folhas, antes de reduzir a malha.
+	if proximo == TRIGO_MADURO:
+		for plano in _planos_trigo:
+			var limite := plano.normal.abs().dot(no.custom_aabb.size) * 0.5
+			if plano.distance_to(no.custom_aabb.get_center()) > limite:
+				proximo = TRIGO_PERTO
+				break
 	# Compensa a redução automática por grade antes da troca. Sem isso,
 	# as espigas ficam transparentes contra a terra no fim da faixa.
 	var detalhe := 1.0
@@ -268,24 +303,13 @@ func atualizar_trigo(pixels_por_metro: float) -> void:
 		detalhe = 64.0
 	elif proximo == TRIGO_INTERMEDIARIO:
 		detalhe = clampf(60.0 / pixels_por_metro, 1.0, 2.0)
-	if proximo == _modelo_trigo and is_equal_approx(detalhe, _detalhe_trigo):
+	if not is_equal_approx(no.lod_bias, detalhe):
+		no.lod_bias = detalhe
+	if proximo == atual:
 		return
-	var mudou_modelo := proximo != _modelo_trigo
-	_modelo_trigo = proximo
-	_detalhe_trigo = detalhe
-	for grupo: Dictionary in _lotes.values():
-		if grupo["trigo"]:
-			if mudou_modelo:
-				_aplicar_trigo(grupo["no"])
-			else:
-				(grupo["no"] as MultiMeshInstance3D).lod_bias = detalhe
-
-
-func _aplicar_trigo(no: MultiMeshInstance3D) -> void:
-	no.multimesh.mesh = CropPlant._carregar_modelo(_modelo_trigo)["malha"]
-	# A redução por grade elimina as espigas quando têm poucos pixels.
-	no.lod_bias = _detalhe_trigo
-	(no.material_override as ShaderMaterial).shader = _shader(true)
+	grupo["modelo_trigo"] = proximo
+	no.multimesh.mesh = CropPlant._carregar_modelo(proximo)["malha"]
+	(no.material_override as ShaderMaterial).shader = _shader(proximo)
 
 
 func _criar_lote(chave: String, modelo: Dictionary, fruto_verde: float, caminho: String, lado: float) -> Dictionary:
@@ -297,7 +321,8 @@ func _criar_lote(chave: String, modelo: Dictionary, fruto_verde: float, caminho:
 	lote.instance_count = PASSO
 	lote.visible_instance_count = 0
 	var material := ShaderMaterial.new()
-	material.shader = _shader(trigo)
+	material.shader = _shader(caminho if trigo else "")
+	material.set_shader_parameter("trigo_maduro", trigo)
 	material.set_shader_parameter("textura_albedo", modelo["textura"])
 	material.set_shader_parameter("fruto_verde", fruto_verde)
 	material.set_shader_parameter("em_lote", true)
@@ -312,10 +337,12 @@ func _criar_lote(chave: String, modelo: Dictionary, fruto_verde: float, caminho:
 	var canto := Vector3(float(partes[0]) * lado, 0.0, float(partes[1]) * lado)
 	# Trigo maduro mede 0,95 m. Inclui a rotação das folhas e a rajada de vento.
 	if trigo:
-		_aplicar_trigo(no)
 		no.custom_aabb = AABB(canto - Vector3(0.7, 0.2, 0.7), Vector3(lado + 1.4, 1.5, lado + 1.4))
 	else:
 		no.custom_aabb = AABB(canto - Vector3(2.0, 1.0, 2.0), Vector3(lado + 4.0, 6.0, lado + 4.0))
 	no.visible = not _de_longe
 	add_child(no)
-	return {"no": no, "lote": lote, "trigo": trigo, "plantas": [], "formas": [], "dados": [], "cor": modelo.get("cor", Color(0.45, 0.6, 0.3))}
+	var grupo := {"no": no, "lote": lote, "modelo_trigo": caminho if trigo else "", "plantas": [], "formas": [], "dados": [], "cor": modelo.get("cor", Color(0.45, 0.6, 0.3))}
+	if trigo:
+		_aplicar_trigo(grupo)
+	return grupo

@@ -889,37 +889,27 @@ def _espiga_trigo(m, base, eixo, comp, niveis, faixa, fase, lado_ref, gordura=1.
 	frente = np.cross(eixo, lado)
 	ls = comp * 0.36
 	passo = 0.68 / niveis
-	if leve and not perto:
-		# O perfil dos grãos compartilha a linha central da espiga.
-		m.nova_peca()
-		cor = (0.55, fase, 0.0, 1.0)
-		def ponto(t, x, z, luz):
-			pos = base + comp * (eixo * t + lado * x + frente * z)
-			return m.v(pos, uv_degrade(faixa, luz), cor)
-
-		centro = [ponto(0.03 + i * passo, 0, 0, 0.15) for i in range(niveis + 1)]
-		for sinal in (-1, 1):
-			for k in range(niveis):
-				t = 0.03 + passo * k
-				x = sinal * (0.238 - k * 0.012)
-				z = 0.14 if k % 2 == 0 else -0.14
-				meio = ponto(t + 0.13, x, z, 0.55)
-				ponta = ponto(t + 0.32, x * 0.9, -z, 0.95)
-				m.quad(centro[k], meio, ponta, centro[k + 1])
-				if k >= niveis - 2:
-					m.tri(ponta, ponto(t + 0.3, x * 0.75, -z, 0.65), ponto(t + 0.72, x * 1.1, -z, 1.0))
-		m.tri(ponto(0.69, -0.09, 0, 0.4), ponto(0.69, 0.09, 0, 0.4), ponto(1.06, 0, 0, 0.95))
-		m.tri(ponto(0.95, -0.018, 0, 0.6), ponto(0.95, 0.018, 0, 0.6), ponto(1.47, 0, 0, 1.0))
-		return
 	def grao(p, d, tamanho, direcao, comprimento, topo=False, exposto=True):
 		ponta = p + d * tamanho * (0.925 if topo else 0.9)
-		if not perto:
+		if not leve:
 			_espigueta(m, p, d, tamanho, faixa, fase, gordura)
 			_arista(m, ponta, direcao, comprimento, faixa, fase)
 			return
 		# Um anel triangular por grão mantém o volume dos dois lados.
 		cor = (0.55, fase, 0.0, 1.0)
-		revolucao(m, p, d, tamanho, [(0, 0), (0.41, 0.5), (1, 0)], 3, faixa, cor)
+		if perto:
+			revolucao(m, p, d, tamanho, [(0, 0), (0.41, 0.5), (1, 0)], 3, faixa, cor)
+		else:
+			# Mesmos grãos do modelo próximo, cada um com duas faces.
+			# Intercala o plano para manter a espiga visível de lado.
+			m.nova_peca()
+			normal = norm(lado + frente * (0.75 if np.dot(d, lado) > 0 else -0.75))
+			meio = p + d * tamanho * 0.41
+			raio = normal * tamanho * 0.49
+			m.quad(m.v(p, uv_degrade(faixa, 0.14), cor),
+				   m.v(meio + raio, uv_degrade(faixa, 0.50), cor),
+				   m.v(p + d * tamanho, uv_degrade(faixa, 0.94), cor),
+				   m.v(meio - raio, uv_degrade(faixa, 0.62), cor))
 		if not exposto:
 			return
 		m.nova_peca()
@@ -927,7 +917,7 @@ def _espiga_trigo(m, base, eixo, comp, niveis, faixa, fase, lado_ref, gordura=1.
 			  m.v(ponta + lado * 0.0034, uv_degrade(faixa, 0.62), cor),
 			  m.v(ponta + direcao * comprimento, uv_degrade(faixa, 0.92), cor))
 
-	if faixa_raquis is not None and not perto:
+	if faixa_raquis is not None and not leve:
 		tubo(m, [base - eixo * comp * 0.02, base + eixo * comp * 0.7], [0.0075, 0.005], 5,
 			 lambda s: uv_degrade(faixa_raquis, 0.9), (0.75, 0.8), fase)
 	for k in range(niveis):
@@ -959,26 +949,28 @@ def _colmo_reto(m, base, d, comp, raio, faixa, fase, nos=(0.42, 0.64)):
 	tubo(m, pts, raios, 6, lambda s: uv_degrade(faixa, s), (0.0, 0.75), fase)
 
 
-def _trigo_distante(m, colmos, direita, frente, fc, fg):
-	"""A poucos pixels por espiga, duas faces cruzadas mantêm o dourado
-	em qualquer rotação. Os colmos usam o mesmo atlas do trigo próximo."""
-	for k, (lat, prof, h) in enumerate(colmos):
-		d = norm(CIMA + direita * math.tan(math.radians(lat)) + frente * math.tan(math.radians(prof)))
-		base = direita * 0.14 * math.sin(math.radians(lat))
-		espiga = base + d * ((h - 0.28) / d[1])
-		cor = (0.55, 0.15 * k, 0.0, 1.0)
-		for lado in (direita, frente):
-			m.nova_peca()
-			larg = lado * 0.016
-			m.quad(m.v(base - larg, uv_degrade(fc, 0), cor), m.v(base + larg, uv_degrade(fc, 0), cor),
-				   m.v(espiga + larg, uv_degrade(fc, 1), cor), m.v(espiga - larg, uv_degrade(fc, 1), cor))
-			m.nova_peca()
-			meio = espiga + d * 0.14
-			m.quad(m.v(espiga - d * 0.03, uv_degrade(fg, 0.15), cor),
-				   m.v(meio + lado * 0.092, uv_degrade(fg, 0.6), cor),
-				   m.v(espiga + d * 0.34, uv_degrade(fg, 0.95), cor),
-				   m.v(meio - lado * 0.092, uv_degrade(fg, 0.6), cor))
-	return m
+def _colmo_distante(m, base, d, altura, comp, direita, fc, fg, fase):
+	"""Mesma base, eixo e comprimento da espiga próxima, inclusive a arista."""
+	espiga = base + d * altura
+	cor = (0.55, fase, 0.0, 1.0)
+	lado = norm(direita - d * np.dot(direita, d))
+	for eixo in (lado, np.cross(d, lado)):
+		m.nova_peca()
+		larg = eixo * 0.012
+		m.quad(m.v(base - larg, uv_degrade(fc, 0), cor), m.v(base + larg, uv_degrade(fc, 0), cor),
+			   m.v(espiga + larg, uv_degrade(fc, 1), cor), m.v(espiga - larg, uv_degrade(fc, 1), cor))
+		m.nova_peca()
+		meio = espiga + d * comp * 0.43
+		raio = eixo * comp * 0.245
+		m.quad(m.v(espiga, uv_degrade(fg, 0.14), cor),
+			   m.v(meio + raio, uv_degrade(fg, 0.5), cor),
+			   m.v(espiga + d * comp, uv_degrade(fg, 0.94), cor),
+			   m.v(meio - raio, uv_degrade(fg, 0.62), cor))
+	m.nova_peca()
+	topo = espiga + d * comp * 0.86
+	m.tri(m.v(topo - lado * 0.012, uv_degrade(fg, 0.62), cor),
+		  m.v(topo + lado * 0.012, uv_degrade(fg, 0.62), cor),
+		  m.v(espiga + d * comp * 1.47, uv_degrade(fg, 0.92), cor))
 
 
 def trigo_fase(fase: str, rng, *, leve=False, distante=False, perto=False) -> Malha:
@@ -1009,8 +1001,6 @@ def trigo_fase(fase: str, rng, *, leve=False, distante=False, perto=False) -> Ma
 	fc = a.faixa("colmo_ouro" if maduro else "colmo_verde")
 	# Colmos: (inclinação para o lado da foto, inclinação para frente/trás, altura do topo da espiga).
 	colmos = [(-21, 5, 0.76), (-13.5, -8, 0.86), (-6.5, 9, 0.93), (0, -3, 1.0), (7, 8, 0.92), (14, -7, 0.87), (21, 4, 0.77)]
-	if distante:
-		return _trigo_distante(m, colmos, direita, frente_foto, fc, fg)
 	comp_e = 0.28 if maduro else 0.2
 	esc_h = 1.0 if maduro else 0.7
 	raio = 0.0105 if maduro else 0.009
@@ -1020,19 +1010,27 @@ def trigo_fase(fase: str, rng, *, leve=False, distante=False, perto=False) -> Ma
 		base = direita * 0.035 * math.sin(lat) * 4 + frente_foto * 0.03 * math.sin(prof) * 4
 		h = h * esc_h * rng.uniform(0.97, 1.02)
 		comp_c = (h - comp_e) / d[1]
-		if leve:
-			tubo(m, [base, base + d * comp_c], [raio * 1.2, raio * 0.85], 3,
-				 lambda s: uv_degrade(fc, s), (0.0, 0.75), 0.15 * k)
+		comprimento = comp_e * rng.uniform(0.95, 1.04)
+		if distante:
+			_colmo_distante(m, base, d, comp_c, comprimento, direita, fc, fg, 0.15 * k)
 		else:
-			_colmo_reto(m, base, d, comp_c, raio, fc, 0.15 * k)
-		_espiga_trigo(m, base + d * comp_c, d, comp_e * rng.uniform(0.95, 1.04), 5 if maduro else 4, fg, 0.15 * k,
-					  direita, 1.0 if maduro else 0.72, faixa_raquis=fc, leve=leve, perto=perto)
+			if leve:
+				tubo(m, [base, base + d * comp_c], [raio * 1.2, raio * 0.85], 3,
+					 lambda s: uv_degrade(fc, s), (0.0, 0.75), 0.15 * k)
+			else:
+				_colmo_reto(m, base, d, comp_c, raio, fc, 0.15 * k)
+			_espiga_trigo(m, base + d * comp_c, d, comprimento, 5 if maduro else 4, fg, 0.15 * k,
+						  direita, 1.0 if maduro else 0.72, faixa_raquis=fc, leve=leve, perto=perto)
 		# Folha que sai do nó de baixo de alguns colmos, para fora do feixe.
 		if k in (0, 2, 4, 6) or (not maduro and k == 3):
 			lado_f = math.copysign(1.0, lat) if abs(lat) > 1e-3 else (1.0 if k % 2 else -1.0)
 			ang = giro + (0.0 if lado_f > 0 else math.pi) + rng.uniform(-0.35, 0.35)
 			no = base + d * comp_c * 0.42
-			folha_capim(m, no, ang, raio * 1.1, (0.3 if maduro else 0.24) * rng.uniform(0.9, 1.05), 0.050 if leve else 0.046, rng.uniform(0, 1),
+			tamanho = (0.3 if maduro else 0.24) * rng.uniform(0.9, 1.05)
+			fase_folha = rng.uniform(0, 1)
+			if distante:
+				continue
+			folha_capim(m, no, ang, raio * 1.1, tamanho, 0.050 if leve else 0.046, fase_folha,
 						theta0=math.radians(14), theta1=math.radians(52), curva=1.6, bainha=0 if leve else 0.035,
 						linhas=2 if leve else 10, colunas=1 if leve else 2, convexo=0.9, ponta_redonda=1.1, afina_desde=0.45,
 						reg=reg_folha, mostrar=0.5)
@@ -1042,6 +1040,14 @@ def trigo_fase(fase: str, rng, *, leve=False, distante=False, perto=False) -> Ma
 		ang = giro + math.tau * i / n + rng.uniform(-0.2, 0.2)
 		lateral = abs(math.cos(ang - giro))  # 1 nos lados da foto, 0 na frente e atrás
 		comp = (0.4 + 0.13 * lateral) * (1.0 if maduro else 0.95) * rng.uniform(0.85, 1.05)
+		if distante:
+			m.nova_peca()
+			cor = (0.3, rng.uniform(0, 1), 0.0, 1.0)
+			lado = dir_h(ang + math.pi / 2) * 0.042
+			ponta = (dir_h(ang) * 0.65 + CIMA * 0.68) * comp
+			m.tri(m.v(-lado, uv_degrade(fc, 0), cor), m.v(lado, uv_degrade(fc, 0), cor),
+				  m.v(ponta, uv_degrade(fc, 0.65), cor))
+			continue
 		folha_capim(m, dir_h(ang) * 0.006, ang, 0.0, comp, 0.070 if leve else (0.064 if maduro else 0.056), rng.uniform(0, 1),
 					theta0=math.radians(6 + 10 * (i % 2) + 6 * lateral), theta1=math.radians((48 if maduro else 44) + 40 * lateral),
 					curva=1.7, linhas=2 if leve else 10, colunas=1 if leve else 2, convexo=0.9, ponta_redonda=1.1, afina_desde=0.45,
