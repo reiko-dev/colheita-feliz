@@ -7,6 +7,7 @@ render_mode specular_disabled, ambient_light_disabled;
 
 uniform sampler2D textura_albedo : source_color, filter_linear_mipmap;
 uniform bool usar_cor_da_instancia = false;
+uniform bool cores_lineares_da_malha = false;
 uniform float saturacao : hint_range(0.0, 2.0) = 1.15;
 uniform vec3 cor_sombra : source_color = vec3(0.47, 0.55, 0.80);
 uniform float limiar_luz : hint_range(-1.0, 1.0) = 0.0;
@@ -22,6 +23,12 @@ varying vec3 tinta;
 
 void vertex() {
 	tinta = usar_cor_da_instancia ? COLOR.rgb : vec3(1.0);
+	if (cores_lineares_da_malha) {
+		// O GLB guarda cores lineares. WebGL trabalha em sRGB no Compatibility.
+		tinta = OUTPUT_IS_SRGB ? mix(12.92 * COLOR.rgb,
+			1.055 * pow(COLOR.rgb, vec3(1.0 / 2.4)) - 0.055,
+			step(vec3(0.0031308), COLOR.rgb)) : COLOR.rgb;
+	}
 	if (balanco > 0.0) {
 		vec3 mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		float peso = clamp((VERTEX.y - base_da_peca) / altura_da_peca, 0.0, 1.0);

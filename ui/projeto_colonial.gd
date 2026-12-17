@@ -95,6 +95,22 @@ func botao(t: String, r: Rect2, cor: Color, acao: Callable, ativo := true) -> Bu
 	return b
 
 
+## Desenha os símbolos sem depender dos glifos disponíveis na fonte Web.
+func botao_de_navegacao(r: Rect2, direcao: int, acao: Callable) -> void:
+	var fechar := direcao == 0
+	var b := botao("", r, Color("b64230") if fechar else Color("f0dbab"), acao)
+	b.tooltip_text = "Fechar" if fechar else ("Girar à esquerda" if direcao < 0 else "Girar à direita")
+	b.draw.connect(func() -> void:
+		var centro := b.size * 0.5 - Vector2(0, 1)
+		for sinal in [-1, 1]:
+			var ponta := Vector2(7, 7 * sinal)
+			if fechar:
+				b.draw_line(centro - ponta, centro + ponta, Color.WHITE, 3.5, true)
+			else:
+				b.draw_line(centro + Vector2(4 * direcao, 0), centro + Vector2(-4 * direcao, 8 * sinal), TINTA, 4, true)
+	)
+
+
 func montar() -> void:
 	JanelaBase.limpar(quadro)
 	if dados.is_empty() or size.x <= 0 or size.y <= 0:
@@ -118,7 +134,7 @@ func montar() -> void:
 	fundo(Rect2(w-120, 40, 98, 32), Color("62330cce"))
 	imagem(Tokens.icone_3d("currency_gem"), Rect2(w-114, 43, 25, 24))
 	texto(JanelaBase.numero(dados.gemas), Rect2(w-89, 42, 64, 28), 16, PAPEL)
-	botao("✕", Rect2(w-44, 0, 42, 38), Color("b64230"), sair.emit)
+	botao_de_navegacao(Rect2(w-44, 0, 42, 38), 0, sair.emit)
 	var aba := 128 if vertical else 165
 	for i in 3:
 		var ativa := i == int(cavalos)
@@ -139,8 +155,8 @@ func montar() -> void:
 	inserir(JanelaBase.barra(total, 15), Rect2(x, 169, largura, 13))
 	var h := 159 if vertical else 245
 	imagem(load(PASTA + "%d%d.webp" % [int(dados.etapa)+1,angulo]), Rect2(x+34, 187, largura-68, h))
-	botao("◀",Rect2(x, 164+h/2.0, 42, 44),Color("f0dbab"),girar.bind(-1))
-	botao("▶",Rect2(x+largura-42, 164+h/2.0, 42, 44),Color("f0dbab"),girar.bind(1))
+	botao_de_navegacao(Rect2(x, 164+h/2.0, 42, 44), -1, girar.bind(-1))
+	botao_de_navegacao(Rect2(x+largura-42, 164+h/2.0, 42, 44), 1, girar.bind(1))
 	texto("Nível %d libera mais 5 vagas" % (int(dados.etapa)+2), Rect2(x, 189+h, largura, 34), 17)
 	var y := 387 if vertical else 129
 	x = 32 if vertical else 465

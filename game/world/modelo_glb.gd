@@ -74,6 +74,14 @@ static func material(textura: Texture2D) -> ShaderMaterial:
 	return resultado
 
 
+## Nos GLBs coloniais a imagem contém só o relevo. A tinta vem de COLOR_0.
+static func material_estatico(caminho: String) -> ShaderMaterial:
+	var resultado := material(carregar(caminho)["textura"])
+	if caminho.begins_with("res://assets/models/objetos/estabulo_nivel"):
+		resultado.set_shader_parameter("cores_lineares_da_malha", true)
+	return resultado
+
+
 ## Nó pronto para pôr na cena: a malha do modelo com `altura` metros, base
 ## no chão e centro na origem.
 static func instanciar(caminho: String, altura: float) -> MeshInstance3D:
@@ -81,7 +89,7 @@ static func instanciar(caminho: String, altura: float) -> MeshInstance3D:
 	var no := MeshInstance3D.new()
 	no.mesh = dados["malha"]
 	no.transform = Transform3D(Basis.from_scale(Vector3.ONE * altura), Vector3.ZERO) * (dados["transformacao"] as Transform3D)
-	no.material_override = material(dados["textura"])
+	no.material_override = material_estatico(caminho)
 	return no
 
 

@@ -155,6 +155,17 @@ func _no(canto: Vector2i) -> ObjetoDoTerreno:
 	return (_cena.get("_objetos_no_mundo") as Dictionary).get(canto)
 
 
+func _conferir_material(nivel: int) -> void:
+	var modelo := _no(ESTABULO).get_node("Corpo/Modelo")
+	var malhas := modelo.get_child(0).find_children("*", "MeshInstance3D")
+	_conferir(not malhas.is_empty(), "modelo do nível %d com malha" % nivel)
+	for malha: MeshInstance3D in malhas:
+		var mat := malha.get_active_material(0) as ShaderMaterial
+		_conferir(mat != null and mat.get_shader_parameter("textura_albedo") != null \
+			and mat.get_shader_parameter("cores_lineares_da_malha") == true \
+			and malha.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] != null, "relevo e tinta do nível %d" % nivel)
+
+
 func _conferir_cavalos(no: ObjetoDoTerreno, quantidade: int) -> void:
 	var cavalos := no.get_node_or_null("Corpo/Modelo/Cavalos")
 	_conferir(cavalos != null and cavalos.get_child_count() == quantidade, "quantidade de cavalos visíveis: %d" % quantidade)
@@ -165,6 +176,7 @@ func _conferir_cavalos(no: ObjetoDoTerreno, quantidade: int) -> void:
 		var lugar := cavalos.get_node("Lugar%d" % i)
 		_conferir(lugar.get_meta("tipo") == animais[i]["tipo"], "a baia %d mostra o animal guardado" % i)
 		_conferir(ModeloGlb.achar_tocador(lugar).current_animation == "parado", "cavalo animado na baia %d" % i)
+		_conferir(not lugar.find_children("*", "SkeletonModifier3D", true, false).is_empty(), "postura na baia %d" % i)
 
 
 func _rodar() -> void:
@@ -205,6 +217,7 @@ func _rodar() -> void:
 	var etapas := fazenda.etapas_da_obra("estabulo").size()
 	_conferir(etapas == 4, "a obra tem 4 etapas")
 	for i in etapas:
+		_conferir_material(i + 1)
 		_tocar_na_casa(ESTABULO)
 		_escolher_no_menu("abrir")
 		_conferir(fazenda.vagas_do_abrigo(ESTABULO) == i * 5, "capacidade acompanha a obra")
@@ -223,6 +236,7 @@ func _rodar() -> void:
 		_conferir(unidades == 15, "quinze materiais na etapa")
 		hud.obra.entregar()
 	_conferir(not fazenda.em_obra(ESTABULO) and fazenda.nivel_do_abrigo(ESTABULO) == 5, "obra completa no nível 5")
+	_conferir_material(5)
 	_conferir(_no(ESTABULO) != null and int(_no(ESTABULO).get_meta("nivel_do_abrigo", 0)) == 5, "o terreno mostra o modelo do nível 5")
 	_conferir_cavalos(_no(ESTABULO), 0)
 	await _foto("02-estabulo-nivel-5")
