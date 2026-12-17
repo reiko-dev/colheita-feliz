@@ -9,6 +9,10 @@ extends Node3D
 ## do lote e volta a ser um nó sozinho até a animação acabar (ver CropPlant).
 
 const LADO_DO_BLOCO := 8.0
+const BLOCO_TRIGO := 4.0
+const TRIGO_MADURO := "res://assets/models/trigo/trigo.glb"
+const TRIGO_INTERMEDIARIO := "res://assets/models/trigo/trigo_intermediario.glb"
+const SHADER_TRIGO: Shader = preload("res://shaders/trigo.gdshader")
 ## De quantas em quantas vagas o lote cresce.
 const PASSO := 36
 const SHADER_SEM_VENTO: Shader = preload("res://shaders/planta_toon_longe.gdshader")
@@ -32,6 +36,7 @@ var _pecas_mudaram := false
 var _espera_das_pecas := 0.0
 ## As plantas em lote fazem sombra? Desligada com a câmera longe.
 var _com_sombra := true
+var _trigo_intermediario := false
 ## As plantas em lote balançam com o vento? Desligado com a câmera longe.
 var _com_vento := true
 
@@ -40,9 +45,10 @@ var _com_vento := true
 ## mundo, `base` o pé da planta e `brilho` o brilho de madura (0 a 1).
 func por(planta: Object, caminho: String, modelo: Dictionary, fruto_verde: float, forma: Transform3D, base: Vector3, brilho: float) -> void:
 	tirar(planta)
-	var chave := "%d:%d:%s:%.2f" % [floori(base.x / LADO_DO_BLOCO), floori(base.z / LADO_DO_BLOCO), caminho, fruto_verde]
+	var lado := BLOCO_TRIGO if caminho == TRIGO_MADURO else LADO_DO_BLOCO
+	var chave := "%d:%d:%s:%.2f" % [floori(base.x / lado), floori(base.z / lado), caminho, fruto_verde]
 	if not _lotes.has(chave):
-		_lotes[chave] = _criar_lote(chave, modelo, fruto_verde)
+		_lotes[chave] = _criar_lote(chave, modelo, fruto_verde, caminho, lado)
 	var grupo: Dictionary = _lotes[chave]
 	var lote: MultiMesh = grupo["lote"]
 	var plantas: Array = grupo["plantas"]
@@ -211,14 +217,16 @@ func definir_vento(ligado: bool) -> void:
 		return
 	_com_vento = ligado
 	for grupo: Dictionary in _lotes.values():
-		((grupo["no"] as MultiMeshInstance3D).material_override as ShaderMaterial).shader = _shader()
+		((grupo["no"] as MultiMeshInstance3D).material_override as ShaderMaterial).shader = _shader(grupo["trigo"])
 
 
 func com_vento() -> bool:
 	return _com_vento
 
 
-func _shader() -> Shader:
+func _shader(trigo: bool) -> Shader:
+	if trigo and _trigo_intermediario and _com_vento:
+		return SHADER_TRIGO
 	return CropPlant.SHADER_PLANTA if _com_vento else SHADER_SEM_VENTO
 
 
@@ -240,15 +248,37 @@ func lotes() -> int:
 	return _lotes.size()
 
 
-func _criar_lote(chave: String, modelo: Dictionary, fruto_verde: float) -> Dictionary:
+## Faixa em pixels por metro no foco. De muito perto preserva o modelo
+## completo e de longe deixa o LOD original assumir. A folga evita oscilação.
+func atualizar_trigo(pixels_por_metro: float) -> void:
+	var usar := pixels_por_metro >= 38.0 and pixels_por_metro <= 90.0
+	if _trigo_intermediario:
+		usar = pixels_por_metro >= 32.0 and pixels_por_metro <= 100.0
+	if usar == _trigo_intermediario:
+		return
+	_trigo_intermediario = usar
+	for grupo: Dictionary in _lotes.values():
+		if grupo["trigo"]:
+			var lote: MultiMesh = grupo["lote"]
+			lote.mesh = _malha_do_trigo()
+			((grupo["no"] as MultiMeshInstance3D).material_override as ShaderMaterial).shader = _shader(true)
+
+
+func _malha_do_trigo() -> Mesh:
+	var caminho := TRIGO_INTERMEDIARIO if _trigo_intermediario else TRIGO_MADURO
+	return CropPlant._carregar_modelo(caminho)["malha"]
+
+
+func _criar_lote(chave: String, modelo: Dictionary, fruto_verde: float, caminho: String, lado: float) -> Dictionary:
 	var lote := MultiMesh.new()
 	lote.transform_format = MultiMesh.TRANSFORM_3D
 	lote.use_custom_data = true
-	lote.mesh = modelo["malha"]
+	var trigo := caminho == TRIGO_MADURO
+	lote.mesh = _malha_do_trigo() if trigo and _trigo_intermediario else modelo["malha"]
 	lote.instance_count = PASSO
 	lote.visible_instance_count = 0
 	var material := ShaderMaterial.new()
-	material.shader = _shader()
+	material.shader = _shader(trigo)
 	material.set_shader_parameter("textura_albedo", modelo["textura"])
 	material.set_shader_parameter("fruto_verde", fruto_verde)
 	material.set_shader_parameter("em_lote", true)
@@ -260,8 +290,12 @@ func _criar_lote(chave: String, modelo: Dictionary, fruto_verde: float) -> Dicti
 	# A caixa do bloco inteiro, com folga para a planta mais alta: o lote
 	# muda o tempo todo e o motor não precisa refazer a conta.
 	var partes := chave.split(":")
-	var canto := Vector3(float(partes[0]) * LADO_DO_BLOCO, 0.0, float(partes[1]) * LADO_DO_BLOCO)
-	no.custom_aabb = AABB(canto - Vector3(2.0, 1.0, 2.0), Vector3(LADO_DO_BLOCO + 4.0, 6.0, LADO_DO_BLOCO + 4.0))
+	var canto := Vector3(float(partes[0]) * lado, 0.0, float(partes[1]) * lado)
+	# Trigo maduro mede 0,95 m. Inclui a rotação das folhas e a rajada de vento.
+	if trigo:
+		no.custom_aabb = AABB(canto - Vector3(0.7, 0.2, 0.7), Vector3(lado + 1.4, 1.5, lado + 1.4))
+	else:
+		no.custom_aabb = AABB(canto - Vector3(2.0, 1.0, 2.0), Vector3(lado + 4.0, 6.0, lado + 4.0))
 	no.visible = not _de_longe
 	add_child(no)
-	return {"no": no, "lote": lote, "plantas": [], "formas": [], "dados": [], "cor": modelo.get("cor", Color(0.45, 0.6, 0.3))}
+	return {"no": no, "lote": lote, "trigo": trigo, "plantas": [], "formas": [], "dados": [], "cor": modelo.get("cor", Color(0.45, 0.6, 0.3))}

@@ -72,11 +72,13 @@ void vertex() {
 	float rajada = 0.6 + 0.4 * sin(t * 0.31 + fase * 0.25);
 	float curva = pow(altura, 1.5);
 
+#ifndef TRIGO
 	// Modo antigo: o pé inteiro balança, mais forte no topo.
 	float onda = sin(t + fase) * 0.65 + sin(t * 2.7 + fase * 1.9 + altura * 3.0) * 0.35;
 	float tremor = sin(t * 4.3 + VERTEX.x * 6.0 + VERTEX.z * 5.0 + fase) * 0.012 * altura;
 	vec2 pe_inteiro = direcao * onda * rajada * forca * curva + de_lado * tremor * vento_intensidade;
 
+#endif
 	// Modo novo: o caule cede devagar e pouco, e só as folhas batem.
 	float flex = COLOR.r;
 	float fase_folha = COLOR.g * TAU + fase;
@@ -87,7 +89,11 @@ void vertex() {
 	vec2 caule = direcao * sin(t * 0.6 + fase) * rajada * forca * balanco_do_caule * curva;
 	vec2 folhas = caule + (direcao * bate + de_lado * sobe * 0.35) * folha_lateral * alcance;
 
+#ifdef TRIGO
+	vec2 desvio = folhas;
+#else
 	vec2 desvio = mix(pe_inteiro, folhas, vento_so_folhas);
+#endif
 	VERTEX.xz += desvio;
 	// Compensa a altura para a planta dobrar em vez de esticar.
 	VERTEX.y -= dot(desvio, desvio) * 0.5 / max(altura, 0.05);
@@ -98,11 +104,13 @@ void vertex() {
 }
 
 void fragment() {
+#ifndef TRIGO
 	// Parte enterrada (broto que só mostra as folhas, raiz da cenoura) não aparece,
 	// nem na foto da loja, que não tem chão.
 	if (altura_no_mundo < altura_da_base - 0.002) {
 		discard;
 	}
+#endif
 	vec3 cor = texture(textura_albedo, UV).rgb;
 	float luminancia = dot(cor, vec3(0.299, 0.587, 0.114));
 	cor = clamp(mix(vec3(luminancia), cor, saturacao) * ganho, 0.0, 1.0);

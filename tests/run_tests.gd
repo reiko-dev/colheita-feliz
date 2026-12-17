@@ -54,6 +54,7 @@ func _init() -> void:
 	_testar_casos_de_posicionamento()
 	_testar_qualidade()
 	_testar_malhas_de_longe()
+	_testar_zoom_do_trigo()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -2547,6 +2548,42 @@ func _testar_malhas_de_longe() -> void:
 	var vertices := PackedVector3Array([Vector3(0, 0, 0), Vector3(0.01, 0, 0), Vector3(1, 0, 0), Vector3(0, 1, 0)])
 	var reduzida: PackedInt32Array = (load("res://tools/modelos/malhas_de_longe.gd") as GDScript).call("agrupar", vertices, PackedInt32Array([0, 1, 3, 1, 2, 3]), 0.1)
 	_conferir(reduzida.size() == 3, "a redução por grade junta os vértices vizinhos e tira o triângulo que sumiu")
+
+
+func _testar_zoom_do_trigo() -> void:
+	var campo := CampoDePlantas.new()
+	var planta := RefCounted.new()
+	var caminho := CampoDePlantas.TRIGO_MADURO
+	var modelo := CropPlant._carregar_modelo(caminho)
+	campo.por(planta, caminho, modelo, 0.0, Transform3D.IDENTITY, Vector3.ZERO, 1.0)
+	var no := campo.get_child(0) as MultiMeshInstance3D
+	var lote := no.multimesh
+	var leve := CropPlant._carregar_modelo(CampoDePlantas.TRIGO_INTERMEDIARIO)["malha"] as Mesh
+	campo.atualizar_trigo(60.0)
+	_conferir(lote.mesh == leve and lote.visible_instance_count == 1, "zoom troca a malha sem retirar o trigo")
+	var material := no.material_override as ShaderMaterial
+	_conferir(leve.surface_get_array_index_len(0) <= 400 * 3, "trigo intermediário respeita o limite de 400 triângulos")
+	_conferir(material.shader == CampoDePlantas.SHADER_TRIGO, "trigo intermediário usa o vento das folhas")
+	campo.definir_vento(false)
+	_conferir(material.shader == CampoDePlantas.SHADER_SEM_VENTO, "trigo respeita vento desligado")
+	campo.definir_vento(true)
+	_conferir(material.shader == CampoDePlantas.SHADER_TRIGO, "trigo recupera o vento no mesmo zoom")
+	campo.atualizar_trigo(95.0)
+	_conferir(lote.mesh == leve, "a folga evita alternar malhas na borda do zoom")
+	campo.atualizar_trigo(110.0)
+	_conferir(lote.mesh == modelo["malha"], "o zoom próximo preserva o trigo original")
+	_conferir(material.shader == CropPlant.SHADER_PLANTA, "o zoom próximo preserva o shader original")
+	campo.atualizar_trigo(60.0)
+	campo.atualizar_trigo(22.0)
+	_conferir(lote.mesh == modelo["malha"], "a vista distante volta aos níveis originais")
+	campo.atualizar_trigo(60.0)
+	var vizinha := RefCounted.new()
+	var base := Vector3(4.1, 0, -0.1)
+	campo.por(vizinha, caminho, modelo, 0.0, Transform3D(Basis.IDENTITY, base), base, 1.0)
+	var bloco := campo.get_child(1) as MultiMeshInstance3D
+	_conferir(campo.lotes() == 2 and bloco.multimesh.mesh == leve, "novo bloco de trigo respeita o zoom atual")
+	_conferir(bloco.custom_aabb.has_point(base + Vector3.UP) and bloco.custom_aabb.has_point(base - Vector3.RIGHT * 0.5), "a caixa inclui a espiga e as folhas na borda do bloco")
+	campo.free()
 
 
 func _menor_versao(malha: ArrayMesh) -> int:
