@@ -39,7 +39,7 @@ Dia em que cada perfil chega a cada ponto, contando do primeiro dia de jogo.
 | Nível 6 (libera Pequeno sítio) | dia 3 | dia 1 | dia 1 | dia 1 | dia 1 |
 | Nível 8 | dia 6 | dia 2 | dia 2 | dia 2 | dia 2 |
 | Nível 10 | dia 10 | dia 3 | dia 3 | dia 3 | dia 3 |
-| Nível 12 (libera Abóbora, Propriedade rural) | dia 16 | dia 6 | dia 5 | dia 5 | dia 5 |
+| Nível 12 (libera Abóbora, Propriedade rural) | dia 16 | dia 6 | dia 5 | dia 5 | dia 6 |
 | Nível 15 (libera Arroz) | dia 27 | dia 10 | dia 9 | dia 9 | dia 10 |
 | Nível 20 (libera Grande fazenda) | dia 56 | dia 22 | dia 21 | dia 20 | dia 22 |
 | Nível 25 | dia 115 | dia 43 | dia 42 | dia 40 | dia 43 |
@@ -58,18 +58,18 @@ Como cada perfil está em alguns dias:
 | Casual | 1 | 4 | 47 | 2 | 2.228 | 1.057 |
 | Casual | 3 | 6 | 72 | 5 | 19.608 | 3.224 |
 | Casual | 7 | 8 | 135 | 6 | 56.188 | 7.232 |
-| Casual | 14 | 11 | 183 | 7 | 117.359 | 11.764 |
-| Casual | 30 | 16 | 274 | 7 | 373.550 | 28.636 |
+| Casual | 14 | 11 | 183 | 7 | 115.674 | 11.642 |
+| Casual | 30 | 15 | 273 | 7 | 373.550 | 28.636 |
 | Casual | 60 | 20 | 353 | 8 | 375.100 | 30.970 |
 | Casual | 90 | 23 | 397 | 8 | 375.100 | 32.560 |
 | Casual | 180 | 28 | 475 | 8 | 375.100 | 35.210 |
 | Casual | 360 | 33 | 561 | 9 | 376.650 | 37.944 |
 | Engajado | 1 | 6 | 94 | 4 | 44.732 | 8.948 |
-| Engajado | 3 | 10 | 148 | 7 | 225.548 | 24.345 |
+| Engajado | 3 | 10 | 148 | 6 | 221.372 | 23.980 |
 | Engajado | 7 | 13 | 200 | 8 | 456.114 | 47.431 |
-| Engajado | 14 | 17 | 277 | 8 | 671.339 | 55.696 |
+| Engajado | 14 | 17 | 277 | 8 | 670.568 | 55.657 |
 | Engajado | 30 | 22 | 366 | 8 | 876.353 | 81.296 |
-| Engajado | 60 | 27 | 451 | 9 | 1.087.597 | 98.729 |
+| Engajado | 60 | 27 | 451 | 9 | 1.087.083 | 98.699 |
 | Engajado | 90 | 31 | 507 | 9 | 1.136.808 | 105.958 |
 | Engajado | 180 | 38 | 576 | 10 | 1.139.301 | 113.538 |
 | Engajado | 360 | 40 | 576 | 10 | 1.139.301 | 115.658 |
@@ -150,10 +150,10 @@ A curva antiga (`120 x n^1.8`) pedia 1,3 milhão de XP até o nível 40, e um en
 | 5 | 88 | Cenoura | 38.016 | 44.732 | 7.634 |
 | 6 | 88 | Cenoura | 38.016 | 44.732 | 19.608 |
 | 7 | 88 | Rabanete | 38.202 | 131.329 | 39.213 |
-| 9 | 118 | Cenoura | 50.976 | 225.548 | 60.771 |
-| 12 | 178 | Cenoura | 76.864 | 415.992 | 124.880 |
+| 9 | 118 | Cenoura | 50.976 | 221.372 | 60.771 |
+| 12 | 178 | Cenoura | 76.864 | 415.953 | 124.559 |
 | 15 | 226 | Cenoura | 77.161 | 532.758 | 248.122 |
-| 20 | 312 | Tomate | 93.600 | 793.621 | 375.100 |
+| 20 | 312 | Tomate | 93.600 | 793.301 | 375.100 |
 | 25 | 391 | Tomate | 117.300 | 981.043 | 375.100 |
 | 30 | 468 | Tomate | 140.400 | 1.136.808 | 376.650 |
 | 40 | 562 | Tomate | 161.350 | 1.139.301 | 376.650 |
@@ -190,7 +190,7 @@ A recompensa de cada missão é `base + por_nivel x (nível - 1)`. Como o lucro 
 | --- | --- | --- | --- | --- | --- | --- |
 | Casual | 1 | 4 | 735 | 33,0% | 112 | 10,6% |
 | Casual | 7 | 8 | 1.635 | 2,9% | 232 | 3,2% |
-| Casual | 30 | 16 | 3.435 | 0,9% | 472 | 1,6% |
+| Casual | 30 | 15 | 3.210 | 0,9% | 442 | 1,5% |
 | Casual | 90 | 23 | 5.010 | 1,3% | 682 | 2,1% |
 | Casual | 180 | 28 | 6.135 | 1,6% | 832 | 2,4% |
 | Engajado | 1 | 6 | 2.370 | 5,3% | 345 | 3,9% |
@@ -313,12 +313,12 @@ Antes, colher valia 10 pontos por XP e as missões quase nada: quem tinha a faze
 
 | Perfil | Season | Pontos de colheita | Pontos de missões | Pontos das missões longas | Total | Nível do passe | Completa o passe no |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Casual | 1 | 320.306 | 1.185.000 | 1.000.000 | 2.505.306 | 12 de 20 | não completa |
-| Casual | 2 | 609.588 | 1.185.000 | 1.000.000 | 2.794.588 | 13 de 20 | não completa |
+| Casual | 1 | 319.283 | 1.185.000 | 1.000.000 | 2.504.283 | 12 de 20 | não completa |
+| Casual | 2 | 609.798 | 1.185.000 | 1.000.000 | 2.794.798 | 13 de 20 | não completa |
 | Casual | 6 | 609.840 | 1.185.000 | 1.000.000 | 2.794.840 | 13 de 20 | não completa |
 | Casual | 12 | 612.360 | 1.185.000 | 1.000.000 | 2.797.360 | 13 de 20 | não completa |
-| Engajado | 1 | 1.323.379 | 2.370.000 | 1.200.000 | 4.893.379 | 20 de 20 | dia 26 |
-| Engajado | 2 | 1.934.575 | 2.370.000 | 1.200.000 | 5.504.575 | 20 de 20 | dia 21 |
+| Engajado | 1 | 1.322.209 | 2.370.000 | 1.200.000 | 4.892.209 | 20 de 20 | dia 26 |
+| Engajado | 2 | 1.934.224 | 2.370.000 | 1.200.000 | 5.504.224 | 20 de 20 | dia 21 |
 | Engajado | 6 | 2.193.600 | 2.370.000 | 1.200.000 | 5.763.600 | 20 de 20 | dia 20 |
 | Engajado | 12 | 2.193.600 | 2.370.000 | 1.200.000 | 5.763.600 | 20 de 20 | dia 20 |
 

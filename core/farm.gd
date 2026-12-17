@@ -1714,9 +1714,16 @@ func niveis_do_abrigo(tipo: String) -> Array:
 
 
 ## Nível do abrigo com o canto dado (1 é o primeiro), ou 0 se não é abrigo.
+func abrigo_por_etapa(tipo: String) -> bool:
+	return bool(dados_do_objeto(tipo).get("abrigo", {}).get("por_etapa", false))
+
+
 func nivel_do_abrigo(canto: Vector2i) -> int:
 	if not _objetos.has(canto) or not e_abrigo(String(_objetos[canto]["tipo"])):
 		return 0
+	var tipo := String(_objetos[canto]["tipo"])
+	if abrigo_por_etapa(tipo):
+		return etapa_da_obra(canto) + 1 if em_obra(canto) else niveis_do_abrigo(tipo).size()
 	return clampi(int(_objetos[canto].get("nivel", 1)), 1, niveis_do_abrigo(String(_objetos[canto]["tipo"])).size())
 
 
@@ -1739,7 +1746,7 @@ func abrigo_pronto() -> Vector2i:
 	var cantos := _objetos.keys()
 	cantos.sort()
 	for canto: Vector2i in cantos:
-		if e_abrigo(String(_objetos[canto]["tipo"])) and not em_obra(canto):
+		if e_abrigo(String(_objetos[canto]["tipo"])) and (not em_obra(canto) or (abrigo_por_etapa(String(_objetos[canto]["tipo"])) and vagas_do_abrigo(canto) > 0)):
 			return canto
 	return SEM_CASA
 
@@ -1757,7 +1764,7 @@ func pode_guardar_no_abrigo(animal: Vector2i, abrigo: Vector2i) -> Dictionary:
 	var tipo_do_abrigo := String(_objetos[abrigo]["tipo"])
 	if not e_abrigo(tipo_do_abrigo):
 		return _recusa(RECUSA_NAO_E_ABRIGO)
-	if em_obra(abrigo):
+	if em_obra(abrigo) and (not abrigo_por_etapa(tipo_do_abrigo) or vagas_do_abrigo(abrigo) == 0):
 		return _recusa(RECUSA_EM_OBRA)
 	if not animal_do_abrigo(tipo_do_abrigo, String(_objetos[animal]["tipo"])):
 		return _recusa(RECUSA_NAO_E_ANIMAL)
@@ -1971,7 +1978,7 @@ func melhorar_abrigo(canto: Vector2i, agora: float, id_op: String = "") -> Dicti
 
 ## Põe em `destino` o nível e os animais do abrigo (para o save e o servidor).
 func _copiar_abrigo(origem: Dictionary, destino: Dictionary) -> void:
-	if not e_abrigo(String(origem["tipo"])) or origem.has("obra"):
+	if not e_abrigo(String(origem["tipo"])) or (origem.has("obra") and not abrigo_por_etapa(String(origem["tipo"]))):
 		return
 	destino["nivel"] = maxi(1, int(origem.get("nivel", 1)))
 	destino["animais"] = (origem.get("animais", []) as Array).duplicate(true)
@@ -2642,6 +2649,7 @@ func _carregar_objetos(dados: Dictionary) -> void:
 		for tipo: Variant in (guardado as Dictionary):
 			if not dados_do_objeto(String(tipo)).is_empty() and int(guardado[tipo]) > 0:
 				guardados[String(tipo)] = int(guardado[tipo])
+	var devolucao := {}
 	var lista: Variant = dados.get("objetos", [])
 	if typeof(lista) == TYPE_ARRAY:
 		for item: Variant in lista:
@@ -2657,8 +2665,15 @@ func _carregar_objetos(dados: Dictionary) -> void:
 			if _objeto_cabe_em(tipo, canto, rot) == "":
 				_objetos[canto] = {"tipo": tipo, "rot": rot, "desde": float(item.get("desde", 0.0))}
 				if em_andamento:
-					_objetos[canto]["obra"] = _obra_lida(tipo, obra)
-				elif e_abrigo(tipo):
+					var lida := _obra_lida(tipo, obra)
+					_objetos[canto]["obra"] = lida
+					if abrigo_por_etapa(tipo) and typeof(obra.get("entregue")) == TYPE_DICTIONARY:
+						# Crédito do excedente da receita anterior, apenas no save local.
+						for id: String in obra["entregue"]:
+							var sobra := int(obra["entregue"][id]) - int(lida["entregue"].get(id, 0))
+							if sobra > 0 and not dados_do_material(id).is_empty():
+								devolucao[id] = int(devolucao.get(id, 0)) + sobra
+				if e_abrigo(tipo) and (not em_andamento or abrigo_por_etapa(tipo)):
 					_ler_abrigo(tipo, item, _objetos[canto])
 				_refazer_casas_dos_objetos()
 			elif em_andamento:
@@ -2673,6 +2688,8 @@ func _carregar_objetos(dados: Dictionary) -> void:
 		for id: Variant in (com_o_jogador as Dictionary):
 			if not dados_do_material(String(id)).is_empty() and int(com_o_jogador[id]) > 0:
 				materiais[String(id)] = int(com_o_jogador[id])
+	for id: String in devolucao:
+		materiais[id] = quantos_materiais(id) + int(devolucao[id])
 	ferramentas = []
 	var compradas: Variant = dados.get("ferramentas", [])
 	if typeof(compradas) == TYPE_ARRAY:

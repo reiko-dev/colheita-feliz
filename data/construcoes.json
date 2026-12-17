@@ -377,35 +377,66 @@
 			"obra": {
 				"etapas": [
 					{
-						"nome": "Alicerce de pedra",
-						"feito": "Alicerce pronto",
-						"materiais": { "pedra_bruta": 20, "tabua": 16 }
+						"nome": "Estrutura",
+						"feito": "Estrutura montada",
+						"materiais": {
+							"tabua": 8,
+							"cimento": 5,
+							"tijolo": 2
+						}
 					},
 					{
 						"nome": "Baias",
 						"feito": "Baias montadas",
-						"materiais": { "tabua": 30, "prego": 24 }
+						"materiais": {
+							"tijolo": 10,
+							"cimento": 5
+						}
 					},
 					{
-						"nome": "Telhado",
-						"feito": "Telhado no lugar",
-						"materiais": { "telha": 30, "tabua": 10 }
+						"nome": "Cobertura",
+						"feito": "Cobertura pronta",
+						"materiais": {
+							"tabua": 4,
+							"cimento": 2,
+							"ferradura": 6,
+							"sela": 3
+						}
 					},
 					{
 						"nome": "Arreios",
 						"feito": "Estábulo pronto",
-						"materiais": { "sela": 2, "ferradura": 6, "corda": 6 }
+						"materiais": {
+							"ferradura": 6,
+							"sela": 9
+						}
 					}
 				]
 			},
 			"abrigo": {
 				"aceita": "animal",
+				"por_etapa": true,
 				"niveis": [
-					{ "vagas": 4, "modelo": "res://assets/models/objetos/estabulo_nivel1.glb" },
-					{ "vagas": 8, "moedas": 15000, "materiais": { "tabua": 20, "telha": 10, "ferradura": 4 }, "modelo": "res://assets/models/objetos/estabulo_nivel2.glb" },
-					{ "vagas": 12, "moedas": 30000, "materiais": { "tabua": 30, "pedra_bruta": 20, "sela": 2 }, "modelo": "res://assets/models/objetos/estabulo_nivel3.glb" },
-					{ "vagas": 16, "moedas": 60000, "materiais": { "telha": 30, "ferradura": 8, "sela": 3 }, "modelo": "res://assets/models/objetos/estabulo_nivel4.glb" },
-					{ "vagas": 20, "moedas": 120000, "materiais": { "tabua": 40, "telha": 40, "ferradura": 12, "sela": 4 }, "modelo": "res://assets/models/objetos/estabulo_nivel5.glb" }
+					{
+						"vagas": 0,
+						"modelo": "res://assets/models/objetos/estabulo_nivel1.glb"
+					},
+					{
+						"vagas": 5,
+						"modelo": "res://assets/models/objetos/estabulo_nivel2.glb"
+					},
+					{
+						"vagas": 10,
+						"modelo": "res://assets/models/objetos/estabulo_nivel3.glb"
+					},
+					{
+						"vagas": 15,
+						"modelo": "res://assets/models/objetos/estabulo_nivel4.glb"
+					},
+					{
+						"vagas": 20,
+						"modelo": "res://assets/models/objetos/estabulo_nivel5.glb"
+					}
 				]
 			},
 			"modelo": "res://assets/models/objetos/estabulo_nivel1.glb",
@@ -447,6 +478,8 @@
 		}
 	},
 	"materiais": {
+		"tijolo": { "nome": "Tijolo", "nome_plural": "Tijolos", "gemas": 1, "nivel_minimo": 1, "cor": "bb5837" },
+		"cimento": { "nome": "Cimento", "nome_plural": "Sacos de cimento", "gemas": 1, "nivel_minimo": 1, "cor": "b59b78" },
 		"tabua": { "nome": "Tábua", "nome_plural": "Tábuas", "gemas": 1, "nivel_minimo": 1, "cor": "c98f4e" },
 		"prego": { "nome": "Prego", "nome_plural": "Pregos", "gemas": 1, "nivel_minimo": 1, "cor": "9aa3ad" },
 		"pedra_bruta": { "nome": "Pedra bruta", "nome_plural": "Pedras brutas", "gemas": 1, "nivel_minimo": 1, "cor": "8d8a84" },
@@ -455,8 +488,8 @@
 		"tela": { "nome": "Tela de arame", "nome_plural": "Telas de arame", "gemas": 2, "nivel_minimo": 1, "cor": "b8c2c9" },
 		"telha": { "nome": "Telha", "nome_plural": "Telhas", "gemas": 2, "nivel_minimo": 1, "cor": "b5532f" },
 		"balde": { "nome": "Balde", "nome_plural": "Baldes", "gemas": 3, "nivel_minimo": 1, "cor": "7d8fa3" },
-		"sela": { "nome": "Sela", "nome_plural": "Selas", "gemas": 3, "nivel_minimo": 1, "cor": "8a4b2a" },
-		"ferradura": { "nome": "Ferradura", "nome_plural": "Ferraduras", "gemas": 2, "nivel_minimo": 1, "cor": "a7adb4" }
+		"sela": { "nome": "Sela", "nome_plural": "Selas", "gemas": 1, "nivel_minimo": 1, "cor": "8a4b2a" },
+		"ferradura": { "nome": "Ferradura", "nome_plural": "Ferraduras", "gemas": 1, "nivel_minimo": 1, "cor": "a7adb4" }
 	},
 	"achados": {
 		"a_cada_colheitas": 10,

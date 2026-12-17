@@ -123,3 +123,24 @@ begin
 	perform teste.duas_vezes('est-escova', 'escovar_abrigo', '{"x": 0, "y": 0}', 'escovar o estábulo');
 end;
 $$;
+
+-- O modelo colonial usa a etapa da obra como nível.
+select teste.config('construcoes', '{objetos,colonial_t}', '{"tipo":"construcao",
+	"abrigo":{"aceita":"animal","por_etapa":true,"niveis":[{"vagas":0},{"vagas":5},{"vagas":10},{"vagas":15},{"vagas":20}]}}');
+do $$
+declare
+	f public.fazendas;
+begin
+	perform teste.novo_jogador('colonial');
+	perform teste.sou('colonial');
+	perform public.entrar(teste.proto());
+	update public.fazendas set objetos='[{"tipo":"colonial_t","x":0,"y":0,"obra":{"etapa":0}},{"tipo":"baia_t","x":8,"y":0}]'
+	where jogador_id=teste.id('colonial');
+	perform teste.igual(teste.op('guardar_no_abrigo','{"x":8,"y":0,"abrigo_x":0,"abrigo_y":0}')->>'motivo','em_obra','fundação sem vagas');
+	update public.fazendas set objetos=jsonb_set(objetos,'{0,obra,etapa}','1') where jogador_id=teste.id('colonial');
+	perform teste.igual(teste.op('guardar_no_abrigo','{"x":8,"y":0,"abrigo_x":0,"abrigo_y":0}')->>'ok','true','estrutura permite guardar');
+	select * into f from public.fazendas where jogador_id=teste.id('colonial');
+	perform teste.igual(privado.vagas_do_abrigo(f.objetos->0)::text,'5','estrutura com cinco vagas');
+	perform teste.igual(privado.vagas_do_abrigo((f.objetos->0)-'obra')::text,'20','obra pronta com vinte vagas');
+end;
+$$;

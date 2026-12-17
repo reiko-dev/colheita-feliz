@@ -68,7 +68,7 @@ func _init(tipo_: String = "", dados: Dictionary = {}, lado: Vector2 = Vector2(2
 		if tipo == "estabulo":
 			# A mesma escala nos cinco níveis deixa a construção crescer dentro das 6×6 casas.
 			var ajuste: Transform3D = modelo["ajuste"]
-			var escala := minf(lado.x, lado.y) / 5.7
+			var escala := minf(lado.x, lado.y) / 7.0
 			_altura = minf(cabe, escala / ajuste.basis.x.length())
 			_altura_do_modelo = _altura
 			_modelo = EstabuloVisual.new(caminho, _altura, int(dados.get("nivel_do_abrigo", 1)))
@@ -86,7 +86,7 @@ func _init(tipo_: String = "", dados: Dictionary = {}, lado: Vector2 = Vector2(2
 
 
 func atualizar_abrigo(fazenda: Farm, canto: Vector2i) -> void:
-	if _modelo is EstabuloVisual and _etapa < 0:
+	if _modelo is EstabuloVisual:
 		_modelo.atualizar(fazenda, canto)
 
 
@@ -133,6 +133,8 @@ func definir_obra(etapa: int, total: int = 0) -> void:
 	if etapa == _etapa:
 		return
 	_etapa = etapa
+	if _modelo is EstabuloVisual:
+		return
 	if _canteiro != null:
 		_corpo.remove_child(_canteiro)
 		_canteiro.queue_free()
