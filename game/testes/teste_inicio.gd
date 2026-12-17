@@ -2016,12 +2016,16 @@ func _forca_da_borda(posicao: float, tamanho: float) -> float:
 func _ajustar_sombra_a_distancia() -> void:
 	if _sol == null or _suporte_da_camera == null:
 		return
-	_sol.directional_shadow_max_distance = maxf(60.0, _suporte_da_camera.distancia() * 1.6)
+	var distancia: float = _suporte_da_camera.distancia()
+	_sol.directional_shadow_max_distance = maxf(60.0, distancia * 1.6)
+	if _campo != null and _camera != null and distancia > 0.0:
+		# A janela mede pixels reais, mesmo com o HUD redimensionado.
+		var altura := get_window().size.y
+		_campo.atualizar_trigo(altura / (2.0 * distancia * tan(deg_to_rad(_camera.fov) * 0.5)))
 	# De longe as plantas deixam de fazer sombra (com folga, para não ficar
 	# ligando e desligando na beira do limite).
 	if _campo != null and _qualidade != null and not has_meta("sombra_das_plantas_fixa"):
 		var alcance := _qualidade.alcance_da_sombra_das_plantas()
-		var distancia: float = _suporte_da_camera.distancia()
 		if _campo.com_sombra() and distancia > alcance * 1.1:
 			_campo.definir_sombra(false)
 		elif not _campo.com_sombra() and distancia < alcance * 0.9:
