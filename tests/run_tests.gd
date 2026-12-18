@@ -55,6 +55,7 @@ func _init() -> void:
 	_testar_qualidade()
 	_testar_malhas_de_longe()
 	_testar_zoom_do_trigo()
+	_testar_zoom_da_cenoura()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -2623,6 +2624,29 @@ func _testar_zoom_do_trigo() -> void:
 	_conferir(mat.shader == CampoDePlantas.SHADER_SEM_VENTO and mat.get_shader_parameter("atlas_cereal"), "milho sem vento mantém cor")
 	campo.atualizar_zoom(360.0)
 	_conferir(pe.multimesh.mesh == completo["malha"] and pe.multimesh.visible_instance_count == 1, "milho retorna ao detalhe completo")
+	campo.free()
+
+
+func _testar_zoom_da_cenoura() -> void:
+	var campo := CampoDePlantas.new()
+	var planta := RefCounted.new()
+	var caminho := CampoDePlantas.CENOURA_MADURA
+	var modelo := CropPlant._carregar_modelo(caminho)
+	campo.por(planta, caminho, modelo, 0.0, Transform3D.IDENTITY, Vector3.ZERO, 1.0)
+	var no := campo.get_child(0) as MultiMeshInstance3D
+	var mat := no.material_override as ShaderMaterial
+	var zoom := [118.0, 60.0, 19.0]
+	var limites := [360, 210, 170]
+	for i in range(3):
+		campo.atualizar_zoom(zoom[i])
+		var malha := CropPlant._carregar_modelo(CampoDePlantas.FAIXAS[caminho][i])["malha"] as Mesh
+		_conferir(no.multimesh.mesh == malha and malha.surface_get_array_index_len(0) <= limites[i] * 3, "cenoura na faixa %d" % i)
+		_conferir(mat.shader == CampoDePlantas.SHADER_TRIGO and mat.get_shader_parameter("textura_albedo") == modelo["textura"], "cenoura mantém vento e atlas")
+	campo.definir_sombra(false)
+	campo.definir_vento(false)
+	_conferir(no.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and mat.shader == CampoDePlantas.SHADER_SEM_VENTO, "cenoura sem sombra e vento")
+	campo.atualizar_zoom(360.0)
+	_conferir(no.multimesh.mesh == modelo["malha"] and no.multimesh.visible_instance_count == 1, "cenoura volta ao detalhe completo")
 	campo.free()
 
 

@@ -799,33 +799,43 @@ def raiz(m, topo_y, comp, raio, perfil=None, reg=REG_PELE, fase=0.0):
 			  uv_vertical=(0.04, 0.96))
 
 
-def cenoura_fase(fase: str, rng) -> Malha:
-	a = ATLAS_CENOURA
+def cenoura_fase(fase: str, rng, *, nivel=0) -> Malha:
 	m = Malha()
 	giro = rng.uniform(0, math.tau)
-	cfg = {"broto": dict(folhas=3, alt=0.05, comp=0.05, raiz=None),
-		   "jovem": dict(folhas=5, alt=0.12, comp=0.11, raiz=(0.02, 0.09, 0.022)),
-		   "maduro": dict(folhas=7, alt=0.2, comp=0.17, raiz=(0.2, 0.34, 0.052))}[fase]
-	ft = a.faixa("talo")
-	topo = 0.0
-	if cfg["raiz"]:
-		acima, comp, raio = cfg["raiz"]
-		raiz(m, acima, comp, raio)
-		topo = acima
-	n = cfg["folhas"]
+	# O broto só mostra folhas. Na jovem surge o ombro da raiz.
+	n, topo, raio, alt, comp = {
+		"broto": (3, 0.0, 0.0, 0.075, 0.10),
+		"jovem": (4, 0.055, 0.066, 0.13, 0.16),
+		"maduro": (5, 0.22, 0.127, 0.12, 0.19),
+	}[fase]
+	if topo:
+		perfil = [(0, 0), (0.045, 0.65), (0.16, 0.97), (0.32, 1), (0.65, 0.86), (1, 0.62), (1, 0)]
+		if nivel >= 2:
+			perfil = [perfil[i] for i in (0, 2, 3, 5, 6)]
+		revolucao(m, CIMA * topo, -CIMA, topo, [(t, r * raio / topo) for t, r in perfil],
+				  (16, 10, 8, 6)[nivel], REG_PELE, (0, 0, 1, 1), uv_vertical=(0.04, 0.96))
+
+	# Os recortes coincidem com os três pares de lóbulos do atlas.
+	def largura(t):
+		return np.interp(t, [0, .12, .24, .38, .5, .64, .74, .87, 1],
+						 [.065, .44, .23, .48, .19, .36, .13, .19, .015])
+
+	ft = ATLAS_CENOURA.faixa("talo")
 	for i in range(n):
 		u = (i + 0.5) / n
-		ang = giro + i * 2.4
-		d = dir_h(ang)
-		abre = 0.25 + 0.45 * abs(math.sin(i * 1.7))
-		alt = cfg["alt"] * rng.uniform(0.85, 1.1)
-		base = CIMA * topo * 0.95 + d * 0.004
-		fim = base + d * alt * abre + CIMA * alt
-		c = bezier(base, base + CIMA * alt * 0.5, fim - CIMA * alt * 0.15, fim, 6)
-		tubo(m, c, [cfg["comp"] * r for r in (0.05, 0.045, 0.04, 0.035, 0.03, 0.028)], 5, lambda s: uv_degrade(ft, s), (0.1, 0.5), u)
-		dl = norm(d * abre + CIMA * 1.2)
-		folha_da_textura(m, "cenoura", fim - dl * 0.004, dl, cfg["comp"] * rng.uniform(0.9, 1.1), u, abaulado=0.12, caida=0.25,
-						 torcao=rng.uniform(-0.3, 0.3), flex_base=0.5)
+		d = dir_h(giro + i * 2.4)
+		abre = (0.22, 0.86, 0.70, 0.95, 0.60)[i]
+		h = alt * rng.uniform(0.9, 1.08)
+		base = CIMA * topo * 0.94 + d * 0.006
+		fim = base + d * h * abre * 0.63 + CIMA * h
+		passos = (5, 3, 2, 2)[nivel]
+		c = bezier(base, base + CIMA * h * 0.5, fim - CIMA * h * 0.15, fim, passos)
+		tubo(m, c, np.linspace(comp * .052, comp * .032, passos), (5, 4, 3, 3)[nivel],
+			 lambda s: uv_degrade(ft, s), (0.0, 0.38), u)
+		dl = norm(d * abre + CIMA)
+		folha(m, fim - dl * .008, dl, comp, comp * .85, u, largura_de=largura,
+			  linhas=(24, 8, 6, 5)[nivel], colunas=(3, 1, 1, 1)[nivel], uv_escala=1.0,
+			  abaulado=.16, caida=.19, torcao=rng.uniform(-.32, .32), flex_base=.38)
 	return m
 
 
@@ -1374,12 +1384,14 @@ def main():
 		pasta = args.saida / nome
 		pasta.mkdir(parents=True, exist_ok=True)
 		nome_atlas = f"{nome}_atlas.jpg"
-		c["atlas"].montar(args.texturas / nome if args.texturas else None).save(pasta / nome_atlas, "JPEG", quality=90)
-		if nome == "milho":
+		# A cenoura usa o atlas pintado já versionado quando faltam as fontes.
+		if nome != "cenoura" or args.texturas or not (pasta / nome_atlas).exists():
+			c["atlas"].montar(args.texturas / nome if args.texturas else None).save(pasta / nome_atlas, "JPEG", quality=90)
+		if nome in ("milho", "cenoura"):
 			for nivel, faixa in enumerate(("perto", "intermediario", "distante"), 1):
-				m = milho_fase("maduro", np.random.default_rng(args.semente), nivel=nivel)
-				escrever_glb(m, nome_atlas, pasta / f"milho_{faixa}.glb", f"milho_{faixa}", GERADOR)
-				print(f"milho/{faixa}: {m.quantos()} tri")
+				m = c["montar"]("maduro", np.random.default_rng(args.semente), nivel=nivel)
+				escrever_glb(m, nome_atlas, pasta / f"{nome}_{faixa}.glb", f"{nome}_{faixa}", GERADOR)
+				print(f"{nome}/{faixa}: {m.quantos()} tri")
 		if nome == "trigo":
 			gerar_trigo_intermediario(pasta, args.semente)
 		for fase, arquivo in c["arquivos"].items():

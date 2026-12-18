@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://1f1alx60cxti"
-path="res://.godot/imported/cenoura_broto_Color.jpg-64ff7b6ef2b9d5d5db88ffbf4dfc5e80.ctex"
+uid="uid://d4ixelj30bugt"
+path="res://.godot/imported/cenoura_atlas.jpg-681fdd997a52e4cefbd267ee78f53839.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "337a0c385056dcf82398a6d91ed66f4f"
 }
 
 [deps]
 
-source_file="res://assets/models/cenoura/cenoura_broto_Color.jpg"
-dest_files=["res://.godot/imported/cenoura_broto_Color.jpg-64ff7b6ef2b9d5d5db88ffbf4dfc5e80.ctex"]
+source_file="res://assets/models/cenoura/cenoura_atlas.jpg"
+dest_files=["res://.godot/imported/cenoura_atlas.jpg-681fdd997a52e4cefbd267ee78f53839.ctex"]
 
 [params]
 
