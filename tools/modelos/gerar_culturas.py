@@ -472,7 +472,7 @@ def milho_fase(fase: str, rng, *, nivel=0) -> Malha:
 	else:
 		h, raio = 0.82, 0.025
 		nos = [0.16, 0.38, 0.6, 0.8]
-		folhas = [(0.5, 0.11), (0.48, 0.106), (0.44, 0.1), (0.36, 0.088)]
+		folhas = [(0.44, 0.10), (0.42, 0.096), (0.39, 0.09), (0.32, 0.08)]
 	ys = [h * f for f in nos]
 	_caule_milho(m, a, h, raio, ys, lados=(10, 6, 4, 3)[nivel], passos=(22, 4, 2, 1)[nivel])
 	desvios = [0.0, 0.5, -0.45, 0.35]
@@ -480,6 +480,11 @@ def milho_fase(fase: str, rng, *, nivel=0) -> Malha:
 		ang0 = giro + desvios[k]
 		r_no = raio * (1.0 - 0.28 * y / h)
 		for lado in (0, 1):
+			# Uma folha por nó central, no lado oposto à espiga. Mantém
+			# os sorteios para preservar o pendão e a orientação das demais.
+			if fase == "maduro" and (k, lado) in ((1, 1), (2, 0)):
+				rng.uniform(size=6)
+				continue
 			ang = ang0 + lado * math.pi + rng.uniform(-0.12, 0.12)
 			alto = k / max(1, len(ys) - 1)
 			folha_capim(m, np.array([0.0, y, 0.0]), ang, r_no * (1.0 + 0.06 * lado), comp * rng.uniform(0.95, 1.05),
