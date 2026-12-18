@@ -2559,34 +2559,34 @@ func _testar_zoom_do_trigo() -> void:
 	var no := campo.get_child(0) as MultiMeshInstance3D
 	var lote := no.multimesh
 	var leve := CropPlant._carregar_modelo(CampoDePlantas.TRIGO_INTERMEDIARIO)["malha"] as Mesh
-	campo.atualizar_trigo(60.0)
+	campo.atualizar_zoom(60.0)
 	_conferir(lote.mesh == leve and lote.visible_instance_count == 1, "zoom troca a malha sem retirar o trigo")
 	var material := no.material_override as ShaderMaterial
 	_conferir(leve.surface_get_array_index_len(0) <= 400 * 3, "trigo intermediário respeita o limite de 400 triângulos")
 	_conferir(material.shader == CampoDePlantas.SHADER_TRIGO, "trigo intermediário usa o vento das folhas")
-	_conferir(material.get_shader_parameter("trigo_maduro") == true, "o lote usa só a faixa dourada do atlas")
+	_conferir(material.get_shader_parameter("atlas_cereal") == true, "o lote usa só a faixa dourada do atlas")
 	campo.definir_vento(false)
 	_conferir(material.shader == CampoDePlantas.SHADER_SEM_VENTO, "trigo respeita vento desligado")
-	_conferir(material.get_shader_parameter("trigo_maduro") == true, "ao desligar o vento a cor dourada permanece")
+	_conferir(material.get_shader_parameter("atlas_cereal") == true, "ao desligar o vento a cor dourada permanece")
 	campo.definir_vento(true)
 	_conferir(material.shader == CampoDePlantas.SHADER_TRIGO, "trigo recupera o vento no mesmo zoom")
 	var perto := CropPlant._carregar_modelo(CampoDePlantas.TRIGO_PERTO)["malha"] as Mesh
-	campo.atualizar_trigo(118.0)
+	campo.atualizar_zoom(118.0)
 	_conferir(lote.mesh == perto and campo.com_sombra() and campo.com_vento(), "a 10 m o trigo mantém vento e sombra com grãos em volume")
 	_conferir(perto.surface_get_array_index_len(0) <= 800 * 3, "trigo próximo respeita o limite de 800 triângulos")
-	campo.atualizar_trigo(335.0)
+	campo.atualizar_zoom(335.0)
 	_conferir(lote.mesh == perto, "a folga evita alternar malhas na borda do zoom")
-	campo.atualizar_trigo(360.0)
+	campo.atualizar_zoom(360.0)
 	_conferir(lote.mesh == modelo["malha"], "o zoom próximo preserva o trigo original")
 	_conferir(material.shader == CropPlant.SHADER_PLANTA, "o zoom próximo preserva o shader original")
 	var distante := CropPlant._carregar_modelo(CampoDePlantas.TRIGO_DISTANTE)["malha"] as Mesh
-	campo.atualizar_trigo(19.0)
+	campo.atualizar_zoom(19.0)
 	_conferir(lote.mesh == distante and no.lod_bias > 1.0, "a 62 m mantém as espigas sem redução por grade")
-	campo.atualizar_trigo(39.0)
+	campo.atualizar_zoom(39.0)
 	_conferir(lote.mesh == distante, "a folga mantém as espigas na borda da vista distante")
-	campo.atualizar_trigo(60.0)
+	campo.atualizar_zoom(60.0)
 	_conferir(lote.mesh == leve and is_equal_approx(no.lod_bias, 1.0), "ao voltar, restaura o nível de detalhe do trigo")
-	campo.atualizar_trigo(37.0)
+	campo.atualizar_zoom(37.0)
 	_conferir(lote.mesh == leve and no.lod_bias > 1.5, "a 32 m preserva as espigas antes da troca de malha")
 	var vizinha := RefCounted.new()
 	var base := Vector3(4.1, 0, -0.1)
@@ -2596,12 +2596,33 @@ func _testar_zoom_do_trigo() -> void:
 	_conferir(is_equal_approx(bloco.lod_bias, no.lod_bias), "blocos novos e antigos mantêm o mesmo detalhe")
 	_conferir(bloco.custom_aabb.has_point(base + Vector3.UP) and bloco.custom_aabb.has_point(base - Vector3.RIGHT * 0.5), "a caixa inclui a espiga e as folhas na borda do bloco")
 	var camera := Transform3D(Basis.IDENTITY, Vector3(0, 0, 30))
-	campo.atualizar_trigo(36.0, camera, 30.0)
+	campo.atualizar_zoom(36.0, camera, 30.0)
 	_conferir(lote.mesh == leve and bloco.multimesh.mesh == distante, "o bloco ao fundo troca antes do bloco mais próximo")
-	campo.atualizar_trigo(14.0, camera, 86.0)
+	campo.atualizar_zoom(14.0, camera, 86.0)
 	_conferir(lote.mesh == distante and bloco.multimesh.mesh == distante, "no zoom de 100% toda a lavoura mantém as espigas")
-	campo.atualizar_trigo(600.0, camera, 30.0, [Plane(Vector3.RIGHT, 3.0)])
+	campo.atualizar_zoom(600.0, camera, 30.0, [Plane(Vector3.RIGHT, 3.0)])
 	_conferir(lote.mesh == modelo["malha"] and bloco.multimesh.mesh == perto, "só o bloco inteiramente fora da tela reduz a sombra")
+	var milho := RefCounted.new()
+	var milho_path := CampoDePlantas.MILHO_MADURO
+	var completo := CropPlant._carregar_modelo(milho_path)
+	campo.por(milho, milho_path, completo, 0.0, Transform3D.IDENTITY, Vector3.ZERO, 1.0)
+	var pe := campo.get_child(2) as MultiMeshInstance3D
+	var mat := pe.material_override as ShaderMaterial
+	_conferir(pe.multimesh.mesh == completo["malha"] and pe.custom_aabb.has_point(Vector3.UP * 1.65), "milho completo inclui o pendão")
+	var limites := [800, 400, 300]
+	var zoom := [118.0, 60.0, 19.0]
+	for i in range(3):
+		campo.atualizar_zoom(zoom[i])
+		var esperado := CropPlant._carregar_modelo(CampoDePlantas.FAIXAS[milho_path][i])["malha"] as Mesh
+		_conferir(pe.multimesh.mesh == esperado and lote.mesh != esperado, "milho e trigo mantêm modelos separados no zoom")
+		_conferir(esperado.surface_get_array_index_len(0) <= limites[i] * 3, "milho respeita orçamento Web da faixa %d" % i)
+		_conferir(mat.shader == CampoDePlantas.SHADER_TRIGO and mat.get_shader_parameter("textura_albedo") == completo["textura"], "milho mantém vento e atlas")
+	campo.atualizar_zoom(39.0)
+	_conferir(pe.lod_bias > 2.0, "milho distante não oscila na borda")
+	campo.definir_vento(false)
+	_conferir(mat.shader == CampoDePlantas.SHADER_SEM_VENTO and mat.get_shader_parameter("atlas_cereal"), "milho sem vento mantém cor")
+	campo.atualizar_zoom(360.0)
+	_conferir(pe.multimesh.mesh == completo["malha"] and pe.multimesh.visible_instance_count == 1, "milho retorna ao detalhe completo")
 	campo.free()
 
 

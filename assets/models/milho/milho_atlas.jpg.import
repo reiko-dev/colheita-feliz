@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cm48eehbsnivv"
-path="res://.godot/imported/milho_broto_Color_329aa852-4750-4856-a258-141136ea31d5.jpg-9b367f23284a0540774811ce8299aacb.ctex"
+uid="uid://8lp75ng7kcde"
+path="res://.godot/imported/milho_atlas.jpg-a2fcaaa20d510f6fc652b686dc29faf6.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "4c9578c1eec674ae511f944f98656c7e"
 }
 
 [deps]
 
-source_file="res://assets/models/milho/milho_broto_Color_329aa852-4750-4856-a258-141136ea31d5.jpg"
-dest_files=["res://.godot/imported/milho_broto_Color_329aa852-4750-4856-a258-141136ea31d5.jpg-9b367f23284a0540774811ce8299aacb.ctex"]
+source_file="res://assets/models/milho/milho_atlas.jpg"
+dest_files=["res://.godot/imported/milho_atlas.jpg-a2fcaaa20d510f6fc652b686dc29faf6.ctex"]
 
 [params]
 

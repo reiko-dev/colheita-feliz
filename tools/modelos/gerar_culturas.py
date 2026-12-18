@@ -144,7 +144,7 @@ FRENTE_DA_FOTO = norm(np.array([0.55, 0.0, 1.0]))
 
 def folha_capim(m, no, ang, raio_caule, comp, larg, fase, *, theta0, theta1, curva=1.5, bainha=0.0,
 				linhas=16, colunas=3, convexo=1.1, torcao=0.0, rolagem=0.0, ponta_redonda=0.6,
-				reg=REG_FOLHA, flex=(0.05, 1.0), mostrar=0.0, afina_desde=0.66, abre_inicio=None, concentra=1.3):
+				reg=REG_FOLHA, flex=(0.05, 1.0), mostrar=0.0, afina_desde=0.66, abre_inicio=None, concentra=1.3, segmentos_bainha=3):
 	"""mostrar: gira a lâmina em volta do próprio eixo (rad) para a face de
 	cima ficar de frente para a câmera da foto, como no desenho do conceito."""
 	"""Folha de milho: a bainha abraça o caule (seção em C em volta dele),
@@ -158,7 +158,7 @@ def folha_capim(m, no, ang, raio_caule, comp, larg, fase, *, theta0, theta1, cur
 		rolagem += -math.copysign(mostrar, float(np.dot(lat, FRENTE_DA_FOTO))) * min(1.0, abs(float(np.dot(lat, FRENTE_DA_FOTO))) * 1.6)
 	p0 = np.asarray(no, float) + o * raio_caule
 	pts, ts = [], []
-	n_b = 3 if bainha > 0 else 0
+	n_b = segmentos_bainha if bainha > 0 else 0
 	total = bainha + comp
 	for i in range(n_b):
 		pts.append(p0 + CIMA * bainha * i / n_b)
@@ -223,9 +223,8 @@ def folha_capim(m, no, ang, raio_caule, comp, larg, fase, *, theta0, theta1, cur
 			m.quad(grade[i][j], grade[i][j + 1], grade[i + 1][j + 1], grade[i + 1][j])
 
 
-def _caule_milho(m, a, h, raio, nos, lados=10):
+def _caule_milho(m, a, h, raio, nos, lados=10, passos=22):
 	"""Caule com base alargada, afinando para o topo, e um anel em cada nó."""
-	passos = 22
 	pontos, raios = [], []
 	for i in range(passos + 1):
 		s = i / passos
@@ -259,7 +258,7 @@ def _grao(m, centro, d, comp, raio, uv_de, fase, lados=4, giro=0.0):
 		m.tri(aneis[2][k], aneis[2][(k + 1) % lados], aneis[3][0])
 
 
-def _ramo_pendao(m, a, base, direcao, comp, curva_desce, graos, tam, rng, fase, haste=0.28):
+def _ramo_pendao(m, a, base, direcao, comp, curva_desce, graos, tam, rng, fase, haste=0.28, nivel=0):
 	"""Ramo do pendão: hastezinha e espiguetas em duas fileiras alternadas
 	(como as espiguinhas douradas do conceito)."""
 	d = norm(direcao)
@@ -267,6 +266,15 @@ def _ramo_pendao(m, a, base, direcao, comp, curva_desce, graos, tam, rng, fase, 
 	baixo = norm(np.cross(lado, d))
 	pts = bezier(base, base + d * comp * 0.4, base + d * comp * 0.75 - baixo * comp * curva_desce * 0.3,
 				 base + d * comp - baixo * comp * curva_desce, 10)
+	if nivel:
+		# Uma haste dourada por ramo. Consome os giros dos grãos para que
+		# os próximos ramos mantenham a mesma posição em todas as faixas.
+		rng.uniform(size=graos)
+		pontos, raios = [pts[0], pts[5], pts[-1]], [0.006, 0.019, 0.005]
+		if nivel >= 2:
+			pontos, raios = [pts[0], pts[-1]], [0.013, 0.009]
+		tubo(m, pontos, raios, 3, lambda t: uv_degrade(a.faixa("grao"), t), (0.4, 0.9), fase)
+		return
 	fh = a.faixa("haste")
 	tubo(m, pts, [tam * 0.16 * (1 - 0.5 * i / 9) for i in range(10)], 4, lambda s: uv_degrade(fh, s), (0.4, 0.9), fase)
 	fg = a.faixa("grao")
@@ -289,10 +297,10 @@ def _ramo_pendao(m, a, base, direcao, comp, curva_desce, graos, tam, rng, fase, 
 	_grao(m, pts[-1] + tg * tam * 0.35, tg, tam * 0.75, tam * 0.24, uv_g, fase)
 
 
-def _pendao(m, a, topo, altura, giro, rng):
+def _pendao(m, a, topo, altura, giro, rng, nivel):
 	"""Pendão: eixo central em pé e ramos abrindo em leque para cima."""
 	tam = altura * 0.13
-	_ramo_pendao(m, a, topo - CIMA * altura * 0.05, CIMA, altura * 1.05, 0.0, 13, tam, rng, 0.2, haste=0.3)
+	_ramo_pendao(m, a, topo - CIMA * altura * 0.05, CIMA, altura * 1.05, 0.0, 13, tam, rng, 0.2, haste=0.3, nivel=nivel)
 	ramos = 7
 	for k in range(ramos):
 		az = giro + k * math.tau / ramos + rng.uniform(-0.2, 0.2)
@@ -300,10 +308,10 @@ def _pendao(m, a, topo, altura, giro, rng):
 		base = topo + CIMA * altura * (0.12 + 0.05 * (k % 3))
 		d = math.cos(inc) * CIMA + math.sin(inc) * dir_h(az)
 		comp = altura * (0.8 + 0.08 * rng.uniform(-1, 1))
-		_ramo_pendao(m, a, base, d, comp, 0.15, 9, tam * 0.95, rng, 0.3 + 0.08 * k)
+		_ramo_pendao(m, a, base, d, comp, 0.15, 9, tam * 0.95, rng, 0.3 + 0.08 * k, nivel=nivel)
 
 
-def _espiga(m, a, no, raio_caule, ang, comp, diam, incl, fase, rng):
+def _espiga(m, a, no, raio_caule, ang, comp, diam, incl, fase, rng, nivel):
 	"""Espiga de grãos (textura do GPT espelhada para os grãos ficarem do
 	tamanho do conceito), palha larga abraçando por trás e pelos lados,
 	cabelo dourado na ponta e o pedúnculo saindo do nó."""
@@ -313,14 +321,16 @@ def _espiga(m, a, no, raio_caule, ang, comp, diam, incl, fase, rng):
 	# Pedúnculo
 	fc = a.faixa("caule")
 	tubo(m, [np.asarray(no, float) + o * raio_caule * 0.5, base - eixo * diam * 0.05, base + eixo * comp * 0.06],
-		 [diam * 0.2, diam * 0.24, diam * 0.26], 8, lambda s: uv_degrade(fc, 0.6 + 0.3 * s), (0.0, 0.1), fase)
+		 [diam * 0.2, diam * 0.24, diam * 0.26], 3 if nivel else 8, lambda s: uv_degrade(fc, 0.6 + 0.3 * s), (0.0, 0.1), fase)
 	# Espiga
 	m.nova_peca()
 	x_, y_, _ = base_ortonormal(eixo)
 	u0, v0, u1, v1 = REG_PELE
 	perfil = [(0.0, 0.0), (0.015, 0.3), (0.06, 0.44), (0.18, 0.5), (0.45, 0.5), (0.7, 0.45), (0.86, 0.36),
 			  (0.95, 0.22), (1.0, 0.0)]
-	lados = 16
+	if nivel:
+		perfil = [perfil[i] for i in ([0, 2, 4, 6, 8] if nivel == 1 else [0, 3, 5, 8])]
+	lados = (16, 6, 4, 4)[nivel]
 	aneis = []
 	for t, r in perfil:
 		c = base + eixo * comp * t
@@ -358,9 +368,11 @@ def _espiga(m, a, no, raio_caule, ang, comp, diam, incl, fase, rng):
 	ang_dentro = math.atan2(np.dot(dentro, y_), np.dot(dentro, x_))
 	for k, (desvio, alcance, meia) in enumerate(((0.0, 1.12, 1.45), (2.2, 0.72, 0.95), (-2.2, 0.66, 0.95))):
 		m.nova_peca()
+		if nivel >= 2 and k > 0:
+			break
 		ac = ang_dentro + desvio
 		grade = []
-		linhas, colunas = 10, 4
+		linhas, colunas = (3, 1) if nivel else (10, 4)
 		for i in range(linhas + 1):
 			tt = i / linhas
 			t = alcance * tt
@@ -381,6 +393,8 @@ def _espiga(m, a, no, raio_caule, ang, comp, diam, incl, fase, rng):
 	ponta = base + eixo * comp * 0.97
 	fcab = a.faixa("cabelo")
 	fora = norm(np.cross(eixo, x_))
+	if nivel:
+		return
 	for k in range(7):
 		az = k * math.tau / 7 + rng.uniform(-0.2, 0.2)
 		rad = math.cos(az) * x_ + math.sin(az) * y_
@@ -423,7 +437,7 @@ def _botao_milho(m, a, topo, tam, giro, rng):
 					theta0=math.radians(10), theta1=math.radians(75), curva=1.4, linhas=8, colunas=2, convexo=0.8)
 
 
-def milho_fase(fase: str, rng) -> Malha:
+def milho_fase(fase: str, rng, *, nivel=0) -> Malha:
 	"""v4 (uma cultura por vez): folhas de capim largas que sobem, arqueiam e
 	caem como no conceito, em pares que giram de nó em nó; bainha abraçando o
 	caule; caule grosso com anéis; espigas grandes com palha e cabelo;
@@ -460,7 +474,7 @@ def milho_fase(fase: str, rng) -> Malha:
 		nos = [0.16, 0.38, 0.6, 0.8]
 		folhas = [(0.5, 0.11), (0.48, 0.106), (0.44, 0.1), (0.36, 0.088)]
 	ys = [h * f for f in nos]
-	_caule_milho(m, a, h, raio, ys)
+	_caule_milho(m, a, h, raio, ys, lados=(10, 6, 4, 3)[nivel], passos=(22, 4, 2, 1)[nivel])
 	desvios = [0.0, 0.5, -0.45, 0.35]
 	for k, (y, (comp, larg)) in enumerate(zip(ys, folhas)):
 		ang0 = giro + desvios[k]
@@ -470,18 +484,19 @@ def milho_fase(fase: str, rng) -> Malha:
 			alto = k / max(1, len(ys) - 1)
 			folha_capim(m, np.array([0.0, y, 0.0]), ang, r_no * (1.0 + 0.06 * lado), comp * rng.uniform(0.95, 1.05),
 						larg, rng.uniform(0, 1), theta0=math.radians(34 - 8 * alto + rng.uniform(-4, 4)),
-						theta1=math.radians(168 - 22 * alto), curva=1.2, bainha=h * 0.07, linhas=16, colunas=3,
+						theta1=math.radians(168 - 22 * alto), curva=1.2, bainha=h * 0.07, linhas=(16, 9, 6, 4)[nivel],
+						colunas=1 if nivel else 3, segmentos_bainha=1 if nivel else 3,
 						convexo=0.85, rolagem=rng.uniform(-0.1, 0.1), torcao=rng.uniform(-0.1, 0.1), mostrar=0.6)
 	topo = np.array([0.0, h, 0.0])
 	if fase == "jovem":
 		_botao_milho(m, a, topo, 0.07, giro, rng)
 		return m
-	_pendao(m, a, topo, 0.27, giro, rng)
+	_pendao(m, a, topo, 0.27, giro, rng, nivel)
 	for e, (frac, lado) in enumerate(((0.47, 0.5), (0.67, -0.5))):
 		y = h * frac
 		# Espigas nos dois lados do plano das folhas, um pouco viradas para a frente.
 		ang = giro + (math.pi if e == 0 else 0.0) + (0.75 if e == 0 else -0.7)
-		_espiga(m, a, np.array([0.0, y, 0.0]), raio * (1 - 0.28 * frac), ang, 0.28, 0.112, math.radians(34), 0.5 + 0.2 * e, rng)
+		_espiga(m, a, np.array([0.0, y, 0.0]), raio * (1 - 0.28 * frac), ang, 0.28, 0.112, math.radians(34), 0.5 + 0.2 * e, rng, nivel)
 	return m
 
 
@@ -1355,6 +1370,11 @@ def main():
 		pasta.mkdir(parents=True, exist_ok=True)
 		nome_atlas = f"{nome}_atlas.jpg"
 		c["atlas"].montar(args.texturas / nome if args.texturas else None).save(pasta / nome_atlas, "JPEG", quality=90)
+		if nome == "milho":
+			for nivel, faixa in enumerate(("perto", "intermediario", "distante"), 1):
+				m = milho_fase("maduro", np.random.default_rng(args.semente), nivel=nivel)
+				escrever_glb(m, nome_atlas, pasta / f"milho_{faixa}.glb", f"milho_{faixa}", GERADOR)
+				print(f"milho/{faixa}: {m.quantos()} tri")
 		if nome == "trigo":
 			gerar_trigo_intermediario(pasta, args.semente)
 		for fase, arquivo in c["arquivos"].items():

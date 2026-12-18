@@ -11,8 +11,8 @@ uniform vec3 base_mundo = vec3(0.0);
 // brilho é feito aqui.
 uniform bool em_lote = false;
 // As faixas douradas e verdes dividem o atlas. Nos mipmaps pequenos
-// elas se misturam. O trigo maduro usa os mesmos degradês em todo zoom.
-uniform bool trigo_maduro = false;
+// elas se misturam. Cada cereal maduro usa os mesmos degradês em todo zoom.
+uniform bool atlas_cereal = false;
 
 group_uniforms cor;
 uniform float saturacao : hint_range(0.0, 2.0) = 1.3;
@@ -114,7 +114,7 @@ void fragment() {
 		discard;
 	}
 #endif
-	vec3 cor = trigo_maduro ? textureLod(textura_albedo, UV, 0.0).rgb : texture(textura_albedo, UV).rgb;
+	vec3 cor = atlas_cereal ? textureLod(textura_albedo, UV, 0.0).rgb : texture(textura_albedo, UV).rgb;
 	float luminancia = dot(cor, vec3(0.299, 0.587, 0.114));
 	cor = clamp(mix(vec3(luminancia), cor, saturacao) * ganho, 0.0, 1.0);
 	vec3 verde = vec3(0.47, 0.72, 0.27) * (0.55 + 0.7 * luminancia);
