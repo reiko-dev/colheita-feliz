@@ -14,11 +14,58 @@ const TRIGO_MADURO := "res://assets/models/trigo/trigo.glb"
 const TRIGO_INTERMEDIARIO := "res://assets/models/trigo/trigo_intermediario.glb"
 const TRIGO_DISTANTE := "res://assets/models/trigo/trigo_distante.glb"
 const TRIGO_PERTO := "res://assets/models/trigo/trigo_perto.glb"
+const ABOBORA_MADURO := "res://assets/models/abobora/abobora.glb"
+const ABOBORA_PERTO := "res://assets/models/abobora/abobora_perto.glb"
+const ABOBORA_INTERMEDIARIO := "res://assets/models/abobora/abobora_intermediario.glb"
+const ABOBORA_DISTANTE := "res://assets/models/abobora/abobora_distante.glb"
 const MILHO_MADURO := "res://assets/models/milho/milho_maduro.glb"
 const MILHO_PERTO := "res://assets/models/milho/milho_perto.glb"
 const MILHO_INTERMEDIARIO := "res://assets/models/milho/milho_intermediario.glb"
 const MILHO_DISTANTE := "res://assets/models/milho/milho_distante.glb"
+const CENOURA_MADURA := "res://assets/models/cenoura/cenoura.glb"
+const ARROZ_MADURO := "res://assets/models/arroz/arroz.glb"
+const MORANGO_MADURO := "res://assets/models/morango/morango.glb"
+const RABANETE_MADURO := "res://assets/models/rabanete/rabanete.glb"
+const BATATA_MADURA := "res://assets/models/batata/batata.glb"
+const TOMATE_MADURO := "res://assets/models/tomate/tomate.glb"
+const ALFACE_MADURA := "res://assets/models/alface/alface.glb"
 const FAIXAS := {
+	CENOURA_MADURA: [
+		"res://assets/models/cenoura/cenoura_perto.glb",
+		"res://assets/models/cenoura/cenoura_intermediario.glb",
+		"res://assets/models/cenoura/cenoura_distante.glb",
+	],
+	ARROZ_MADURO: [
+		"res://assets/models/arroz/arroz_perto.glb",
+		"res://assets/models/arroz/arroz_intermediario.glb",
+		"res://assets/models/arroz/arroz_distante.glb",
+	],
+	MORANGO_MADURO: [
+		"res://assets/models/morango/morango_perto.glb",
+		"res://assets/models/morango/morango_intermediario.glb",
+		"res://assets/models/morango/morango_distante.glb",
+	],
+	RABANETE_MADURO: [
+		"res://assets/models/rabanete/rabanete_perto.glb",
+		"res://assets/models/rabanete/rabanete_intermediario.glb",
+		"res://assets/models/rabanete/rabanete_distante.glb",
+	],
+	BATATA_MADURA: [
+		"res://assets/models/batata/batata_perto.glb",
+		"res://assets/models/batata/batata_intermediario.glb",
+		"res://assets/models/batata/batata_distante.glb",
+	],
+	TOMATE_MADURO: [
+		"res://assets/models/tomate/tomate_perto.glb",
+		"res://assets/models/tomate/tomate_intermediario.glb",
+		"res://assets/models/tomate/tomate_distante.glb",
+	],
+	ABOBORA_MADURO: [ABOBORA_PERTO, ABOBORA_INTERMEDIARIO, ABOBORA_DISTANTE],
+	ALFACE_MADURA: [
+		"res://assets/models/alface/alface_perto.glb",
+		"res://assets/models/alface/alface_intermediario.glb",
+		"res://assets/models/alface/alface_distante.glb",
+	],
 	TRIGO_MADURO: [TRIGO_PERTO, TRIGO_INTERMEDIARIO, TRIGO_DISTANTE],
 	MILHO_MADURO: [MILHO_PERTO, MILHO_INTERMEDIARIO, MILHO_DISTANTE],
 }
@@ -312,7 +359,10 @@ func _aplicar_zoom(grupo: Dictionary) -> void:
 	# Compensa a redução automática por grade antes da troca. Sem isso,
 	# as espigas ficam transparentes contra a terra no fim da faixa.
 	var detalhe := 1.0
-	if proximo == distante:
+	if maduro == RABANETE_MADURO:
+		# A grade automática achata o bulbo antes da troca de faixa.
+		detalhe = 64.0
+	elif proximo == distante:
 		detalhe = 64.0
 	elif proximo == intermediario:
 		detalhe = clampf(60.0 / pixels_por_metro, 1.0, 2.0)
@@ -335,7 +385,7 @@ func _criar_lote(chave: String, modelo: Dictionary, fruto_verde: float, caminho:
 	lote.visible_instance_count = 0
 	var material := ShaderMaterial.new()
 	material.shader = _shader(caminho if cereal else "")
-	material.set_shader_parameter("atlas_cereal", cereal)
+	material.set_shader_parameter("atlas_cereal", cereal and caminho != ALFACE_MADURA)
 	material.set_shader_parameter("textura_albedo", modelo["textura"])
 	material.set_shader_parameter("fruto_verde", fruto_verde)
 	material.set_shader_parameter("em_lote", true)
@@ -352,7 +402,17 @@ func _criar_lote(chave: String, modelo: Dictionary, fruto_verde: float, caminho:
 	if caminho == MILHO_MADURO:
 		# Milho de 1,45 m com folga para o pendão e as folhas ao vento.
 		no.custom_aabb = AABB(canto - Vector3(0.9, 0.2, 0.9), Vector3(lado + 1.8, 2.1, lado + 1.8))
-	elif caminho == TRIGO_MADURO:
+	elif caminho == CENOURA_MADURA:
+		no.custom_aabb = AABB(canto - Vector3(0.45, 0.15, 0.45), Vector3(lado + 0.9, 1.2, lado + 0.9))
+	elif caminho == MORANGO_MADURO:
+		no.custom_aabb = AABB(canto - Vector3(0.55, 0.2, 0.55), Vector3(lado + 1.1, 0.85, lado + 1.1))
+	elif caminho == RABANETE_MADURO:
+		no.custom_aabb = AABB(canto - Vector3(0.35, 0.2, 0.35), Vector3(lado + 0.7, 0.9, lado + 0.7))
+	elif caminho == ABOBORA_MADURO:
+		no.custom_aabb = AABB(canto - Vector3(0.65, 0.15, 0.65), Vector3(lado + 1.3, 0.9, lado + 1.3))
+	elif caminho == ALFACE_MADURA:
+		no.custom_aabb = AABB(canto - Vector3(0.65, 0.2, 0.65), Vector3(lado + 1.3, 0.95, lado + 1.3))
+	elif caminho in [TRIGO_MADURO, ARROZ_MADURO, BATATA_MADURA, TOMATE_MADURO]:
 		no.custom_aabb = AABB(canto - Vector3(0.7, 0.2, 0.7), Vector3(lado + 1.4, 1.5, lado + 1.4))
 	else:
 		no.custom_aabb = AABB(canto - Vector3(2.0, 1.0, 2.0), Vector3(lado + 4.0, 6.0, lado + 4.0))
