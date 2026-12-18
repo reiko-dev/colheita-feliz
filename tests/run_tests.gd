@@ -54,6 +54,7 @@ func _init() -> void:
 	_testar_casos_de_posicionamento()
 	_testar_qualidade()
 	_testar_malhas_de_longe()
+	_testar_zoom_do_arroz()
 	_testar_zoom_do_trigo()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
@@ -2548,6 +2549,29 @@ func _testar_malhas_de_longe() -> void:
 	var vertices := PackedVector3Array([Vector3(0, 0, 0), Vector3(0.01, 0, 0), Vector3(1, 0, 0), Vector3(0, 1, 0)])
 	var reduzida: PackedInt32Array = (load("res://tools/modelos/malhas_de_longe.gd") as GDScript).call("agrupar", vertices, PackedInt32Array([0, 1, 3, 1, 2, 3]), 0.1)
 	_conferir(reduzida.size() == 3, "a redução por grade junta os vértices vizinhos e tira o triângulo que sumiu")
+
+
+func _testar_zoom_do_arroz() -> void:
+	var campo := CampoDePlantas.new()
+	var caminho := CampoDePlantas.ARROZ_MADURO
+	var modelo := CropPlant._carregar_modelo(caminho)
+	var arroz := RefCounted.new()
+	campo.por(arroz, caminho, modelo, 0.0, Transform3D.IDENTITY, Vector3.ZERO, 1.0)
+	var pe := campo.get_child(0) as MultiMeshInstance3D
+	var mat := pe.material_override as ShaderMaterial
+	var limites := [800, 400, 300]
+	for i in range(3):
+		campo.atualizar_zoom([118.0, 60.0, 19.0][i])
+		var faixa := CropPlant._carregar_modelo(CampoDePlantas.FAIXAS[caminho][i])
+		var malha := faixa["malha"] as Mesh
+		_conferir(pe.multimesh.mesh == malha and malha.surface_get_array_index_len(0) <= limites[i] * 3, "arroz respeita orçamento da faixa %d" % i)
+		_conferir(mat.shader == CampoDePlantas.SHADER_TRIGO and faixa["textura"] == modelo["textura"], "arroz preserva vento e atlas")
+	campo.definir_sombra(false)
+	campo.definir_vento(false)
+	_conferir(pe.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and mat.shader == CampoDePlantas.SHADER_SEM_VENTO, "arroz distante desliga sombra e vento")
+	campo.atualizar_zoom(360.0)
+	_conferir(pe.multimesh.mesh == modelo["malha"] and pe.multimesh.visible_instance_count == 1, "arroz volta ao detalhe completo")
+	campo.free()
 
 
 func _testar_zoom_do_trigo() -> void:

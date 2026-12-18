@@ -1110,17 +1110,17 @@ ATLAS_ARROZ = Atlas(
 	folha_img=lambda lado: textura_folha_capim(
 		lado, claro=(128, 160, 20), meio=(82, 118, 4), borda=(52, 82, 2), ponta=(144, 140, 8),
 		bainha=(92, 122, 6), nervura=(160, 184, 60), nervuras=5, semente=8),
-	pele2_img=lambda lado: textura_grao_arroz(lado, claro=(228, 152, 16), meio=(184, 104, 6), escuro=(154, 80, 2)))
+	pele2_img=lambda lado: textura_grao_arroz(lado, claro=(247, 186, 35), meio=(205, 132, 12), escuro=(160, 91, 4)))
 
 PERFIL_GRAO_ARROZ = [(0.0, 0.0), (0.12, 0.2), (0.42, 0.3), (0.78, 0.25), (1.0, 0.0)]
 PERFIL_GRAO_ARROZ_VERDE = [(0.0, 0.0), (0.14, 0.16), (0.45, 0.21), (0.8, 0.15), (1.0, 0.0)]
 
 
-def _grao_arroz(m, base, d, comp, reg, fase, lados=7):
+def _grao_arroz(m, base, d, comp, reg, fase, lados=5):
 	revolucao(m, base, d, comp, PERFIL_GRAO_ARROZ, lados, reg, (0.8, fase, 0.0, 1.0), achatar=0.82)
 
 
-def _cacho_arroz(m, a, fora, alt_pico, inclina, comp, nos, grao, fase, rng):
+def _cacho_arroz(m, a, fora, alt_pico, inclina, comp, nos, grao, fase, rng, nivel):
 	"""Haste + cacho pendente do conceito (cacho_perto.png): a haste sobe
 	quase reta, o ráquis vira por cima num arco e cai, e os grãos gordos se
 	agrupam em volta dele (3 por nó, girando 60 graus a cada nó), apontando
@@ -1144,8 +1144,20 @@ def _cacho_arroz(m, a, fora, alt_pico, inclina, comp, nos, grao, fase, rng):
 	base = fora * 0.006
 	haste = [base + (topo - base) * s for s in np.linspace(0, 1, 6)]
 	fc = a.faixa("colmo")
-	tubo(m, haste, [0.0075 - 0.0025 * s for s in np.linspace(0, 1, 6)], 5, lambda s: uv_degrade(fc, s), (0.0, 0.55), fase)
 	raquis = [topo + q for q in rel]
+	if nivel:
+		# Um único volume recortado acompanha o arco dos grãos, inclusive a ponta.
+		tubo(m, [base, topo], [0.009, 0.006], 3, lambda s: uv_degrade(fc, s), (0.0, 0.55), fase)
+		indices = ((), (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14), (0, 2, 4, 6, 10, 14), (0, 3, 6, 14))[nivel]
+		pontos = [raquis[i] for i in indices] + [raquis[-1] + direcao(th1) * grao * 0.61]
+		raios = [0.006] + [0.030 if i % 2 else 0.055 for i in range(1, len(indices))] + [0.008]
+		if nivel > 1:
+			raios[1:-1] = [0.046] * (len(indices) - 1)
+		u0, v0, u1, v1 = REG_PELE2
+		tubo(m, pontos, raios, 3,
+			 lambda s: ((u0 + u1) / 2, v0 + (v1 - v0) * (0.16 if round(s * len(indices)) % 2 else 0.53)), (0.55, 1.0), fase)
+		return
+	tubo(m, haste, [0.0075 - 0.0025 * s for s in np.linspace(0, 1, 6)], 5, lambda s: uv_degrade(fc, s), (0.0, 0.55), fase)
 	fr = a.faixa("ramo")
 	tubo(m, raquis, [0.005 - 0.0025 * s for s in np.linspace(0, 1, n_r + 1)], 4, lambda s: uv_degrade(fr, s), (0.55, 1.0), fase)
 	qs = quadros(raquis)
@@ -1193,13 +1205,13 @@ def _cacho_arroz_jovem(m, a, base, d, comp_haste, comp, nos, grao, fase, rng):
 			giro = math.radians(55 if k % 2 == 0 else 125) * sinal
 			radial = math.cos(giro) * lado + math.sin(giro) * frente
 			dd = norm(ax * math.cos(math.radians(11)) + radial * math.sin(math.radians(11)))
-			revolucao(m, p + radial * 0.004, dd, grao * esc * rng.uniform(0.94, 1.04), PERFIL_GRAO_ARROZ_VERDE, 5, fg,
+			revolucao(m, p + radial * 0.004, dd, grao * esc * rng.uniform(0.94, 1.04), PERFIL_GRAO_ARROZ_VERDE, 4, fg,
 					  (0.7, fase, 0.0, 1.0), achatar=0.82, uv_vertical=(0.05, 0.95))
 	pt = topo + eixo_fim * comp * 0.88
-	revolucao(m, pt, eixo_fim, grao * 0.8, PERFIL_GRAO_ARROZ_VERDE, 5, fg, (0.8, fase, 0.0, 1.0), achatar=0.82, uv_vertical=(0.05, 0.95))
+	revolucao(m, pt, eixo_fim, grao * 0.8, PERFIL_GRAO_ARROZ_VERDE, 4, fg, (0.8, fase, 0.0, 1.0), achatar=0.82, uv_vertical=(0.05, 0.95))
 
 
-def _touceira_arroz(m, rng, escala, aneis):
+def _touceira_arroz(m, rng, escala, aneis, nivel=0):
 	"""Leque de lâminas longas e arqueadas do conceito: as de dentro sobem
 	quase retas e só a ponta cai; as de fora abrem e despencam para os lados."""
 	giro = rng.uniform(0, math.tau)
@@ -1209,12 +1221,12 @@ def _touceira_arroz(m, rng, escala, aneis):
 			ang = giro + desloc + math.tau * (i + 0.5 * (r % 2)) / n + rng.uniform(-0.18, 0.18)
 			folha_capim(m, dir_h(ang) * 0.006 * (1 + r), ang, 0.0, comp * escala * rng.uniform(0.9, 1.06), largura * rng.uniform(0.92, 1.05),
 						rng.uniform(0, 1), theta0=math.radians(th0 + rng.uniform(-3, 3)), theta1=math.radians(th1 + rng.uniform(-8, 8)),
-						curva=curva, linhas=11, colunas=1, convexo=0.9, ponta_redonda=0.9, afina_desde=0.55, abre_inicio=0.3,
+						curva=curva, linhas=(9, 4, 2, 2)[nivel], colunas=1, convexo=0.9, ponta_redonda=0.9, afina_desde=0.55, abre_inicio=0.3,
 						concentra=1.05,
 						flex=(0.05, 1.0))
 
 
-def arroz_fase(fase: str, rng) -> Malha:
+def arroz_fase(fase: str, rng, *, nivel=0) -> Malha:
 	"""v5 (conceito novo, culturas-v3/arroz-v5/A): broto em tufo de lâminas
 	finas; jovem em touceira cheia de lâminas arqueadas com 4 cachos verdes
 	em pé; pronto em touceira maior com 6 cachos dourados que sobem, viram
@@ -1222,19 +1234,19 @@ def arroz_fase(fase: str, rng) -> Malha:
 	a = ATLAS_ARROZ
 	m = Malha()
 	if fase == "broto":
-		n = 9
+		n = 7
 		giro = rng.uniform(0, math.tau)
 		for i in range(n):
 			dentro = i < 3
-			ang = giro + math.tau * i / (3 if dentro else 6) + rng.uniform(-0.3, 0.3)
+			ang = giro + math.tau * i / (3 if dentro else 4) + rng.uniform(-0.3, 0.3)
 			comp = (0.25 if dentro else 0.2) * rng.uniform(0.9, 1.05)
 			folha_capim(m, dir_h(ang) * 0.004, ang, 0.0, comp, 0.036, rng.uniform(0, 1),
 						theta0=math.radians(3 if dentro else 14), theta1=math.radians(16 if dentro else 52), curva=1.5,
-						linhas=9, colunas=2, convexo=0.9, ponta_redonda=1.0, afina_desde=0.45, abre_inicio=0.7)
+						linhas=6, colunas=1, convexo=0.9, ponta_redonda=1.0, afina_desde=0.45, abre_inicio=0.7)
 		return m
 	if fase == "jovem":
-		_touceira_arroz(m, rng, 0.7, [(4, 0.92, 2, 44, 1.8, 0.048), (8, 0.92, 3, 100, 2.6, 0.085), (8, 0.85, 6, 135, 2.6, 0.085),
-									   (7, 0.74, 10, 155, 2.3, 0.08), (5, 0.6, 18, 165, 2.0, 0.075)])
+		_touceira_arroz(m, rng, 0.7, [(3, 0.84, 2, 44, 1.8, 0.05), (5, 0.81, 4, 100, 2.6, 0.08),
+									 (5, 0.68, 9, 145, 2.4, 0.08)])
 		giro = rng.uniform(0, math.tau)
 		for k in range(4):
 			ang = giro + math.tau * k / 4 + rng.uniform(-0.25, 0.25)
@@ -1242,17 +1254,17 @@ def arroz_fase(fase: str, rng) -> Malha:
 			d = norm(CIMA * math.cos(lean) + dir_h(ang) * math.sin(lean))
 			alt = (0.78 if k % 2 == 0 else 0.72) * rng.uniform(0.97, 1.02)
 			comp = 0.19
-			_cacho_arroz_jovem(m, a, dir_h(ang) * 0.01, d, (alt - comp) / d[1], comp, 7, 0.056, 0.25 * k, rng)
+			_cacho_arroz_jovem(m, a, dir_h(ang) * 0.01, d, (alt - comp) / d[1], comp, 5, 0.061, 0.25 * k, rng)
 		return m
-	_touceira_arroz(m, rng, 1.0, [(5, 0.92, 2, 48, 1.8, 0.052), (9, 0.92, 3, 100, 2.6, 0.095), (9, 0.85, 6, 135, 2.6, 0.095),
-								  (8, 0.74, 10, 155, 2.3, 0.09), (6, 0.6, 18, 165, 2.0, 0.085)])
+	_touceira_arroz(m, rng, 1.0, [(3, 0.74, 2, 48, 1.8, 0.055), (5, 0.72, 3, 105, 2.6, 0.09),
+								 (6, 0.61, 9, 145, 2.4, 0.085)], nivel)
 	giro = rng.uniform(0, math.tau)
 	picos = [0.98, 0.82, 0.94, 0.76, 0.9, 0.84]
 	for k, pico in enumerate(picos):
 		ang = giro + math.tau * k / 6 + rng.uniform(-0.2, 0.2)
 		inclina = math.radians(4 + 3 * (k % 2) + rng.uniform(-1.5, 1.5))
 		_cacho_arroz(m, a, dir_h(ang), pico * rng.uniform(0.98, 1.02), inclina, 0.42 * rng.uniform(0.95, 1.05), 7, 0.088,
-					 0.17 * k, rng)
+					 0.17 * k, np.random.default_rng(rng.integers(2**32)), nivel)
 	return m
 
 
@@ -1375,11 +1387,11 @@ def main():
 		pasta.mkdir(parents=True, exist_ok=True)
 		nome_atlas = f"{nome}_atlas.jpg"
 		c["atlas"].montar(args.texturas / nome if args.texturas else None).save(pasta / nome_atlas, "JPEG", quality=90)
-		if nome == "milho":
+		if nome in ("milho", "arroz"):
 			for nivel, faixa in enumerate(("perto", "intermediario", "distante"), 1):
-				m = milho_fase("maduro", np.random.default_rng(args.semente), nivel=nivel)
-				escrever_glb(m, nome_atlas, pasta / f"milho_{faixa}.glb", f"milho_{faixa}", GERADOR)
-				print(f"milho/{faixa}: {m.quantos()} tri")
+				m = c["montar"]("maduro", np.random.default_rng(args.semente), nivel=nivel)
+				escrever_glb(m, nome_atlas, pasta / f"{nome}_{faixa}.glb", f"{nome}_{faixa}", GERADOR)
+				print(f"{nome}/{faixa}: {m.quantos()} tri")
 		if nome == "trigo":
 			gerar_trigo_intermediario(pasta, args.semente)
 		for fase, arquivo in c["arquivos"].items():
