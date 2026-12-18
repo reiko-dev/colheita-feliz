@@ -14,11 +14,16 @@ const TRIGO_MADURO := "res://assets/models/trigo/trigo.glb"
 const TRIGO_INTERMEDIARIO := "res://assets/models/trigo/trigo_intermediario.glb"
 const TRIGO_DISTANTE := "res://assets/models/trigo/trigo_distante.glb"
 const TRIGO_PERTO := "res://assets/models/trigo/trigo_perto.glb"
+const ABOBORA_MADURO := "res://assets/models/abobora/abobora.glb"
+const ABOBORA_PERTO := "res://assets/models/abobora/abobora_perto.glb"
+const ABOBORA_INTERMEDIARIO := "res://assets/models/abobora/abobora_intermediario.glb"
+const ABOBORA_DISTANTE := "res://assets/models/abobora/abobora_distante.glb"
 const MILHO_MADURO := "res://assets/models/milho/milho_maduro.glb"
 const MILHO_PERTO := "res://assets/models/milho/milho_perto.glb"
 const MILHO_INTERMEDIARIO := "res://assets/models/milho/milho_intermediario.glb"
 const MILHO_DISTANTE := "res://assets/models/milho/milho_distante.glb"
 const FAIXAS := {
+	ABOBORA_MADURO: [ABOBORA_PERTO, ABOBORA_INTERMEDIARIO, ABOBORA_DISTANTE],
 	TRIGO_MADURO: [TRIGO_PERTO, TRIGO_INTERMEDIARIO, TRIGO_DISTANTE],
 	MILHO_MADURO: [MILHO_PERTO, MILHO_INTERMEDIARIO, MILHO_DISTANTE],
 }
@@ -352,6 +357,8 @@ func _criar_lote(chave: String, modelo: Dictionary, fruto_verde: float, caminho:
 	if caminho == MILHO_MADURO:
 		# Milho de 1,45 m com folga para o pendão e as folhas ao vento.
 		no.custom_aabb = AABB(canto - Vector3(0.9, 0.2, 0.9), Vector3(lado + 1.8, 2.1, lado + 1.8))
+	elif caminho == ABOBORA_MADURO:
+		no.custom_aabb = AABB(canto - Vector3(0.65, 0.15, 0.65), Vector3(lado + 1.3, 0.9, lado + 1.3))
 	elif caminho == TRIGO_MADURO:
 		no.custom_aabb = AABB(canto - Vector3(0.7, 0.2, 0.7), Vector3(lado + 1.4, 1.5, lado + 1.4))
 	else:

@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cvj4q1mypiwq3"
-path="res://.godot/imported/abobora_broto_Color.jpg-c9f2e4665ccce19bf5c25774367c88bd.ctex"
+uid="uid://sbip0o4ncwch"
+path="res://.godot/imported/abobora_atlas.jpg-b1ae2bef6929cdbac2100cc486ef4f1f.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "608876a0e9e7feb2ca47f31ef78f16e2"
 }
 
 [deps]
 
-source_file="res://assets/models/abobora/abobora_broto_Color.jpg"
-dest_files=["res://.godot/imported/abobora_broto_Color.jpg-c9f2e4665ccce19bf5c25774367c88bd.ctex"]
+source_file="res://assets/models/abobora/abobora_atlas.jpg"
+dest_files=["res://.godot/imported/abobora_atlas.jpg-b1ae2bef6929cdbac2100cc486ef4f1f.ctex"]
 
 [params]
 
