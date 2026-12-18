@@ -717,67 +717,178 @@ def abobora_fase(fase: str, rng) -> Malha:
 
 # ================================================================ alface
 
-ATLAS_ALFACE = Atlas(cores={"coracao": (176, 214, 104)}, faixas={"talo": [(0.0, (220, 236, 180)), (1.0, (170, 210, 100))]},
-					 folha_lisa=(150, 200, 80))
+def _alface_contorno(th, ondas=0, fo=0.0, recorte=0.045):
+	"""Raio do contorno da folha de alface (folha redonda, centro em y=0.52)
+	no ângulo th; embaixo (th = -90 graus) o contorno desce até a base. Com
+	`ondas`, a borda ganha festões redondos (como no conceito), menos no pé."""
+	baixo = max(0.0, -math.sin(th))
+	r = 0.47 + 0.05 * baixo ** 6
+	if ondas:
+		festao = abs(math.cos((ondas * th + fo) / 2))  # 1 no meio do festão (redondo), 0 no vão (bico)
+		r *= 1.0 - recorte * (1.0 - festao ** 0.6) * (1.0 - baixo ** 2)
+	return r
 
 
-def LARGURA_ALFACE(t):
-	"""Folha de alface: estreita na base e larga e redonda na ponta."""
-	return largura_ovalada(t, 0.62, 0.45)
+def alface_folha(m, base, ang, comp, larg, fase, *, phi0, phi1, curva=1.6, concha=0.25, babado=0.09, ondas=9,
+				 aneis=7, gomos=40, reg=REG_FOLHA, rng=None, rola=0.0):
+	"""Folha de alface redonda com borda franzida.
 
-
-def alface_concha(m, raio, ang, meia, theta_base, theta_ponta, abre, fase, larg, babado=0.04, cair=0.0):
-	"""Folha de alface como um pedaço de casca de esfera (taça): base embaixo,
-	ponta para cima; `abre` empurra a ponta para fora e `cair` a faz tombar.
-	O recorte (borda ondulada) e a UV vêm do contorno da folha do GPT."""
+	A folha é desenhada num plano 2D (x de -0.5 a 0.5, y de 0 na base a 1 na
+	ponta) numa grade polar em volta do centro (0, 0.52), com o contorno
+	redondo e o pé estreito; depois a nervura central segue um arco que sai
+	com ângulo phi0 (a partir da vertical, para fora) e termina com phi1
+	(negativo = a ponta dobra para dentro, abraçando o miolo). `concha` curva
+	as beiradas para o lado de dentro (folha em colher) e `babado` franze a
+	borda (ondas perpendiculares à folha, mais fortes perto da borda)."""
 	m.nova_peca()
-	u0, v0, u1, v1 = REG_FOLHA
-	linhas, colunas = 14, 6
-	maior = max(larg(i / 40) for i in range(1, 40)) or 0.5
-	centro = CIMA * raio * 0.97
-	grade = []
-	for i in range(linhas + 1):
-		t = i / linhas
-		th = theta_base + (theta_ponta - theta_base) * t
-		w = larg(min(max(t, 0.02), 0.98)) / maior
-		linha = []
-		for j in range(-colunas, colunas + 1):
-			s = j / colunas
-			phi = ang + s * meia * max(w, 0.0) ** 0.55
-			rr = raio * (1.0 + abre * t ** 2 + babado * t ** 3 * math.sin(9 * s + 3 * t))
-			p = centro + rr * np.array([math.sin(th) * math.cos(phi), math.cos(th), math.sin(th) * math.sin(phi)])
-			p = p - CIMA * cair * raio * t ** 3
-			uv = (u0 + (0.5 + s * larg(min(max(t, 0.02), 0.98)) * 0.97) * (u1 - u0), v0 + (0.97 - 0.93 * t) * (v1 - v0))
-			f = min(1.0, 0.25 + 0.75 * t)
-			linha.append(m.v(p, uv, (f, fase, 0.0, 1.0)))
-		grade.append(linha)
-	for i in range(linhas):
-		for j in range(2 * colunas):
-			m.quad(grade[i][j], grade[i][j + 1], grade[i + 1][j + 1], grade[i + 1][j])
+	u0, v0, u1, v1 = reg
+	rad = dir_h(ang)
+	lat_h = norm(np.cross(CIMA, rad))
+	cy = 0.52
+	fase_onda = rng.uniform(0, math.tau) if rng is not None else 0.0
+	# Arco da nervura (comprimento 1, em passos): ângulo phi(y) a partir da vertical.
+	passos = 40
+	espinha, angulos = [np.zeros(2)], []
+	for k in range(passos + 1):
+		y = k / passos
+		angulos.append(phi0 + (phi1 - phi0) * y ** curva)
+	for k in range(passos):
+		a = (angulos[k] + angulos[k + 1]) / 2
+		espinha.append(espinha[-1] + np.array([math.sin(a), math.cos(a)]) / passos)
+
+	def ponto(x, y, h):
+		yy = min(max(y, 0.0), 1.0) * passos
+		i = min(int(yy), passos - 1)
+		k = yy - i
+		e = espinha[i] * (1 - k) + espinha[i + 1] * k
+		a = angulos[i] * (1 - k) + angulos[i + 1] * k
+		# eixo radial (fora) e vertical; normal para o lado de dentro/cima
+		t = rad * math.sin(a) + CIMA * math.cos(a)
+		n = -rad * math.cos(a) + CIMA * math.sin(a)
+		lat = lat_h * math.cos(rola) + t * 0.0
+		return base + comp * (rad * e[0] + CIMA * e[1]) + larg * x * lat + comp * h * n
+
+	def vert(rho, th):
+		r = _alface_contorno(th, ondas, fase_onda)
+		x = rho * r * math.cos(th)
+		y = cy + rho * r * math.sin(th)
+		# pé estreito: a folha afina para baixo (pecíolo largo e claro)
+		if y < 0.3:
+			x *= 0.25 + 0.75 * (y / 0.3) ** 0.8
+		borda = rho ** 3
+		# concha (colher) no pé e na metade de baixo; a borda de cima abre para fora
+		h = concha * (1.0 - 1.4 * y ** 2) * (2 * x) ** 2 - concha * 0.15 * (2 * (y - cy)) ** 2
+		h += babado * borda * math.cos(ondas * th + fase_onda) * min(1.0, y * 2.5)
+		# nervura central saliente no pé
+		h -= 0.02 * math.exp(-(x / 0.04) ** 2) * (1 - y)
+		# borda franzida também no plano (leve)
+		xr = x * (1 + 0.04 * borda * math.sin(ondas * th + fase_onda + 1.0))
+		p = ponto(xr, y, h)
+		# UV um pouco para dentro do contorno da textura (os lóbulos do desenho
+		# deixam o fundo aparecer na borda)
+		uv = (u0 + (0.5 + x * 0.86) * (u1 - u0), v0 + (0.5 + 0.45 * 0.97 - 0.86 * y * 0.97 - 0.02 + 0.0) * (v1 - v0))
+		flex = min(1.0, 0.48 * max(y, 0.0) ** 1.5)
+		return m.v(p, uv, (flex, fase, 0.0, 1.0))
+
+	centro = vert(0.0, 0.0)
+	aneis_v = []
+	for i in range(1, aneis + 1):
+		rho = (i / aneis) ** 0.85
+		aneis_v.append([vert(rho, -math.pi / 2 + j * math.tau / gomos) for j in range(gomos)])
+	for j in range(gomos):
+		jn = (j + 1) % gomos
+		m.tri(centro, aneis_v[0][j], aneis_v[0][jn])
+	for i in range(aneis - 1):
+		a, b = aneis_v[i], aneis_v[i + 1]
+		for j in range(gomos):
+			jn = (j + 1) % gomos
+			m.quad(a[j], b[j], b[jn], a[jn])
 
 
-def alface_fase(fase: str, rng) -> Malha:
-	"""v2: cabeça de alface em camadas de taça (pedaços de esfera) em volta de
-	um miolo fechado e redondo; borda ondulada pelo contorno da textura."""
+def alface_cabeca_folha(m, R, ang, meia, th_base, th_ponta, fase, *, reg=REG_PELE2, babado=0.04, ondas=6, rng=None,
+						aneis=6, gomos=36, centro_y=None):
+	"""Folha do miolo da alface madura: a mesma folha redonda de borda
+	franzida, mas colada numa esfera de raio R (cabeça fechada). th_base e
+	th_ponta são ângulos a partir do topo da esfera (0 = topo)."""
+	m.nova_peca()
+	u0, v0, u1, v1 = reg
+	cy = 0.52
+	fo = rng.uniform(0, math.tau) if rng is not None else 0.0
+	cen = CIMA * (R * 0.92 if centro_y is None else centro_y)
+
+	def vert(rho, th):
+		r = _alface_contorno(th, ondas, fo)
+		x = rho * r * math.cos(th)
+		y = cy + rho * r * math.sin(th)
+		if y < 0.3:
+			x *= 0.35 + 0.65 * (y / 0.3) ** 0.8
+		borda = rho ** 2.6
+		teta = th_base + (th_ponta - th_base) * y
+		phi = ang + 2 * x * meia
+		rr = R * (1.0 + babado * borda * math.cos(ondas * th + fo) * min(1.0, y * 2.5) + 0.06 * borda * y)
+		p = cen + rr * np.array([math.sin(teta) * math.cos(phi), math.cos(teta), math.sin(teta) * math.sin(phi)])
+		uv = (u0 + (0.5 + x * 0.86) * (u1 - u0), v0 + (0.85 - 0.72 * y) * (v1 - v0))
+		return m.v(p, uv, (min(1.0, 0.09 * y), fase, 0.0, 1.0))
+
+	centro = vert(0.0, 0.0)
+	aneis_v = [[vert((i / aneis) ** 0.85, -math.pi / 2 + j * math.tau / gomos) for j in range(gomos)] for i in range(1, aneis + 1)]
+	for j in range(gomos):
+		m.tri(centro, aneis_v[0][j], aneis_v[0][(j + 1) % gomos])
+	for i in range(aneis - 1):
+		a, b = aneis_v[i], aneis_v[i + 1]
+		for j in range(gomos):
+			jn = (j + 1) % gomos
+			m.quad(a[j], b[j], b[jn], a[jn])
+
+
+def alface_fase(fase: str, rng, nivel=0) -> Malha:
+	"""Folhas redondas de borda franzida. Broto com 4
+	folhas em X e duas centrais. Jovem em vaso, folhas em pé com as pontas franzidas
+	abrindo; madura com uma roda de folhas grandes abertas, folhas do meio
+	abraçando e um miolo fechado de folhas claras em concha."""
 	m = Malha()
 	giro = rng.uniform(0, math.tau)
-	larg, _ = contorno("alface")
 	R = math.radians
-	# (quantas, raio, meia largura, theta base, theta ponta, abre, cair)
-	cfg = {"broto": dict(camadas=[(4, 0.035, R(40), R(172), R(55), 0.45, 0.1)], miolo=0.0),
-		   "jovem": dict(camadas=[(5, 0.06, R(42), R(170), R(58), 0.45, 0.12), (4, 0.048, R(45), R(172), R(35), 0.15, 0.0)], miolo=0.0),
-		   "maduro": dict(camadas=[(6, 0.085, R(42), R(168), R(62), 0.32, 0.12), (5, 0.07, R(46), R(170), R(40), 0.12, 0.0),
-								   (4, 0.056, R(52), R(172), R(18), 0.0, 0.0)], miolo=0.045)}[fase]
-	if cfg["miolo"]:
-		u0, v0, u1, v1 = REG_FOLHA
-		reg_miolo = (u0 + 0.4 * (u1 - u0), v0 + 0.6 * (v1 - v0), u0 + 0.6 * (u1 - u0), v0 + 0.85 * (v1 - v0))
-		d = cfg["miolo"] * 2
-		revolucao(m, CIMA * d * 1.05, -CIMA, d, esfera(0.5, 9, 1.0), 16, reg_miolo, (0.1, 0.0, 0.0, 1.0))
-	for r, (n, raio, meia, tb, tp, abre, cair) in enumerate(cfg["camadas"]):
-		for i in range(n):
-			ang = giro + (i + 0.5 * r) * math.tau / n + rng.uniform(-0.1, 0.1)
-			alface_concha(m, raio * rng.uniform(0.95, 1.05), ang, meia, tb, tp * rng.uniform(0.92, 1.08), abre, rng.uniform(0, 1),
-						  larg, cair=cair)
+	# Preserva a distribuição radial em todo zoom. Só a tesselação muda nas folhas externas.
+	aneis, gomos = [(4, 28), (2, 12), (2, 8), (1, 8)][nivel]
+	if fase != "maduro":
+		aneis, gomos = (3, 16) if fase == "broto" else (3, 20)
+	folhas = []  # (raio da base, ângulo, comp, larg, phi0, phi1, concha, babado, ondas, reg)
+	if fase == "broto":
+		for i in range(4):
+			a = giro + i * math.tau / 4 + rng.uniform(-0.12, 0.12)
+			folhas.append((0.004, a, 0.09, 0.085, R(24), R(62), 0.36, 0.05, 5, REG_FOLHA))
+		for i in range(2):
+			a = giro + math.pi / 4 + i * math.pi
+			folhas.append((0.002, a, 0.065, 0.06, R(6), R(30), 0.42, 0.04, 5, REG_FOLHA))
+	elif fase == "jovem":
+		for i in range(5):
+			a = giro + i * math.tau / 5 + rng.uniform(-0.1, 0.1)
+			folhas.append((0.012, a, 0.2 * rng.uniform(0.92, 1.06), 0.19, R(24), R(92), 0.3, 0.06, 7, REG_FOLHA))
+		for i in range(3):
+			a = giro + (i + 0.5) * math.tau / 3 + rng.uniform(-0.1, 0.1)
+			folhas.append((0.006, a, 0.18 * rng.uniform(0.92, 1.06), 0.16, R(8), R(50), 0.36, 0.055, 7, REG_FOLHA))
+
+	else:
+		for i in range(6):
+			a = giro + i * math.tau / 6 + rng.uniform(-0.08, 0.08)
+			folhas.append((0.03, a, 0.24 * rng.uniform(0.94, 1.05), 0.25, R(34), R(112), 0.3, 0.09, 6, REG_FOLHA))
+		for i in range(4):
+			a = giro + (i + 0.5) * math.tau / 4 + rng.uniform(-0.1, 0.1)
+			folhas.append((0.024, a, 0.2 * rng.uniform(0.94, 1.05), 0.22, R(16), R(85), 0.34, 0.07, 6, REG_FOLHA))
+		# A esfera clara fecha a cabeça entre as quatro conchas.
+		for i in range(4):
+			alface_cabeca_folha(m, 0.108, giro + i * math.pi / 2, R(58), R(154), R(15),
+								rng.uniform(0, 1), rng=rng, aneis=[4, 2, 1, 1][nivel], gomos=[24, 10, 10, 8][nivel])
+	# Miolo claro (não aparece entre as folhas de dentro)
+	if fase != "broto":
+		u0, v0, u1, v1 = REG_PELE2
+		reg_miolo = (u0 + 0.3 * (u1 - u0), v0 + 0.3 * (v1 - v0), u0 + 0.7 * (u1 - u0), v0 + 0.7 * (v1 - v0))
+		d = 0.195 if fase == "maduro" else 0.06
+		revolucao(m, CIMA * d * 1.02, -CIMA, d, esfera(0.5, [7, 5, 4, 3][nivel], 1.0), [12, 10, 8, 8][nivel], reg_miolo, (0.0, 0.0, 0.0, 1.0))
+	for (rb, a, comp, larg, p0, p1, concha, babado, ondas, reg) in folhas:
+		alface_folha(m, dir_h(a) * rb, a, comp, larg, rng.uniform(0, 1), phi0=p0, phi1=p1, concha=concha, curva=0.9 if p1 < 0 else (1.2 if fase == "broto" else 2.4),
+					 babado=babado / (1 + nivel), ondas=ondas, reg=reg, rng=rng, aneis=aneis, gomos=gomos)
 	return m
 
 
@@ -1335,7 +1446,7 @@ CULTURAS = {
 				   arquivos={"broto": "tomate_broto.glb", "jovem": "tomate_jovem.glb", "maduro": "tomate.glb"}),
 	"abobora": dict(atlas=ATLAS_ABOBORA, montar=abobora_fase,
 					arquivos={"broto": "abobora_broto.glb", "jovem": "abobora_jovem.glb", "maduro": "abobora.glb"}),
-	"alface": dict(atlas=ATLAS_ALFACE, montar=alface_fase,
+	"alface": dict(atlas=None, montar=alface_fase,
 				   arquivos={"broto": "alface_broto.glb", "jovem": "alface_jovem.glb", "maduro": "alface.glb"}),
 	"cenoura": dict(atlas=ATLAS_CENOURA, montar=cenoura_fase,
 					arquivos={"broto": "cenoura_broto.glb", "jovem": "cenoura_jovem.glb", "maduro": "cenoura.glb"}),
@@ -1374,12 +1485,18 @@ def main():
 		pasta = args.saida / nome
 		pasta.mkdir(parents=True, exist_ok=True)
 		nome_atlas = f"{nome}_atlas.jpg"
-		c["atlas"].montar(args.texturas / nome if args.texturas else None).save(pasta / nome_atlas, "JPEG", quality=90)
-		if nome == "milho":
+		if c["atlas"] is None:
+			# O atlas aprovado inclui uma segunda folha clara para a cabeça.
+			atlas = Path(__file__).resolve().parents[2] / "assets/models/alface" / nome_atlas
+			if atlas != (pasta / nome_atlas).resolve():
+				(pasta / nome_atlas).write_bytes(atlas.read_bytes())
+		else:
+			c["atlas"].montar(args.texturas / nome if args.texturas else None).save(pasta / nome_atlas, "JPEG", quality=90)
+		if nome in ("milho", "alface"):
 			for nivel, faixa in enumerate(("perto", "intermediario", "distante"), 1):
-				m = milho_fase("maduro", np.random.default_rng(args.semente), nivel=nivel)
-				escrever_glb(m, nome_atlas, pasta / f"milho_{faixa}.glb", f"milho_{faixa}", GERADOR)
-				print(f"milho/{faixa}: {m.quantos()} tri")
+				m = c["montar"]("maduro", np.random.default_rng(args.semente), nivel=nivel)
+				escrever_glb(m, nome_atlas, pasta / f"{nome}_{faixa}.glb", f"{nome}_{faixa}", GERADOR)
+				print(f"{nome}/{faixa}: {m.quantos()} tri")
 		if nome == "trigo":
 			gerar_trigo_intermediario(pasta, args.semente)
 		for fase, arquivo in c["arquivos"].items():

@@ -2623,6 +2623,23 @@ func _testar_zoom_do_trigo() -> void:
 	_conferir(mat.shader == CampoDePlantas.SHADER_SEM_VENTO and mat.get_shader_parameter("atlas_cereal"), "milho sem vento mantém cor")
 	campo.atualizar_zoom(360.0)
 	_conferir(pe.multimesh.mesh == completo["malha"] and pe.multimesh.visible_instance_count == 1, "milho retorna ao detalhe completo")
+	var alface := CampoDePlantas.ALFACE_MADURA
+	var cabeca := CropPlant._carregar_modelo(alface)
+	var muda := RefCounted.new()
+	campo.por(muda, alface, cabeca, 0.0, Transform3D.IDENTITY, Vector3.ZERO, 1.0)
+	var horta := campo.get_child(3) as MultiMeshInstance3D
+	var folhas := horta.material_override as ShaderMaterial
+	_conferir(folhas.shader == CampoDePlantas.SHADER_SEM_VENTO and not folhas.get_shader_parameter("atlas_cereal"), "alface sem vento usa mipmaps")
+	campo.definir_vento(true)
+	var teto := [600, 340, 150]
+	for i in range(3):
+		campo.atualizar_zoom(zoom[i])
+		var versao := CropPlant._carregar_modelo(CampoDePlantas.FAIXAS[alface][i])
+		var malha := versao["malha"] as Mesh
+		_conferir(horta.multimesh.mesh == malha and malha.surface_get_array_index_len(0) <= teto[i] * 3, "alface respeita orçamento da faixa %d" % i)
+		_conferir(folhas.shader == CampoDePlantas.SHADER_TRIGO and versao["textura"] == cabeca["textura"], "alface mantém vento e atlas")
+	campo.atualizar_zoom(360.0)
+	_conferir(horta.multimesh.mesh == cabeca["malha"], "alface recupera as folhas do miolo")
 	campo.free()
 
 

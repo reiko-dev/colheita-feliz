@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c46rntl2qk1w7"
-path="res://.godot/imported/alface_jovem_Color.jpg-2e94a257a4834adb4b02b2b4167ae7db.ctex"
+uid="uid://ddcqlhkm4yok"
+path="res://.godot/imported/alface_atlas.jpg-a3af7a1d14fe62304aabad261062ee95.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "3073ec247426036b9739e39f2a00dfdc"
 }
 
 [deps]
 
-source_file="res://assets/models/alface/alface_jovem_Color.jpg"
-dest_files=["res://.godot/imported/alface_jovem_Color.jpg-2e94a257a4834adb4b02b2b4167ae7db.ctex"]
+source_file="res://assets/models/alface/alface_atlas.jpg"
+dest_files=["res://.godot/imported/alface_atlas.jpg-a3af7a1d14fe62304aabad261062ee95.ctex"]
 
 [params]
 
