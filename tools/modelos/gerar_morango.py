@@ -529,7 +529,9 @@ def montar_fase(nome: str, semente: int = 5, nivel: int = 0) -> Malha:
 	# haste que sobe por dentro e desce em arco por cima das folhas.
 	frutos = [False] * p["verdes"] + [True] * p["maduros"]
 	for j, maduro in enumerate(frutos):
-		ang = giro + math.tau * (j + 0.5) / len(frutos) + rng.uniform(-0.15, 0.15)
+		# Mesmo o fruto verde solitário ocupa uma lacuna entre duas folhas.
+		espaco = j + 0.5 if maduro else 1.5
+		ang = giro + math.tau * espaco / externo[0] + rng.uniform(-0.15, 0.15)
 		direcao = rot_y(np.array([1.0, 0.0, 0.0]), ang)
 		fase = rng.uniform(0, 1)
 		tam = p["fruto"] * rng.uniform(0.94, 1.06)
