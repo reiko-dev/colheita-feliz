@@ -55,6 +55,7 @@ func _init() -> void:
 	_testar_qualidade()
 	_testar_malhas_de_longe()
 	_testar_zoom_do_trigo()
+	_testar_zoom_do_morango()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -2623,6 +2624,35 @@ func _testar_zoom_do_trigo() -> void:
 	_conferir(mat.shader == CampoDePlantas.SHADER_SEM_VENTO and mat.get_shader_parameter("atlas_cereal"), "milho sem vento mantém cor")
 	campo.atualizar_zoom(360.0)
 	_conferir(pe.multimesh.mesh == completo["malha"] and pe.multimesh.visible_instance_count == 1, "milho retorna ao detalhe completo")
+	campo.free()
+
+
+func _testar_zoom_do_morango() -> void:
+	var campo := CampoDePlantas.new()
+	campo.atualizar_zoom(360.0)
+	var morango := RefCounted.new()
+	var morango_path := CampoDePlantas.MORANGO_MADURO
+	var completo := CropPlant._carregar_modelo(morango_path)
+	campo.por(morango, morango_path, completo, 0.0, Transform3D.IDENTITY, Vector3.ZERO, 1.0)
+	var pe := campo.get_child(0) as MultiMeshInstance3D
+	var mat := pe.material_override as ShaderMaterial
+	_conferir(pe.multimesh.mesh == completo["malha"] and pe.custom_aabb.has_point(Vector3.UP * 0.5), "morango completo inclui as folhas ao vento")
+	var limites := [800, 400, 300]
+	var zoom := [118.0, 60.0, 19.0]
+	for i in range(3):
+		campo.atualizar_zoom(zoom[i])
+		var esperado := CropPlant._carregar_modelo(CampoDePlantas.FAIXAS[morango_path][i])["malha"] as Mesh
+		_conferir(pe.multimesh.mesh == esperado, "morango troca a malha com o zoom")
+		_conferir(esperado.surface_get_array_index_len(0) <= limites[i] * 3, "morango respeita orçamento Web da faixa %d" % i)
+		_conferir(mat.shader == CampoDePlantas.SHADER_TRIGO and mat.get_shader_parameter("textura_albedo") == completo["textura"], "morango mantém vento e atlas")
+	campo.atualizar_zoom(39.0)
+	_conferir(pe.lod_bias > 2.0, "morango distante não oscila na borda")
+	campo.definir_vento(false)
+	_conferir(mat.shader == CampoDePlantas.SHADER_SEM_VENTO and mat.get_shader_parameter("atlas_cereal"), "morango sem vento mantém cor")
+	campo.atualizar_zoom(360.0)
+	_conferir(pe.multimesh.mesh == completo["malha"] and pe.multimesh.visible_instance_count == 1, "morango retorna ao detalhe completo")
+	campo.definir_sombra(false)
+	_conferir(pe.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "morango desliga sombra de longe")
 	campo.free()
 
 
