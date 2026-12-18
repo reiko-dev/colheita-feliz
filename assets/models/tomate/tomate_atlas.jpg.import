@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://djn8uacsosb70"
-path="res://.godot/imported/tomate_broto_Color.jpg-7f0c052055ae6ddde7efe9d08caaaa8f.ctex"
+uid="uid://74ewqb14d0al"
+path="res://.godot/imported/tomate_atlas.jpg-18ee9d8f9d660d81ab38bb92b28a8487.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "ced90846173f52845bedfa638cbb0035"
 }
 
 [deps]
 
-source_file="res://assets/models/tomate/tomate_broto_Color.jpg"
-dest_files=["res://.godot/imported/tomate_broto_Color.jpg-7f0c052055ae6ddde7efe9d08caaaa8f.ctex"]
+source_file="res://assets/models/tomate/tomate_atlas.jpg"
+dest_files=["res://.godot/imported/tomate_atlas.jpg-18ee9d8f9d660d81ab38bb92b28a8487.ctex"]
 
 [params]
 

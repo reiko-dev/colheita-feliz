@@ -2623,6 +2623,27 @@ func _testar_zoom_do_trigo() -> void:
 	_conferir(mat.shader == CampoDePlantas.SHADER_SEM_VENTO and mat.get_shader_parameter("atlas_cereal"), "milho sem vento mantém cor")
 	campo.atualizar_zoom(360.0)
 	_conferir(pe.multimesh.mesh == completo["malha"] and pe.multimesh.visible_instance_count == 1, "milho retorna ao detalhe completo")
+	var tomate := RefCounted.new()
+	var caminho_tomate := CampoDePlantas.TOMATE_MADURO
+	var modelo_tomate := CropPlant._carregar_modelo(caminho_tomate)
+	campo.por(tomate, caminho_tomate, modelo_tomate, 0.0, Transform3D.IDENTITY, Vector3.ZERO, 1.0)
+	var tomateiro := campo.get_child(-1) as MultiMeshInstance3D
+	var material_tomate := tomateiro.material_override as ShaderMaterial
+	campo.definir_sombra(false)
+	_conferir(tomateiro.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "tomate desliga sombra")
+	campo.definir_sombra(true)
+	_conferir(tomateiro.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "tomate recupera sombra")
+	campo.definir_vento(true)
+	for i in range(3):
+		campo.atualizar_zoom(zoom[i])
+		var malha_tomate := tomateiro.multimesh.mesh
+		var arquivo: String = CampoDePlantas.FAIXAS[caminho_tomate][i]
+		_conferir(malha_tomate == CropPlant._carregar_modelo(arquivo)["malha"], "tomate troca de faixa %d" % i)
+		_conferir(malha_tomate.surface_get_array_index_len(0) <= [650, 370, 300][i] * 3, "custo do tomate %d" % i)
+		_conferir(material_tomate.shader == CampoDePlantas.SHADER_TRIGO and material_tomate.get_shader_parameter("textura_albedo") == modelo_tomate["textura"], "tomate mantém vento e atlas")
+	campo.definir_vento(false)
+	campo.atualizar_zoom(360.0)
+	_conferir(tomateiro.multimesh.mesh == modelo_tomate["malha"] and material_tomate.shader == CampoDePlantas.SHADER_SEM_VENTO, "tomate volta ao detalhe completo sem vento")
 	campo.free()
 
 
