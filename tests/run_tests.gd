@@ -54,7 +54,15 @@ func _init() -> void:
 	_testar_casos_de_posicionamento()
 	_testar_qualidade()
 	_testar_malhas_de_longe()
+	_testar_zoom_do_arroz()
 	_testar_zoom_do_trigo()
+	_testar_zoom_da_cenoura()
+	_testar_zoom_do_morango()
+	_testar_zoom_rabanete()
+	_testar_zoom_da_batata()
+	_testar_zoom_tomate()
+	_testar_zoom_da_abobora()
+	_testar_zoom_alface()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -2550,6 +2558,53 @@ func _testar_malhas_de_longe() -> void:
 	_conferir(reduzida.size() == 3, "a redução por grade junta os vértices vizinhos e tira o triângulo que sumiu")
 
 
+func _testar_zoom_do_arroz() -> void:
+	var campo := CampoDePlantas.new()
+	var caminho := CampoDePlantas.ARROZ_MADURO
+	var modelo := CropPlant._carregar_modelo(caminho)
+	var arroz := RefCounted.new()
+	campo.por(arroz, caminho, modelo, 0.0, Transform3D.IDENTITY, Vector3.ZERO, 1.0)
+	var pe := campo.get_child(0) as MultiMeshInstance3D
+	var mat := pe.material_override as ShaderMaterial
+	var limites := [800, 400, 300]
+	for i in range(3):
+		campo.atualizar_zoom([118.0, 60.0, 19.0][i])
+		var faixa := CropPlant._carregar_modelo(CampoDePlantas.FAIXAS[caminho][i])
+		var malha := faixa["malha"] as Mesh
+		_conferir(pe.multimesh.mesh == malha and malha.surface_get_array_index_len(0) <= limites[i] * 3, "arroz respeita orçamento da faixa %d" % i)
+		_conferir(mat.shader == CampoDePlantas.SHADER_TRIGO and faixa["textura"] == modelo["textura"], "arroz preserva vento e atlas")
+	campo.definir_sombra(false)
+	campo.definir_vento(false)
+	_conferir(pe.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and mat.shader == CampoDePlantas.SHADER_SEM_VENTO, "arroz distante desliga sombra e vento")
+	campo.atualizar_zoom(360.0)
+	_conferir(pe.multimesh.mesh == modelo["malha"] and pe.multimesh.visible_instance_count == 1, "arroz volta ao detalhe completo")
+	campo.free()
+
+
+func _testar_zoom_da_batata() -> void:
+	var campo := CampoDePlantas.new()
+	var planta := RefCounted.new()
+	var caminho := CampoDePlantas.BATATA_MADURA
+	var modelo := CropPlant._carregar_modelo(caminho)
+	campo.por(planta, caminho, modelo, 0.0, Transform3D.IDENTITY, Vector3.ZERO, 1.0)
+	var bloco := campo.get_child(0) as MultiMeshInstance3D
+	var material := bloco.material_override as ShaderMaterial
+	var faixas: Array = CampoDePlantas.FAIXAS[caminho]
+	var limites := [650, 460, 390]
+	for i in [0, 1, 2, 1, 0]:
+		campo.atualizar_zoom([120.0, 60.0, 20.0][i])
+		var malha := CropPlant._carregar_modelo(faixas[i])["malha"] as Mesh
+		_conferir(bloco.multimesh.mesh == malha, "batata troca de faixa nos dois sentidos")
+		_conferir(malha.surface_get_array_index_len(0) <= limites[i] * 3, "batata respeita orçamento da faixa %d" % i)
+		_conferir(material.shader == CampoDePlantas.SHADER_TRIGO and material.get_shader_parameter("textura_albedo") == modelo["textura"], "batata mantém vento e atlas")
+	campo.definir_vento(false)
+	campo.definir_sombra(false)
+	_conferir(material.shader == CampoDePlantas.SHADER_SEM_VENTO and bloco.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "batata desliga vento e sombra")
+	campo.atualizar_zoom(360.0)
+	_conferir(bloco.multimesh.mesh == modelo["malha"] and bloco.multimesh.visible_instance_count == 1, "batata retorna ao detalhe completo")
+	campo.free()
+
+
 func _testar_zoom_do_trigo() -> void:
 	var campo := CampoDePlantas.new()
 	var planta := RefCounted.new()
@@ -2623,6 +2678,157 @@ func _testar_zoom_do_trigo() -> void:
 	_conferir(mat.shader == CampoDePlantas.SHADER_SEM_VENTO and mat.get_shader_parameter("atlas_cereal"), "milho sem vento mantém cor")
 	campo.atualizar_zoom(360.0)
 	_conferir(pe.multimesh.mesh == completo["malha"] and pe.multimesh.visible_instance_count == 1, "milho retorna ao detalhe completo")
+	campo.free()
+
+
+func _testar_zoom_da_cenoura() -> void:
+	var campo := CampoDePlantas.new()
+	var planta := RefCounted.new()
+	var caminho := CampoDePlantas.CENOURA_MADURA
+	var modelo := CropPlant._carregar_modelo(caminho)
+	campo.por(planta, caminho, modelo, 0.0, Transform3D.IDENTITY, Vector3.ZERO, 1.0)
+	var no := campo.get_child(0) as MultiMeshInstance3D
+	var mat := no.material_override as ShaderMaterial
+	var zoom := [118.0, 60.0, 19.0]
+	var limites := [360, 210, 170]
+	for i in range(3):
+		campo.atualizar_zoom(zoom[i])
+		var malha := CropPlant._carregar_modelo(CampoDePlantas.FAIXAS[caminho][i])["malha"] as Mesh
+		_conferir(no.multimesh.mesh == malha and malha.surface_get_array_index_len(0) <= limites[i] * 3, "cenoura na faixa %d" % i)
+		_conferir(mat.shader == CampoDePlantas.SHADER_TRIGO and mat.get_shader_parameter("textura_albedo") == modelo["textura"], "cenoura mantém vento e atlas")
+	campo.definir_sombra(false)
+	campo.definir_vento(false)
+	_conferir(no.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and mat.shader == CampoDePlantas.SHADER_SEM_VENTO, "cenoura sem sombra e vento")
+	campo.atualizar_zoom(360.0)
+	_conferir(no.multimesh.mesh == modelo["malha"] and no.multimesh.visible_instance_count == 1, "cenoura volta ao detalhe completo")
+	campo.free()
+
+
+func _testar_zoom_do_morango() -> void:
+	var campo := CampoDePlantas.new()
+	campo.atualizar_zoom(360.0)
+	var morango := RefCounted.new()
+	var morango_path := CampoDePlantas.MORANGO_MADURO
+	var completo := CropPlant._carregar_modelo(morango_path)
+	campo.por(morango, morango_path, completo, 0.0, Transform3D.IDENTITY, Vector3.ZERO, 1.0)
+	var pe := campo.get_child(0) as MultiMeshInstance3D
+	var mat := pe.material_override as ShaderMaterial
+	_conferir(pe.multimesh.mesh == completo["malha"] and pe.custom_aabb.has_point(Vector3.UP * 0.5), "morango completo inclui as folhas ao vento")
+	var limites := [800, 400, 300]
+	var zoom := [118.0, 60.0, 19.0]
+	for i in range(3):
+		campo.atualizar_zoom(zoom[i])
+		var esperado := CropPlant._carregar_modelo(CampoDePlantas.FAIXAS[morango_path][i])["malha"] as Mesh
+		_conferir(pe.multimesh.mesh == esperado, "morango troca a malha com o zoom")
+		_conferir(esperado.surface_get_array_index_len(0) <= limites[i] * 3, "morango respeita orçamento Web da faixa %d" % i)
+		_conferir(mat.shader == CampoDePlantas.SHADER_TRIGO and mat.get_shader_parameter("textura_albedo") == completo["textura"], "morango mantém vento e atlas")
+	campo.atualizar_zoom(39.0)
+	_conferir(pe.lod_bias > 2.0, "morango distante não oscila na borda")
+	campo.definir_vento(false)
+	_conferir(mat.shader == CampoDePlantas.SHADER_SEM_VENTO and mat.get_shader_parameter("atlas_cereal"), "morango sem vento mantém cor")
+	campo.atualizar_zoom(360.0)
+	_conferir(pe.multimesh.mesh == completo["malha"] and pe.multimesh.visible_instance_count == 1, "morango retorna ao detalhe completo")
+	campo.definir_sombra(false)
+	_conferir(pe.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "morango desliga sombra de longe")
+	campo.free()
+
+
+
+func _testar_zoom_rabanete() -> void:
+	var campo := CampoDePlantas.new()
+	var planta := RefCounted.new()
+	var caminho := CampoDePlantas.RABANETE_MADURO
+	var modelo := CropPlant._carregar_modelo(caminho)
+	campo.atualizar_zoom(380.0)
+	campo.por(planta, caminho, modelo, 0.0, Transform3D.IDENTITY, Vector3.ZERO, 0.42)
+	var pe := campo.get_child(0) as MultiMeshInstance3D
+	var material := pe.material_override as ShaderMaterial
+	var limites := [400, 240, 180]
+	var pixels := [115.0, 65.0, 25.0]
+	for i in range(3):
+		campo.atualizar_zoom(pixels[i])
+		var faixa := CropPlant._carregar_modelo(CampoDePlantas.FAIXAS[caminho][i])
+		var malha := pe.multimesh.mesh
+		_conferir(malha == faixa["malha"] and malha.surface_get_array_index_len(0) <= limites[i] * 3, "rabanete respeita a faixa %d" % i)
+		_conferir(material.shader == CampoDePlantas.SHADER_TRIGO and faixa["textura"] == modelo["textura"], "rabanete preserva vento e atlas")
+	campo.definir_vento(false)
+	campo.definir_sombra(false)
+	_conferir(material.shader == CampoDePlantas.SHADER_SEM_VENTO and pe.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "rabanete distante sem vento nem sombra")
+	campo.atualizar_zoom(380.0)
+	campo.definir_sombra(true)
+	_conferir(pe.multimesh.mesh == modelo["malha"] and pe.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "rabanete recupera detalhe e sombra")
+	campo.free()
+
+
+func _testar_zoom_tomate() -> void:
+	var zoom := [118.0, 60.0, 19.0]
+	var campo := CampoDePlantas.new()
+	var tomate := RefCounted.new()
+	var caminho_tomate := CampoDePlantas.TOMATE_MADURO
+	var modelo_tomate := CropPlant._carregar_modelo(caminho_tomate)
+	campo.por(tomate, caminho_tomate, modelo_tomate, 0.0, Transform3D.IDENTITY, Vector3.ZERO, 1.0)
+	var tomateiro := campo.get_child(-1) as MultiMeshInstance3D
+	var material_tomate := tomateiro.material_override as ShaderMaterial
+	campo.definir_sombra(false)
+	_conferir(tomateiro.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "tomate desliga sombra")
+	campo.definir_sombra(true)
+	_conferir(tomateiro.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "tomate recupera sombra")
+	campo.definir_vento(true)
+	for i in range(3):
+		campo.atualizar_zoom(zoom[i])
+		var malha_tomate := tomateiro.multimesh.mesh
+		var arquivo: String = CampoDePlantas.FAIXAS[caminho_tomate][i]
+		_conferir(malha_tomate == CropPlant._carregar_modelo(arquivo)["malha"], "tomate troca de faixa %d" % i)
+		_conferir(malha_tomate.surface_get_array_index_len(0) <= [650, 370, 300][i] * 3, "custo do tomate %d" % i)
+		_conferir(material_tomate.shader == CampoDePlantas.SHADER_TRIGO and material_tomate.get_shader_parameter("textura_albedo") == modelo_tomate["textura"], "tomate mantém vento e atlas")
+	campo.definir_vento(false)
+	campo.atualizar_zoom(360.0)
+	_conferir(tomateiro.multimesh.mesh == modelo_tomate["malha"] and material_tomate.shader == CampoDePlantas.SHADER_SEM_VENTO, "tomate volta ao detalhe completo sem vento")
+	campo.free()
+
+
+func _testar_zoom_da_abobora() -> void:
+	var campo := CampoDePlantas.new()
+	var planta := RefCounted.new()
+	var caminho := CampoDePlantas.ABOBORA_MADURO
+	var modelo := CropPlant._carregar_modelo(caminho)
+	campo.atualizar_zoom(400.0)
+	campo.por(planta, caminho, modelo, 0.0, Transform3D.IDENTITY, Vector3.ZERO, 1.0)
+	var pe := campo.get_child(0) as MultiMeshInstance3D
+	var mat := pe.material_override as ShaderMaterial
+	var limites := [900, 350, 250]
+	for i in [0, 1, 2, 1, 0]:
+		campo.atualizar_zoom([118.0, 60.0, 19.0][i])
+		var malha := CropPlant._carregar_modelo(CampoDePlantas.FAIXAS[caminho][i])["malha"] as Mesh
+		_conferir(pe.multimesh.mesh == malha and malha.surface_get_array_index_len(0) <= limites[i] * 3, "abóbora muda de faixa dentro do orçamento")
+		_conferir(mat.shader == CampoDePlantas.SHADER_TRIGO and mat.get_shader_parameter("textura_albedo") == modelo["textura"], "abóbora mantém vento e atlas")
+	campo.definir_vento(false)
+	campo.atualizar_zoom(360.0)
+	_conferir(mat.shader == CampoDePlantas.SHADER_SEM_VENTO and pe.multimesh.mesh == modelo["malha"], "abóbora volta ao detalhe completo sem vento")
+	campo.free()
+
+
+func _testar_zoom_alface() -> void:
+	var zoom := [118.0, 60.0, 19.0]
+	var campo := CampoDePlantas.new()
+	campo.definir_vento(false)
+	var alface := CampoDePlantas.ALFACE_MADURA
+	var cabeca := CropPlant._carregar_modelo(alface)
+	var muda := RefCounted.new()
+	campo.por(muda, alface, cabeca, 0.0, Transform3D.IDENTITY, Vector3.ZERO, 1.0)
+	var horta := campo.get_child(0) as MultiMeshInstance3D
+	var folhas := horta.material_override as ShaderMaterial
+	_conferir(folhas.shader == CampoDePlantas.SHADER_SEM_VENTO and not folhas.get_shader_parameter("atlas_cereal"), "alface sem vento usa mipmaps")
+	campo.definir_vento(true)
+	var teto := [600, 340, 150]
+	for i in range(3):
+		campo.atualizar_zoom(zoom[i])
+		var versao := CropPlant._carregar_modelo(CampoDePlantas.FAIXAS[alface][i])
+		var malha := versao["malha"] as Mesh
+		_conferir(horta.multimesh.mesh == malha and malha.surface_get_array_index_len(0) <= teto[i] * 3, "alface respeita orçamento da faixa %d" % i)
+		_conferir(folhas.shader == CampoDePlantas.SHADER_TRIGO and versao["textura"] == cabeca["textura"], "alface mantém vento e atlas")
+	campo.atualizar_zoom(360.0)
+	_conferir(horta.multimesh.mesh == cabeca["malha"], "alface recupera as folhas do miolo")
 	campo.free()
 
 
