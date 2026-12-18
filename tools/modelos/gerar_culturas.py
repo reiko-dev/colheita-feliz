@@ -1258,71 +1258,193 @@ def arroz_fase(fase: str, rng) -> Malha:
 
 # ================================================================ batata
 
+def textura_pele_batata(lado, *, claro=(238, 148, 44), meio=(206, 118, 34), pinta=(156, 80, 20), semente=11):
+	"""Casca da batata (conceito: dourada, lisa, com pintinhas marrons e
+	olhinhos afundados). u dá a volta na batata: tudo emenda em u = 0 e 1."""
+	from PIL import ImageDraw, ImageFilter
+	ys, xs = np.mgrid[0:lado, 0:lado].astype(np.float32)
+	u = (xs + 0.5) / lado * math.tau
+	t = (ys + 0.5) / lado
+	rng = np.random.default_rng(semente)
+	mistura = np.zeros((lado, lado), np.float32)
+	for _ in range(7):
+		k = int(rng.integers(1, 4))
+		mistura += np.sin(u * k + t * rng.uniform(4, 11) + rng.uniform(0, math.tau)) * rng.uniform(0.3, 1.0)
+	mistura = (mistura - mistura.min()) / (mistura.max() - mistura.min())
+	c = lambda cor: np.array(cor, np.float32)[None, None, :]
+	img = c(claro) * (1 - mistura[..., None] * 0.7) + c(meio) * mistura[..., None] * 0.7
+	pil = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
+	camada = Image.new("L", (lado, lado), 0)
+	d = ImageDraw.Draw(camada)
+	for _ in range(int(lado * 0.9)):
+		x, y, r = rng.uniform(0, lado), rng.uniform(0, lado), rng.uniform(0.6, 2.2) * lado / 512
+		for dx in (-lado, 0, lado):
+			d.ellipse([x + dx - r, y - r, x + dx + r, y + r], fill=int(rng.uniform(90, 200)))
+	for _ in range(22):
+		# Manchas maiores e suaves.
+		x, y, r = rng.uniform(0, lado), rng.uniform(0, lado), rng.uniform(0.012, 0.03) * lado
+		for dx in (-lado, 0, lado):
+			d.ellipse([x + dx - r, y - r * 0.7, x + dx + r, y + r * 0.7], fill=int(rng.uniform(40, 80)))
+	camada = camada.filter(ImageFilter.GaussianBlur(lado / 900))
+	pil = Image.composite(Image.new("RGB", (lado, lado), pinta), pil, camada)
+	# Olhinhos: risco escuro curto com a borda de cima clara.
+	luz = ImageDraw.Draw(pil)
+	for _ in range(10):
+		x, y = rng.uniform(0, lado), rng.uniform(0.1, 0.9) * lado
+		w, h = lado * rng.uniform(0.014, 0.022), lado * rng.uniform(0.005, 0.008)
+		for dx in (-lado, 0, lado):
+			luz.ellipse([x + dx - w, y - h * 2.2, x + dx + w, y + h * 0.4], fill=(250, 170, 70))
+			luz.ellipse([x + dx - w * 0.8, y - h, x + dx + w * 0.8, y + h], fill=(130, 62, 10))
+	return pil.filter(ImageFilter.GaussianBlur(lado / 1400))
+
+
+def textura_folha_batata(lado):
+	"""Folha do GPT um pouco mais escura e menos amarela: no close o verde
+	saía (124, 176, 2) contra (109, 151, 17) no conceito."""
+	from plantas_comum import preencher_fundo
+	caminho = TEXTURAS / "batata" / "textura_folha.png" if TEXTURAS else None
+	if not (caminho and caminho.exists()):
+		return Image.new("RGB", (lado, lado), (96, 150, 44))
+	img = preencher_fundo(Image.open(caminho).convert("RGB").resize((lado, lado), Image.LANCZOS))
+	a = np.asarray(img, np.float32) * np.array([0.88, 0.86, 1.0], np.float32) + np.array([0, 0, 12], np.float32)
+	return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
 ATLAS_BATATA = Atlas(
 	cores={"petala": (250, 248, 240), "petala_base": (236, 236, 220), "miolo": (248, 200, 40), "miolo_escuro": (230, 170, 30),
-		   "botao": (150, 190, 90)},
-	faixas={"caule": [(0.0, (92, 140, 50)), (1.0, (130, 180, 64))]},
-	pele=("textura_batata.png", (210, 160, 90)), folha_lisa=(100, 168, 52), pele_sat=0.62, pele_luz=0.92)
+		   "botao": (176, 200, 96), "botao_claro": (226, 230, 196)},
+	faixas={"caule": [(0.0, (104, 150, 40)), (1.0, (140, 188, 56))]},
+	pele=("textura_batata.png", (200, 140, 64)), folha_lisa=(100, 168, 52), pele_sat=0.85, pele_luz=0.86,
+	pele2_img=lambda lado: textura_pele_batata(lado), folha_img=textura_folha_batata, fundo_cores=(250, 248, 240))
 
 
-def batata_folha_composta(m, a, no, d, comp, tam, fase, rng, pares=1):
+def _batata_foliolo(m, origem, d, tam, fase, torcao, flex, nivel):
+	folha_da_textura(m, "batata", origem, d, tam, fase, linhas=(9, 4, 3, 2)[nivel], colunas=2 if not nivel else 1, abaulado=0.32, dobra=0.12,
+					 caida=0.16, torcao=torcao, flex_base=flex, alarga=1.14)
+
+
+# Vento: as hastes ficam paradas (flex 0) e o cacho balança inteiro, com a
+# mesma fase no talinho e nos folíolos; assim nada se solta na emenda.
+FLEX_TALO = 0.3
+
+
+def batata_folha_composta(m, a, origem, d, tam, fase, rng, pares, nivel):
+	"""Folha composta: talinho com um folíolo grande na ponta e `pares` pares
+	de folíolos dos lados (o de perto da ponta maior)."""
 	fc = a.faixa("caule")
-	fim = no + d * comp + CIMA * comp * 0.3
-	c = bezier(no, no + d * comp * 0.3 + CIMA * comp * 0.35, fim - d * comp * 0.2 + CIMA * 0.02, fim, 6)
-	tubo(m, c, [tam * r for r in (0.06, 0.05, 0.045, 0.04, 0.035, 0.03)], 6, lambda s: uv_degrade(fc, 0.5 + 0.5 * s), (0.2, 0.6), fase)
+	d = norm(d)
+	lado = np.cross(CIMA, d)
+	lado = norm(lado) if np.linalg.norm(lado) > 1e-6 else np.array([1.0, 0.0, 0.0])
+	comp = tam * (0.45 + 0.28 * pares)
+	fim = origem + d * comp
+	c = bezier(origem, origem + d * comp * 0.35 + CIMA * comp * 0.12, fim - d * comp * 0.3, fim, 5)
+	amostras = [0, 1, 2, 3, 4] if not nivel else [0, 3, 4] if pares else [0, 4]
+	tubo(m, [c[i] for i in amostras], [tam * (0.075 - 0.0075 * i) for i in amostras], 3 if nivel else 5, lambda s: uv_degrade(fc, 0.6 + 0.4 * s),
+		 (0.0, FLEX_TALO), fase)
 	dd = norm(c[-1] - c[-2])
-	folha_da_textura(m, "batata", fim - dd * tam * 0.03, norm(dd + CIMA * 0.4), tam, fase, linhas=12, colunas=2,
-					 abaulado=0.25, caida=0.18, torcao=rng.choice([-1, 1]) * rng.uniform(0.35, 0.6), flex_base=0.5, alarga=1.15)
-	lado = norm(np.cross(CIMA, dd))
+	_batata_foliolo(m, c[-1] - dd * tam * 0.05, norm(dd + CIMA * 0.22), tam, fase, rng.uniform(-0.25, 0.25), FLEX_TALO, nivel)
 	for p in range(pares):
-		ponto = c[3 - p]
+		ip = [3, 2, 1][min(p, 2)]
+		esc = (0.8, 0.62, 0.5)[min(p, 2)]
 		for sinal in (1, -1):
-			dl = norm(lado * sinal + dd * 0.6 + CIMA * 0.35)
-			folha_da_textura(m, "batata", ponto, dl, tam * 0.75, fase, linhas=10, colunas=2, abaulado=0.25, caida=0.15,
-							 torcao=sinal * rng.uniform(0.3, 0.55), flex_base=0.5, alarga=1.15)
+			dl = norm(lado * sinal + dd * (0.65 - 0.15 * p) + CIMA * 0.3)
+			_batata_foliolo(m, c[ip], dl, tam * esc * rng.uniform(0.93, 1.05), fase, sinal * rng.uniform(0.2, 0.45), FLEX_TALO * ip / 4, nivel)
 
 
-def batata_fase(fase: str, rng) -> Malha:
+def _batata_tuberculo(m, centro, eixo, comp, rng, nivel):
+	"""Batata calombuda: revolução ovalada com ondas de baixa frequência."""
+	ini = len(m.pos)
+	perfil = [(0, 0), (0.04, 0.2), (0.12, 0.33), (0.25, 0.4), (0.42, 0.43), (0.6, 0.42), (0.76, 0.38), (0.9, 0.27), (0.97, 0.14), (1, 0)]
+	if nivel:
+		perfil = [perfil[i] for i in ((0, 1, 3, 4, 6, 7, 9) if nivel == 1 else (0, 2, 4, 6, 9))]
+	revolucao(m, centro - eixo * comp * 0.5, eixo, comp, perfil,
+			  (14, 8, 6, 5)[nivel], REG_PELE2, (0.0, 0.0, 1.0, 1.0), achatar=0.84, uv_vertical=(0.08, 0.92))
+	f = rng.uniform(0, math.tau, 6)
+	for k in range(ini, len(m.pos)):
+		r = m.pos[k] - centro
+		onda = (0.05 * math.sin(r[0] / comp * 9 + f[0]) * math.sin(r[2] / comp * 8 + f[1])
+				+ 0.035 * math.sin(r[1] / comp * 11 + f[2]) + 0.03 * math.sin((r[0] + r[2]) / comp * 13 + f[3]))
+		m.pos[k] = centro + r * (1.0 + onda)
+
+
+def batata_fase(fase: str, rng, *, nivel=0) -> Malha:
 	a = ATLAS_BATATA
 	m = Malha()
-	giro = rng.uniform(0, math.tau)
-	cfg = {"broto": dict(h=0.08, nos=2, comp=0.06, tam=0.11, pares=0, flores=0, batatas=0),
-		   "jovem": dict(h=0.3, nos=6, comp=0.1, tam=0.15, pares=1, flores=3, batatas=0),
-		   "maduro": dict(h=0.4, nos=8, comp=0.12, tam=0.18, pares=2, flores=5, batatas=3)}[fase]
-	h = cfg["h"]
 	fc = a.faixa("caule")
-	passos = 8
-	caule = [np.array([0.006 * math.sin(i * 0.9), h * i / (passos - 1), 0.005 * math.sin(i * 0.6 + 1)]) for i in range(passos)]
-	tubo(m, caule, [(0.004 + 0.016 * h) * (1.15 - 0.5 * i / (passos - 1)) for i in range(passos)], 7, lambda s: uv_degrade(fc, s), (0.0, 0.4), 0.2)
-	for i in range(cfg["nos"]):
-		s = (i + 0.5) / cfg["nos"]
-		no = caule[min(int((0.08 + 0.8 * s) * (passos - 1)), passos - 1)]
-		ang = giro + i * 2.4
-		tam = cfg["tam"] * (1.15 - 0.35 * s)
-		# As de baixo mais deitadas e compridas: cobrem o chão.
-		d = norm(dir_h(ang) + CIMA * (0.25 + 0.5 * s))
-		batata_folha_composta(m, a, no, d, cfg["comp"] * (1.25 - 0.55 * s), tam, rng.uniform(0, 1), rng,
-							  cfg["pares"] if s < 0.7 else 1 if cfg["pares"] else 0)
-		if fase == "broto":
-			batata_folha_composta(m, a, no, norm(-dir_h(ang) + CIMA * 0.1), cfg["comp"], tam, rng.uniform(0, 1), rng, 0)
-	topo = caule[-1]
-	batata_folha_composta(m, a, topo, norm(CIMA + dir_h(giro) * 0.3), cfg["comp"] * 0.5, cfg["tam"] * 0.8, 0.3, rng, 0)
+	giro = rng.uniform(0, math.tau)
+	cfg = {
+		"broto": dict(h=0.14, hastes=2, nos=1, tam=0.072, abre=0.04, pares=1, flores=0, batatas=0, r=0.0065, sai=0.3),
+		"jovem": dict(h=0.36, hastes=2, nos=2, tam=0.09, abre=0.045, pares=1, flores=3, batatas=0, r=0.0075, sai=0.02),
+		"maduro": dict(h=0.44, hastes=3, nos=2, tam=0.105, abre=0.062, pares=1, flores=4, batatas=3, r=0.009, sai=0.02),
+	}[fase]
+	h, tam = cfg["h"], cfg["tam"]
+	# Haste central: sobe reta até o buquê.
+	topo_central = h * (0.72 if cfg["flores"] else 0.78)
+	central = [np.array([0.008 * h * math.sin(i * 1.3), topo_central * i / 6, 0.008 * h * math.cos(i * 0.9)]) for i in range(7)]
+	passo = 3 if nivel else 1
+	tubo(m, central[::passo], [cfg["r"] * (1.15 - 0.4 * i / 6) for i in range(0, 7, passo)], 3 if nivel else 7, lambda s: uv_degrade(fc, s * 0.8), (0.0, 0.0), 0.2, tampa=not nivel)
+	# Hastes laterais em candelabro: saem da base, abrem e sobem.
+	for k in range(cfg["hastes"]):
+		ang = giro + math.tau * k / cfg["hastes"] + rng.uniform(-0.25, 0.25)
+		rad = dir_h(ang)
+		hk = h * (0.62 - 0.08 * (k % 2)) if cfg["flores"] else h * (0.62 - 0.1 * (k % 2))
+		ab = cfg["abre"] * rng.uniform(0.9, 1.1)
+		p0 = CIMA * topo_central * cfg["sai"]
+		hk = max(hk, p0[1] + h * 0.35)
+		sobe = hk - p0[1]
+		pts = bezier(p0, p0 + rad * ab * 0.75 + CIMA * sobe * 0.12, p0 + rad * ab + CIMA * sobe * 0.45, p0 + rad * ab * 1.05 + CIMA * sobe, 8)
+		amostras = [0, 4, 7] if nivel else range(8)
+		tubo(m, [pts[i] for i in amostras], [cfg["r"] * 0.85 * (1.0 - 0.45 * i / 7) for i in amostras], 3 if nivel else 6, lambda s: uv_degrade(fc, 0.1 + 0.7 * s), (0.0, 0.0), 0.2, tampa=not nivel)
+		for n in range(cfg["nos"]):
+			s = (n + 1) / cfg["nos"]
+			idx = min(7, int(round((0.25 + 0.75 * s) * 7)))
+			lado_ang = ang + (0.6 if n % 2 else -0.6) * (1 if k % 2 else -1)
+			elev = math.radians(15 + 30 * s)
+			d = dir_h(lado_ang) * math.cos(elev) + CIMA * math.sin(elev)
+			if n == cfg["nos"] - 1:
+				# Ponta da haste: o cacho continua subindo.
+				d = norm(rad * 0.55 + CIMA)
+			batata_folha_composta(m, a, pts[idx], d, tam * (1.12 - 0.25 * s) * rng.uniform(0.95, 1.05), rng.uniform(0, 1), rng,
+								  cfg["pares"] if s < 0.9 or fase == "broto" else 0, nivel)
+	# Folhas na haste central, entre as laterais.
+	for n in range(cfg["nos"] - 1):
+		s = (n + 1) / cfg["nos"]
+		ang = giro + math.pi / cfg["hastes"] + n * 2.4
+		elev = math.radians(25 + 25 * s)
+		d = dir_h(ang) * math.cos(elev) + CIMA * math.sin(elev)
+		batata_folha_composta(m, a, central[min(6, int(round(s * 6)))], d, tam * 0.95, rng.uniform(0, 1), rng, 0, nivel)
+	topo = central[-1]
+	if fase == "broto":
+		batata_folha_composta(m, a, topo, norm(CIMA + dir_h(giro) * 0.35), tam, 0.5, rng, 0, nivel)
 	# Flores brancas em buquê no alto.
 	for j in range(cfg["flores"]):
 		d = dir_h(giro + 0.8 + j * math.tau / max(cfg["flores"], 1))
 		fim = topo + d * 0.045 + CIMA * (0.06 + 0.012 * (j % 2))
-		tubo(m, bezier(topo, topo + CIMA * 0.03, fim - d * 0.01, fim, 4), 0.003, 5, lambda s: uv_degrade(fc, 0.9), (0.4, 0.8), 0.6)
+		tubo(m, bezier(topo, topo + CIMA * 0.03, fim - d * 0.01, fim, 4 if not nivel else 2), 0.003, 3 if nivel else 5, lambda s: uv_degrade(fc, 0.9), (0.0, 0.6), 0.6)
+		if nivel:
+			# Corola com cinco pontas e centro amarelo no mesmo eixo da flor.
+			x, y, normal = base_ortonormal(norm(CIMA + d * 0.6))
+			m.nova_peca()
+			cor = (0.6, 0.6, 0.0, 1.0)
+			centro = m.v(fim, a.cor("petala_base"), cor)
+			anel = [m.v(fim + (0.023 if k % 2 else 0.038) * (x * math.cos(k * math.pi / 5)
+					+ y * math.sin(k * math.pi / 5)) + normal * 0.006, a.cor("petala"), cor) for k in range(10)]
+			for k in range(10):
+				m.tri(centro, anel[k], anel[(k + 1) % 10])
+			miolo = fim + normal * 0.005
+			borda = [m.v(miolo + eixo * 0.011, a.cor("miolo"), cor) for eixo in (x, y, -x, -y)]
+			m.quad(*borda)
+			continue
 		flor(m, fim, norm(CIMA + d * 0.6), 0.045, 0.6, a.cor("petala"), a.cor("petala_base"), a.cor("miolo"), a.cor("miolo_escuro"),
 			 pontuda=False, miolo=0.2)
 	# Batatas na base, por fora, meio desenterradas.
 	for j in range(cfg["batatas"]):
-		# Inteiras, deitadas no chão na frente da planta.
-		d = dir_h(giro + math.pi + (j - 1) * 0.75)
-		comp = 0.2 * (1.0 - 0.08 * j)
-		centro = d * (0.1 + 0.03 * (j % 2)) + CIMA * comp * 0.38
-		eixo = norm(dir_h(giro + j * 1.9 + 0.6) + CIMA * 0.08)
-		revolucao(m, centro - eixo * comp * 0.5, eixo, comp, [(0, 0), (0.06, 0.25), (0.2, 0.4), (0.5, 0.44), (0.8, 0.38), (0.94, 0.22), (1, 0)],
-				  12, REG_PELE, (0.0, 0.0, 1.0, 1.0), achatar=0.82)
+		# Distribuição radial para mostrar a colheita de qualquer lado.
+		d = dir_h(giro + 1.1 + j * math.tau / 3)
+		comp = 0.18 * (1.0 - 0.07 * j)
+		centro = d * 0.101 + CIMA * comp * 0.32
+		eixo = norm(np.cross(CIMA, d) + CIMA * 0.08)
+		_batata_tuberculo(m, centro, eixo, comp, rng, nivel)
 	return m
 
 
@@ -1374,12 +1496,14 @@ def main():
 		pasta = args.saida / nome
 		pasta.mkdir(parents=True, exist_ok=True)
 		nome_atlas = f"{nome}_atlas.jpg"
-		c["atlas"].montar(args.texturas / nome if args.texturas else None).save(pasta / nome_atlas, "JPEG", quality=90)
-		if nome == "milho":
+		# Reutiliza a textura publicada quando não há fontes locais da batata.
+		if nome != "batata" or args.texturas or not (pasta / nome_atlas).exists():
+			c["atlas"].montar(args.texturas / nome if args.texturas else None).save(pasta / nome_atlas, "JPEG", quality=90)
+		if nome in ("milho", "batata"):
 			for nivel, faixa in enumerate(("perto", "intermediario", "distante"), 1):
-				m = milho_fase("maduro", np.random.default_rng(args.semente), nivel=nivel)
-				escrever_glb(m, nome_atlas, pasta / f"milho_{faixa}.glb", f"milho_{faixa}", GERADOR)
-				print(f"milho/{faixa}: {m.quantos()} tri")
+				m = c["montar"]("maduro", np.random.default_rng(args.semente), nivel=nivel)
+				escrever_glb(m, nome_atlas, pasta / f"{nome}_{faixa}.glb", f"{nome}_{faixa}", GERADOR)
+				print(f"{nome}/{faixa}: {m.quantos()} tri")
 		if nome == "trigo":
 			gerar_trigo_intermediario(pasta, args.semente)
 		for fase, arquivo in c["arquivos"].items():

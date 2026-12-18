@@ -55,6 +55,7 @@ func _init() -> void:
 	_testar_qualidade()
 	_testar_malhas_de_longe()
 	_testar_zoom_do_trigo()
+	_testar_zoom_da_batata()
 	print("%d verificações, %d falhas" % [_total, _falhas])
 	quit(1 if _falhas > 0 else 0)
 
@@ -2548,6 +2549,30 @@ func _testar_malhas_de_longe() -> void:
 	var vertices := PackedVector3Array([Vector3(0, 0, 0), Vector3(0.01, 0, 0), Vector3(1, 0, 0), Vector3(0, 1, 0)])
 	var reduzida: PackedInt32Array = (load("res://tools/modelos/malhas_de_longe.gd") as GDScript).call("agrupar", vertices, PackedInt32Array([0, 1, 3, 1, 2, 3]), 0.1)
 	_conferir(reduzida.size() == 3, "a redução por grade junta os vértices vizinhos e tira o triângulo que sumiu")
+
+
+func _testar_zoom_da_batata() -> void:
+	var campo := CampoDePlantas.new()
+	var planta := RefCounted.new()
+	var caminho := CampoDePlantas.BATATA_MADURA
+	var modelo := CropPlant._carregar_modelo(caminho)
+	campo.por(planta, caminho, modelo, 0.0, Transform3D.IDENTITY, Vector3.ZERO, 1.0)
+	var bloco := campo.get_child(0) as MultiMeshInstance3D
+	var material := bloco.material_override as ShaderMaterial
+	var faixas: Array = CampoDePlantas.FAIXAS[caminho]
+	var limites := [650, 460, 390]
+	for i in [0, 1, 2, 1, 0]:
+		campo.atualizar_zoom([120.0, 60.0, 20.0][i])
+		var malha := CropPlant._carregar_modelo(faixas[i])["malha"] as Mesh
+		_conferir(bloco.multimesh.mesh == malha, "batata troca de faixa nos dois sentidos")
+		_conferir(malha.surface_get_array_index_len(0) <= limites[i] * 3, "batata respeita orçamento da faixa %d" % i)
+		_conferir(material.shader == CampoDePlantas.SHADER_TRIGO and material.get_shader_parameter("textura_albedo") == modelo["textura"], "batata mantém vento e atlas")
+	campo.definir_vento(false)
+	campo.definir_sombra(false)
+	_conferir(material.shader == CampoDePlantas.SHADER_SEM_VENTO and bloco.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "batata desliga vento e sombra")
+	campo.atualizar_zoom(360.0)
+	_conferir(bloco.multimesh.mesh == modelo["malha"] and bloco.multimesh.visible_instance_count == 1, "batata retorna ao detalhe completo")
+	campo.free()
 
 
 func _testar_zoom_do_trigo() -> void:
