@@ -18,7 +18,13 @@ const MILHO_MADURO := "res://assets/models/milho/milho_maduro.glb"
 const MILHO_PERTO := "res://assets/models/milho/milho_perto.glb"
 const MILHO_INTERMEDIARIO := "res://assets/models/milho/milho_intermediario.glb"
 const MILHO_DISTANTE := "res://assets/models/milho/milho_distante.glb"
+const RABANETE_MADURO := "res://assets/models/rabanete/rabanete.glb"
 const FAIXAS := {
+	RABANETE_MADURO: [
+		"res://assets/models/rabanete/rabanete_perto.glb",
+		"res://assets/models/rabanete/rabanete_intermediario.glb",
+		"res://assets/models/rabanete/rabanete_distante.glb",
+	],
 	TRIGO_MADURO: [TRIGO_PERTO, TRIGO_INTERMEDIARIO, TRIGO_DISTANTE],
 	MILHO_MADURO: [MILHO_PERTO, MILHO_INTERMEDIARIO, MILHO_DISTANTE],
 }
@@ -312,7 +318,10 @@ func _aplicar_zoom(grupo: Dictionary) -> void:
 	# Compensa a redução automática por grade antes da troca. Sem isso,
 	# as espigas ficam transparentes contra a terra no fim da faixa.
 	var detalhe := 1.0
-	if proximo == distante:
+	if maduro == RABANETE_MADURO:
+		# A grade automática achata o bulbo antes da troca de faixa.
+		detalhe = 64.0
+	elif proximo == distante:
 		detalhe = 64.0
 	elif proximo == intermediario:
 		detalhe = clampf(60.0 / pixels_por_metro, 1.0, 2.0)
@@ -352,6 +361,8 @@ func _criar_lote(chave: String, modelo: Dictionary, fruto_verde: float, caminho:
 	if caminho == MILHO_MADURO:
 		# Milho de 1,45 m com folga para o pendão e as folhas ao vento.
 		no.custom_aabb = AABB(canto - Vector3(0.9, 0.2, 0.9), Vector3(lado + 1.8, 2.1, lado + 1.8))
+	elif caminho == RABANETE_MADURO:
+		no.custom_aabb = AABB(canto - Vector3(0.35, 0.2, 0.35), Vector3(lado + 0.7, 0.9, lado + 0.7))
 	elif caminho == TRIGO_MADURO:
 		no.custom_aabb = AABB(canto - Vector3(0.7, 0.2, 0.7), Vector3(lado + 1.4, 1.5, lado + 1.4))
 	else:

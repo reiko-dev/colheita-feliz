@@ -2623,6 +2623,33 @@ func _testar_zoom_do_trigo() -> void:
 	_conferir(mat.shader == CampoDePlantas.SHADER_SEM_VENTO and mat.get_shader_parameter("atlas_cereal"), "milho sem vento mantém cor")
 	campo.atualizar_zoom(360.0)
 	_conferir(pe.multimesh.mesh == completo["malha"] and pe.multimesh.visible_instance_count == 1, "milho retorna ao detalhe completo")
+	_testar_zoom_rabanete()
+	campo.free()
+
+
+func _testar_zoom_rabanete() -> void:
+	var campo := CampoDePlantas.new()
+	var planta := RefCounted.new()
+	var caminho := CampoDePlantas.RABANETE_MADURO
+	var modelo := CropPlant._carregar_modelo(caminho)
+	campo.atualizar_zoom(380.0)
+	campo.por(planta, caminho, modelo, 0.0, Transform3D.IDENTITY, Vector3.ZERO, 0.42)
+	var pe := campo.get_child(0) as MultiMeshInstance3D
+	var material := pe.material_override as ShaderMaterial
+	var limites := [400, 240, 180]
+	var pixels := [115.0, 65.0, 25.0]
+	for i in range(3):
+		campo.atualizar_zoom(pixels[i])
+		var faixa := CropPlant._carregar_modelo(CampoDePlantas.FAIXAS[caminho][i])
+		var malha := pe.multimesh.mesh
+		_conferir(malha == faixa["malha"] and malha.surface_get_array_index_len(0) <= limites[i] * 3, "rabanete respeita a faixa %d" % i)
+		_conferir(material.shader == CampoDePlantas.SHADER_TRIGO and faixa["textura"] == modelo["textura"], "rabanete preserva vento e atlas")
+	campo.definir_vento(false)
+	campo.definir_sombra(false)
+	_conferir(material.shader == CampoDePlantas.SHADER_SEM_VENTO and pe.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "rabanete distante sem vento nem sombra")
+	campo.atualizar_zoom(380.0)
+	campo.definir_sombra(true)
+	_conferir(pe.multimesh.mesh == modelo["malha"] and pe.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "rabanete recupera detalhe e sombra")
 	campo.free()
 
 

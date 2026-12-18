@@ -787,7 +787,7 @@ ATLAS_CENOURA = Atlas(cores={"ombro": (226, 120, 30)}, faixas={"talo": [(0.0, (1
 					  pele=("textura_raiz.png", (240, 130, 40)), folha_lisa=(110, 176, 60))
 
 
-def raiz(m, topo_y, comp, raio, perfil=None, reg=REG_PELE, fase=0.0):
+def raiz(m, topo_y, comp, raio, perfil=None, reg=REG_PELE, fase=0.0, lados=12):
 	perfil = perfil or [(0.0, 0.0), (0.02, 0.7), (0.07, 0.97), (0.16, 0.97), (0.38, 0.74), (0.62, 0.45), (0.84, 0.18), (1.0, 0.0)]
 	# Só o que fica acima do chão (mais um dedo): o shader corta o resto, e
 	# assim a base do modelo é o chão, sem precisar de "enterrar".
@@ -795,7 +795,7 @@ def raiz(m, topo_y, comp, raio, perfil=None, reg=REG_PELE, fase=0.0):
 	pts = [(t, r) for t, r in perfil if t < corte]
 	r_corte = np.interp(corte, [t for t, _ in perfil], [r for _, r in perfil])
 	pts += [(corte, r_corte), (corte + 1e-4, 0.0)]
-	revolucao(m, CIMA * topo_y, -CIMA, comp, [(t, r * raio / comp) for t, r in pts], 12, reg, (0.0, fase, 1.0, 1.0),
+	revolucao(m, CIMA * topo_y, -CIMA, comp, [(t, r * raio / comp) for t, r in pts], lados, reg, (0.0, fase, 1.0, 1.0),
 			  uv_vertical=(0.04, 0.96))
 
 
@@ -836,34 +836,47 @@ ATLAS_RABANETE = Atlas(cores={"raiz_ponta": (240, 230, 220)},
 					   pele=("textura_raiz.png", (220, 40, 80)), folha_lisa=(110, 176, 60))
 
 
-def rabanete_fase(fase: str, rng) -> Malha:
+def rabanete_fase(fase: str, rng, *, nivel=0) -> Malha:
 	a = ATLAS_RABANETE
 	m = Malha()
 	giro = rng.uniform(0, math.tau)
-	cfg = {"broto": dict(folhas=3, alt=0.04, comp=0.05, bulbo=None),
-		   "jovem": dict(folhas=5, alt=0.08, comp=0.11, bulbo=(0.035, 0.045)),
-		   "maduro": dict(folhas=6, alt=0.12, comp=0.15, bulbo=(0.1, 0.11))}[fase]
+	if fase == "broto":
+		giro += math.pi / 2
+	if fase != "maduro":
+		nivel = 1
+	cfg = {"broto": dict(folhas=2, alt=0.04, comp=0.05, bulbo=None),
+		   "jovem": dict(folhas=4, alt=0.066, comp=0.10, bulbo=(0.045, 0.06)),
+		   "maduro": dict(folhas=5, alt=0.078, comp=0.124, bulbo=(0.119, 0.154))}[fase]
 	ft = a.faixa("talo")
 	topo = 0.0
 	if cfg["bulbo"]:
 		acima, diam = cfg["bulbo"]
 		perfil = [(0.0, 0.0), (0.03, 0.42), (0.1, 0.78), (0.25, 0.98), (0.42, 1.0), (0.6, 0.86), (0.74, 0.55), (0.82, 0.22), (0.9, 0.07), (1.0, 0.0)]
-		raiz(m, acima, diam * 1.3, diam * 0.5, perfil)
+		raiz(m, acima, diam * 1.3, diam * 0.5, perfil, lados=(20, 12, 8, 6)[nivel])
 		topo = acima
 	n = cfg["folhas"]
 	for i in range(n):
 		u = (i + 0.5) / n
 		ang = giro + i * math.tau / n + rng.uniform(-0.2, 0.2)
 		d = dir_h(ang)
-		abre = 0.45 + 0.3 * abs(math.sin(i * 1.3))
+		abre = 0.55 if fase == "broto" else 0.21 + 0.32 * abs(math.sin(i * 1.3))
 		alt = cfg["alt"] * rng.uniform(0.85, 1.1)
-		base = CIMA * topo * 0.95 + d * 0.004
+		base = CIMA * topo * 0.95 + d * (0.004 if topo else 0.001)
 		fim = base + d * alt * abre + CIMA * alt
-		c = bezier(base, base + CIMA * alt * 0.6, fim - CIMA * alt * 0.1, fim, 6)
-		tubo(m, c, [cfg["comp"] * r for r in (0.05, 0.045, 0.04, 0.036, 0.032, 0.03)], 6, lambda s: uv_degrade(ft, s), (0.1, 0.5), u)
-		dl = norm(d * (abre + 0.3) + CIMA * 0.9)
-		folha_da_textura(m, "rabanete", fim - dl * 0.004, dl, cfg["comp"] * rng.uniform(0.9, 1.1), u, abaulado=0.18, caida=0.22,
-						 torcao=rng.uniform(-0.2, 0.2), flex_base=0.45)
+		c = bezier(base, base + CIMA * alt * 0.6, fim - CIMA * alt * 0.1, fim, (6, 3, 2, 2)[nivel])
+		tubo(m, c, cfg["comp"] * np.linspace(0.05, 0.03, len(c)), (6, 4, 3, 3)[nivel], lambda s: uv_degrade(ft, s), (0.0, 0.45), u)
+		dl = norm(d * (abre + 0.3) + CIMA * (0.55 if not topo else 0.9))
+		# Meias larguras ao longo da nervura no atlas do rabanete.
+		comp = cfg["comp"] * rng.uniform(0.9, 1.1)
+		folha(m, fim - dl * 0.004, dl, comp, comp * 0.87, u,
+			  largura_de=lambda t: np.interp(t, np.linspace(0, 1, 11),
+				  [0.035, 0.15, 0.29, 0.32, 0.40, 0.35, 0.46, 0.45, 0.36, 0.23, 0.02]),
+			  linhas=(20, 8, 5, 3)[nivel], colunas=(3, 1, 1, 1)[nivel],
+			  uv_escala=0.94, abaulado=0.18, caida=0.15, torcao=rng.uniform(-0.2, 0.2))
+	# O shader multiplica o vento pela escala do modelo. Compensar a altura
+	# local mantém a oscilação proporcional, inclusive no broto.
+	altura = np.ptp(np.asarray(m.pos)[:, 1])
+	m.cor = [(flex * altura, fase_folha, fruto, alfa) for flex, fase_folha, fruto, alfa in m.cor]
 	return m
 
 
@@ -1374,12 +1387,13 @@ def main():
 		pasta = args.saida / nome
 		pasta.mkdir(parents=True, exist_ok=True)
 		nome_atlas = f"{nome}_atlas.jpg"
-		c["atlas"].montar(args.texturas / nome if args.texturas else None).save(pasta / nome_atlas, "JPEG", quality=90)
-		if nome == "milho":
+		if nome != "rabanete" or args.texturas or not (pasta / nome_atlas).exists():
+			c["atlas"].montar(args.texturas / nome if args.texturas else None).save(pasta / nome_atlas, "JPEG", quality=90)
+		if nome in ("milho", "rabanete"):
 			for nivel, faixa in enumerate(("perto", "intermediario", "distante"), 1):
-				m = milho_fase("maduro", np.random.default_rng(args.semente), nivel=nivel)
-				escrever_glb(m, nome_atlas, pasta / f"milho_{faixa}.glb", f"milho_{faixa}", GERADOR)
-				print(f"milho/{faixa}: {m.quantos()} tri")
+				m = c["montar"]("maduro", np.random.default_rng(args.semente), nivel=nivel)
+				escrever_glb(m, nome_atlas, pasta / f"{nome}_{faixa}.glb", f"{nome}_{faixa}", GERADOR)
+				print(f"{nome}/{faixa}: {m.quantos()} tri")
 		if nome == "trigo":
 			gerar_trigo_intermediario(pasta, args.semente)
 		for fase, arquivo in c["arquivos"].items():

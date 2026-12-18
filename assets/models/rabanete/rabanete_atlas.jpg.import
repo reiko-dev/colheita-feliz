@@ -2,25 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bg4wrnm5xxth0"
-path="res://.godot/imported/rabanete_jovem_Color.jpg-0b2880e15309001d94ff7c7a49effc6f.ctex"
+uid="uid://dmr5psk71bwfn"
+path="res://.godot/imported/rabanete_atlas.jpg-c29ef49e629c98b8b4067d6202aedc5f.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "ffa3de6a6daa1f589746b5ebd5ec21ea"
 }
 
 [deps]
 
-source_file="res://assets/models/rabanete/rabanete_jovem_Color.jpg"
-dest_files=["res://.godot/imported/rabanete_jovem_Color.jpg-0b2880e15309001d94ff7c7a49effc6f.ctex"]
+source_file="res://assets/models/rabanete/rabanete_atlas.jpg"
+dest_files=["res://.godot/imported/rabanete_atlas.jpg-c29ef49e629c98b8b4067d6202aedc5f.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.8
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
@@ -40,4 +37,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=1024
-detect_3d/compress_to=1
+detect_3d/compress_to=0
